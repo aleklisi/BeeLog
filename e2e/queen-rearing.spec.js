@@ -299,3 +299,158 @@ test('queen-rearing resources edit safely, protect active assignments, and delet
     await releasedQueen.getByRole('button', { name: 'Usuń' }).click();
     await expect(releasedQueen).toHaveCount(0);
   });
+
+test('queen rearing work calendar displays weekly events, visual distinction, navigation and navigation to batch detail', async ({ page }) => {
+    await page.evaluate(() => {
+      const formatUtcDate = (date) => {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+      };
+      const now = new Date();
+      const today = formatUtcDate(now);
+      const sevenDaysAgo = formatUtcDate(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000));
+
+      localStorage.setItem('__E2E_STATE__', JSON.stringify({
+        apiaries: [], hives: {}, notes: {}, userSettings: {
+          frameTypes: ['Dadant'], ulikTypes: ['Apidea'], breedLines: ['Galicja'], darkMode: false,
+          hatchingToMatingDays: 12, maxUlikHistoryLimit: 40, enableTrutowiska: true, enablePasieczyskaTowarowe: true,
+          enableQueenRearing: true, defaultGraftCount: 24, starterDurationDays: 1, isolationDay: 10, emergenceDay: 12
+        },
+        queenRearing: {
+          breederQueens: [{ id: 'queen-1', breed: 'Carniolan', line: 'Galicja', hiveNumber: 1, active: true }],
+          starterColonies: [], finisherColonies: [], sequences: {},
+          rearingBatches: [
+            {
+              id: 'batch-active',
+              number: '2026/01',
+              status: 'W_STARTERZE',
+              breederQueenId: 'queen-1',
+              starterColonyId: null,
+              finisherColonyId: null,
+              graftCount: 24,
+              acceptedCount: 20,
+              emergedCount: null,
+              incubatorBar: null,
+              graftedAt: today,
+              timeZone: 'Europe/Warsaw',
+              starterDurationDays: 1,
+              isolationDay: 7,
+              emergenceDay: 12,
+              starterTransferAt: null,
+              isolationAt: null,
+              emergenceAt: null,
+              deadlineEpoch: null
+            },
+            {
+              id: 'batch-overdue',
+              number: '2026/00',
+              status: 'W_FINISHERZE',
+              breederQueenId: 'queen-1',
+              starterColonyId: null,
+              finisherColonyId: null,
+              graftCount: 24,
+              acceptedCount: 18,
+              emergedCount: null,
+              incubatorBar: null,
+              graftedAt: sevenDaysAgo,
+              timeZone: 'Europe/Warsaw',
+              starterDurationDays: 1,
+              isolationDay: 10,
+              emergenceDay: 12,
+              starterTransferAt: null,
+              isolationAt: null,
+              emergenceAt: null,
+              deadlineEpoch: null
+            },
+            {
+              id: 'batch-completed',
+              number: '2026/99',
+              status: 'ZAKONCZONA',
+              breederQueenId: 'queen-1',
+              starterColonyId: null,
+              finisherColonyId: null,
+              graftCount: 24,
+              acceptedCount: 20,
+              emergedCount: 18,
+              incubatorBar: null,
+              graftedAt: today,
+              timeZone: 'Europe/Warsaw',
+              starterDurationDays: 1,
+              isolationDay: 10,
+              emergenceDay: 12,
+              starterTransferAt: null,
+              isolationAt: null,
+              emergenceAt: null,
+              deadlineEpoch: null
+            }
+          ]
+        }
+      }));
+    });
+
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-calendar-user', email: 'calendar@beelog.test' }));
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+
+    // Verify subview switcher buttons exist
+    await expect(page.getByTestId('qr-view-list')).toBeVisible();
+    await expect(page.getByTestId('qr-view-calendar')).toBeVisible();
+
+    // Switch to calendar subview
+    await page.getByTestId('qr-view-calendar').click();
+    await expect(page.getByTestId('qr-calendar-week-grid')).toBeVisible();
+
+    // Today is marked
+    await expect(page.getByTestId('qr-calendar-day-today')).toBeVisible();
+
+    // The event for batch-active (grafting today) is shown with series number and stage name
+    const activeEvent = page.getByTestId('qr-calendar-event-batch-active').first();
+    await expect(activeEvent).toBeVisible();
+    await expect(activeEvent).toContainText('2026/01');
+    await expect(activeEvent).toContainText('Przekładanie');
+    await expect(activeEvent.getByTestId('qr-event-today')).toBeVisible();
+    const todayBg = await activeEvent.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    // Completed batch is omitted
+    await expect(page.locator('[data-testid="qr-calendar-event-batch-completed"]')).toHaveCount(0);
+
+    // Navigate to next week: future event is visually distinct
+    await page.getByTestId('qr-calendar-next-week').click();
+    const futureEvent = page.getByTestId('qr-calendar-event-batch-active').first();
+    await expect(futureEvent).toBeVisible();
+    await expect(futureEvent.getByTestId('qr-event-future')).toBeVisible();
+    const futureBg = await futureEvent.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    // Navigate to previous week (2x back from next week): overdue event is visually distinct
+    await page.getByTestId('qr-calendar-prev-week').click();
+    await expect(activeEvent).toBeVisible();
+    await page.getByTestId('qr-calendar-prev-week').click();
+    const overdueEvent = page.getByTestId('qr-calendar-event-batch-overdue').first();
+    await expect(overdueEvent).toBeVisible();
+    await expect(overdueEvent.getByTestId('qr-event-overdue')).toBeVisible();
+    const overdueBg = await overdueEvent.evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    expect(todayBg).not.toBe(futureBg);
+    expect(todayBg).not.toBe(overdueBg);
+    expect(futureBg).not.toBe(overdueBg);
+
+    // Navigate further back to an earlier week where no tasks exist
+    await page.getByTestId('qr-calendar-prev-week').click();
+    await expect(page.getByTestId('qr-calendar-empty')).toBeVisible();
+    await expect(page.getByText('Brak zaplanowanych prac w tym tygodniu.')).toBeVisible();
+
+    // Return to current week using the reset button
+    await page.getByTestId('qr-calendar-current-week').click();
+
+    const eventCard = page.getByTestId('qr-calendar-event-batch-active').first();
+    await expect(eventCard).toBeVisible();
+
+    await eventCard.click();
+    await expect(page.getByText('2026/01 · W starterze')).toBeVisible();
+    await expect(page.getByRole('button', { name: '← Lista serii' })).toBeVisible();
+
+    // Navigating back returns to calendar view
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+    await expect(page.getByTestId('qr-calendar-week-grid')).toBeVisible();
+  });

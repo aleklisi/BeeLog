@@ -110,4 +110,118 @@ suite =
 
                     Err error ->
                         Expect.fail (Decode.errorToString error)
+        , test "calculates batch calendar events and omits completed or dateless batches" <|
+            \_ ->
+                let
+                    activeBatch =
+                        { id = "batch-1"
+                        , number = "2026/01"
+                        , status = Domain.InStarter
+                        , graftedAt = "2026-05-10"
+                        , starterDurationDays = 1
+                        , isolationDay = 10
+                        , emergenceDay = 12
+                        , starterTransferAt = Nothing
+                        , isolationAt = Nothing
+                        , emergenceAt = Nothing
+                        }
+
+                    completedBatch =
+                        { activeBatch | id = "batch-2", status = Domain.Completed }
+
+                    noDateBatch =
+                        { activeBatch | id = "batch-3", graftedAt = "" }
+
+                    events =
+                        Domain.calculateCalendarEvents [ activeBatch, completedBatch, noDateBatch ]
+                in
+                Expect.all
+                    [ \_ -> Expect.equal 4 (List.length events)
+                    , \_ -> Expect.equal [ "2026-05-10", "2026-05-11", "2026-05-20", "2026-05-22" ] (List.map .date events)
+                    , \_ -> Expect.equal [ Domain.StageGrafting, Domain.StageTransfer, Domain.StageIsolation, Domain.StageEmergence ] (List.map .stage events)
+                    , \_ -> Expect.equal (List.repeat 4 "2026/01") (List.map .batchNumber events)
+                    ]
+                    ()
+        , test "classifies calendar event timing relative to current date" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> Expect.equal Domain.EventOverdue (Domain.classifyEventTiming "2026-05-15" "2026-05-14")
+                    , \_ -> Expect.equal Domain.EventToday (Domain.classifyEventTiming "2026-05-15" "2026-05-15")
+                    , \_ -> Expect.equal Domain.EventFuture (Domain.classifyEventTiming "2026-05-15" "2026-05-16")
+                    ]
+                    ()
+        , test "constructs weekly calendar with Monday-to-Sunday navigation and today highlight" <|
+            \_ ->
+                let
+                    event =
+                        { batchId = "batch-1"
+                        , batchNumber = "2026/01"
+                        , stage = Domain.StageGrafting
+                        , date = "2026-11-28"
+                        }
+
+                    currentWeek =
+                        Domain.getCalendarWeek "2026-11-28" 0 [ event ]
+
+                    nextWeek =
+                        Domain.getCalendarWeek "2026-11-28" 1 [ event ]
+
+                    prevWeek =
+                        Domain.getCalendarWeek "2026-11-28" -1 [ event ]
+                in
+                Expect.all
+                    [ \_ -> Expect.equal "2026-11-23" currentWeek.startDate
+                    , \_ -> Expect.equal "2026-11-29" currentWeek.endDate
+                    , \_ -> Expect.equal 7 (List.length currentWeek.days)
+                    , \_ -> Expect.equal (Just "2026-11-28") (currentWeek.days |> List.filter .isToday |> List.map .date |> List.head)
+                    , \_ -> Expect.equal 1 (currentWeek.days |> List.filter (\d -> d.date == "2026-11-28") |> List.concatMap .events |> List.length)
+                    , \_ -> Expect.equal "2026-11-30" nextWeek.startDate
+                    , \_ -> Expect.equal "2026-12-06" nextWeek.endDate
+                    , \_ -> Expect.equal "2026-11-16" prevWeek.startDate
+                    , \_ -> Expect.equal "2026-11-22" prevWeek.endDate
+                    ]
+                    ()
+        , test "provides stage labels in Polish and English" <|
+            \_ ->
+                Expect.all
+                    [ \_ -> Expect.equal "Przekładanie" (Domain.stageLabel False Domain.StageGrafting)
+                    , \_ -> Expect.equal "Transfer" (Domain.stageLabel False Domain.StageTransfer)
+                    , \_ -> Expect.equal "Izolacja" (Domain.stageLabel False Domain.StageIsolation)
+                    , \_ -> Expect.equal "Wygryzienie" (Domain.stageLabel False Domain.StageEmergence)
+                    , \_ -> Expect.equal "Grafting" (Domain.stageLabel True Domain.StageGrafting)
+                    , \_ -> Expect.equal "Transfer" (Domain.stageLabel True Domain.StageTransfer)
+                    , \_ -> Expect.equal "Isolation" (Domain.stageLabel True Domain.StageIsolation)
+                    , \_ -> Expect.equal "Emergence" (Domain.stageLabel True Domain.StageEmergence)
+                    ]
+                    ()
+        , test "omits completed batches and batches without computable dates from calendar events" <|
+            \_ ->
+                let
+                    completedBatch =
+                        { id = "batch-completed"
+                        , number = "2026/02"
+                        , status = Domain.Completed
+                        , graftedAt = "2026-05-10"
+                        , starterDurationDays = 1
+                        , isolationDay = 10
+                        , emergenceDay = 12
+                        , starterTransferAt = Nothing
+                        , isolationAt = Nothing
+                        , emergenceAt = Nothing
+                        }
+
+                    plannedWithoutDates =
+                        { id = "batch-planned"
+                        , number = "2026/03"
+                        , status = Domain.Planned
+                        , graftedAt = ""
+                        , starterDurationDays = 1
+                        , isolationDay = 10
+                        , emergenceDay = 12
+                        , starterTransferAt = Nothing
+                        , isolationAt = Nothing
+                        , emergenceAt = Nothing
+                        }
+                in
+                Expect.equal [] (Domain.calculateCalendarEvents [ completedBatch, plannedWithoutDates ])
         ]

@@ -134,6 +134,8 @@ init flags =
       , menuExpanded = False
       , previousPrimaryView = Nothing
       , queenRearingData = QR.QueenRearingData [] [] [] []
+      , queenRearingSubView = QRSubViewList
+      , queenRearingCalendarWeekOffset = 0
       , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "incubatorBar", "" ) ]
       , editingQueenResource = Nothing
       , expandedSettingsSections = []
@@ -1035,6 +1037,15 @@ update msg model =
 
                 _ ->
                     ( model, Cmd.none )
+
+        SetQueenRearingSubView subView ->
+            ( { model | queenRearingSubView = subView }, Cmd.none )
+
+        ChangeQueenRearingCalendarWeek delta ->
+            ( { model | queenRearingCalendarWeekOffset = model.queenRearingCalendarWeekOffset + delta }, Cmd.none )
+
+        ResetQueenRearingCalendarWeek ->
+            ( { model | queenRearingCalendarWeekOffset = 0 }, Cmd.none )
 
         ApiariesDecoded result ->
             case result of

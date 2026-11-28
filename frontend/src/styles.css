@@ -6,7 +6,7 @@
 @source "./**/*.elm";
 
 /* Shared Tailwind button system. Keep action colors consistent across Elm views. */
-button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
+button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-transparent px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
     background-color: #166534 !important;
     cursor: pointer;
@@ -76,9 +76,16 @@ button.settings-secondary-action {
 }
 
 button.settings-section-toggle {
-    @apply w-full justify-between rounded-none border-0 border-b-2 bg-transparent px-0 py-0 text-left shadow-none;
+    @apply w-full justify-between rounded-md border-0 border-b-2 px-3 py-2 text-left shadow-none;
     min-height: auto;
     margin-bottom: 0;
+    background-color: #ecfccb !important;
+    color: #14532d !important;
+}
+
+.dark button.settings-section-toggle {
+    background-color: #365314 !important;
+    color: #f7fee7 !important;
 }
 
 button.settings-icon-destructive-action {

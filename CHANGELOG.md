@@ -1,5 +1,22 @@
 # Changelog
 
+## [2026-11-28] Kalendarz prac w hodowli matek
+
+- Dokończono implementację kalendarza prac w hodowli matek (`queen-rearing-work-calendar`): naprawiono nadpisanie stylów przycisków kalendarza w `styles.css` (`.qr-custom-btn`), aby wydarzenia bieżące, zaległe i przyszłe miały wyraźne rozróżnienie wizualne
+- Doprecyzowano obliczanie i sortowanie dat etapów w `QueenRearing/Domain.elm` oraz dodano testy jednostkowe i E2E (w tym weryfikację kolorów tła dla terminów zaległych, bieżących i przyszłych)
+- Zaktualizowano specyfikację `openspec/specs/queen-rearing/spec.md` i zarchiwizowano zmianę `2026-11-28-queen-rearing-work-calendar`
+
+## [2026-11-28] Fix OpenSpec validation errors
+
+- Fixed `spec/queen-rearing-methods` by adding required Purpose and Requirements sections, RFC 2119 keywords, and scenario formatting to meet strict OpenSpec validation
+- Fixed `change/google-analytics-integration` delta syntax by introducing structured Requirement and Scenario blocks for privacy-and-consent capability
+
+## [2026-11-28] Settings buttons color guidelines
+
+- Fixed section-toggle buttons to display a lime (light-green) surface in both light and dark mode by removing the `bg-transparent` override from `settings-section-toggle` CSS class
+- Added the four new color-role requirements (dark-green nav/add/theme-toggle, lime section toggles, red destructive actions, keyboard focus contrast) to the canonical `ui-theme-colors` spec
+- Extended the E2E test `settings actions keep semantic colors and keyboard focus in both themes` to assert a non-transparent background on section-toggle buttons in both themes
+
 ## [2026-11-21] Walidacja nowych specyfikacji OpenSpec
 
 - Doprecyzowano scenariusze filtrów, niepełnych danych analitycznych, eksportu Google oraz powiązanie zmian kolorów z istniejącymi wymaganiami.

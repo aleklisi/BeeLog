@@ -351,6 +351,7 @@ queenRearingResourcesView t model =
                             div [ class "space-y-3 rounded-lg border p-4", attribute "data-testid" "qr-breeder-queen-detail" ]
                                 [ h3 [] [ text (tr "Mother details" "Informacje o matce") ]
                                 , p [ class "m-0 text-sm" ] [ text (tr "Hive number: " "Numer ula: " ++ String.fromInt queen.hiveNumber) ]
+                                , p [ class "m-0 text-sm" ] [ text (tr "Breed and line: " "Rasa i linia: " ++ queen.breed ++ " " ++ queen.line) ]
                                 , p [ class "m-0 text-sm" ] [ text (tr "Breed: " "Rasa: " ++ queen.breed) ]
                                 , p [ class "m-0 text-sm" ] [ text (tr "Line: " "Linia: " ++ queen.line) ]
                                 , p [ class "m-0 text-sm" ] [ text (tr "Marking: " "Opalitka: " ++ tr queen.markingColor (markingColorLabel queen.markingColor) ++ " " ++ queen.markingCode) ]

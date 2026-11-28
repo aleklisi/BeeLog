@@ -1,16 +1,27 @@
 module QueenRearing.Domain exposing
     ( BatchStatus(..)
+    , CalendarDay
+    , CalendarEvent
+    , CalendarStage(..)
+    , CalendarWeek
     , ColonyAvailability(..)
+    , EventTiming(..)
     , QueenRearingDefaults
     , Schedule
     , SortableBatch
     , Urgency(..)
     , addCalendarDays
+    , calculateBatchEvents
+    , calculateCalendarEvents
     , calculateSchedule
+    , classifyEventTiming
     , classifyUrgency
+    , dayOfWeekFromDate
     , defaultSettings
     , eligibleTransition
+    , getCalendarWeek
     , sortBatches
+    , stageLabel
     , validAcceptedCount
     , validDefaults
     , validEmergenceCount
@@ -45,6 +56,42 @@ type BatchStatus
 type ColonyAvailability
     = Available
     | Reserved
+
+
+type CalendarStage
+    = StageGrafting
+    | StageTransfer
+    | StageIsolation
+    | StageEmergence
+
+
+type EventTiming
+    = EventOverdue
+    | EventToday
+    | EventFuture
+
+
+type alias CalendarEvent =
+    { batchId : String
+    , batchNumber : String
+    , stage : CalendarStage
+    , date : String
+    }
+
+
+type alias CalendarDay =
+    { date : String
+    , dayOfWeek : Int
+    , isToday : Bool
+    , events : List CalendarEvent
+    }
+
+
+type alias CalendarWeek =
+    { startDate : String
+    , endDate : String
+    , days : List CalendarDay
+    }
 
 
 type Urgency
@@ -127,66 +174,305 @@ calculateSchedule settings graftedAt =
             }
 
 
+daysInMonthList : Int -> List Int
+daysInMonthList y =
+    let
+        leap =
+            (modBy 4 y == 0 && modBy 100 y /= 0) || (modBy 400 y == 0)
+    in
+    [ 31, if leap then 29 else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 ]
+
+
+dateToDays : Int -> Int -> Int -> Int
+dateToDays y m d =
+    let
+        prevYears =
+            y - 1
+
+        leapYears =
+            prevYears // 4 - prevYears // 100 + prevYears // 400
+
+        daysInYears =
+            prevYears * 365 + leapYears
+
+        daysInPrevMonths =
+            List.sum (List.take (m - 1) (daysInMonthList y))
+    in
+    daysInYears + daysInPrevMonths + d
+
+
+daysToDate : Int -> DateParts
+daysToDate totalDays =
+    let
+        approxY =
+            Basics.max 1 (totalDays // 365)
+
+        findY yr =
+            if dateToDays (yr + 1) 1 1 > totalDays then
+                yr
+
+            else
+                findY (yr + 1)
+
+        y =
+            findY (approxY - 1)
+
+        dayOfYear =
+            totalDays - dateToDays y 1 1 + 1
+
+        mList =
+            daysInMonthList y
+
+        cumDays =
+            Tuple.second
+                (List.foldl
+                    (\x ( acc, res ) ->
+                        let
+                            newAcc =
+                                acc + x
+                        in
+                        ( newAcc, res ++ [ newAcc ] )
+                    )
+                    ( 0, [] )
+                    mList
+                )
+
+        findM mo lst prevCum =
+            case lst of
+                c :: rest ->
+                    if dayOfYear <= c then
+                        ( mo, dayOfYear - prevCum )
+
+                    else
+                        findM (mo + 1) rest c
+
+                [] ->
+                    ( 12, 31 )
+
+        ( m, d ) =
+            findM 1 cumDays 0
+    in
+    { year = y, month = m, day = d }
+
+
 addCalendarDays : Int -> String -> String
 addCalendarDays offset localDate =
     case String.split "-" (String.left 10 localDate) |> List.filterMap String.toInt of
         [ year, month, day ] ->
             let
-                moved = moveDate (Basics.max 0 offset) { year = year, month = month, day = day }
+                total =
+                    dateToDays year month day + offset
             in
-            formatDate moved
+            if total < 1 then
+                localDate
+
+            else
+                formatDate (daysToDate total)
 
         _ ->
             localDate
+
+
+dayOfWeekFromDate : String -> Int
+dayOfWeekFromDate localDate =
+    case String.split "-" (String.left 10 localDate) |> List.filterMap String.toInt of
+        [ year, month, day ] ->
+            let
+                total =
+                    dateToDays year month day
+
+                m =
+                    modBy 7 total
+            in
+            if m == 0 then
+                7
+
+            else
+                m
+
+        _ ->
+            1
 
 
 type alias DateParts =
     { year : Int, month : Int, day : Int }
 
 
-moveDate : Int -> DateParts -> DateParts
-moveDate remaining date =
-    if remaining <= 0 then
-        date
+stageLabel : Bool -> CalendarStage -> String
+stageLabel english stage =
+    case stage of
+        StageGrafting ->
+            if english then
+                "Grafting"
+
+            else
+                "Przekładanie"
+
+        StageTransfer ->
+            if english then
+                "Transfer"
+
+            else
+                "Transfer"
+
+        StageIsolation ->
+            if english then
+                "Isolation"
+
+            else
+                "Izolacja"
+
+        StageEmergence ->
+            if english then
+                "Emergence"
+
+            else
+                "Wygryzienie"
+
+
+classifyEventTiming : String -> String -> EventTiming
+classifyEventTiming today date =
+    if date < today then
+        EventOverdue
+
+    else if date == today then
+        EventToday
+
+    else
+        EventFuture
+
+
+calculateBatchEvents : { b | id : String, number : String, status : BatchStatus, graftedAt : String, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, starterTransferAt : Maybe String, isolationAt : Maybe String, emergenceAt : Maybe String } -> List CalendarEvent
+calculateBatchEvents batch =
+    if batch.status == Completed then
+        []
 
     else
         let
-            daysInCurrentMonth = daysInMonth date.year date.month
+            graftDate =
+                String.left 10 (String.trim batch.graftedAt)
         in
-        if date.day < daysInCurrentMonth then
-            moveDate (remaining - 1) { date | day = date.day + 1 }
-
-        else if date.month < 12 then
-            moveDate (remaining - 1) { year = date.year, month = date.month + 1, day = 1 }
+        if String.length graftDate < 10 then
+            []
 
         else
-            moveDate (remaining - 1) { year = date.year + 1, month = 1, day = 1 }
+            let
+                starterDate =
+                    resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays graftDate
+
+                finisherDate =
+                    resolveMilestoneDate batch.isolationAt batch.isolationDay graftDate
+
+                emergenceDate =
+                    resolveMilestoneDate batch.emergenceAt batch.emergenceDay graftDate
+            in
+            [ { batchId = batch.id, batchNumber = batch.number, stage = StageGrafting, date = graftDate }
+            , { batchId = batch.id, batchNumber = batch.number, stage = StageTransfer, date = starterDate }
+            , { batchId = batch.id, batchNumber = batch.number, stage = StageIsolation, date = finisherDate }
+            , { batchId = batch.id, batchNumber = batch.number, stage = StageEmergence, date = emergenceDate }
+            ]
 
 
-daysInMonth : Int -> Int -> Int
-daysInMonth year month =
-    case month of
-        2 ->
-            if modBy 400 year == 0 || (modBy 4 year == 0 && modBy 100 year /= 0) then
-                29
+resolveMilestoneDate : Maybe String -> Int -> String -> String
+resolveMilestoneDate maybeDate offsetDays graftDate =
+    case maybeDate of
+        Just raw ->
+            let
+                trimmed =
+                    String.left 10 (String.trim raw)
+            in
+            if String.length trimmed == 10 then
+                trimmed
 
             else
-                28
+                addCalendarDays offsetDays graftDate
 
-        4 ->
-            30
+        Nothing ->
+            addCalendarDays offsetDays graftDate
 
-        6 ->
-            30
 
-        9 ->
-            30
+stageOrder : CalendarStage -> Int
+stageOrder stage =
+    case stage of
+        StageGrafting ->
+            0
 
-        11 ->
-            30
+        StageTransfer ->
+            1
 
-        _ ->
-            31
+        StageIsolation ->
+            2
+
+        StageEmergence ->
+            3
+
+
+calculateCalendarEvents : List { b | id : String, number : String, status : BatchStatus, graftedAt : String, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, starterTransferAt : Maybe String, isolationAt : Maybe String, emergenceAt : Maybe String } -> List CalendarEvent
+calculateCalendarEvents batches =
+    batches
+        |> List.concatMap calculateBatchEvents
+        |> List.sortWith compareCalendarEvent
+
+
+compareCalendarEvent : CalendarEvent -> CalendarEvent -> Order
+compareCalendarEvent a b =
+    case compare a.date b.date of
+        EQ ->
+            case compareSeriesNumber b.batchNumber a.batchNumber of
+                EQ ->
+                    compare (stageOrder a.stage) (stageOrder b.stage)
+
+                other ->
+                    other
+
+        other ->
+            other
+
+
+getCalendarWeek : String -> Int -> List CalendarEvent -> CalendarWeek
+getCalendarWeek today weekOffset allEvents =
+    let
+        refDate =
+            if String.length (String.left 10 today) == 10 then
+                String.left 10 today
+
+            else
+                "2026-11-28"
+
+        dow =
+            dayOfWeekFromDate refDate
+
+        offsetToMonday =
+            1 - dow + (weekOffset * 7)
+
+        monday =
+            addCalendarDays offsetToMonday refDate
+
+        days =
+            List.range 0 6
+                |> List.map
+                    (\i ->
+                        let
+                            dayDate =
+                                addCalendarDays i monday
+
+                            dayEvents =
+                                List.filter (\e -> e.date == dayDate) allEvents
+                        in
+                        { date = dayDate
+                        , dayOfWeek = i + 1
+                        , isToday = (dayDate == refDate)
+                        , events = dayEvents
+                        }
+                    )
+
+        sunday =
+            addCalendarDays 6 monday
+    in
+    { startDate = monday
+    , endDate = sunday
+    , days = days
+    }
 
 
 formatDate : DateParts -> String

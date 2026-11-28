@@ -77,6 +77,10 @@ test('settings actions keep semantic colors and keyboard focus in both themes', 
     await expect(backButton).toHaveClass(/settings-primary-action/);
     const generalToggle = page.getByTestId('settings-section-toggle-ogolne');
     await expect(generalToggle).toHaveClass(/settings-secondary-action/);
+    // Section toggle must have a lime (light-green) surface in light mode
+    const lightBg = await generalToggle.evaluate(el => getComputedStyle(el).backgroundColor);
+    expect(lightBg).not.toBe('rgba(0, 0, 0, 0)');
+    expect(lightBg).not.toBe('transparent');
     await backButton.focus();
     await page.keyboard.press('Tab');
     await expect(generalToggle).toBeFocused();
@@ -96,6 +100,10 @@ test('settings actions keep semantic colors and keyboard focus in both themes', 
         await expect(page.locator('html')).toHaveClass(/dark/);
       }
       expect(await addButton.evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
+      // Section toggle must have a non-transparent lime surface in both themes
+      const sectionToggleBg = await generalToggle.evaluate(el => getComputedStyle(el).backgroundColor);
+      expect(sectionToggleBg).not.toBe('rgba(0, 0, 0, 0)');
+      expect(sectionToggleBg).not.toBe('transparent');
       const frameTypeInput = page.getByPlaceholder('Nowy rodzaj ramki (np. Dadant)');
       await frameTypeInput.focus();
       await page.keyboard.press('Tab');

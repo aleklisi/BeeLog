@@ -184,6 +184,11 @@ type ViewState
     | SettingsView
 
 
+type QueenRearingSubView
+    = QRSubViewList
+    | QRSubViewCalendar
+
+
 type UlikModalType
     = ModalPoddajMatecznik
     | ModalPoddajMatkeNieunasiennioną
@@ -280,6 +285,8 @@ type alias Model =
     , menuExpanded : Bool
     , previousPrimaryView : Maybe ViewState
     , queenRearingData : QR.QueenRearingData
+    , queenRearingSubView : QueenRearingSubView
+    , queenRearingCalendarWeekOffset : Int
     , queenRearingForm : Dict String String
     , editingQueenResource : Maybe { kind : String, id : String }
     , expandedSettingsSections : List SettingsSection
@@ -314,6 +321,9 @@ type Msg
     | StartRearingBatch String
     | TransitionRearingBatch String String
     | DeleteRearingBatch String
+    | SetQueenRearingSubView QueenRearingSubView
+    | ChangeQueenRearingCalendarWeek Int
+    | ResetQueenRearingCalendarWeek
     | ToggleSettingsSection SettingsSection
     | OpenPrivacyPolicy
     | ClosePrivacyPolicy
