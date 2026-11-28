@@ -149,3 +149,66 @@ Widok Hodowli matek SHALL udostępniać podwidok kalendarza prezentujący termin
 - **GIVEN** w wybranym zakresie nie ma terminów serii
 - **WHEN** użytkownik ogląda kalendarz
 - **THEN** widzi czytelny komunikat o braku zaplanowanych prac
+
+### Requirement: Alert serii wymagających działania
+Lista serii SHALL pokazywać czerwony wykrzyknik obok numeru aktywnej serii, której następne działanie ma termin dziś lub wcześniej. Alert SHALL wskazywać działanie i jego termin w podpowiedzi oraz etykiecie dostępności.
+
+#### Scenario: Działanie przypada dziś
+- **GIVEN** aktywna seria ma następne działanie zaplanowane na bieżący dzień
+- **WHEN** użytkownik przegląda listę serii
+- **THEN** obok numeru serii widzi czerwony wykrzyknik z opisem działania i terminu
+
+#### Scenario: Działanie jest po terminie
+- **GIVEN** aktywna seria ma następne działanie zaplanowane przed bieżącym dniem
+- **WHEN** użytkownik przegląda listę serii
+- **THEN** obok numeru serii widzi czerwony wykrzyknik z opisem zaległego działania i terminu
+
+#### Scenario: Działanie przypada w przyszłości
+- **GIVEN** aktywna seria ma następne działanie zaplanowane po bieżącym dniu
+- **WHEN** użytkownik przegląda listę serii
+- **THEN** przy serii nie ma czerwonego wykrzyknika
+
+#### Scenario: Seria bez aktywnego działania
+- **GIVEN** seria jest zaplanowana i nie ma rozpoczętego harmonogramu albo jest ukończona
+- **WHEN** użytkownik przegląda listę serii
+- **THEN** przy serii nie ma czerwonego wykrzyknika
+
+#### Scenario: Powód alertu dostępny bez myszy
+- **GIVEN** seria ma czerwony wykrzyknik
+- **WHEN** użytkownik przechodzi do niego klawiaturą lub korzysta z czytnika ekranu
+- **THEN** otrzymuje tę samą informację o działaniu i terminie co w podpowiedzi
+
+### Requirement: Wyszukiwanie serii hodowlanych
+Lista serii SHALL umożliwiać wyszukiwanie po numerze serii oraz numerze ula przypisanej matki reproduktorki. Wyszukiwanie SHALL ignorować wielkość liter i aktualizować widoczne wyniki bez modyfikowania danych.
+
+#### Scenario: Znalezienie serii po numerze
+- **GIVEN** użytkownik ma serie o różnych numerach
+- **WHEN** wpisze fragment numeru serii
+- **THEN** widoczne są serie, których numer zawiera wpisany tekst
+
+#### Scenario: Znalezienie serii po ulu reproduktorki
+- **GIVEN** seria ma przypisaną matkę reproduktorkę z numerem ula
+- **WHEN** użytkownik wpisze ten numer ula
+- **THEN** seria jest widoczna w wynikach
+
+### Requirement: Filtrowanie listy według statusu
+Lista serii SHALL oferować filtr z każdą wartością statusu dostępną w cyklu życia serii oraz domyślną opcją obejmującą wszystkie statusy. Filtr statusu i wyszukiwanie SHALL działać jednocześnie, a wyniki SHALL zachowywać istniejące sortowanie pilności.
+
+#### Scenario: Połączenie filtra i wyszukiwania
+- **GIVEN** wybrany status i wpisany tekst wyszukiwania
+- **WHEN** lista jest wyświetlana
+- **THEN** widoczne są wyłącznie serie o wybranym statusie pasujące do wyszukiwania, w kolejności pilności
+
+#### Scenario: Brak wyników wyszukiwania
+- **GIVEN** istnieją serie, ale żadna nie pasuje do kryteriów
+- **WHEN** użytkownik wyświetla listę
+- **THEN** aplikacja informuje o braku wyników i udostępnia reset filtrów
+
+#### Scenario: Brak serii i brak wyników filtra
+- **GIVEN** lista nie zawiera żadnych serii albo zawiera serie, lecz żadna nie pasuje do aktywnych kryteriów
+- **WHEN** użytkownik wyświetla listę
+- **THEN** aplikacja rozróżnia pustą listę serii od braku wyników filtrowania i dla braku wyników udostępnia reset filtrów
+
+#### Scenario: Reset filtrów
+- **WHEN** użytkownik wybierze reset
+- **THEN** tekst wyszukiwania jest pusty, status obejmuje wszystkie serie i lista pokazuje wszystkie serie w kolejności pilności

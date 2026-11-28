@@ -224,4 +224,167 @@ suite =
                         }
                 in
                 Expect.equal [] (Domain.calculateCalendarEvents [ completedBatch, plannedWithoutDates ])
+        , test "triggers action alert when next action date is today or overdue, respecting day boundaries and timezones" <|
+            \_ ->
+                let
+                    today =
+                        "2026-11-28"
+
+                    baseBatch =
+                        { status = Domain.InStarter
+                        , starterTransferAt = Just "2026-11-28"
+                        , isolationAt = Nothing
+                        , emergenceAt = Nothing
+                        }
+
+                    todayBatch =
+                        baseBatch
+
+                    todayLateBatch =
+                        { baseBatch | starterTransferAt = Just "2026-11-28T23:59" }
+
+                    overdueBatch =
+                        { baseBatch | status = Domain.InFinisher, isolationAt = Just "2026-11-27T10:00" }
+
+                    futureBatch =
+                        { baseBatch | status = Domain.InIncubator, emergenceAt = Just "2026-11-29T00:01" }
+
+                    plannedBatch =
+                        { baseBatch | status = Domain.Planned }
+
+                    completedBatch =
+                        { baseBatch | status = Domain.Completed }
+
+                    missingDateBatch =
+                        { baseBatch | starterTransferAt = Nothing }
+
+                    invalidDateBatch =
+                        { baseBatch | starterTransferAt = Just "invalid-date" }
+                in
+                Expect.all
+                    [ \_ -> Expect.equal (Just { stage = Domain.StageTransfer, date = "2026-11-28" }) (Domain.batchActionAlert today todayBatch)
+                    , \_ -> Expect.equal (Just { stage = Domain.StageTransfer, date = "2026-11-28T23:59" }) (Domain.batchActionAlert today todayLateBatch)
+                    , \_ -> Expect.equal (Just { stage = Domain.StageIsolation, date = "2026-11-27T10:00" }) (Domain.batchActionAlert today overdueBatch)
+                    , \_ -> Expect.equal Nothing (Domain.batchActionAlert today futureBatch)
+                    , \_ -> Expect.equal Nothing (Domain.batchActionAlert today plannedBatch)
+                    , \_ -> Expect.equal Nothing (Domain.batchActionAlert today completedBatch)
+                    , \_ -> Expect.equal Nothing (Domain.batchActionAlert today missingDateBatch)
+                    , \_ -> Expect.equal Nothing (Domain.batchActionAlert today invalidDateBatch)
+                    ]
+                    ()
+        , test "formats action alert text with action name and date in Polish and English" <|
+            \_ ->
+                let
+                    transferAlert =
+                        { stage = Domain.StageTransfer, date = "2026-11-28" }
+
+                    isolationAlert =
+                        { stage = Domain.StageIsolation, date = "2026-11-27" }
+
+                    emergenceAlert =
+                        { stage = Domain.StageEmergence, date = "2026-11-28T14:30" }
+                in
+                Expect.all
+                    [ \_ -> Expect.equal "Transfer: 2026-11-28" (Domain.formatActionAlert False transferAlert)
+                    , \_ -> Expect.equal "Izolacja: 2026-11-27" (Domain.formatActionAlert False isolationAlert)
+                    , \_ -> Expect.equal "Wygryzienie: 2026-11-28T14:30" (Domain.formatActionAlert False emergenceAlert)
+                    , \_ -> Expect.equal "Transfer: 2026-11-28" (Domain.formatActionAlert True transferAlert)
+                    , \_ -> Expect.equal "Isolation: 2026-11-27" (Domain.formatActionAlert True isolationAlert)
+                    , \_ -> Expect.equal "Emergence: 2026-11-28T14:30" (Domain.formatActionAlert True emergenceAlert)
+                    ]
+                    ()
+        , test "filters batches by series number case-insensitively and partial match" <|
+            \_ ->
+                let
+                    breederQueens =
+                        [ { id = "q1", hiveNumber = 5 } ]
+
+                    batches =
+                        [ { number = "2026/01", status = Domain.Planned, breederQueenId = "q1" }
+                        , { number = "2026/02", status = Domain.InStarter, breederQueenId = "q1" }
+                        , { number = "SERIES-A", status = Domain.InFinisher, breederQueenId = "" }
+                        ]
+                in
+                Expect.all
+                    [ \_ -> Expect.equal [ "2026/01" ] (List.map .number (Domain.filterBatches "01" Nothing breederQueens batches))
+                    , \_ -> Expect.equal [ "SERIES-A" ] (List.map .number (Domain.filterBatches "series-a" Nothing breederQueens batches))
+                    , \_ -> Expect.equal [ "SERIES-A" ] (List.map .number (Domain.filterBatches "ies-a" Nothing breederQueens batches))
+                    , \_ -> Expect.equal [] (Domain.filterBatches "nonexistent" Nothing breederQueens batches)
+                    , \_ -> Expect.equal 3 (List.length (Domain.filterBatches "   " Nothing breederQueens batches))
+                    ]
+                    ()
+        , test "filters batches by assigned breeder queen hive number" <|
+            \_ ->
+                let
+                    breederQueens =
+                        [ { id = "q1", hiveNumber = 12 }
+                        , { id = "q2", hiveNumber = 45 }
+                        ]
+
+                    batches =
+                        [ { number = "2026/01", status = Domain.InStarter, breederQueenId = "q1" }
+                        , { number = "2026/02", status = Domain.InFinisher, breederQueenId = "q2" }
+                        , { number = "2026/03", status = Domain.Completed, breederQueenId = "unknown" }
+                        ]
+                in
+                Expect.all
+                    [ \_ -> Expect.equal [ "2026/01" ] (List.map .number (Domain.filterBatches "12" Nothing breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/02" ] (List.map .number (Domain.filterBatches "45" Nothing breederQueens batches))
+                    , \_ -> Expect.equal [] (Domain.filterBatches "99" Nothing breederQueens batches)
+                    ]
+                    ()
+        , test "filters batches by lifecycle status and combines with search using AND" <|
+            \_ ->
+                let
+                    breederQueens =
+                        [ { id = "q1", hiveNumber = 7 }
+                        , { id = "q2", hiveNumber = 77 }
+                        ]
+
+                    batches =
+                        [ { number = "2026/01", status = Domain.Planned, breederQueenId = "q1" }
+                        , { number = "2026/02", status = Domain.InStarter, breederQueenId = "q1" }
+                        , { number = "2026/03", status = Domain.InFinisher, breederQueenId = "q2" }
+                        , { number = "2026/04", status = Domain.InIncubator, breederQueenId = "q2" }
+                        , { number = "2026/05", status = Domain.Completed, breederQueenId = "q1" }
+                        ]
+                in
+                Expect.all
+                    [ \_ -> Expect.equal [ "2026/01" ] (List.map .number (Domain.filterBatches "" (Just Domain.Planned) breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/02" ] (List.map .number (Domain.filterBatches "" (Just Domain.InStarter) breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/03" ] (List.map .number (Domain.filterBatches "" (Just Domain.InFinisher) breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/04" ] (List.map .number (Domain.filterBatches "" (Just Domain.InIncubator) breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/05" ] (List.map .number (Domain.filterBatches "" (Just Domain.Completed) breederQueens batches))
+                    -- AND combination: search matches q1 batches ("2026/01", "2026/02", "2026/05"), status filters to InStarter -> only "2026/02"
+                    , \_ -> Expect.equal [ "2026/02" ] (List.map .number (Domain.filterBatches "7" (Just Domain.InStarter) breederQueens batches))
+                    -- AND combination: search matches "2026/03" but status is Planned -> empty
+                    , \_ -> Expect.equal [] (Domain.filterBatches "03" (Just Domain.Planned) breederQueens batches)
+                    -- Reset / All statuses: Nothing matches all
+                    , \_ -> Expect.equal 5 (List.length (Domain.filterBatches "" Nothing breederQueens batches))
+                    ]
+                    ()
+        , test "preserves existing sorting and handles status conversion strings" <|
+            \_ ->
+                let
+                    breederQueens =
+                        [ { id = "q1", hiveNumber = 10 } ]
+
+                    sortedBatches =
+                        [ { number = "2026/05", status = Domain.InStarter, breederQueenId = "q1" }
+                        , { number = "2026/03", status = Domain.InStarter, breederQueenId = "q1" }
+                        , { number = "2026/01", status = Domain.InStarter, breederQueenId = "q1" }
+                        ]
+                in
+                Expect.all
+                    [ \_ -> Expect.equal (Just Domain.Planned) (Domain.batchStatusFromFilterString "ZAPLANOWANA")
+                    , \_ -> Expect.equal (Just Domain.InStarter) (Domain.batchStatusFromFilterString "W_STARTERZE")
+                    , \_ -> Expect.equal (Just Domain.InFinisher) (Domain.batchStatusFromFilterString "W_FINISHERZE")
+                    , \_ -> Expect.equal (Just Domain.InIncubator) (Domain.batchStatusFromFilterString "W_CIEPLARCE")
+                    , \_ -> Expect.equal (Just Domain.Completed) (Domain.batchStatusFromFilterString "ZAKONCZONA")
+                    , \_ -> Expect.equal Nothing (Domain.batchStatusFromFilterString "all")
+                    , \_ -> Expect.equal Nothing (Domain.batchStatusFromFilterString "")
+                    , \_ -> Expect.equal "ZAPLANOWANA" (Domain.batchStatusToFilterString Domain.Planned)
+                    , \_ -> Expect.equal [ "2026/05", "2026/03", "2026/01" ] (List.map .number (Domain.filterBatches "" (Domain.batchStatusFromFilterString "W_STARTERZE") breederQueens sortedBatches))
+                    ]
+                    ()
         ]

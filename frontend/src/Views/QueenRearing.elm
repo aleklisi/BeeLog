@@ -50,6 +50,12 @@ queenRearingView t _ model =
                         |> List.map .number
             in
             List.filterMap (\number -> List.filter (\batch -> batch.number == number) model.queenRearingData.rearingBatches |> List.head) sortedNumbers
+        filteredBatches =
+            Domain.filterBatches
+                model.queenRearingBatchSearch
+                (Domain.batchStatusFromFilterString model.queenRearingBatchStatusFilter)
+                model.queenRearingData.breederQueens
+                sortedBatches
         detailId =
             case model.viewState of
                 QueenRearingBatchView identifier -> Just identifier
@@ -68,6 +74,37 @@ queenRearingView t _ model =
                         Domain.InFinisher -> tr "In finisher" "W finisherze"
                         Domain.InIncubator -> tr "In incubator" "W inkubatorze"
                         Domain.Completed -> tr "Completed" "Zakończona"
+                maybeAlert =
+                    Domain.batchActionAlert model.currentDate batch
+                batchHeader =
+                    case maybeAlert of
+                        Just alert ->
+                            let
+                                alertText =
+                                    Domain.formatActionAlert english alert
+                            in
+                            h4 [ style "display" "flex", style "align-items" "center", style "gap" "4px", style "margin" "0 0 8px 0" ]
+                                [ span [] [ text batch.number ]
+                                , button
+                                    [ type_ "button"
+                                    , title alertText
+                                    , attribute "aria-label" alertText
+                                    , attribute "data-testid" ("qr-action-alert-" ++ batch.id)
+                                    , stopPropagationOn "click" (Decode.succeed ( NoOp, True ))
+                                    , style "color" "#e74c3c"
+                                    , style "background" "transparent"
+                                    , style "border" "none"
+                                    , style "font-size" "18px"
+                                    , style "font-weight" "bold"
+                                    , style "cursor" "help"
+                                    , style "padding" "0 4px"
+                                    ]
+                                    [ text "!" ]
+                                , span [] [ text (" · " ++ statusText) ]
+                                ]
+
+                        Nothing ->
+                            h4 [] [ text (batch.number ++ " · " ++ statusText) ]
                 scheduleDetails =
                     [ batch.starterTransferAt |> Maybe.map (\date -> tr "Starter transfer: " "Przeniesienie do startera: " ++ date)
                     , batch.isolationAt |> Maybe.map (\date -> tr "Isolation: " "Izolacja: " ++ date)
@@ -140,7 +177,7 @@ queenRearingView t _ model =
                     ++ (if detailId == Just batch.id then [] else [ onClick (NavigateTo (QueenRearingBatchView batch.id)), style "cursor" "pointer" ])
                 )
                 (if detailId == Just batch.id then
-                ([ h4 [] [ text (batch.number ++ " · " ++ statusText) ]
+                ([ batchHeader
                  , p [] [ text (tr "Breeder queen: " "Matka reprodukcyjna: " ++ (model.queenRearingData.breederQueens |> List.filter (\queen -> queen.id == batch.breederQueenId) |> List.head |> Maybe.map (\queen -> String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line ++ " · " ++ queen.markingColor ++ " " ++ queen.markingCode) |> Maybe.withDefault batch.breederQueenId)) ]
                  , p [] [ text (tr "Grafts: " "Przełożone larwy: " ++ String.fromInt batch.graftCount ++ tr " · Accepted: " " · Przyjęte: " ++ Maybe.withDefault "—" (Maybe.map String.fromInt batch.acceptedCount) ++ tr " · Emerged: " " · Wygryzione: " ++ Maybe.withDefault "—" (Maybe.map String.fromInt batch.emergedCount)) ]
                  , p [] [ text (tr "Starter colony: " "Starter: " ++ (batch.starterColonyId |> Maybe.andThen (\identifier -> model.queenRearingData.starterColonies |> List.filter (\colony -> colony.id == identifier) |> List.head) |> Maybe.map (.hiveNumber >> String.fromInt) |> Maybe.withDefault "—") ++ tr " · Finisher colony: " " · Finisher: " ++ (batch.finisherColonyId |> Maybe.andThen (\identifier -> model.queenRearingData.finisherColonies |> List.filter (\colony -> colony.id == identifier) |> List.head) |> Maybe.map (.hiveNumber >> String.fromInt) |> Maybe.withDefault "—")) ]
@@ -160,7 +197,7 @@ queenRearingView t _ model =
                     ++ [ button [ stopPropagationOn "click" (Decode.succeed (DeleteRearingBatch batch.id, True)), style "background" "#c0392b", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "18px", style "padding" "6px", title (tr "Delete batch" "Usuń serię") ] [ text "🗑️" ] ]
                 )
                 else
-                    [ h4 [] [ text (batch.number ++ " · " ++ statusText) ]
+                    [ batchHeader
                     , p [] [ text (tr "Grafted: " "Data przełożenia larw: " ++ graftDate ++ " · " ++ tr "Expected emergence: " "Planowane wygryzienie: " ++ emergenceDate) ]
                     ]
                 )
@@ -480,11 +517,96 @@ queenRearingView t _ model =
                                 [ actionButton (tr "Create planned batch" "Utwórz zaplanowaną serię") CreatePlannedRearingBatch ]
                             , section (tr "Batches" "Serie hodowlane")
                                 [ if List.isEmpty model.queenRearingData.rearingBatches then
-                                    p [] [ text (tr "No batches yet." "Brak serii.") ]
+                                    p [ attribute "data-testid" "qr-batches-empty" ] [ text (tr "No batches yet." "Brak serii.") ]
 
                                   else
-                                    text ""
-                                , div [] (List.map batchView sortedBatches)
+                                    div []
+                                        [ div
+                                            [ class "flex flex-wrap items-center gap-3 mb-4"
+                                            , attribute "data-testid" "qr-batches-filter-bar"
+                                            ]
+                                            [ div [ class "flex-1 min-w-[200px]" ]
+                                                [ Html.input
+                                                    [ type_ "text"
+                                                    , value model.queenRearingBatchSearch
+                                                    , onInput SetQueenRearingBatchSearch
+                                                    , placeholder (tr "Search series or hive number…" "Szukaj po numerze serii lub ula…")
+                                                    , attribute "aria-label" (tr "Search series by number or breeder queen hive" "Szukaj serii po numerze lub ulu matki")
+                                                    , attribute "data-testid" "qr-batches-search-input"
+                                                    , style "width" "100%"
+                                                    , style "padding" "8px 12px"
+                                                    , style "font-size" "14px"
+                                                    , style "background" inputBg
+                                                    , style "color" inputColor
+                                                    , style "border" inputBorder
+                                                    , style "border-radius" "6px"
+                                                    , style "box-sizing" "border-box"
+                                                    ]
+                                                    []
+                                                ]
+                                            , div [ class "flex items-center gap-2" ]
+                                                [ label
+                                                    [ class "text-sm font-medium"
+                                                    , style "color" inputColor
+                                                    ]
+                                                    [ text (tr "Status:" "Status:") ]
+                                                , select
+                                                    [ value model.queenRearingBatchStatusFilter
+                                                    , onInput SetQueenRearingBatchStatusFilter
+                                                    , attribute "aria-label" (tr "Filter by status" "Filtruj według statusu")
+                                                    , attribute "data-testid" "qr-batches-status-filter"
+                                                    , style "padding" "8px 12px"
+                                                    , style "font-size" "14px"
+                                                    , style "background" inputBg
+                                                    , style "color" inputColor
+                                                    , style "border" inputBorder
+                                                    , style "border-radius" "6px"
+                                                    , style "cursor" "pointer"
+                                                    ]
+                                                    [ option [ value "all" ] [ text (tr "All" "Wszystkie") ]
+                                                    , option [ value "ZAPLANOWANA" ] [ text (tr "Planned" "Zaplanowana") ]
+                                                    , option [ value "W_STARTERZE" ] [ text (tr "In starter" "W starterze") ]
+                                                    , option [ value "W_FINISHERZE" ] [ text (tr "In finisher" "W finisherze") ]
+                                                    , option [ value "W_CIEPLARCE" ] [ text (tr "In incubator" "W inkubatorze") ]
+                                                    , option [ value "ZAKONCZONA" ] [ text (tr "Completed" "Zakończona") ]
+                                                    ]
+                                                , button
+                                                    [ type_ "button"
+                                                    , onClick ResetQueenRearingBatchFilters
+                                                    , attribute "aria-label" (tr "Reset filters" "Resetuj filtry")
+                                                    , attribute "data-testid" "qr-batches-reset-btn"
+                                                    , class "qr-custom-btn px-3 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer"
+                                                    , style "background" (if model.darkMode then "#334155" else "#f1f5f9")
+                                                    , style "color" (if model.darkMode then "#e2e8f0" else "#334155")
+                                                    , style "border" (if model.darkMode then "1px solid #475569" else "1px solid #cbd5e1")
+                                                    ]
+                                                    [ text (tr "Reset filters" "Resetuj filtry") ]
+                                                ]
+                                            ]
+                                        , if List.isEmpty filteredBatches then
+                                            div
+                                                [ attribute "data-testid" "qr-batches-no-results"
+                                                , class "p-8 text-center rounded-xl border border-dashed my-4"
+                                                , style "border-color" (if model.darkMode then "#475569" else "#cbd5e1")
+                                                , style "background" (if model.darkMode then "rgba(30, 41, 59, 0.4)" else "#f8fafc")
+                                                ]
+                                                [ p
+                                                    [ class "text-base font-medium mb-3"
+                                                    , style "color" (if model.darkMode then "#cbd5e1" else "#475569")
+                                                    ]
+                                                    [ text (tr "No batches match the search criteria." "Brak serii spełniających kryteria.") ]
+                                                , button
+                                                    [ type_ "button"
+                                                    , onClick ResetQueenRearingBatchFilters
+                                                    , attribute "data-testid" "qr-batches-no-results-reset"
+                                                    , class "qr-custom-btn px-4 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer bg-blue-600 hover:bg-blue-700 text-white"
+                                                    ]
+                                                    [ text (tr "Clear filters" "Wyczyść filtry") ]
+                                                ]
+
+                                          else
+                                            div [] (List.map batchView filteredBatches)
+                                        ]
                                 ]
                             ]
                     ]

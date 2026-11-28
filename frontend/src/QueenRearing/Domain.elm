@@ -1,5 +1,6 @@
 module QueenRearing.Domain exposing
-    ( BatchStatus(..)
+    ( ActionAlert
+    , BatchStatus(..)
     , CalendarDay
     , CalendarEvent
     , CalendarStage(..)
@@ -11,6 +12,9 @@ module QueenRearing.Domain exposing
     , SortableBatch
     , Urgency(..)
     , addCalendarDays
+    , batchActionAlert
+    , batchStatusFromFilterString
+    , batchStatusToFilterString
     , calculateBatchEvents
     , calculateCalendarEvents
     , calculateSchedule
@@ -19,7 +23,14 @@ module QueenRearing.Domain exposing
     , dayOfWeekFromDate
     , defaultSettings
     , eligibleTransition
+    , filterBatches
+    , formatActionAlert
     , getCalendarWeek
+    , isActionAlertDue
+    , isValidDateStr
+    , matchesSearch
+    , matchesStatus
+    , nextAction
     , sortBatches
     , stageLabel
     , validAcceptedCount
@@ -99,6 +110,12 @@ type Urgency
     | DueWithin24Hours
     | Later
     | NoDeadline
+
+
+type alias ActionAlert =
+    { stage : CalendarStage
+    , date : String
+    }
 
 
 type alias SortableBatch =
@@ -523,3 +540,176 @@ compareSeriesNumber left right =
                     ( 0, Maybe.withDefault 0 (String.toInt value), value )
     in
     compare (key left) (key right)
+
+
+isValidDateStr : String -> Bool
+isValidDateStr s =
+    case String.split "-" (String.left 10 (String.trim s)) |> List.filterMap String.toInt of
+        [ y, m, d ] ->
+            y > 0 && m >= 1 && m <= 12 && d >= 1 && d <= 31
+
+        _ ->
+            False
+
+
+nextAction :
+    { b
+        | status : BatchStatus
+        , starterTransferAt : Maybe String
+        , isolationAt : Maybe String
+        , emergenceAt : Maybe String
+    }
+    -> Maybe ( CalendarStage, String )
+nextAction batch =
+    case batch.status of
+        InStarter ->
+            batch.starterTransferAt
+                |> Maybe.map String.trim
+                |> Maybe.andThen (\d -> if isValidDateStr d then Just ( StageTransfer, d ) else Nothing)
+
+        InFinisher ->
+            batch.isolationAt
+                |> Maybe.map String.trim
+                |> Maybe.andThen (\d -> if isValidDateStr d then Just ( StageIsolation, d ) else Nothing)
+
+        InIncubator ->
+            batch.emergenceAt
+                |> Maybe.map String.trim
+                |> Maybe.andThen (\d -> if isValidDateStr d then Just ( StageEmergence, d ) else Nothing)
+
+        Planned ->
+            Nothing
+
+        Completed ->
+            Nothing
+
+
+isActionAlertDue : String -> String -> Bool
+isActionAlertDue today actionDate =
+    let
+        todayDate =
+            String.left 10 (String.trim today)
+
+        actionDay =
+            String.left 10 (String.trim actionDate)
+    in
+    if isValidDateStr todayDate && isValidDateStr actionDay then
+        actionDay <= todayDate
+
+    else
+        False
+
+
+batchActionAlert :
+    String
+    ->
+        { b
+            | status : BatchStatus
+            , starterTransferAt : Maybe String
+            , isolationAt : Maybe String
+            , emergenceAt : Maybe String
+        }
+    -> Maybe ActionAlert
+batchActionAlert today batch =
+    case nextAction batch of
+        Just ( stage, date ) ->
+            if isActionAlertDue today date then
+                Just { stage = stage, date = date }
+
+            else
+                Nothing
+
+        Nothing ->
+            Nothing
+
+
+formatActionAlert : Bool -> ActionAlert -> String
+formatActionAlert english alert =
+    stageLabel english alert.stage ++ ": " ++ alert.date
+
+
+batchStatusFromFilterString : String -> Maybe BatchStatus
+batchStatusFromFilterString str =
+    case str of
+        "ZAPLANOWANA" ->
+            Just Planned
+
+        "W_STARTERZE" ->
+            Just InStarter
+
+        "W_FINISHERZE" ->
+            Just InFinisher
+
+        "W_CIEPLARCE" ->
+            Just InIncubator
+
+        "ZAKONCZONA" ->
+            Just Completed
+
+        _ ->
+            Nothing
+
+
+batchStatusToFilterString : BatchStatus -> String
+batchStatusToFilterString status =
+    case status of
+        Planned ->
+            "ZAPLANOWANA"
+
+        InStarter ->
+            "W_STARTERZE"
+
+        InFinisher ->
+            "W_FINISHERZE"
+
+        InIncubator ->
+            "W_CIEPLARCE"
+
+        Completed ->
+            "ZAKONCZONA"
+
+
+matchesSearch : String -> List { q | id : String, hiveNumber : Int } -> { b | number : String, breederQueenId : String } -> Bool
+matchesSearch query breederQueens batch =
+    let
+        needle =
+            String.toLower (String.trim query)
+    in
+    if String.isEmpty needle then
+        True
+
+    else
+        let
+            matchesNumber =
+                String.contains needle (String.toLower batch.number)
+
+            matchesBreederHive =
+                case List.filter (\q -> q.id == batch.breederQueenId) breederQueens of
+                    queen :: _ ->
+                        String.contains needle (String.fromInt queen.hiveNumber)
+
+                    [] ->
+                        False
+        in
+        matchesNumber || matchesBreederHive
+
+
+matchesStatus : Maybe BatchStatus -> { b | status : BatchStatus } -> Bool
+matchesStatus maybeStatus batch =
+    case maybeStatus of
+        Nothing ->
+            True
+
+        Just status ->
+            batch.status == status
+
+
+filterBatches :
+    String
+    -> Maybe BatchStatus
+    -> List { q | id : String, hiveNumber : Int }
+    -> List { b | number : String, status : BatchStatus, breederQueenId : String }
+    -> List { b | number : String, status : BatchStatus, breederQueenId : String }
+filterBatches query maybeStatus breederQueens batches =
+    batches
+        |> List.filter (\b -> matchesSearch query breederQueens b && matchesStatus maybeStatus b)

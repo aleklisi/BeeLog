@@ -287,6 +287,8 @@ type alias Model =
     , queenRearingData : QR.QueenRearingData
     , queenRearingSubView : QueenRearingSubView
     , queenRearingCalendarWeekOffset : Int
+    , queenRearingBatchSearch : String
+    , queenRearingBatchStatusFilter : String
     , queenRearingForm : Dict String String
     , editingQueenResource : Maybe { kind : String, id : String }
     , expandedSettingsSections : List SettingsSection
@@ -324,6 +326,9 @@ type Msg
     | SetQueenRearingSubView QueenRearingSubView
     | ChangeQueenRearingCalendarWeek Int
     | ResetQueenRearingCalendarWeek
+    | SetQueenRearingBatchSearch String
+    | SetQueenRearingBatchStatusFilter String
+    | ResetQueenRearingBatchFilters
     | ToggleSettingsSection SettingsSection
     | OpenPrivacyPolicy
     | ClosePrivacyPolicy

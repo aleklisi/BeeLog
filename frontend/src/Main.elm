@@ -136,6 +136,8 @@ init flags =
       , queenRearingData = QR.QueenRearingData [] [] [] []
       , queenRearingSubView = QRSubViewList
       , queenRearingCalendarWeekOffset = 0
+      , queenRearingBatchSearch = ""
+      , queenRearingBatchStatusFilter = "all"
       , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "incubatorBar", "" ) ]
       , editingQueenResource = Nothing
       , expandedSettingsSections = []
@@ -1046,6 +1048,15 @@ update msg model =
 
         ResetQueenRearingCalendarWeek ->
             ( { model | queenRearingCalendarWeekOffset = 0 }, Cmd.none )
+
+        SetQueenRearingBatchSearch search ->
+            ( { model | queenRearingBatchSearch = search }, Cmd.none )
+
+        SetQueenRearingBatchStatusFilter statusFilter ->
+            ( { model | queenRearingBatchStatusFilter = statusFilter }, Cmd.none )
+
+        ResetQueenRearingBatchFilters ->
+            ( { model | queenRearingBatchSearch = "", queenRearingBatchStatusFilter = "all" }, Cmd.none )
 
         ApiariesDecoded result ->
             case result of

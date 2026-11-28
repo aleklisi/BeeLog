@@ -1,5 +1,21 @@
 # Changelog
 
+## [2026-11-28] Usuń pusty katalog zmiany OpenSpec dla konsolidacji serii
+
+- Usunięto nieużywany, pusty katalog `openspec/changes/queen-rearing-batch-consolidation`, naprawiając walidację OpenSpec (`make test_openspec`).
+
+## [2026-11-28] Filtry i wyszukiwanie serii hodowlanych
+
+- Dodano wyszukiwanie serii po numerze oraz numerze ula reproduktorki, a także filtr statusu cyklu życia z opcją „Wszystkie”.
+- Zapewniono zachowanie kolejności pilności wśród przefiltrowanych wyników, czytelny stan braku wyników oraz akcję resetowania filtrów.
+- Zaktualizowano specyfikację OpenSpec, zarchiwizowano zmianę i dodano testy jednostkowe Elm oraz testy E2E Playwright z obsługą i18n PL/EN.
+
+## [2026-11-28] Alerty działań dla serii hodowlanych
+
+- Dodano czerwony wykrzyknik przy numerze aktywnej serii hodowlanej, której termin kolejnego działania przypada dziś lub jest zaległy, z zachowaniem granic dnia dla strefy czasowej.
+- Zapewniono dostępność alertu przez podpowiedź (tooltip) oraz etykietę czytnika ekranu (aria-label) z nazwą działania i terminem w języku polskim oraz angielskim.
+- Dodano testy jednostkowe reguł alertu w Elm oraz scenariusz E2E w Playwright i zaktualizowano specyfikację OpenSpec.
+
 ## [2026-11-28] Kalendarz prac w hodowli matek
 
 - Dokończono implementację kalendarza prac w hodowli matek (`queen-rearing-work-calendar`): naprawiono nadpisanie stylów przycisków kalendarza w `styles.css` (`.qr-custom-btn`), aby wydarzenia bieżące, zaległe i przyszłe miały wyraźne rozróżnienie wizualne
