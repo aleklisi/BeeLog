@@ -172,8 +172,13 @@ queenRearingResourcesView t model =
                     if kind == "breedingFrames" then
                         [ field kind "number" (tr "Frame number" "Numer ramki") "text"
                         , field kind "larvaeCount" (tr "Larvae to graft" "Liczba larw do przełożenia") "number"
-                        , field kind "nfcTagId" (tr "NFC tag code" "Kod NFC") "text"
                         ]
+                            ++ (if editing then
+                                    [ field kind "nfcTagId" (tr "NFC tag code" "Kod NFC") "text" ]
+
+                                else
+                                    []
+                               )
 
                     else
                         (if kind == "starterColonies" || kind == "finisherColonies" then

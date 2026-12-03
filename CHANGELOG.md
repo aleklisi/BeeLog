@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026-12-03] Ukrycie pola kodu NFC przy dodawaniu ramki hodowlanej
+
+- Usunięto pole wpisania kodu NFC z formularza dodawania nowej ramki hodowlanej w `frontend/src/Views/QueenRearingResources.elm` (pole pozostaje dostępne podczas edycji istniejącej ramki; przy dodawaniu kod NFC generuje się automatycznie).
+- Zaktualizowano testy E2E w `e2e/queen-rearing.spec.js`, weryfikując brak pola kodu NFC przy dodawaniu ramki oraz możliwość jego edycji w szczegółach ramki.
+
 ## [2026-12-03] Ramki hodowlane z kodem NFC i inteligentnym routingiem (OpenSpec)
 
 - Dodano model zasobu ramki hodowlanej (`BreedingFrame`: numer, liczba larw do przełożenia, kod NFC, link NFC) oraz jego obsługę w Elm, `frontend/src/index.js` i regułach `firestore.rules` wraz z walidacją unikalności i blokadą usunięcia dla aktywnych serii.
@@ -793,3 +798,8 @@
 - Added independent starter and finisher assignment (`AssignRearingBatchResources` / `jsAssignRearingBatchResources`) in any batch status without modifying batch `status`, with real-time conflict warnings and same-day handover (`EndA == StartB`) support.
 - Updated finisher reservation checks so `W_STARTERZE` batches with pre-assigned finishers reserve their finisher period, and added `checkColonyAssignment`, `isHandover`, `buildTrelloBatchExport`, and `trelloBatchExportEncoder` as the structured foundation for Trello card export.
 - Added Elm unit tests, Playwright E2E tests, and updated `openspec/specs/queen-rearing/spec.md`.
+
+## [2026-12-03] Archive OpenSpec change 2026-12-03-breeding-frames-and-nfc
+
+- Synced and archived `openspec/changes/2026-12-03-breeding-frames-and-nfc` to `openspec/changes/archive/2026-12-03-breeding-frames-and-nfc` (main `queen-rearing` spec was already in sync).
+

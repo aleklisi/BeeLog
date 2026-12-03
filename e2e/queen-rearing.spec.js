@@ -54,11 +54,11 @@ test('queen rearing completes a batch directly and completes a zero-acceptance b
 
     await page.getByTestId('qr-resource-toggle-breedingFrames').click();
     const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
+    await expect(frameSection.getByTestId('qr-input-breedingFrames-nfcTagId')).toHaveCount(0);
     await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-01');
     await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
-    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('NFC-RF-01');
     await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
-    await expect(page.getByText('RF-01 · 24 larw · NFC: NFC-RF-01')).toBeVisible();
+    await expect(frameSection).toContainText(/RF-01 · 24 larw · NFC: qr-/);
 
     await page.getByRole('button', { name: '← Hodowla matek' }).click();
 
@@ -355,7 +355,6 @@ test('queen-rearing resources edit safely, protect active assignments, and delet
     const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
     await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-RES');
     await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
-    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('NFC-RES');
     await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
     const frameRow = frameSection.locator('[data-testid^="qr-resource-qr-"]').filter({ hasText: 'RF-RES' });
     const frameId = await frameRow.getAttribute('data-testid').then(id => id.replace('qr-resource-', ''));
@@ -829,7 +828,6 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
     await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-HANDOVER');
     await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
-    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('NFC-HANDOVER');
     await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
 
     await page.getByRole('button', { name: '← Hodowla matek' }).click();
@@ -1088,7 +1086,6 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
     await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-ASSIGN');
     await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
-    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('NFC-ASSIGN');
     await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
     await page.getByRole('button', { name: '← Hodowla matek' }).click();
 
@@ -1175,16 +1172,15 @@ test('breeding frames manage NFC links, block active deletion, require batch ass
 
     await page.getByTestId('qr-resource-toggle-breedingFrames').click();
     const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
+    await expect(frameSection.getByTestId('qr-input-breedingFrames-nfcTagId')).toHaveCount(0);
     await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-10');
     await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('30');
-    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('TAG-RF-10');
     await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
-    await expect(frameSection).toContainText('RF-10 · 30 larw · NFC: TAG-RF-10');
+    await expect(frameSection).toContainText(/RF-10 · 30 larw · NFC: qr-/);
 
     // Duplicate frame number is rejected
     await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-10');
     await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('20');
-    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('TAG-OTHER');
     await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
     await expect(page.getByText('Ramka hodowlana o tym numerze już istnieje.')).toBeVisible();
     await page.getByText('✕').click();
@@ -1199,14 +1195,15 @@ test('breeding frames manage NFC links, block active deletion, require batch ass
 
     await page.getByTestId('qr-resource-edit').click();
     await page.getByTestId('qr-input-breedingFrames-larvaeCount').fill('32');
+    await page.getByTestId('qr-input-breedingFrames-nfcTagId').fill('TAG-RF-10');
     await page.getByTestId('qr-resource-save-breedingFrames').click();
     await expect(page.getByTestId('qr-breeding-frame-detail')).toContainText('Liczba larw do przełożenia: 32');
+    await expect(page.getByTestId('qr-breeding-frame-detail')).toContainText('Kod NFC: TAG-RF-10');
 
     // Create a second idle frame for fallback routing test
     await page.getByRole('button', { name: '← Zasoby' }).click();
     await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-IDLE');
     await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('18');
-    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('TAG-IDLE');
     await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
     const idleFrameId = await frameSection.locator('[data-testid^="qr-resource-qr-"]').filter({ hasText: 'RF-IDLE' }).getAttribute('data-testid').then(id => id.replace('qr-resource-', ''));
 
