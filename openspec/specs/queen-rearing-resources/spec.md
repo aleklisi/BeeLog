@@ -1,6 +1,9 @@
-# Spec: Zarządzanie zasobami wychowu matek pszczelich
+# queen-rearing-resources Specification
 
-## ADDED Requirements
+## Purpose
+Definiuje dedykowany widok zarządzania zasobami wychowu matek pszczelich (matki reproduktorki, startery i finishery), nawigację pomiędzy głównym widokiem hodowli matek a zarządzaniem zasobami oraz oddzielenie formularzy i list zasobów od zarządzania seriami matek.
+
+## Requirements
 
 ### Requirement: Nawigacja do zarządzania zasobami z widoku Hodowli matek
 W nagłówku głównego widoku **Hodowla matek** przycisk **„Ustawienia”** po prawej stronie MUST zostać usunięty, a w jego miejsce MUST pojawić się przycisk/akcja **„Zasoby”** otwierająca widok zarządzania zasobami.
@@ -72,10 +75,6 @@ Nagłówek widoku **Hodowla matek** oraz widok **Zarządzanie zasobami** MUST by
 #### Scenario: Czytelność kart, formularzy i akcji w trybie jasnym i ciemnym
 - **WHEN** użytkownik korzysta z widoku „Zarządzanie zasobami” w trybie jasnym lub ciemnym
 - **THEN** każda z trzech zwijanych sekcji prezentowana jest jako czytelna karta z licznikiem pozycji, formularze dodawania/edycji są wizualnie oddzielone od listy rekordów, a przyciski „Edytuj” i „Usuń” są wyraźnie rozróżnione
-
----
-
-## MODIFIED Requirements
 
 ### Requirement: Główny widok Hodowli matek
 Główny widok **Hodowla matek** MUST służyć do zarządzania seriami matek (dodawanie, edycja oraz usuwanie serii), natomiast dodawanie, edycja i usuwanie zasobów (matki reproduktorki, startery, finishery) MUST być przeniesione do widoku **Zarządzanie zasobami**.

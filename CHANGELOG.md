@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026-12-03] Zasoby wychowu matek pszczelich (OpenSpec)
+
+- Zweryfikowano oczyszczenie głównego widoku „Hodowla matek” z formularzy i list zasobów przy zachowaniu zarządzania seriami oraz zaktualizowano listę zadań zmiany `queen-rearing-resources`.
+- Poprawiono deltę specyfikacji `queen-rearing-resources` (przeniesienie wymagania głównego widoku do `ADDED Requirements`), utworzono kanoniczną specyfikację `openspec/specs/queen-rearing-resources/spec.md` i zarchiwizowano zmianę jako `2026-12-03-queen-rearing-resources`.
+
 ## [2026-12-03] Synchronizacja i archiwizacja zmiany kolorów przycisków pasieczysk i uli (OpenSpec)
 
 - Zsynchronizowano delty specyfikacji dla `apiary-views`, `commercial-hive-ordering`, `hives` oraz `nfc-and-data` i zarchiwizowano zmianę `commercial-apiary-hive-button-colors` jako `2026-12-03-commercial-apiary-hive-button-colors`.
