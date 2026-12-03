@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026-12-04] Ikona pszczoły w karcie przeglądarki
+
+- Dodano favicon BeeLog jako osadzony SVG data URI z emoji 🐝 w `frontend/index.html`.
+- Dodano test E2E `e2e/branding.spec.js` weryfikujący deklarację ikony w nagłówku strony.
+
 ## [2026-12-04] Naprawa joba pomiaru coverage w GitHub Actions
 
 - Podniesiono `elm-test` z przestarzałego `0.19.1` do `0.19.1-revision16`, który jest zgodny z fixture'em portów `elm-coverage@0.4.1`.
