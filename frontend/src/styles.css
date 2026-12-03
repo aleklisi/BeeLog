@@ -5,6 +5,17 @@
 
 @source "./**/*.elm";
 
+html,
+body {
+    overflow-x: hidden;
+    max-width: 100%;
+}
+
+#app {
+    width: 100%;
+    min-width: 0;
+}
+
 /* ==========================================================================
    Unified Component & Button Standards
    ========================================================================== */
@@ -514,5 +525,69 @@ textarea {
 @keyframes loading-spinner-rotate {
     to {
         transform: rotate(360deg);
+    }
+}
+
+/* ==========================================================================
+   Responsive Layout (Mobile & Desktop)
+   ========================================================================== */
+
+.ui-card,
+.ui-subcard,
+.ui-modal-panel,
+.ui-page-title-group {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+    .ui-card {
+        padding: 1rem;
+    }
+
+    .ui-modal-backdrop {
+        padding: 0.625rem;
+    }
+
+    .ui-modal-panel {
+        width: min(100%, 96vw);
+        max-height: 90dvh;
+        padding: 1rem;
+    }
+
+    .ui-page-header {
+        align-items: stretch;
+    }
+
+    .ui-page-header .ui-page-title-group {
+        flex: 1 1 100%;
+    }
+
+    .ui-form-actions {
+        justify-content: stretch;
+    }
+
+    .ui-form-actions > button {
+        flex: 1 1 140px;
+    }
+
+    .ui-banner-error,
+    .ui-banner-success {
+        flex-wrap: wrap;
+    }
+}
+
+@media (min-width: 768px) {
+    .ui-card {
+        padding: 1.25rem;
+    }
+
+    .ui-modal-panel {
+        width: min(520px, 92vw);
+        padding: 1.5rem;
+    }
+
+    .ui-form-actions {
+        justify-content: flex-end;
     }
 }

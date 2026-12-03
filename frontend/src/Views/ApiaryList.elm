@@ -110,9 +110,9 @@ apiaryCardView t model apiary =
         , attribute "data-order-id" apiary.id
         ]
         [ div [ onClick (NavigateCard navTarget), on "mousedown" (Decode.succeed ResetCardClickSuppression) ]
-            [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "8px" ]
-                [ div [ style "display" "flex", style "align-items" "center", style "gap" "8px" ]
-                    ([ h3 [ style "margin" "0", style "color" headingColor ] [ text apiary.name ] ]
+            [ div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "8px" ]
+                [ div [ style "display" "flex", style "align-items" "center", style "gap" "8px", style "min-width" "0" ]
+                    ([ h3 [ style "margin" "0", style "color" headingColor, style "overflow-wrap" "anywhere" ] [ text apiary.name ] ]
                         ++ (if not (List.isEmpty attentionNames) then
                                 let
                                     alertText =

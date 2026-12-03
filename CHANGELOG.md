@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026-12-03] Implementacja responsywnego układu widoków (mobile i desktop)
+
+- Rozbudowano [frontend/src/styles.css](frontend/src/styles.css) o globalne zabezpieczenie przed poziomym przepełnieniem (`overflow-x: hidden`, `overflow-wrap: anywhere`, `min-width: 0`) oraz reguły `@media (max-width: 640px)` i `@media (min-width: 768px)` dla kart, nagłówków stron, formularzy i modali.
+- Poprawiono zawijanie wierszy i `min-width` w widokach `Views/Settings.elm`, `Views/ApiaryList.elm`, `Views/PasieczyskoTowarowe.elm` oraz `Views/HiveDetail.elm`.
+- Dodano testy E2E `e2e/responsive-layout.spec.js` weryfikujące brak poziomego overflow, dopasowanie modali i cele dotykowe na viewportach mobilnym (`375x812`) oraz desktopowym (`1280x800`).
+
+## [2026-12-03] Specyfikacja responsywnego układu widoków (OpenSpec)
+
+- Dodano kanoniczną specyfikację `openspec/specs/ui-responsive-layout/spec.md` określającą wymagania dla obecnych i kolejnych widoków na telefonie oraz laptopie/komputerze (brak poziomego przepełnienia, układ mobile-first, ergonomia desktopu, cele dotykowe, obsługa tabel/modali oraz weryfikacja E2E na obu viewportach).
+
 ## [2026-12-03] Naprawa niestabilnego selektora finishera w teście E2E hodowli matek
 
 - Zawężono selektor karty finishera w `e2e/queen-rearing.spec.js` do sekcji `finisherSection`, eliminując kolizję z wygenerowanym identyfikatorem NFC ramki hodowlanej zawierającym liczbę `30`.

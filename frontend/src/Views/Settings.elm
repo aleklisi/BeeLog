@@ -173,14 +173,14 @@ settingsView t user model =
                         , div []
                             [ settingHeader t.frameTypes t.frameTypesHelp
                             , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newFrameType, value model.newFrameTypeInput, onInput UpdateNewFrameTypeInput, style "flex" "1", style "min-width" "180px" ] []
+                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newFrameType, value model.newFrameTypeInput, onInput UpdateNewFrameTypeInput, style "flex" "1", style "min-width" "140px" ] []
                                 , button [ class "settings-primary-action", onClick (AddFrameType model.newFrameTypeInput) ] [ text t.add ]
                                 ]
                             , ul [ style "list-style" "none", style "padding" "0", style "margin" "0", style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
                                 (List.map
                                     (\ft ->
-                                        li [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px" ]
-                                            [ span [] [ text ft ]
+                                        li [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "justify-content" "space-between", style "align-items" "center", style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px" ]
+                                            [ span [ style "min-width" "0", style "overflow-wrap" "anywhere" ] [ text ft ]
                                             , button [ class "settings-icon-destructive-action", onClick (RemoveFrameType ft), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
                                             ]
                                     )
@@ -209,14 +209,14 @@ settingsView t user model =
                         , div []
                             [ settingHeader t.ulikTypes t.ulikTypesHelp
                             , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newUlikType, value model.newUlikTypeInput, onInput UpdateNewUlikTypeInput, style "flex" "1", style "min-width" "180px" ] []
+                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newUlikType, value model.newUlikTypeInput, onInput UpdateNewUlikTypeInput, style "flex" "1", style "min-width" "140px" ] []
                                 , button [ class "settings-primary-action", onClick (AddUlikType model.newUlikTypeInput) ] [ text t.add ]
                                 ]
                             , ul [ style "list-style" "none", style "padding" "0", style "margin" "0", style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
                                 (List.map
                                     (\ut ->
-                                        li [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px" ]
-                                            [ span [] [ text ut ]
+                                        li [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "justify-content" "space-between", style "align-items" "center", style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px" ]
+                                            [ span [ style "min-width" "0", style "overflow-wrap" "anywhere" ] [ text ut ]
                                             , button [ class "settings-icon-destructive-action", onClick (RemoveUlikType ut), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
                                             ]
                                     )
@@ -226,14 +226,14 @@ settingsView t user model =
                         , div []
                             [ settingHeader t.breedLines t.breedLinesHelp
                             , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newBreedLine, value model.newBreedLineInput, onInput UpdateNewBreedLineInput, style "flex" "1", style "min-width" "180px" ] []
+                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newBreedLine, value model.newBreedLineInput, onInput UpdateNewBreedLineInput, style "flex" "1", style "min-width" "140px" ] []
                                 , button [ class "settings-primary-action", onClick (AddBreedLine model.newBreedLineInput) ] [ text t.add ]
                                 ]
                             , ul [ style "list-style" "none", style "padding" "0", style "margin" "0", style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
                                 (List.map
                                     (\bl ->
-                                        li [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px" ]
-                                            [ span [] [ text bl ]
+                                        li [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "justify-content" "space-between", style "align-items" "center", style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px" ]
+                                            [ span [ style "min-width" "0", style "overflow-wrap" "anywhere" ] [ text bl ]
                                             , button [ class "settings-icon-destructive-action", onClick (RemoveBreedLine bl), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
                                             ]
                                     )
@@ -261,7 +261,7 @@ settingsView t user model =
             , div [ style "display" "flex", style "flex-direction" "column" ]
                 [ sectionHeader SectionQueenRearing "🐝" t.queenRearing "settings-section-toggle-queen-rearing"
                 , if isExpanded SectionQueenRearing then
-                    div [ style "display" "flex", style "flex-direction" "column", style "gap" "14px", attribute "data-testid" "settings-section-queen-rearing" ]
+                    div [ style "display" "flex", style "flex-direction" "column", style "gap" "14px", style "min-width" "0", attribute "data-testid" "settings-section-queen-rearing" ]
                         [ label [ class moduleToggleRowClass ]
                             [ input [ type_ "checkbox", checked model.enableQueenRearing, onCheck (\_ -> ToggleEnableQueenRearing), attribute "data-testid" "queen-rearing-toggle", class moduleToggleClass ] []
                             , text t.enableQueenRearing
@@ -456,7 +456,7 @@ settingsView t user model =
                 [ sectionHeader SectionPrywatnosc "🔒" (t.localize "Prywatność i zgody") "settings-section-toggle-prywatnosc"
                 , if isExpanded SectionPrywatnosc then
                     div [ style "display" "flex", style "flex-direction" "column", style "gap" "12px", attribute "data-testid" "settings-section-prywatnosc" ]
-                        [ div [ style "display" "flex", style "justify-content" "space-between", style "gap" "12px", style "align-items" "center" ]
+                        [ div [ style "display" "flex", style "flex-wrap" "wrap", style "justify-content" "space-between", style "gap" "12px", style "align-items" "center" ]
                             [ div []
                                 [ strong [] [ text (t.localize "Niezbędna pamięć przeglądarki") ]
                                 , p [ style "margin" "4px 0", style "font-size" "14px" ] [ text (t.localize "Zawsze aktywna: logowanie Firebase, ustawienia interfejsu i zapis tej decyzji.") ]

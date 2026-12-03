@@ -47,8 +47,8 @@ hiveCardView t apiaryId model hive =
         , onClick (NavigateCard (HiveDetailView { apiaryId = apiaryId, hiveId = hive.id, hiveName = hive.name }))
         , on "mousedown" (Decode.succeed ResetCardClickSuppression)
         ]
-        [ div [ style "display" "flex", style "align-items" "center", style "justify-content" "space-between", style "gap" "12px" ]
-            [ h3 [ style "margin" "0", style "color" headingColor ] [ text hive.name ]
+        [ div [ style "display" "flex", style "flex-wrap" "wrap", style "align-items" "center", style "justify-content" "space-between", style "gap" "12px" ]
+            [ h3 [ style "margin" "0", style "color" headingColor, style "min-width" "0", style "overflow-wrap" "anywhere" ] [ text hive.name ]
             , Ui.compactButton Ui.Destructive [ attribute "data-testid" "delete-hive-trigger", stopPropagationOn "click" (Decode.succeed (OpenDeleteHiveModal apiaryId hive, True)), title t.delete, attribute "aria-label" t.delete ] [ text (t.localize "🗑️") ]
             ]
         , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.frameType ++ " " ++ hive.frameType) ]
