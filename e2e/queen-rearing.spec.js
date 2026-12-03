@@ -52,6 +52,14 @@ test('queen rearing completes a batch directly and completes a zero-acceptance b
     await finisherSection.getByTestId('qr-resource-save-finisherColonies').click();
     await expect(page.getByText('3', { exact: true })).toBeVisible();
 
+    await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+    const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
+    await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-01');
+    await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
+    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('NFC-RF-01');
+    await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
+    await expect(page.getByText('RF-01 · 24 larw · NFC: NFC-RF-01')).toBeVisible();
+
     await page.getByRole('button', { name: '← Hodowla matek' }).click();
 
     await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
@@ -62,6 +70,7 @@ test('queen rearing completes a batch directly and completes a zero-acceptance b
     await expect(batch.locator('select')).toHaveCount(0);
     await batch.click();
     await batch.locator('select[data-testid^="qr-breeder-"]').selectOption({ label: '1 · car. Galicja' });
+    await batch.locator('select[data-testid^="qr-breeding-frame-"]').selectOption({ index: 1 });
     await expect(batch.locator('select[data-testid^="qr-starter-"]')).toBeVisible();
     await batch.locator('select[data-testid^="qr-starter-"]').selectOption({ label: '2' });
     await page.getByTestId('qr-input-graftCount').fill('24');
@@ -101,6 +110,7 @@ test('queen rearing completes a batch directly and completes a zero-acceptance b
     await expect(zeroBatch).toContainText('Zaplanowana');
     await zeroBatch.click();
     await zeroBatch.locator('select[data-testid^="qr-breeder-"]').selectOption({ label: '1 · car. Galicja' });
+    await zeroBatch.locator('select[data-testid^="qr-breeding-frame-"]').selectOption({ index: 1 });
     await zeroBatch.locator('select[data-testid^="qr-starter-"]').selectOption({ label: '2' });
     await page.getByTestId('qr-input-graftCount').fill('24');
     await page.getByTestId('qr-input-graftedAt').fill('2026-05-11');
@@ -116,6 +126,7 @@ test('queen rearing completes a batch directly and completes a zero-acceptance b
     const incubatorBatch = page.getByTestId(incubatorBatchId);
     await incubatorBatch.click();
     await incubatorBatch.locator('select[data-testid^="qr-breeder-"]').selectOption({ label: '1 · car. Galicja' });
+    await incubatorBatch.locator('select[data-testid^="qr-breeding-frame-"]').selectOption({ index: 1 });
     await incubatorBatch.locator('select[data-testid^="qr-starter-"]').selectOption({ label: '2' });
     await page.getByTestId('qr-input-graftCount').fill('24');
     await page.getByTestId('qr-input-graftedAt').fill('2026-05-12');
@@ -340,12 +351,22 @@ test('queen-rearing resources edit safely, protect active assignments, and delet
     const starterRow = starterSection.locator('[data-testid^="qr-resource-qr-"]').filter({ hasText: '7' });
     const starterId = await starterRow.getAttribute('data-testid').then(id => id.replace('qr-resource-', ''));
 
+    await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+    const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
+    await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-RES');
+    await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
+    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('NFC-RES');
+    await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
+    const frameRow = frameSection.locator('[data-testid^="qr-resource-qr-"]').filter({ hasText: 'RF-RES' });
+    const frameId = await frameRow.getAttribute('data-testid').then(id => id.replace('qr-resource-', ''));
+
     await page.getByRole('button', { name: '← Hodowla matek' }).click();
     await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
     const batch = page.locator('[data-testid^="qr-batch-"]').nth(0);
     const batchTestId = await batch.getAttribute('data-testid');
     await batch.click();
     await batch.locator('select[data-testid^="qr-breeder-"]').selectOption(queenId);
+    await batch.locator('select[data-testid^="qr-breeding-frame-"]').selectOption(frameId);
     await batch.locator('select[data-testid^="qr-starter-"]').selectOption(starterId);
     await page.getByRole('button', { name: '← Lista serii' }).click();
     await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
@@ -355,6 +376,7 @@ test('queen-rearing resources edit safely, protect active assignments, and delet
     const conflictingBatch = page.getByTestId(conflictingBatchTestId);
     await conflictingBatch.click();
     await conflictingBatch.locator('select[data-testid^="qr-breeder-"]').selectOption(queenId);
+    await conflictingBatch.locator('select[data-testid^="qr-breeding-frame-"]').selectOption(frameId);
     await conflictingBatch.locator('select[data-testid^="qr-starter-"]').selectOption(starterId);
     await page.getByRole('button', { name: '← Lista serii' }).click();
     await page.getByTestId(batchTestId).click();
@@ -803,6 +825,13 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     await finisherSection.getByTestId('qr-input-finisherColonies-hiveNumber').fill('30');
     await page.getByTestId('qr-resource-save-finisherColonies').click();
 
+    await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+    const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
+    await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-HANDOVER');
+    await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
+    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('NFC-HANDOVER');
+    await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
+
     await page.getByRole('button', { name: '← Hodowla matek' }).click();
 
     // Create Batch 1: grafted 2026-06-01, transfer 2026-06-02
@@ -811,6 +840,7 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     const batch1Id = await batch1.getAttribute('data-testid');
     await batch1.click();
     await batch1.locator('select[data-testid^="qr-breeder-"]').selectOption({ label: '10 · car. Galicja' });
+    await batch1.locator('select[data-testid^="qr-breeding-frame-"]').selectOption({ index: 1 });
     await batch1.locator('select[data-testid^="qr-starter-"]').selectOption({ label: '20' });
     await page.getByTestId('qr-input-graftCount').fill('24');
     await batch1.getByTestId('qr-input-graftedAt').fill('2026-06-01');
@@ -824,6 +854,7 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     const batch2Id = await batch2.getAttribute('data-testid');
     await batch2.click();
     await batch2.locator('select[data-testid^="qr-breeder-"]').selectOption({ label: '10 · car. Galicja' });
+    await batch2.locator('select[data-testid^="qr-breeding-frame-"]').selectOption({ index: 1 });
     await batch2.locator('select[data-testid^="qr-starter-"]').selectOption({ label: '20' });
     await page.getByTestId('qr-input-graftCount').fill('24');
     await batch2.getByTestId('qr-input-graftedAt').fill('2026-06-01');
@@ -1052,6 +1083,13 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     await page.getByTestId('qr-resource-toggle-finisherColonies').click();
     await page.getByTestId('qr-resource-section-finisherColonies').getByTestId('qr-input-finisherColonies-hiveNumber').fill('31');
     await page.getByTestId('qr-resource-save-finisherColonies').click();
+
+    await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+    const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
+    await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-ASSIGN');
+    await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
+    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('NFC-ASSIGN');
+    await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
     await page.getByRole('button', { name: '← Hodowla matek' }).click();
 
     // Create Planned Batch 1 (2026-12-01 -> starter ends 2026-12-02, finisher 2026-12-02..2026-12-11)
@@ -1061,10 +1099,11 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     const batch1Id = batch1IdAttr.replace('qr-batch-', '');
     await batch1.click();
 
-    // Assign starter 21 and finisher 31 independently without changing status (remains Zaplanowana)
+    // Assign starter 21, finisher 31, and breeding frame independently without changing status (remains Zaplanowana)
     await page.getByTestId(`qr-assign-graftedAt-${batch1Id}`).fill('2026-12-01');
     await page.getByTestId(`qr-assign-starter-${batch1Id}`).selectOption({ label: '21' });
     await page.getByTestId(`qr-assign-finisher-${batch1Id}`).selectOption({ label: '31' });
+    await page.getByTestId(`qr-assign-frame-${batch1Id}`).selectOption({ index: 1 });
     await page.getByTestId(`qr-save-resources-${batch1Id}`).click();
     await expect(batch1).toContainText('Zaplanowana');
     await expect(batch1).toContainText('Starter: 21');
@@ -1093,6 +1132,7 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
 
     await page.getByTestId(`qr-assign-graftedAt-${batch2Id}`).fill('2026-12-01');
     await page.getByTestId(`qr-assign-starter-${batch2Id}`).selectOption({ label: '21' });
+    await page.getByTestId(`qr-assign-frame-${batch2Id}`).selectOption({ index: 1 });
     await expect(page.getByTestId('qr-assignment-conflict-warning')).toBeVisible();
     await expect(page.getByTestId('qr-assignment-conflict-warning')).toContainText('Konflikt startera');
 
@@ -1108,4 +1148,128 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     await page.getByTestId(`qr-save-resources-${batch2Id}`).click();
     await expect(batch2).toContainText('Zaplanowana');
     await expect(batch2).toContainText('Starter: 21');
+  });
+
+test('breeding frames manage NFC links, block active deletion, require batch assignment, and route NFC scans smartly', async ({ page }) => {
+    await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'qr-frame-nfc-user', email: 'frames@beelog.test' }));
+
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
+    await page.getByTestId('settings-section-toggle-queen-rearing').click();
+    await page.getByTestId('queen-rearing-toggle').check();
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+
+    // Create breeder, starter, and breeding frames
+    await page.getByRole('button', { name: 'Zasoby' }).click();
+    await page.getByTestId('qr-resource-toggle-breederQueens').click();
+    await page.getByTestId('qr-input-breedLine').selectOption('car. Galicja');
+    await page.getByTestId('qr-resource-section-breederQueens').getByTestId('qr-input-breederQueens-hiveNumber').fill('5');
+    await page.getByTestId('qr-resource-save-breederQueens').click();
+
+    await page.getByTestId('qr-resource-toggle-starterColonies').click();
+    await page.getByTestId('qr-resource-section-starterColonies').getByTestId('qr-input-starterColonies-hiveNumber').fill('6');
+    await page.getByTestId('qr-resource-save-starterColonies').click();
+
+    await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+    const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
+    await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-10');
+    await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('30');
+    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('TAG-RF-10');
+    await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
+    await expect(frameSection).toContainText('RF-10 · 30 larw · NFC: TAG-RF-10');
+
+    // Duplicate frame number is rejected
+    await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-10');
+    await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('20');
+    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('TAG-OTHER');
+    await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
+    await expect(page.getByText('Ramka hodowlana o tym numerze już istnieje.')).toBeVisible();
+    await page.getByText('✕').click();
+
+    // Open frame detail, verify NFC link & edit
+    const frameRow = frameSection.locator('[data-testid^="qr-resource-qr-"]').filter({ hasText: 'RF-10' });
+    const frameId = await frameRow.getAttribute('data-testid').then(id => id.replace('qr-resource-', ''));
+    await frameRow.locator(`[data-testid="qr-resource-open-${frameId}"]`).click();
+    await expect(page.getByTestId('qr-breeding-frame-detail')).toBeVisible();
+    await expect(page.getByTestId('qr-frame-nfc-link')).toHaveValue(new RegExp(`#breeding-frame/${frameId}$`));
+    await expect(page.getByTestId('qr-frame-copy-nfc')).toBeVisible();
+
+    await page.getByTestId('qr-resource-edit').click();
+    await page.getByTestId('qr-input-breedingFrames-larvaeCount').fill('32');
+    await page.getByTestId('qr-resource-save-breedingFrames').click();
+    await expect(page.getByTestId('qr-breeding-frame-detail')).toContainText('Liczba larw do przełożenia: 32');
+
+    // Create a second idle frame for fallback routing test
+    await page.getByRole('button', { name: '← Zasoby' }).click();
+    await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-IDLE');
+    await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('18');
+    await frameSection.getByTestId('qr-input-breedingFrames-nfcTagId').fill('TAG-IDLE');
+    await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
+    const idleFrameId = await frameSection.locator('[data-testid^="qr-resource-qr-"]').filter({ hasText: 'RF-IDLE' }).getAttribute('data-testid').then(id => id.replace('qr-resource-', ''));
+
+    await page.getByRole('button', { name: '← Hodowla matek' }).click();
+
+    // Create 2 planned batches for RF-10 (2026-07-20 and 2026-07-10)
+    await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
+    const batch1 = page.locator('[data-testid^="qr-batch-"]').first();
+    const batch1Id = (await batch1.getAttribute('data-testid')).replace('qr-batch-', '');
+    await batch1.click();
+    await page.getByTestId(`qr-assign-graftedAt-${batch1Id}`).fill('2026-07-20');
+    await page.getByTestId(`qr-assign-frame-${batch1Id}`).selectOption(frameId);
+    await page.getByTestId(`qr-save-resources-${batch1Id}`).click();
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+
+    await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
+    const batch2 = page.locator('[data-testid^="qr-batch-"]').filter({ hasText: '/2' }).first();
+    const batch2Id = (await batch2.getAttribute('data-testid')).replace('qr-batch-', '');
+    await batch2.click();
+    await page.getByTestId(`qr-assign-graftedAt-${batch2Id}`).fill('2026-07-10');
+    await page.getByTestId(`qr-assign-frame-${batch2Id}`).selectOption(frameId);
+    await page.getByTestId(`qr-save-resources-${batch2Id}`).click();
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+
+    // NFC scan for RF-10 with only planned batches -> navigates to earliest scheduled batch (batch2)
+    await page.evaluate((id) => { window.location.hash = `#breeding-frame/${id}`; }, frameId);
+    await expect(page.getByTestId(`qr-batch-${batch2Id}`)).toContainText('2026/2');
+    await expect(page.getByTestId(`qr-batch-frame-${batch2Id}`)).toContainText('RF-10');
+
+    // Starting a batch without selecting a breeding frame is rejected
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+    await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
+    const batch3 = page.locator('[data-testid^="qr-batch-"]').filter({ hasText: '/3' }).first();
+    const batch3Id = (await batch3.getAttribute('data-testid')).replace('qr-batch-', '');
+    await batch3.click();
+    await batch3.locator('select[data-testid^="qr-breeder-"]').selectOption({ label: '5 · car. Galicja' });
+    await batch3.locator('select[data-testid^="qr-starter-"]').selectOption({ label: '6' });
+    await page.getByTestId('qr-input-graftCount').fill('24');
+    await batch3.getByTestId('qr-input-graftedAt').fill('2026-07-05');
+    await batch3.getByRole('button', { name: 'Rozpocznij serię' }).click();
+    await expect(batch3).toContainText('Zaplanowana');
+    await expect(page.getByText('Wybierz ramkę hodowlaną z tagiem NFC.')).toBeVisible();
+    await page.getByText('✕').click();
+
+    // Select RF-10 (graftCount auto-fills to 32) and start batch3
+    await batch3.locator('select[data-testid^="qr-breeding-frame-"]').selectOption(frameId);
+    await expect(page.getByTestId('qr-input-graftCount')).toHaveValue('32');
+    await batch3.getByRole('button', { name: 'Rozpocznij serię' }).click();
+    await expect(batch3).toContainText('W starterze');
+
+    // Deleting RF-10 while assigned to active batch3 is rejected
+    await page.getByRole('button', { name: 'Zasoby' }).click();
+    await frameSection.locator(`[data-testid="qr-resource-${frameId}"]`).getByRole('button', { name: 'Usuń' }).click();
+    await expect(page.getByText('Nie można usunąć ramki hodowlanej przypisanej do aktywnej serii.')).toBeVisible();
+    await page.getByText('✕').click();
+
+    // NFC scan for RF-10 now prioritizes active batch3 over planned batches
+    await page.evaluate((tag) => { window.location.hash = `#breeding-frame/${tag}`; }, 'TAG-RF-10');
+    await expect(page.getByTestId(`qr-batch-${batch3Id}`)).toContainText('W starterze');
+    await expect(page.getByTestId(`qr-batch-frame-${batch3Id}`)).toContainText('RF-10');
+
+    // NFC scan for RF-IDLE (no active or planned batches) -> navigates to series list
+    await page.evaluate((id) => { window.location.hash = `#breeding-frame/${id}`; }, idleFrameId);
+    await expect(page.getByTestId('queen-rearing-view')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Utwórz zaplanowaną serię' })).toBeVisible();
   });

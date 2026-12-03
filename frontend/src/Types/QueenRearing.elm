@@ -1,5 +1,6 @@
 module Types.QueenRearing exposing
     ( BreederQueen
+    , BreedingFrame
     , Colony
     , QueenRearingData
     , RepeatingBatch
@@ -7,6 +8,8 @@ module Types.QueenRearing exposing
     , batchEncoder
     , breederQueenDecoder
     , breederQueenEncoder
+    , breedingFrameDecoder
+    , breedingFrameEncoder
     , colonyDecoder
     , colonyEncoder
     , dataDecoder
@@ -40,11 +43,21 @@ type alias Colony =
     }
 
 
+type alias BreedingFrame =
+    { id : String
+    , number : String
+    , larvaeCount : Int
+    , nfcTagId : String
+    , nfcLink : String
+    }
+
+
 type alias RepeatingBatch =
     { id : String
     , number : String
     , status : Domain.BatchStatus
     , breederQueenId : String
+    , breedingFrameId : Maybe String
     , starterColonyId : Maybe String
     , finisherColonyId : Maybe String
     , graftCount : Int
@@ -67,6 +80,7 @@ type alias QueenRearingData =
     { breederQueens : List BreederQueen
     , starterColonies : List Colony
     , finisherColonies : List Colony
+    , breedingFrames : List BreedingFrame
     , rearingBatches : List RepeatingBatch
     }
 
@@ -142,12 +156,34 @@ colonyEncoder colony =
         ]
 
 
+breedingFrameDecoder : Decode.Decoder BreedingFrame
+breedingFrameDecoder =
+    Decode.succeed BreedingFrame
+        |> andMap (fieldDefault "id" Decode.string "")
+        |> andMap (fieldDefault "number" Decode.string "")
+        |> andMap (fieldDefault "larvaeCount" Decode.int 24)
+        |> andMap (fieldDefault "nfcTagId" Decode.string "")
+        |> andMap (fieldDefault "nfcLink" Decode.string "")
+
+
+breedingFrameEncoder : BreedingFrame -> Encode.Value
+breedingFrameEncoder frame =
+    Encode.object
+        [ ( "id", Encode.string frame.id )
+        , ( "number", Encode.string frame.number )
+        , ( "larvaeCount", Encode.int frame.larvaeCount )
+        , ( "nfcTagId", Encode.string frame.nfcTagId )
+        , ( "nfcLink", Encode.string frame.nfcLink )
+        ]
+
+
 dataDecoder : Decode.Decoder QueenRearingData
 dataDecoder =
-    Decode.map4 QueenRearingData
+    Decode.map5 QueenRearingData
         (fieldDefault "breederQueens" (Decode.list breederQueenDecoder) [])
         (fieldDefault "starterColonies" (Decode.list colonyDecoder) [])
         (fieldDefault "finisherColonies" (Decode.list colonyDecoder) [])
+        (fieldDefault "breedingFrames" (Decode.list breedingFrameDecoder) [])
         (fieldDefault "rearingBatches" (Decode.list batchDecoder) [])
 
 
@@ -166,6 +202,7 @@ batchDecoder =
         |> andMap (fieldDefault "number" Decode.string "")
         |> andMap (fieldDefault "status" Decode.string "ZAPLANOWANA" |> Decode.map decodeStatus)
         |> andMap (fieldDefault "breederQueenId" Decode.string "")
+        |> andMap (optionalField "breedingFrameId" Decode.string)
         |> andMap (optionalField "starterColonyId" Decode.string)
         |> andMap (optionalField "finisherColonyId" Decode.string)
         |> andMap (fieldDefault "graftCount" Decode.int 24)
@@ -190,6 +227,7 @@ batchEncoder batch =
         , ( "number", Encode.string batch.number )
         , ( "status", Encode.string (encodeStatus batch.status) )
         , ( "breederQueenId", Encode.string batch.breederQueenId )
+        , ( "breedingFrameId", maybeString batch.breedingFrameId )
         , ( "starterColonyId", maybeString batch.starterColonyId )
         , ( "finisherColonyId", maybeString batch.finisherColonyId )
         , ( "graftCount", Encode.int batch.graftCount )

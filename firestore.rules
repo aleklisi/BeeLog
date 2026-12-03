@@ -63,6 +63,16 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid;
     }
 
+    match /breedingFrames/{frameId} {
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid;
+      allow read, delete: if request.auth != null
+        && resource.data.userId == request.auth.uid;
+      allow update: if request.auth != null
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid;
+    }
+
     match /rearingBatches/{batchId} {
       allow create: if request.auth != null
         && request.resource.data.userId == request.auth.uid;
@@ -83,6 +93,7 @@ service cloud.firestore {
             'breederQueens',
             'starterColonies',
             'finisherColonies',
+            'breedingFrames',
             'rearingBatches',
             'rearingSequences'
           ];

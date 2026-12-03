@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026-12-03] Ramki hodowlane z kodem NFC i inteligentnym routingiem (OpenSpec)
+
+- Dodano model zasobu ramki hodowlanej (`BreedingFrame`: numer, liczba larw do przełożenia, kod NFC, link NFC) oraz jego obsługę w Elm, `frontend/src/index.js` i regułach `firestore.rules` wraz z walidacją unikalności i blokadą usunięcia dla aktywnych serii.
+- Dodano sekcję zarządzania ramkami hodowlanymi i kopiowanie linku NFC w `Views/QueenRearingResources.elm` oraz wymóg wyboru ramki hodowlanej przy rozpoczynaniu i aktualizacji serii hodowlanych w `Views/QueenRearing.elm`.
+- Zaimplementowano inteligentny routing NFC (`#breeding-frame/{id|nfcTagId}`): aktywna seria -> najbliższa zaplanowana seria -> lista serii, dodano testy jednostkowe Elm (`QueenRearingTest.elm`), testy E2E (`e2e/queen-rearing.spec.js`) oraz zaktualizowano `openspec/specs/queen-rearing/spec.md`.
+
 ## [2026-12-03] Synchronizacja i archiwizacja przypisywania startera i finishera (OpenSpec)
 
 - Zsynchronizowano i zweryfikowano zgodność specyfikacji `openspec/specs/queen-rearing/spec.md` ze zmianą `queen-rearing-starter-finisher-assignment`.

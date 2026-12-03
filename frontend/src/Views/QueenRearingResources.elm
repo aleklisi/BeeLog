@@ -132,7 +132,7 @@ queenRearingResourcesView t model =
                 [ text caption
                 , Html.input
                     ([ class inputClass, type_ inputType, value (formValue kind key), onInput (QueenRearingInput (kind ++ "." ++ key)), attribute "data-testid" ("qr-input-" ++ kind ++ "-" ++ key) ]
-                        ++ (if key == "hiveNumber" then
+                        ++ (if key == "hiveNumber" || key == "larvaeCount" then
                                 [ Html.Attributes.min "1", required True ]
 
                             else
@@ -147,7 +147,7 @@ queenRearingResourcesView t model =
 
         row identifier details kind =
             div [ class "flex flex-col gap-3 border-b border-slate-200 py-3 last:border-0 dark:border-slate-700 sm:flex-row sm:items-center sm:justify-between", attribute "data-testid" ("qr-resource-" ++ identifier) ]
-                [ if kind == "starterColonies" || kind == "finisherColonies" || kind == "breederQueens" then
+                [ if kind == "starterColonies" || kind == "finisherColonies" || kind == "breederQueens" || kind == "breedingFrames" then
                     button [ class "text-left text-sm font-medium text-blue-700 underline", onClick (NavigateTo (QueenResourceDetailView { kind = kind, id = identifier })), attribute "data-testid" ("qr-resource-open-" ++ identifier) ] [ text details ]
 
                   else
@@ -169,27 +169,34 @@ queenRearingResourcesView t model =
                     Maybe.map .kind model.editingQueenResource == Just kind
 
                 formFields =
-                    (if kind == "starterColonies" || kind == "finisherColonies" then
-                        [ colonyNameField kind ]
+                    if kind == "breedingFrames" then
+                        [ field kind "number" (tr "Frame number" "Numer ramki") "text"
+                        , field kind "larvaeCount" (tr "Larvae to graft" "Liczba larw do przełożenia") "number"
+                        , field kind "nfcTagId" (tr "NFC tag code" "Kod NFC") "text"
+                        ]
 
-                     else
-                        []
-                    )
-                        ++ [ field kind "hiveNumber" (tr "Hive number" "Numer ula") "number"
-                           ]
-                        ++ (if kind == "breederQueens" then
-                                [ label [ class "flex flex-col gap-1 text-sm font-medium" ]
-                                    [ text (tr "Breed and line" "Rasa i linia")
-                                    , select [ class inputClass, value (formValue kind "breedLine"), onInput (QueenRearingInput (kind ++ ".breedLine")), attribute "data-testid" "qr-input-breedLine" ]
-                                        (option [ value "" ] [ text (tr "Choose a breed and line" "Wybierz rasę i linię") ] :: List.map (\line -> option [ value line ] [ text line ]) model.breedLines)
+                    else
+                        (if kind == "starterColonies" || kind == "finisherColonies" then
+                            [ colonyNameField kind ]
+
+                         else
+                            []
+                        )
+                            ++ [ field kind "hiveNumber" (tr "Hive number" "Numer ula") "number"
+                               ]
+                            ++ (if kind == "breederQueens" then
+                                    [ label [ class "flex flex-col gap-1 text-sm font-medium" ]
+                                        [ text (tr "Breed and line" "Rasa i linia")
+                                        , select [ class inputClass, value (formValue kind "breedLine"), onInput (QueenRearingInput (kind ++ ".breedLine")), attribute "data-testid" "qr-input-breedLine" ]
+                                            (option [ value "" ] [ text (tr "Choose a breed and line" "Wybierz rasę i linię") ] :: List.map (\line -> option [ value line ] [ text line ]) model.breedLines)
+                                        ]
+                                    , label [ class "flex flex-col gap-1 text-sm font-medium" ] [ text (tr "Marking color" "Kolor opalitka"), select [ class inputClass, value (formValue kind "markingColor"), onInput (QueenRearingInput (kind ++ ".markingColor")), attribute "data-testid" "qr-input-markingColor" ] (option [ value "" ] [ text (tr "Choose color" "Wybierz kolor") ] :: List.map (\color -> option [ value color ] [ text (tr color (markingColorLabel color)) ]) [ "blue", "white", "yellow", "red", "green" ]) ]
+                                    , field kind "markingCode" (tr "Marking number" "Numer na opalitku") "text"
                                     ]
-                                , label [ class "flex flex-col gap-1 text-sm font-medium" ] [ text (tr "Marking color" "Kolor opalitka"), select [ class inputClass, value (formValue kind "markingColor"), onInput (QueenRearingInput (kind ++ ".markingColor")), attribute "data-testid" "qr-input-markingColor" ] (option [ value "" ] [ text (tr "Choose color" "Wybierz kolor") ] :: List.map (\color -> option [ value color ] [ text (tr color (markingColorLabel color)) ]) [ "blue", "white", "yellow", "red", "green" ]) ]
-                                , field kind "markingCode" (tr "Marking number" "Numer na opalitku") "text"
-                                ]
 
-                            else
-                                []
-                           )
+                                else
+                                    []
+                               )
 
                 save =
                     button [ class "save-action", onClick (SaveQueenResource kind), attribute "data-testid" ("qr-resource-save-" ++ kind) ]
@@ -233,6 +240,9 @@ queenRearingResourcesView t model =
                 isBreederQueen =
                     info.kind == "breederQueens"
 
+                isBreedingFrame =
+                    info.kind == "breedingFrames"
+
                 starters =
                     info.kind == "starterColonies"
 
@@ -248,6 +258,12 @@ queenRearingResourcesView t model =
 
                 selectedQueen =
                     List.filter (\queen -> queen.id == info.id) model.queenRearingData.breederQueens |> List.head
+
+                selectedFrame =
+                    List.filter (\frame -> frame.id == info.id) model.queenRearingData.breedingFrames |> List.head
+
+                frameBatches =
+                    List.filter (\batch -> batch.breedingFrameId == Just info.id) model.queenRearingData.rearingBatches
 
                 editingSelectedResource =
                     model.editingQueenResource
@@ -321,6 +337,9 @@ queenRearingResourcesView t model =
                         (if isBreederQueen then
                             selectedQueen |> Maybe.map (\queen -> tr "Breeder queen" "Matka reprodukcyjna" ++ " · " ++ String.fromInt queen.hiveNumber) |> Maybe.withDefault (tr "Resource not found" "Nie znaleziono zasobu")
 
+                         else if isBreedingFrame then
+                            selectedFrame |> Maybe.map (\frame -> tr "Breeding frame" "Ramka hodowlana" ++ " · " ++ frame.number) |> Maybe.withDefault (tr "Resource not found" "Nie znaleziono zasobu")
+
                          else
                             selected
                             |> Maybe.map
@@ -371,6 +390,39 @@ queenRearingResourcesView t model =
                                     , Ui.compactButton Ui.Destructive [ onClick (DeleteQueenResource info.kind queen.id), title (tr "Delete" "Usuń"), attribute "aria-label" (tr "Delete" "Usuń"), attribute "data-testid" "qr-resource-delete" ] [ text "🗑️" ]
                                     ]
                                 ]
+                        Nothing ->
+                            text ""
+
+                  else if isBreedingFrame then
+                    case selectedFrame of
+                        Just frame ->
+                            div [ class "space-y-3 rounded-lg border p-4", attribute "data-testid" "qr-breeding-frame-detail" ]
+                                [ h3 [] [ text (tr "Breeding frame details" "Szczegóły ramki hodowlanej") ]
+                                , p [ class "m-0 text-sm" ] [ text (tr "Frame number: " "Numer ramki: " ++ frame.number) ]
+                                , p [ class "m-0 text-sm" ] [ text (tr "Larvae to graft: " "Liczba larw do przełożenia: " ++ String.fromInt frame.larvaeCount) ]
+                                , p [ class "m-0 text-sm" ] [ text (tr "NFC tag code: " "Kod NFC: " ++ frame.nfcTagId) ]
+                                , div [ class "flex flex-wrap items-center gap-2 pt-1" ]
+                                    [ Ui.fieldLabel (tr "NFC link:" "Link do NFC:")
+                                    , Html.input [ class Ui.inputClass, type_ "text", value frame.nfcLink, readonly True, style "flex" "1", style "min-width" "200px", attribute "data-testid" "qr-frame-nfc-link" ] []
+                                    , Ui.actionButton Ui.Nfc [ onClick (CopyText frame.nfcLink), attribute "data-testid" "qr-frame-copy-nfc" ] [ text (tr "📋 Copy NFC link" "📋 Kopiuj link do NFC") ]
+                                    ]
+                                , h3 [] [ text (tr "Rearing batches" "Serie wychowu") ]
+                                , if List.isEmpty frameBatches then
+                                    p [ class "text-sm text-slate-500" ] [ text (tr "No batches for this breeding frame." "Brak serii przypisanych do tej ramki.") ]
+
+                                  else
+                                    div [ class "space-y-2" ] (List.map occupied frameBatches)
+                                , if editingSelectedResource then
+                                    editor info.kind
+
+                                  else
+                                    text ""
+                                , div [ class "ui-item-actions" ]
+                                    [ Ui.compactButton Ui.Primary [ onClick (EditQueenResource info.kind frame.id), title (tr "Edit" "Edytuj"), attribute "aria-label" (tr "Edit" "Edytuj"), attribute "data-testid" "qr-resource-edit" ] [ text "✏️" ]
+                                    , Ui.compactButton Ui.Destructive [ onClick (DeleteQueenResource info.kind frame.id), title (tr "Delete" "Usuń"), attribute "aria-label" (tr "Delete" "Usuń"), attribute "data-testid" "qr-resource-delete" ] [ text "🗑️" ]
+                                    ]
+                                ]
+
                         Nothing ->
                             text ""
 
@@ -445,6 +497,19 @@ queenRearingResourcesView t model =
                                 "finisherColonies"
                         )
                         model.queenRearingData.finisherColonies
+                    )
+                , card SectionBreedingFrames
+                    (tr "Breeding frames" "Ramki hodowlane")
+                    "🖼️"
+                    "breedingFrames"
+                    (List.length model.queenRearingData.breedingFrames)
+                    (List.map
+                        (\frame ->
+                            row frame.id
+                                (frame.number ++ " · " ++ String.fromInt frame.larvaeCount ++ " " ++ tr "larvae" "larw" ++ " · NFC: " ++ frame.nfcTagId)
+                                "breedingFrames"
+                        )
+                        model.queenRearingData.breedingFrames
                     )
                 ]
 

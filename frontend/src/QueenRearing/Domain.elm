@@ -2,6 +2,7 @@ module QueenRearing.Domain exposing
     ( ActionAlert
     , AnalyticsFilter
     , BatchStatus(..)
+    , BreedingFrameNfcTarget(..)
     , CalendarDay
     , CalendarEvent
     , CalendarStage(..)
@@ -42,6 +43,10 @@ module QueenRearing.Domain exposing
     , formatPercentage
     , getCalendarWeek
     , isActionAlertDue
+    , isActiveBatchStatus
+    , isBreedingFrameInActiveBatch
+    , isBreedingFrameNfcTagUnique
+    , isBreedingFrameNumberUnique
     , isColonyAvailableForPeriod
     , isHandover
     , isValidDateStr
@@ -49,6 +54,7 @@ module QueenRearing.Domain exposing
     , matchesStatus
     , nextAction
     , periodsConflict
+    , resolveBreedingFrameNfcTarget
     , resolveMilestoneDate
     , sortBatches
     , stageLabel
@@ -1368,6 +1374,130 @@ buildTrelloBatchExport batch starterColonies finisherColonies allBatches =
     , labels = labels
     , description = String.join "\n" descriptionLines
     }
+
+
+type BreedingFrameNfcTarget
+    = TargetBatch String
+    | TargetSeriesList
+
+
+isActiveBatchStatus : BatchStatus -> Bool
+isActiveBatchStatus status =
+    case status of
+        InStarter ->
+            True
+
+        InFinisher ->
+            True
+
+        InIncubator ->
+            True
+
+        _ ->
+            False
+
+
+isBreedingFrameInActiveBatch : String -> List { a | breedingFrameId : Maybe String, status : BatchStatus } -> Bool
+isBreedingFrameInActiveBatch frameId batches =
+    List.any
+        (\batch -> batch.breedingFrameId == Just frameId && isActiveBatchStatus batch.status)
+        batches
+
+
+isBreedingFrameNumberUnique : String -> Maybe String -> List { a | id : String, number : String } -> Bool
+isBreedingFrameNumberUnique candidateNumber excludeId frames =
+    let
+        normalized =
+            String.toLower (String.trim candidateNumber)
+    in
+    normalized /= ""
+        && not
+            (List.any
+                (\frame ->
+                    Just frame.id /= excludeId
+                        && String.toLower (String.trim frame.number) == normalized
+                )
+                frames
+            )
+
+
+isBreedingFrameNfcTagUnique : String -> Maybe String -> List { a | id : String, nfcTagId : String } -> Bool
+isBreedingFrameNfcTagUnique candidateTag excludeId frames =
+    let
+        normalized =
+            String.toLower (String.trim candidateTag)
+    in
+    normalized /= ""
+        && not
+            (List.any
+                (\frame ->
+                    Just frame.id /= excludeId
+                        && String.toLower (String.trim frame.nfcTagId) == normalized
+                )
+                frames
+            )
+
+
+{-| Resolves the NFC scan destination for a breeding frame key (frame ID or NFC tag ID):
+1. Active batch (`W_STARTERZE`, `W_FINISHERZE`, `W_CIEPLARCE`) assigned to the frame.
+2. Nearest scheduled batch (`ZAPLANOWANA`) assigned to the frame, ordered by earliest graft date.
+3. General queen-rearing series list.
+-}
+resolveBreedingFrameNfcTarget :
+    String
+    -> List { a | id : String, nfcTagId : String }
+    -> List { b | id : String, status : BatchStatus, breedingFrameId : Maybe String, graftedAt : String, number : String }
+    -> BreedingFrameNfcTarget
+resolveBreedingFrameNfcTarget frameKey frames batches =
+    let
+        trimmedKey =
+            String.trim frameKey
+
+        matchedFrame =
+            List.filter (\frame -> frame.id == trimmedKey || frame.nfcTagId == trimmedKey) frames
+                |> List.head
+    in
+    case matchedFrame of
+        Nothing ->
+            TargetSeriesList
+
+        Just frame ->
+            let
+                frameBatches =
+                    List.filter (\batch -> batch.breedingFrameId == Just frame.id) batches
+
+                activeBatches =
+                    List.filter (\batch -> isActiveBatchStatus batch.status) frameBatches
+            in
+            case List.head activeBatches of
+                Just activeBatch ->
+                    TargetBatch activeBatch.id
+
+                Nothing ->
+                    let
+                        plannedSortKey batch =
+                            let
+                                dateStr =
+                                    String.left 10 (String.trim batch.graftedAt)
+                            in
+                            if dateStr == "" then
+                                ( 1, "", batch.number )
+
+                            else
+                                ( 0, dateStr, batch.number )
+
+                        nearestPlanned =
+                            frameBatches
+                                |> List.filter (\batch -> batch.status == Planned)
+                                |> List.sortWith (\a b -> compare (plannedSortKey a) (plannedSortKey b))
+                                |> List.head
+                    in
+                    case nearestPlanned of
+                        Just plannedBatch ->
+                            TargetBatch plannedBatch.id
+
+                        Nothing ->
+                            TargetSeriesList
 
 
 

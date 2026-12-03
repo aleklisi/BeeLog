@@ -42,13 +42,13 @@ renderGoogleSignInButton();
 document.querySelector('script[src="https://accounts.google.com/gsi/client"]')?.addEventListener('load', renderGoogleSignInButton);
 
 function getE2EState() {
-    let state = { apiaries: [], hives: {}, notes: {}, queenRearing: { breederQueens: [], starterColonies: [], finisherColonies: [], rearingBatches: [], sequences: {} } };
+    let state = { apiaries: [], hives: {}, notes: {}, queenRearing: { breederQueens: [], starterColonies: [], finisherColonies: [], breedingFrames: [], rearingBatches: [], sequences: {} } };
     if (window.__E2E__) {
         const saved = localStorage.getItem('__E2E_STATE__');
         if (saved) {
             try {
                 state = JSON.parse(saved);
-                state.queenRearing = { breederQueens: [], starterColonies: [], finisherColonies: [], rearingBatches: [], sequences: {}, ...(state.queenRearing || {}) };
+                state.queenRearing = { breederQueens: [], starterColonies: [], finisherColonies: [], breedingFrames: [], rearingBatches: [], sequences: {}, ...(state.queenRearing || {}) };
             } catch (e) {}
         }
     }
@@ -155,6 +155,12 @@ const app = Elm.Main.init({
 });
 window.app = app;
 renderGoogleSignInButton();
+
+window.addEventListener('hashchange', () => {
+    if (app.ports && app.ports.hashChanged) {
+        app.ports.hashChanged.send(window.location.hash || '');
+    }
+});
 
 if (app.ports && app.ports.jsSaveConsent) {
     app.ports.jsSaveConsent.subscribe(consent => {
@@ -411,7 +417,7 @@ app.ports.jsDeleteAccount.subscribe(async (confirmation) => {
             await deleteDoc(apiary.ref);
         }
 
-        for (const name of ['breederQueens', 'starterColonies', 'finisherColonies', 'rearingBatches']) {
+        for (const name of ['breederQueens', 'starterColonies', 'finisherColonies', 'breedingFrames', 'rearingBatches']) {
             await removeCollection(query(collection(db, name), where('userId', '==', uid)));
             await removeCollection(collection(db, 'users', uid, name));
         }
@@ -586,12 +592,21 @@ app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikType
     }
 });
 
-const queenCollections = ['breederQueens', 'starterColonies', 'finisherColonies', 'rearingBatches'];
+const queenCollections = ['breederQueens', 'starterColonies', 'finisherColonies', 'breedingFrames', 'rearingBatches'];
+const queenResourceKinds = ['breederQueens', 'starterColonies', 'finisherColonies', 'breedingFrames'];
+const activeBatchStatuses = ['W_STARTERZE', 'W_FINISHERZE', 'W_CIEPLARCE'];
 const newLocalId = () => `qr-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 let queenRearingUid = null;
 let queenRearingLoad = null;
 let queenRearingUnsubscribers = [];
 let queenRearingCache = null;
+
+function normalizeBreedingFrame(record) {
+    const baseUrl = window.location.href.split('#')[0];
+    const nfcTagId = (record.nfcTagId && String(record.nfcTagId).trim()) || record.id;
+    const nfcLink = (record.nfcLink && String(record.nfcLink).trim()) || `${baseUrl}#breeding-frame/${record.id}`;
+    return { ...record, nfcTagId, nfcLink };
+}
 
 async function migrateLegacyQueenCollection(uid, name) {
     const legacy = await getDocs(collection(db, 'users', uid, name));
@@ -613,6 +628,7 @@ async function reloadQueenRearing(uid) {
     queenRearingUnsubscribers = [];
     queenRearingUid = uid;
     queenRearingCache = Object.fromEntries(queenCollections.map(name => [name, []]));
+    const loadedCollections = new Set();
     queenRearingLoad = (async () => {
         // Legacy data is migrated once when the user's queen-rearing view is first loaded.
         await Promise.all(queenCollections.map(name => migrateLegacyQueenCollection(uid, name)));
@@ -621,9 +637,14 @@ async function reloadQueenRearing(uid) {
             const unsubscribe = onSnapshot(q, snapshot => {
                 queenRearingCache[name] = snapshot.docs.map(item => {
                     const record = { id: item.id, ...item.data() };
-                    return name === 'rearingBatches' ? normalizeRearingBatch(record) : record;
+                    if (name === 'rearingBatches') return normalizeRearingBatch(record);
+                    if (name === 'breedingFrames') return normalizeBreedingFrame(record);
+                    return record;
                 });
-                sendQueenRearingState(queenRearingCache);
+                loadedCollections.add(name);
+                if (loadedCollections.size === queenCollections.length) {
+                    sendQueenRearingState(queenRearingCache);
+                }
             }, error => app.ports.operationError.send(error.message));
             queenRearingUnsubscribers.push(unsubscribe);
         });
@@ -645,12 +666,23 @@ app.ports.jsLoadQueenRearing?.subscribe(async (uid) => {
 });
 
 app.ports.jsCreateQueenResource?.subscribe(async ({ uid, kind, fields }) => {
-    if (!queenCollections.slice(0, 3).includes(kind)) return;
+    if (!queenResourceKinds.includes(kind)) return;
     const id = newLocalId();
-    const record = { ...fields, id };
+    const record = kind === 'breedingFrames'
+        ? normalizeBreedingFrame({ ...fields, id })
+        : { ...fields, id };
     try {
         if (window.__E2E__) {
             const state = getE2EState();
+            if (kind === 'breedingFrames') {
+                const frames = state.queenRearing.breedingFrames || [];
+                const num = String(record.number || '').trim().toLowerCase();
+                const tag = String(record.nfcTagId || '').trim().toLowerCase();
+                if (!num) throw new Error('Enter a breeding frame number.');
+                if (frames.some(f => String(f.number || '').trim().toLowerCase() === num)) throw new Error('A breeding frame with this number already exists.');
+                if (!Number.isInteger(record.larvaeCount) || record.larvaeCount < 1) throw new Error('Enter a positive larvae count.');
+                if (frames.some(f => String(f.nfcTagId || '').trim().toLowerCase() === tag)) throw new Error('This NFC tag code is already assigned to another breeding frame.');
+            }
             state.queenRearing[kind] = [...(state.queenRearing[kind] || []), record];
             saveE2EState(state);
             sendQueenRearingState(state.queenRearing);
@@ -665,10 +697,20 @@ app.ports.jsCreateQueenResource?.subscribe(async ({ uid, kind, fields }) => {
 });
 
 app.ports.jsUpdateQueenResource?.subscribe(async ({ uid, kind, id, fields }) => {
-    if (!queenCollections.slice(0, 3).includes(kind)) return;
+    if (!queenResourceKinds.includes(kind)) return;
     try {
         if (window.__E2E__) {
             const state = getE2EState();
+            if (kind === 'breedingFrames') {
+                const frames = state.queenRearing.breedingFrames || [];
+                const num = String(fields.number || '').trim().toLowerCase();
+                const tag = String(fields.nfcTagId || '').trim().toLowerCase();
+                if (!num) throw new Error('Enter a breeding frame number.');
+                if (frames.some(f => f.id !== id && String(f.number || '').trim().toLowerCase() === num)) throw new Error('A breeding frame with this number already exists.');
+                if (!Number.isInteger(fields.larvaeCount) || fields.larvaeCount < 1) throw new Error('Enter a positive larvae count.');
+                if (!tag) throw new Error('Enter an NFC tag code.');
+                if (frames.some(f => f.id !== id && String(f.nfcTagId || '').trim().toLowerCase() === tag)) throw new Error('This NFC tag code is already assigned to another breeding frame.');
+            }
             state.queenRearing[kind] = (state.queenRearing[kind] || []).map(item => item.id === id ? { ...item, ...fields } : item);
             saveE2EState(state);
             sendQueenRearingState(state.queenRearing);
@@ -682,13 +724,14 @@ app.ports.jsUpdateQueenResource?.subscribe(async ({ uid, kind, id, fields }) => 
 });
 
 app.ports.jsDeleteQueenResource?.subscribe(async ({ uid, kind, id }) => {
-    if (!queenCollections.slice(0, 3).includes(kind)) return;
+    if (!queenResourceKinds.includes(kind)) return;
     try {
         if (window.__E2E__) {
             const state = getE2EState();
             const resource = (state.queenRearing[kind] || []).find(item => item.id === id);
             if (resource?.activeBatchId) throw new Error('This colony is reserved by an active batch.');
             if (kind === 'breederQueens' && state.queenRearing.rearingBatches.some(batch => batch.breederQueenId === id)) throw new Error('A breeder queen referenced by a batch cannot be deleted. Retire it instead.');
+            if (kind === 'breedingFrames' && state.queenRearing.rearingBatches.some(batch => batch.breedingFrameId === id && activeBatchStatuses.includes(batch.status))) throw new Error('A breeding frame assigned to an active batch cannot be deleted.');
             state.queenRearing[kind] = (state.queenRearing[kind] || []).filter(item => item.id !== id);
             saveE2EState(state);
             sendQueenRearingState(state.queenRearing);
@@ -696,11 +739,16 @@ app.ports.jsDeleteQueenResource?.subscribe(async ({ uid, kind, id }) => {
         }
         await runTransaction(db, async (transaction) => {
             const resourceRef = doc(db, kind, id);
-            const resourceQuery = kind === 'breederQueens' ? query(collection(db, 'rearingBatches'), where('userId', '==', uid), where('breederQueenId', '==', id)) : null;
+            const resourceQuery = kind === 'breederQueens'
+                ? query(collection(db, 'rearingBatches'), where('userId', '==', uid), where('breederQueenId', '==', id))
+                : (kind === 'breedingFrames'
+                    ? query(collection(db, 'rearingBatches'), where('userId', '==', uid), where('breedingFrameId', '==', id))
+                    : null);
             const [resource, batches] = await Promise.all([transaction.get(resourceRef), resourceQuery ? transaction.get(resourceQuery) : Promise.resolve(null)]);
             if (!resource.exists()) return;
             if (resource.data().activeBatchId) throw new Error('This colony is reserved by an active batch.');
-            if (batches && !batches.empty) throw new Error('A breeder queen referenced by a batch cannot be deleted. Retire it instead.');
+            if (kind === 'breederQueens' && batches && !batches.empty) throw new Error('A breeder queen referenced by a batch cannot be deleted. Retire it instead.');
+            if (kind === 'breedingFrames' && batches && batches.docs.some(b => activeBatchStatuses.includes(b.data().status))) throw new Error('A breeding frame assigned to an active batch cannot be deleted.');
             transaction.delete(resourceRef);
         });
         await reloadQueenRearing(uid);
@@ -781,7 +829,7 @@ function isColonyAvailableInBatches(colonyId, isStarter, excludeBatchId, candida
     return true;
 }
 
-app.ports.jsStartRearingBatch?.subscribe(async ({ uid, batchId, starterId, breederQueenId, graftCount, graftedAt, timeZone, starterDurationDays, isolationDay, emergenceDay, schedule }) => {
+app.ports.jsStartRearingBatch?.subscribe(async ({ uid, batchId, starterId, breederQueenId, breedingFrameId, graftCount, graftedAt, timeZone, starterDurationDays, isolationDay, emergenceDay, schedule }) => {
     try {
         const candidateStart = graftedAt.slice(0, 10);
         const candidateEnd = (schedule.starterTransferAt || resolveMilestoneDateStr(null, starterDurationDays, candidateStart)).slice(0, 10);
@@ -792,14 +840,16 @@ app.ports.jsStartRearingBatch?.subscribe(async ({ uid, batchId, starterId, breed
             const batch = state.queenRearing.rearingBatches.find(item => item.id === batchId);
             const starter = state.queenRearing.starterColonies.find(item => item.id === starterId);
             const queen = state.queenRearing.breederQueens.find(item => item.id === breederQueenId && item.active !== false);
+            const frame = (state.queenRearing.breedingFrames || []).find(item => item.id === breedingFrameId);
             if (!batch || batch.status !== 'ZAPLANOWANA') throw new Error('Only a planned batch can be started.');
             if (!starter || (starter.activeBatchId && starter.activeBatchId !== batchId)) throw new Error('The selected starter is already reserved.');
             if (!isColonyAvailableInBatches(starterId, true, batchId, candidatePeriod, state.queenRearing.rearingBatches)) {
                 throw new Error('The selected starter is already reserved.');
             }
             if (!queen) throw new Error('Select an active breeder queen.');
+            if (!frame) throw new Error('Choose a breeding frame with an NFC tag.');
             if (!Number.isInteger(graftCount) || graftCount < 1) throw new Error('Enter a positive whole graft count.');
-            Object.assign(batch, { status: 'W_STARTERZE', breederQueenId, graftCount, starterColonyId: starterId, graftedAt, timeZone, starterDurationDays, isolationDay, emergenceDay, ...schedule });
+            Object.assign(batch, { status: 'W_STARTERZE', breederQueenId, breedingFrameId, graftCount, starterColonyId: starterId, graftedAt, timeZone, starterDurationDays, isolationDay, emergenceDay, ...schedule });
             Object.assign(starter, { availability: 'ZAJETY', activeBatchId: batchId });
             saveE2EState(state);
             sendQueenRearingState(state.queenRearing);
@@ -811,15 +861,17 @@ app.ports.jsStartRearingBatch?.subscribe(async ({ uid, batchId, starterId, breed
             const batchRef = doc(db, 'rearingBatches', batchId);
             const starterRef = doc(db, 'starterColonies', starterId);
             const breederRef = doc(db, 'breederQueens', breederQueenId);
-            const [batch, starter, breeder] = await Promise.all([transaction.get(batchRef), transaction.get(starterRef), transaction.get(breederRef)]);
+            const frameRef = doc(db, 'breedingFrames', breedingFrameId);
+            const [batch, starter, breeder, frame] = await Promise.all([transaction.get(batchRef), transaction.get(starterRef), transaction.get(breederRef), transaction.get(frameRef)]);
             if (!batch.exists() || batch.data().status !== 'ZAPLANOWANA') throw new Error('Only a planned batch can be started.');
             if (!starter.exists() || (starter.data().activeBatchId && starter.data().activeBatchId !== batchId)) throw new Error('The selected starter is already reserved.');
             if (!isColonyAvailableInBatches(starterId, true, batchId, candidatePeriod, queenRearingCache.rearingBatches)) {
                 throw new Error('The selected starter is already reserved.');
             }
             if (!breeder.exists() || breeder.data().active === false) throw new Error('Select an active breeder queen.');
+            if (!frame.exists()) throw new Error('Choose a breeding frame with an NFC tag.');
             if (!Number.isInteger(graftCount) || graftCount < 1) throw new Error('Enter a positive whole graft count.');
-            transaction.update(batchRef, { status: 'W_STARTERZE', breederQueenId, graftCount, starterColonyId: starterId, graftedAt: Timestamp.fromDate(graftDate), timeZone, starterDurationDays, isolationDay, emergenceDay, ...timestamps });
+            transaction.update(batchRef, { status: 'W_STARTERZE', breederQueenId, breedingFrameId, graftCount, starterColonyId: starterId, graftedAt: Timestamp.fromDate(graftDate), timeZone, starterDurationDays, isolationDay, emergenceDay, ...timestamps });
             transaction.update(starterRef, { availability: 'ZAJETY', activeBatchId: batchId });
         });
         await reloadQueenRearing(uid);
@@ -828,14 +880,18 @@ app.ports.jsStartRearingBatch?.subscribe(async ({ uid, batchId, starterId, breed
     }
 });
 
-app.ports.jsAssignRearingBatchResources?.subscribe(async ({ uid, batchId, starterId, finisherId, graftedAt, schedule }) => {
+app.ports.jsAssignRearingBatchResources?.subscribe(async ({ uid, batchId, starterId, finisherId, breedingFrameId, graftedAt, schedule }) => {
     try {
         const nextStarterId = starterId || null;
         const nextFinisherId = finisherId || null;
+        const nextBreedingFrameId = breedingFrameId || null;
         if (window.__E2E__) {
             const state = getE2EState();
             const batch = state.queenRearing.rearingBatches.find(item => item.id === batchId);
             if (!batch) throw new Error('Batch not found.');
+            if (!nextBreedingFrameId || !(state.queenRearing.breedingFrames || []).some(f => f.id === nextBreedingFrameId)) {
+                throw new Error('Choose a breeding frame with an NFC tag.');
+            }
             const rawGraft = (batch.status === 'ZAPLANOWANA' && graftedAt) ? graftedAt : (batch.graftedAt || '');
             const graftDate = rawGraft.slice(0, 10);
             if (graftDate.length === 10) {
@@ -880,6 +936,7 @@ app.ports.jsAssignRearingBatchResources?.subscribe(async ({ uid, batchId, starte
             }
             batch.starterColonyId = nextStarterId;
             batch.finisherColonyId = nextFinisherId;
+            batch.breedingFrameId = nextBreedingFrameId;
             if (batch.status === 'ZAPLANOWANA' && graftedAt) {
                 batch.graftedAt = graftedAt;
                 if (schedule && typeof schedule === 'object') {
@@ -909,7 +966,10 @@ app.ports.jsAssignRearingBatchResources?.subscribe(async ({ uid, batchId, starte
                     throw new Error('The selected finisher is already reserved.');
                 }
             }
-            const updates = { starterColonyId: nextStarterId, finisherColonyId: nextFinisherId };
+            if (!nextBreedingFrameId) throw new Error('Choose a breeding frame with an NFC tag.');
+            const frameSnap = await transaction.get(doc(db, 'breedingFrames', nextBreedingFrameId));
+            if (!frameSnap.exists()) throw new Error('Choose a breeding frame with an NFC tag.');
+            const updates = { starterColonyId: nextStarterId, finisherColonyId: nextFinisherId, breedingFrameId: nextBreedingFrameId };
             if (batch.status === 'W_STARTERZE' && nextStarterId !== (batch.starterColonyId || null)) {
                 const prevRef = batch.starterColonyId ? doc(db, 'starterColonies', batch.starterColonyId) : null;
                 const nextRef = nextStarterId ? doc(db, 'starterColonies', nextStarterId) : null;

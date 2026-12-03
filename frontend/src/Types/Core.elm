@@ -199,6 +199,7 @@ type UlikModalType
 type PendingDeepLink
     = PendingHive { apiaryId : String, hiveId : String }
     | PendingUlik { apiaryId : String, ulikId : String }
+    | PendingBreedingFrame String
 
 
 type SettingsSection
@@ -209,6 +210,7 @@ type SettingsSection
     | SectionBreederQueens
     | SectionStarters
     | SectionFinishers
+    | SectionBreedingFrames
     | SectionPrywatnosc
 
 
@@ -350,6 +352,7 @@ type Msg
     | AccountDeletionFinished (Result String String)
     | UpdateQueenSetting String String
     | AuthStateUpdated { uid : String, email : String }
+    | HashChanged String
     | CurrentDateReceived String
     | CurrentEpochReceived Int
     | UserSettingsReceived (Result String UserSettings)

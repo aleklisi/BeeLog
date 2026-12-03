@@ -166,12 +166,19 @@ queenRearingView t _ model =
                     , endDate = Domain.resolveMilestoneDate batch.isolationAt batch.isolationDay batchGraftDate
                     }
 
+                breedingFrameLabel frame =
+                    frame.number ++ " (" ++ String.fromInt frame.larvaeCount ++ " " ++ tr "larvae" "larw" ++ " · NFC: " ++ frame.nfcTagId ++ ")"
+
                 transitionControls =
                     case batch.status of
                         Domain.Planned ->
                             [ label [] [ text (tr "Active breeder queen" "Aktywna matka reprodukcyjna")
                               , selectField "breederQueenId" ("qr-breeder-" ++ batch.id)
                                     (option [ value "" ] [ text (tr "Choose a breeder queen" "Wybierz matkę reprodukcyjną") ] :: List.map (\queen -> option [ value queen.id ] [ text (String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line) ]) activeQueens)
+                              ]
+                            , label [] [ text (tr "Breeding frame" "Ramka hodowlana")
+                              , selectFieldWithDefault "breedingFrameId" (Maybe.withDefault "" batch.breedingFrameId) ("qr-breeding-frame-" ++ batch.id)
+                                    (option [ value "" ] [ text (tr "Choose a breeding frame" "Wybierz ramkę hodowlaną") ] :: List.map (\frame -> option [ value frame.id ] [ text (breedingFrameLabel frame) ]) model.queenRearingData.breedingFrames)
                               ]
                             , input "graftCount" (tr "Grafts" "Liczba przełożonych larw") "number"
                             , label [] [ text (tr "Starter colony" "Starter")
@@ -293,6 +300,9 @@ queenRearingView t _ model =
 
                         assignGraftedAtKey =
                             "assignGraftedAt." ++ batch.id
+
+                        assignBreedingFrameKey =
+                            "assignBreedingFrameId." ++ batch.id
 
                         selectedStarterId =
                             Dict.get assignStarterKey model.queenRearingForm
@@ -435,6 +445,13 @@ queenRearingView t _ model =
                                     :: List.map (\colony -> option [ value colony.id ] [ text (colonyLabel colony) ]) model.queenRearingData.finisherColonies
                                 )
                             ]
+                        , label [ class "block text-xs mb-1" ]
+                            [ text (tr "Assigned breeding frame" "Przypisana ramka hodowlana")
+                            , selectFieldWithDefault assignBreedingFrameKey (Maybe.withDefault "" batch.breedingFrameId) ("qr-assign-frame-" ++ batch.id)
+                                (option [ value "" ] [ text (tr "None / Unassigned" "Brak / Nieprzypisana") ]
+                                    :: List.map (\frame -> option [ value frame.id ] [ text (breedingFrameLabel frame) ]) model.queenRearingData.breedingFrames
+                                )
+                            ]
                         , if not (List.isEmpty conflictMessages) then
                             div
                                 [ class "mb-2 rounded border border-rose-300 bg-rose-50 p-2 text-xs text-rose-800"
@@ -470,6 +487,7 @@ queenRearingView t _ model =
                 (if detailId == Just batch.id then
                 ([ batchHeader
                  , p [] [ text (tr "Breeder queen: " "Matka reprodukcyjna: " ++ (model.queenRearingData.breederQueens |> List.filter (\queen -> queen.id == batch.breederQueenId) |> List.head |> Maybe.map (\queen -> String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line ++ " · " ++ queen.markingColor ++ " " ++ queen.markingCode) |> Maybe.withDefault batch.breederQueenId)) ]
+                 , p [ attribute "data-testid" ("qr-batch-frame-" ++ batch.id) ] [ text (tr "Breeding frame: " "Ramka hodowlana: " ++ (batch.breedingFrameId |> Maybe.andThen (\identifier -> model.queenRearingData.breedingFrames |> List.filter (\frame -> frame.id == identifier) |> List.head) |> Maybe.map breedingFrameLabel |> Maybe.withDefault "—")) ]
                  , p [] [ text (tr "Grafts: " "Przełożone larwy: " ++ String.fromInt batch.graftCount ++ tr " · Accepted: " " · Przyjęte: " ++ Maybe.withDefault "—" (Maybe.map String.fromInt batch.acceptedCount) ++ tr " · Emerged: " " · Wygryzione: " ++ Maybe.withDefault "—" (Maybe.map String.fromInt batch.emergedCount)) ]
                  , p [] [ text (tr "Starter colony: " "Starter: " ++ (batch.starterColonyId |> Maybe.andThen (\identifier -> model.queenRearingData.starterColonies |> List.filter (\colony -> colony.id == identifier) |> List.head) |> Maybe.map (.hiveNumber >> String.fromInt) |> Maybe.withDefault "—") ++ tr " · Finisher colony: " " · Finisher: " ++ (batch.finisherColonyId |> Maybe.andThen (\identifier -> model.queenRearingData.finisherColonies |> List.filter (\colony -> colony.id == identifier) |> List.head) |> Maybe.map (.hiveNumber >> String.fromInt) |> Maybe.withDefault "—")) ]
                  , p [] [ text (tr "Incubator bar: " "Listwa inkubatorowa: " ++ Maybe.withDefault "—" batch.incubatorBar) ]

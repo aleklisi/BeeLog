@@ -91,6 +91,17 @@ init flags =
                     _ ->
                         ( Nothing, Cmd.none )
 
+            else if String.startsWith "#breeding-frame/" hash then
+                let
+                    frameKey =
+                        String.dropLeft (String.length "#breeding-frame/") hash
+                in
+                if String.trim frameKey /= "" then
+                    ( Just (PendingBreedingFrame frameKey), Cmd.none )
+
+                else
+                    ( Nothing, Cmd.none )
+
             else
                 ( Nothing, Cmd.none )
     in
@@ -134,7 +145,7 @@ init flags =
       , emergenceDay = 12
       , menuExpanded = False
       , previousPrimaryView = Nothing
-      , queenRearingData = QR.QueenRearingData [] [] [] []
+      , queenRearingData = QR.QueenRearingData [] [] [] [] []
       , queenRearingSubView = QRSubViewList
       , queenRearingCalendarWeekOffset = 0
       , queenRearingBatchSearch = ""
@@ -142,7 +153,7 @@ init flags =
       , queenRearingAnalyticsStartDate = ""
       , queenRearingAnalyticsEndDate = ""
       , queenRearingAnalyticsBreederId = "all"
-      , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "incubatorBar", "" ) ]
+      , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "breedingFrameId", "" ), ( "incubatorBar", "" ) ]
       , editingQueenResource = Nothing
       , expandedSettingsSections = []
       , showAccountDeletion = False
@@ -358,10 +369,13 @@ port jsDeleteQueenResource : { uid : String, kind : String, id : String } -> Cmd
 port jsCreatePlannedRearingBatch : { uid : String, year : String, fields : Value } -> Cmd msg
 
 
-port jsStartRearingBatch : { uid : String, batchId : String, starterId : String, breederQueenId : String, graftCount : Int, graftedAt : String, timeZone : String, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, schedule : Value } -> Cmd msg
+port jsStartRearingBatch : { uid : String, batchId : String, starterId : String, breederQueenId : String, breedingFrameId : String, graftCount : Int, graftedAt : String, timeZone : String, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, schedule : Value } -> Cmd msg
 
 
-port jsAssignRearingBatchResources : { uid : String, batchId : String, starterId : String, finisherId : String, graftedAt : String, schedule : Value } -> Cmd msg
+port jsAssignRearingBatchResources : { uid : String, batchId : String, starterId : String, finisherId : String, breedingFrameId : String, graftedAt : String, schedule : Value } -> Cmd msg
+
+
+port hashChanged : (String -> msg) -> Sub msg
 
 
 port jsTransitionRearingBatch : { uid : String, batchId : String, action : String, colonyId : String, count : Int, incubatorBar : String } -> Cmd msg
@@ -456,7 +470,7 @@ queenFormValue key model =
 
 clearQueenResourceForm : String -> Dict.Dict String String -> Dict.Dict String String
 clearQueenResourceForm kind form =
-    List.foldl (\key -> Dict.remove (kind ++ "." ++ key)) form [ "name", "hiveNumber", "breedLine", "markingColor", "markingCode" ]
+    List.foldl (\key -> Dict.remove (kind ++ "." ++ key)) form [ "name", "hiveNumber", "breedLine", "markingColor", "markingCode", "number", "larvaeCount", "nfcTagId" ]
 
 
 queenResourceFields : String -> Bool -> Model -> Value
@@ -467,6 +481,9 @@ queenResourceFields kind isEditing model =
 
         hiveNumber =
             queenFormValue (kind ++ ".hiveNumber") model |> String.toInt |> Maybe.withDefault 0
+
+        larvaeCount =
+            queenFormValue (kind ++ ".larvaeCount") model |> String.toInt |> Maybe.withDefault 0
 
         identifying =
             [ ( "hiveNumber", Encode.int hiveNumber ) ]
@@ -487,7 +504,14 @@ queenResourceFields kind isEditing model =
                             selected
                    )
     in
-    if kind == "breederQueens" then
+    if kind == "breedingFrames" then
+        Encode.object
+            [ ( "number", Encode.string (String.trim (queenFormValue (kind ++ ".number") model)) )
+            , ( "larvaeCount", Encode.int larvaeCount )
+            , ( "nfcTagId", Encode.string (String.trim (queenFormValue (kind ++ ".nfcTagId") model)) )
+            ]
+
+    else if kind == "breederQueens" then
         Encode.object
             (identifying
                 ++ [ ( "breed", Encode.string breed )
@@ -1037,32 +1061,163 @@ updateModel msg model =
         QueenRearingDataReceived result ->
             case result of
                 Ok data ->
-                    ( { model | queenRearingData = data }, Cmd.none )
+                    let
+                        updatedModel =
+                            { model | queenRearingData = data }
+                    in
+                    case model.pendingDeepLink of
+                        Just (PendingBreedingFrame frameKey) ->
+                            let
+                                navigatedModel =
+                                    case QueenDomain.resolveBreedingFrameNfcTarget frameKey data.breedingFrames data.rearingBatches of
+                                        QueenDomain.TargetBatch batchId ->
+                                            { updatedModel
+                                                | viewState = QueenRearingBatchView batchId
+                                                , queenRearingSubView = QRSubViewList
+                                                , pendingDeepLink = Nothing
+                                            }
+
+                                        QueenDomain.TargetSeriesList ->
+                                            { updatedModel
+                                                | viewState = QueenRearingView
+                                                , queenRearingSubView = QRSubViewList
+                                                , pendingDeepLink = Nothing
+                                            }
+                            in
+                            ( navigatedModel, Cmd.none )
+
+                        _ ->
+                            ( updatedModel, Cmd.none )
 
                 Err error ->
                     ( { model | errorMessage = Just ("Queen-rearing data could not be read: " ++ error) }, Cmd.none )
 
+        HashChanged hash ->
+            if String.startsWith "#breeding-frame/" hash then
+                let
+                    frameKey =
+                        String.dropLeft (String.length "#breeding-frame/") hash
+                in
+                if String.trim frameKey == "" then
+                    ( model, Cmd.none )
+
+                else
+                    case model.authState of
+                        LoggedIn _ ->
+                            let
+                                navigatedModel =
+                                    case QueenDomain.resolveBreedingFrameNfcTarget frameKey model.queenRearingData.breedingFrames model.queenRearingData.rearingBatches of
+                                        QueenDomain.TargetBatch batchId ->
+                                            { model
+                                                | viewState = QueenRearingBatchView batchId
+                                                , queenRearingSubView = QRSubViewList
+                                                , pendingDeepLink = Nothing
+                                            }
+
+                                        QueenDomain.TargetSeriesList ->
+                                            { model
+                                                | viewState = QueenRearingView
+                                                , queenRearingSubView = QRSubViewList
+                                                , pendingDeepLink = Nothing
+                                            }
+                            in
+                            ( navigatedModel, Cmd.none )
+
+                        LoggedOut ->
+                            ( { model | pendingDeepLink = Just (PendingBreedingFrame frameKey) }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
+
         QueenRearingInput key value ->
-            ( { model | queenRearingForm = Dict.insert key value model.queenRearingForm }, Cmd.none )
+            let
+                baseForm =
+                    Dict.insert key value model.queenRearingForm
+
+                nextForm =
+                    if key == "breedingFrameId" then
+                        case List.filter (\f -> f.id == value) model.queenRearingData.breedingFrames |> List.head of
+                            Just frame ->
+                                Dict.insert "graftCount" (String.fromInt frame.larvaeCount) baseForm
+
+                            Nothing ->
+                                baseForm
+
+                    else
+                        baseForm
+            in
+            ( { model | queenRearingForm = nextForm }, Cmd.none )
 
         SaveQueenResource kind ->
             case model.authState of
                 LoggedIn user ->
                     let
-                        fields =
-                            queenResourceFields kind (model.editingQueenResource /= Nothing) model
+                        editingId =
+                            Maybe.map .id model.editingQueenResource
 
-                        command =
-                            case model.editingQueenResource of
-                                Just editing ->
-                                    jsUpdateQueenResource { uid = user.uid, kind = editing.kind, id = editing.id, fields = fields }
+                        isEditing =
+                            model.editingQueenResource /= Nothing
 
-                                Nothing ->
-                                    jsCreateQueenResource { uid = user.uid, kind = kind, fields = fields }
+                        tr en pl =
+                            if model.language == EN then
+                                en
+
+                            else
+                                pl
+
+                        validationError =
+                            if kind == "breedingFrames" then
+                                let
+                                    frameNumber =
+                                        String.trim (queenFormValue "breedingFrames.number" model)
+
+                                    larvaeCount =
+                                        String.toInt (queenFormValue "breedingFrames.larvaeCount" model) |> Maybe.withDefault 0
+
+                                    nfcTagId =
+                                        String.trim (queenFormValue "breedingFrames.nfcTagId" model)
+                                in
+                                if frameNumber == "" then
+                                    Just (tr "Enter a breeding frame number." "Podaj numer ramki hodowlanej.")
+
+                                else if not (QueenDomain.isBreedingFrameNumberUnique frameNumber editingId model.queenRearingData.breedingFrames) then
+                                    Just (tr "A breeding frame with this number already exists." "Ramka hodowlana o tym numerze już istnieje.")
+
+                                else if larvaeCount <= 0 then
+                                    Just (tr "Enter a positive larvae count." "Podaj dodatnią liczbę larw do przełożenia.")
+
+                                else if isEditing && nfcTagId == "" then
+                                    Just (tr "Enter an NFC tag code." "Podaj kod NFC ramki.")
+
+                                else if nfcTagId /= "" && not (QueenDomain.isBreedingFrameNfcTagUnique nfcTagId editingId model.queenRearingData.breedingFrames) then
+                                    Just (tr "This NFC tag code is already assigned to another breeding frame." "Ten kod NFC jest już przypisany do innej ramki hodowlanej.")
+
+                                else
+                                    Nothing
+
+                            else
+                                Nothing
                     in
-                    ( { model | editingQueenResource = Nothing, queenRearingForm = clearQueenResourceForm kind model.queenRearingForm }
-                    , Cmd.batch [ command, trackFeatureUsedCmd "queen_rearing" "manage_resources" ]
-                    )
+                    case validationError of
+                        Just errMsg ->
+                            ( { model | errorMessage = Just errMsg }, Cmd.none )
+
+                        Nothing ->
+                            let
+                                fields =
+                                    queenResourceFields kind isEditing model
+
+                                command =
+                                    case model.editingQueenResource of
+                                        Just editing ->
+                                            jsUpdateQueenResource { uid = user.uid, kind = editing.kind, id = editing.id, fields = fields }
+
+                                        Nothing ->
+                                            jsCreateQueenResource { uid = user.uid, kind = kind, fields = fields }
+                            in
+                            ( { model | editingQueenResource = Nothing, queenRearingForm = clearQueenResourceForm kind model.queenRearingForm }
+                            , Cmd.batch [ command, trackFeatureUsedCmd "queen_rearing" "manage_resources" ]
+                            )
 
                 _ ->
                     ( model, Cmd.none )
@@ -1075,6 +1230,13 @@ updateModel msg model =
                             |> List.filter (\item -> item.id == id)
                             |> List.head
                             |> Maybe.map (\item -> [ ( "breedLine", String.join " " (List.filter (\part -> part /= "") [ item.breed, item.line ]) ), ( "markingColor", item.markingColor ), ( "markingCode", item.markingCode ), ( "hiveNumber", String.fromInt item.hiveNumber ) ])
+                            |> Maybe.withDefault []
+
+                    else if kind == "breedingFrames" then
+                        model.queenRearingData.breedingFrames
+                            |> List.filter (\item -> item.id == id)
+                            |> List.head
+                            |> Maybe.map (\item -> [ ( "number", item.number ), ( "larvaeCount", String.fromInt item.larvaeCount ), ( "nfcTagId", item.nfcTagId ) ])
                             |> Maybe.withDefault []
 
                     else
@@ -1100,24 +1262,39 @@ updateModel msg model =
         DeleteQueenResource kind id ->
             case model.authState of
                 LoggedIn user ->
-                    ( { model
-                        | viewState =
-                            case model.viewState of
-                                QueenResourceDetailView info ->
-                                    if info.kind == kind && info.id == id then
-                                        QueenRearingResourcesView
+                    if kind == "breedingFrames" && QueenDomain.isBreedingFrameInActiveBatch id model.queenRearingData.rearingBatches then
+                        ( { model
+                            | errorMessage =
+                                Just
+                                    (if model.language == EN then
+                                        "A breeding frame assigned to an active batch cannot be deleted."
 
-                                    else
+                                     else
+                                        "Nie można usunąć ramki hodowlanej przypisanej do aktywnej serii."
+                                    )
+                          }
+                        , Cmd.none
+                        )
+
+                    else
+                        ( { model
+                            | viewState =
+                                case model.viewState of
+                                    QueenResourceDetailView info ->
+                                        if info.kind == kind && info.id == id then
+                                            QueenRearingResourcesView
+
+                                        else
+                                            model.viewState
+
+                                    _ ->
                                         model.viewState
-
-                                _ ->
-                                    model.viewState
-                      }
-                    , Cmd.batch
-                        [ jsDeleteQueenResource { uid = user.uid, kind = kind, id = id }
-                        , trackFeatureUsedCmd "queen_rearing" "manage_resources"
-                        ]
-                    )
+                          }
+                        , Cmd.batch
+                            [ jsDeleteQueenResource { uid = user.uid, kind = kind, id = id }
+                            , trackFeatureUsedCmd "queen_rearing" "manage_resources"
+                            ]
+                        )
 
                 _ ->
                     ( model, Cmd.none )
@@ -1155,6 +1332,20 @@ updateModel msg model =
                                     else
                                         maybeBatch |> Maybe.andThen .starterColonyId |> Maybe.withDefault ""
 
+                                formBreedingFrameId =
+                                    queenFormValue "breedingFrameId" model
+
+                                breedingFrameId =
+                                    if formBreedingFrameId /= "" then
+                                        formBreedingFrameId
+
+                                    else
+                                        maybeBatch |> Maybe.andThen .breedingFrameId |> Maybe.withDefault ""
+
+                                isBreedingFrameValid =
+                                    breedingFrameId /= ""
+                                        && List.any (\f -> f.id == breedingFrameId) model.queenRearingData.breedingFrames
+
                                 graftDate =
                                     String.left 10 (String.trim (queenFormValue "graftedAt" model))
 
@@ -1173,6 +1364,20 @@ updateModel msg model =
                             if graftCount <= 0 || queenFormValue "breederQueenId" model == "" || starterId == "" then
                                 ( { model | errorMessage = Just "Choose a breeder queen and enter a positive whole graft count." }, Cmd.none )
 
+                            else if not isBreedingFrameValid then
+                                ( { model
+                                    | errorMessage =
+                                        Just
+                                            (if model.language == EN then
+                                                "Choose a breeding frame with an NFC tag."
+
+                                             else
+                                                "Wybierz ramkę hodowlaną z tagiem NFC."
+                                            )
+                                  }
+                                , Cmd.none
+                                )
+
                             else if not isStarterAvailable then
                                 ( { model | errorMessage = Just "The selected starter is already reserved." }, Cmd.none )
 
@@ -1184,6 +1389,7 @@ updateModel msg model =
                                         , batchId = batchId
                                         , starterId = starterId
                                         , breederQueenId = queenFormValue "breederQueenId" model
+                                        , breedingFrameId = breedingFrameId
                                         , graftCount = graftCount
                                         , graftedAt = queenFormValue "graftedAt" model
                                         , timeZone = queenFormValue "timeZone" model
@@ -1218,6 +1424,10 @@ updateModel msg model =
                         finisherId =
                             Dict.get ("assignFinisherId." ++ batchId) model.queenRearingForm
                                 |> Maybe.withDefault (Maybe.withDefault "" batch.finisherColonyId)
+
+                        breedingFrameId =
+                            Dict.get ("assignBreedingFrameId." ++ batchId) model.queenRearingForm
+                                |> Maybe.withDefault (Maybe.withDefault "" batch.breedingFrameId)
 
                         rawGraftedAt =
                             if batch.status == QueenDomain.Planned then
@@ -1316,6 +1526,20 @@ updateModel msg model =
                     else if finisherConflict then
                         ( { model | errorMessage = Just "The selected finisher is already reserved." }, Cmd.none )
 
+                    else if breedingFrameId == "" || not (List.any (\f -> f.id == breedingFrameId) model.queenRearingData.breedingFrames) then
+                        ( { model
+                            | errorMessage =
+                                Just
+                                    (if model.language == EN then
+                                        "Choose a breeding frame with an NFC tag."
+
+                                     else
+                                        "Wybierz ramkę hodowlaną z tagiem NFC."
+                                    )
+                          }
+                        , Cmd.none
+                        )
+
                     else
                         ( model
                         , Cmd.batch
@@ -1324,6 +1548,7 @@ updateModel msg model =
                                 , batchId = batchId
                                 , starterId = starterId
                                 , finisherId = finisherId
+                                , breedingFrameId = breedingFrameId
                                 , graftedAt = rawGraftedAt
                                 , schedule = scheduleValue
                                 }
@@ -2843,6 +3068,7 @@ subscriptions _ =
         , queenRearingReceived (\val -> QueenRearingDataReceived (Result.mapError Decode.errorToString (Decode.decodeValue QR.dataDecoder val)))
         , korpusDropReceived KorpusDropReceived
         , orderDropReceived OrderDropReceived
+        , hashChanged HashChanged
         ]
 
 

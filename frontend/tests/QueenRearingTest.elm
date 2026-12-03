@@ -702,4 +702,75 @@ suite =
                     , \_ -> Expect.equal True (String.contains "\"conflictStatus\":\"handover\"" encoded)
                     ]
                     ()
+        , test "decodes and encodes breeding frames and batch breedingFrameId" <|
+            \_ ->
+                let
+                    json =
+                        """{"breedingFrames":[{"id":"bf-1","number":"RF-01","larvaeCount":30,"nfcTagId":"TAG-01","nfcLink":"https://beelog.app/#breeding-frame/bf-1"}],"rearingBatches":[{"id":"b-1","number":"2026/1","status":"ZAPLANOWANA","breederQueenId":"q1","breedingFrameId":"bf-1","graftCount":30,"graftedAt":"2026-05-10","timeZone":"Europe/Warsaw","starterDurationDays":1,"isolationDay":10,"emergenceDay":12}]}"""
+                in
+                case Decode.decodeString Records.dataDecoder json of
+                    Ok decoded ->
+                        Expect.all
+                            [ \_ -> Expect.equal 1 (List.length decoded.breedingFrames)
+                            , \_ -> Expect.equal (Just "RF-01") (List.head decoded.breedingFrames |> Maybe.map .number)
+                            , \_ -> Expect.equal (Just 30) (List.head decoded.breedingFrames |> Maybe.map .larvaeCount)
+                            , \_ -> Expect.equal (Just "TAG-01") (List.head decoded.breedingFrames |> Maybe.map .nfcTagId)
+                            , \_ -> Expect.equal (Just (Just "bf-1")) (List.head decoded.rearingBatches |> Maybe.map .breedingFrameId)
+                            ]
+                            ()
+
+                    Err err ->
+                        Expect.fail (Decode.errorToString err)
+        , test "validates breeding frame uniqueness and active batch deletion protection" <|
+            \_ ->
+                let
+                    frames =
+                        [ { id = "bf-1", number = "RF-01", nfcTagId = "TAG-01" }
+                        , { id = "bf-2", number = "RF-02", nfcTagId = "TAG-02" }
+                        ]
+
+                    batches =
+                        [ { id = "b1", status = Domain.InStarter, breedingFrameId = Just "bf-1" }
+                        , { id = "b2", status = Domain.Planned, breedingFrameId = Just "bf-2" }
+                        , { id = "b3", status = Domain.Completed, breedingFrameId = Just "bf-2" }
+                        ]
+                in
+                Expect.all
+                    [ \_ -> Expect.equal True (Domain.isBreedingFrameNumberUnique "RF-03" Nothing frames)
+                    , \_ -> Expect.equal False (Domain.isBreedingFrameNumberUnique "rf-01" Nothing frames)
+                    , \_ -> Expect.equal True (Domain.isBreedingFrameNumberUnique "RF-01" (Just "bf-1") frames)
+                    , \_ -> Expect.equal True (Domain.isBreedingFrameNfcTagUnique "TAG-03" Nothing frames)
+                    , \_ -> Expect.equal False (Domain.isBreedingFrameNfcTagUnique "tag-02" Nothing frames)
+                    , \_ -> Expect.equal True (Domain.isBreedingFrameNfcTagUnique "TAG-02" (Just "bf-2") frames)
+                    , \_ -> Expect.equal True (Domain.isBreedingFrameInActiveBatch "bf-1" batches)
+                    , \_ -> Expect.equal False (Domain.isBreedingFrameInActiveBatch "bf-2" batches)
+                    ]
+                    ()
+        , test "resolves breeding frame NFC routing: active batch -> nearest planned batch -> series list" <|
+            \_ ->
+                let
+                    frames =
+                        [ { id = "bf-active", nfcTagId = "TAG-ACTIVE" }
+                        , { id = "bf-planned", nfcTagId = "TAG-PLANNED" }
+                        , { id = "bf-idle", nfcTagId = "TAG-IDLE" }
+                        ]
+
+                    batches =
+                        [ { id = "b-planned-late", number = "2026/02", status = Domain.Planned, breedingFrameId = Just "bf-active", graftedAt = "2026-05-12" }
+                        , { id = "b-active", number = "2026/01", status = Domain.InFinisher, breedingFrameId = Just "bf-active", graftedAt = "2026-05-10" }
+                        , { id = "b-planned-no-date", number = "2026/03", status = Domain.Planned, breedingFrameId = Just "bf-planned", graftedAt = "" }
+                        , { id = "b-planned-later", number = "2026/04", status = Domain.Planned, breedingFrameId = Just "bf-planned", graftedAt = "2026-06-01" }
+                        , { id = "b-planned-earliest", number = "2026/05", status = Domain.Planned, breedingFrameId = Just "bf-planned", graftedAt = "2026-05-15" }
+                        , { id = "b-completed", number = "2026/06", status = Domain.Completed, breedingFrameId = Just "bf-idle", graftedAt = "2026-05-01" }
+                        ]
+                in
+                Expect.all
+                    [ \_ -> Expect.equal (Domain.TargetBatch "b-active") (Domain.resolveBreedingFrameNfcTarget "bf-active" frames batches)
+                    , \_ -> Expect.equal (Domain.TargetBatch "b-active") (Domain.resolveBreedingFrameNfcTarget "TAG-ACTIVE" frames batches)
+                    , \_ -> Expect.equal (Domain.TargetBatch "b-planned-earliest") (Domain.resolveBreedingFrameNfcTarget "bf-planned" frames batches)
+                    , \_ -> Expect.equal (Domain.TargetBatch "b-planned-earliest") (Domain.resolveBreedingFrameNfcTarget "TAG-PLANNED" frames batches)
+                    , \_ -> Expect.equal Domain.TargetSeriesList (Domain.resolveBreedingFrameNfcTarget "bf-idle" frames batches)
+                    , \_ -> Expect.equal Domain.TargetSeriesList (Domain.resolveBreedingFrameNfcTarget "UNKNOWN-TAG" frames batches)
+                    ]
+                    ()
         ]
