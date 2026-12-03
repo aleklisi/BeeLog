@@ -39,3 +39,10 @@ Dragging a commercial hive card SHALL not open the hive details, rename dialog, 
 - **WHEN** the user drops a commercial hive card at a valid position
 - **THEN** only the hive order SHALL be updated
 - **AND** the user SHALL remain on the commercial-apiary view
+
+### Requirement: Commercial hive cards provide visible drag feedback
+Commercial hive cards and their drag affordance MUST remain distinguishable from surrounding content in light and dark themes, with a visible indication while a card is being dragged.
+
+#### Scenario: Drag a hive in either theme
+- **WHEN** a user drags a commercial hive card in light or dark theme
+- **THEN** the drag affordance remains legible and the dragged card receives a clear visual highlight

@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-03] Synchronizacja i archiwizacja zmiany kolorów przycisków pasieczysk i uli (OpenSpec)
+
+- Zsynchronizowano delty specyfikacji dla `apiary-views`, `commercial-hive-ordering`, `hives` oraz `nfc-and-data` i zarchiwizowano zmianę `commercial-apiary-hive-button-colors` jako `2026-12-03-commercial-apiary-hive-button-colors`.
+
 ## [2026-12-03] Kalendarz zajętości starterów i finisherów (OpenSpec)
 
 - Zweryfikowano implementację kalendarza zajętości starterów i finisherów (obliczanie przedziałów, walidacja nakładania z wyjątkiem dnia granicznego, dostępność przy wyborze zasobów oraz szczegóły kalendarza zasobu).
