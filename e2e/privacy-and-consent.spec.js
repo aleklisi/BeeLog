@@ -155,3 +155,80 @@ test('analytics toggle in settings changes consent preference', async ({ page })
   const consent = await page.evaluate(() => JSON.parse(localStorage.getItem('beelog_consent') || 'null'));
   expect(consent.analytics).toBe(true);
 });
+
+test('analytics remains disabled when consent is undecided or essential-only', async ({ page }) => {
+  await bootWithoutConsent(page);
+  await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsState)).toEqual({
+    initialized: false,
+    collectionEnabled: false
+  });
+  await page.getByTestId('consent-necessary').click();
+  await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsState)).toEqual({
+    initialized: false,
+    collectionEnabled: false
+  });
+  const gtagScripts = await page.locator('script[src*="googletagmanager.com/gtag/js"]').count();
+  expect(gtagScripts).toBe(0);
+});
+
+test('analytics initializes and enables collection when accepting all cookies', async ({ page }) => {
+  await bootWithoutConsent(page);
+  await page.getByTestId('consent-all').click();
+  await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsState)).toEqual({
+    initialized: true,
+    collectionEnabled: true
+  });
+});
+
+test('analytics initializes on startup when analytics consent was previously granted', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__E2E__ = true;
+    localStorage.setItem('beelog_language', 'pl');
+    localStorage.setItem('beelog_consent', JSON.stringify({ necessary: true, analytics: true, decidedAt: new Date().toISOString() }));
+  });
+  await page.goto('/');
+  await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsState)).toEqual({
+    initialized: true,
+    collectionEnabled: true
+  });
+});
+
+test('analytics collection is enabled and immediately disabled when toggled in settings', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__E2E__ = true;
+    localStorage.setItem('beelog_language', 'pl');
+    localStorage.setItem('beelog_consent', JSON.stringify({ necessary: true, analytics: false, decidedAt: new Date().toISOString() }));
+  });
+  await page.goto('/');
+  await page.evaluate(() => {
+    localStorage.removeItem('__E2E_STATE__');
+  });
+  await page.reload();
+  await page.evaluate(() => {
+    window.app.ports.authStateChanged.send({ uid: 'analytics-toggle-user', email: 'toggle@beelog.test' });
+  });
+  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+  await page.getByTestId('main-menu-toggle').click();
+  await page.getByText('⚙️ Ustawienia').click();
+  await page.getByTestId('settings-section-toggle-prywatnosc').click();
+
+  await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsState)).toEqual({
+    initialized: false,
+    collectionEnabled: false
+  });
+
+  const toggle = page.getByTestId('analytics-toggle');
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsState)).toEqual({
+    initialized: true,
+    collectionEnabled: true
+  });
+
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsState)).toEqual({
+    initialized: true,
+    collectionEnabled: false
+  });
+});

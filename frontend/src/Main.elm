@@ -1,4 +1,4 @@
-port module Main exposing (main, moveById, normalizeOrder, replaceVisibleItems)
+port module Main exposing (Flags, init, main, moveById, normalizeOrder, replaceVisibleItems, update)
 
 import Browser
 import Dict

@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026-12-03] Integracja Google Analytics z zarządzaniem zgodami (OpenSpec)
+
+- Dodano warunkową inicjalizację Firebase Analytics (`getAnalytics`, `isSupported`) oraz synchronizację `setAnalyticsCollectionEnabled` ze stanem zgody analitycznej (`beelog_consent`) w `src/firebase.js` i `frontend/src/index.js`.
+- Dodano testy jednostkowe Elm (`PrivacyConsentTest.elm`) oraz testy E2E Playwright (`e2e/privacy-and-consent.spec.js`) weryfikujące brak aktywacji przed zgodą, włączenie po akceptacji oraz natychmiastowe wyłączenie po cofnięciu zgody.
+- Zaktualizowano specyfikację `openspec/specs/privacy-and-consent/spec.md` i zarchiwizowano zmianę jako `2026-12-03-google-analytics-integration`.
+
 ## [2026-12-03] Zasoby wychowu matek pszczelich (OpenSpec)
 
 - Zweryfikowano oczyszczenie głównego widoku „Hodowla matek” z formularzy i list zasobów przy zachowaniu zarządzania seriami oraz zaktualizowano listę zadań zmiany `queen-rearing-resources`.
@@ -743,3 +749,7 @@
 - Added shared semantic button, form, card, section header, modal, and action-group styles in `frontend/src/styles.css` and `frontend/src/Ui/Components.elm`.
 - Migrated `Main.elm`, `Settings.elm`, `ApiaryList.elm`, `PasieczyskoTowarowe.elm`, `HiveDetail.elm`, `Trutowisko.elm`, `UlikDetail.elm`, `QueenRearing.elm`, and `QueenRearingResources.elm` to the unified standards while preserving domain-specific status, NFC, and voice colors.
 - Reconciled `commercial-apiary-hive-button-colors` with the unified button roles and added component/E2E tests (`UiComponentsTest.elm`, `e2e/component-standards.spec.js`).
+
+## [2026-12-03] Add OpenSpec for Firebase user geography and module usage analytics
+
+- Added OpenSpec change `firebase-usage-analytics` (`proposal.md`, `design.md`, `tasks.md`, and `specs/firebase-usage-analytics/spec.md`) specifying consent-gated Firebase Analytics for user geography/language and usage tracking across Queen Rearing, Mating Hives Management, and Commercial Hives Management (*ule towarowe*).

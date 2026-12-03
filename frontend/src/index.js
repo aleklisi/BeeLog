@@ -1,6 +1,6 @@
 import { Elm } from './Main.elm';
 import './styles.css';
-import { auth, db, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, query, where, getDocs, onSnapshot, runTransaction, Timestamp } from '../../src/firebase.js';
+import { app as firebaseApp, auth, db, getAnalytics, isSupported, setAnalyticsCollectionEnabled, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, query, where, getDocs, onSnapshot, runTransaction, Timestamp } from '../../src/firebase.js';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential } from 'firebase/auth';
 
 const googleClientId = '463631392264-t76kj0hsba8utbq52privcvhoh9m2qii.apps.googleusercontent.com';
@@ -78,6 +78,36 @@ try {
 const consentDecided = savedConsent !== null && typeof savedConsent === 'object';
 const consentAnalytics = savedConsent ? Boolean(savedConsent.analytics) : false;
 
+let analyticsInstance = null;
+let analyticsInitPromise = null;
+let latestAnalyticsConsent = consentAnalytics;
+
+async function syncAnalyticsConsent(enabled) {
+    const shouldEnable = Boolean(enabled);
+    latestAnalyticsConsent = shouldEnable;
+    if (shouldEnable) {
+        if (!analyticsInstance) {
+            if (!analyticsInitPromise) {
+                analyticsInitPromise = isSupported()
+                    .then(supported => (supported ? getAnalytics(firebaseApp) : null))
+                    .catch(() => null);
+            }
+            analyticsInstance = await analyticsInitPromise;
+        }
+        if (analyticsInstance) {
+            setAnalyticsCollectionEnabled(analyticsInstance, latestAnalyticsConsent);
+        }
+    } else if (analyticsInstance) {
+        setAnalyticsCollectionEnabled(analyticsInstance, false);
+    }
+    window.__beelogAnalyticsState = {
+        initialized: Boolean(analyticsInstance),
+        collectionEnabled: Boolean(analyticsInstance && latestAnalyticsConsent)
+    };
+}
+
+syncAnalyticsConsent(consentAnalytics);
+
 const initialHash = window.location.hash || "";
 const app = Elm.Main.init({
     node: document.getElementById('app'),
@@ -94,11 +124,13 @@ renderGoogleSignInButton();
 
 if (app.ports && app.ports.jsSaveConsent) {
     app.ports.jsSaveConsent.subscribe(consent => {
+        const analyticsEnabled = Boolean(consent.analytics);
         localStorage.setItem('beelog_consent', JSON.stringify({
             necessary: true,
-            analytics: Boolean(consent.analytics),
+            analytics: analyticsEnabled,
             decidedAt: new Date().toISOString()
         }));
+        syncAnalyticsConsent(analyticsEnabled);
     });
 }
 

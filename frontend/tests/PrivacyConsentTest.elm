@@ -2,27 +2,93 @@ module PrivacyConsentTest exposing (suite)
 
 import Expect
 import I18n exposing (translationsFor)
+import Main exposing (Flags, init, update)
 import Test exposing (..)
-import Types.Core exposing (Language(..))
+import Types.Core exposing (Language(..), Msg(..))
+
+
+defaultFlags : Bool -> Bool -> Flags
+defaultFlags decided analytics =
+    { darkMode = False
+    , language = "pl"
+    , initialHash = ""
+    , consentDecided = decided
+    , consentAnalytics = analytics
+    }
 
 
 suite : Test
 suite =
-    describe "privacy and consent translations"
-        [ test "privacy controls have Polish labels" <|
-            \_ ->
-                let
-                    t = translationsFor PL
-                in
-                Expect.equal
-                    [ "Prywatność i zgody", "Polityka prywatności", "Zawsze aktywne" ]
-                    [ t.localize "Prywatność i zgody", t.localize "Polityka prywatności", t.localize "Zawsze aktywne" ]
-        , test "privacy controls have English labels" <|
-            \_ ->
-                let
-                    t = translationsFor EN
-                in
-                Expect.equal
-                    [ "Privacy & Consent", "Privacy policy", "Always active" ]
-                    [ t.localize "Prywatność i zgody", t.localize "Polityka prywatności", t.localize "Zawsze aktywne" ]
+    describe "privacy and consent"
+        [ describe "translations"
+            [ test "privacy controls have Polish labels" <|
+                \_ ->
+                    let
+                        t =
+                            translationsFor PL
+                    in
+                    Expect.equal
+                        [ "Prywatność i zgody", "Polityka prywatności", "Zawsze aktywne" ]
+                        [ t.localize "Prywatność i zgody", t.localize "Polityka prywatności", t.localize "Zawsze aktywne" ]
+            , test "privacy controls have English labels" <|
+                \_ ->
+                    let
+                        t =
+                            translationsFor EN
+                    in
+                    Expect.equal
+                        [ "Privacy & Consent", "Privacy policy", "Always active" ]
+                        [ t.localize "Prywatność i zgody", t.localize "Polityka prywatności", t.localize "Zawsze aktywne" ]
+            ]
+        , describe "analytics consent state"
+            [ test "init preserves consentDecided and consentAnalytics flags" <|
+                \_ ->
+                    let
+                        ( undecidedModel, _ ) =
+                            init (defaultFlags False False)
+
+                        ( optedInModel, _ ) =
+                            init (defaultFlags True True)
+                    in
+                    Expect.equal
+                        [ ( False, False ), ( True, True ) ]
+                        [ ( undecidedModel.consentDecided, undecidedModel.consentAnalytics )
+                        , ( optedInModel.consentDecided, optedInModel.consentAnalytics )
+                        ]
+            , test "SetConsent updates consentDecided and consentAnalytics" <|
+                \_ ->
+                    let
+                        ( initialModel, _ ) =
+                            init (defaultFlags False False)
+
+                        ( acceptedAllModel, _ ) =
+                            update (SetConsent { necessary = True, analytics = True }) initialModel
+
+                        ( essentialOnlyModel, _ ) =
+                            update (SetConsent { necessary = True, analytics = False }) initialModel
+                    in
+                    Expect.equal
+                        [ ( True, True ), ( True, False ) ]
+                        [ ( acceptedAllModel.consentDecided, acceptedAllModel.consentAnalytics )
+                        , ( essentialOnlyModel.consentDecided, essentialOnlyModel.consentAnalytics )
+                        ]
+            , test "ToggleConsentAnalytics flips consentAnalytics on and off" <|
+                \_ ->
+                    let
+                        ( initialModel, _ ) =
+                            init (defaultFlags True False)
+
+                        ( enabledModel, _ ) =
+                            update ToggleConsentAnalytics initialModel
+
+                        ( revokedModel, _ ) =
+                            update ToggleConsentAnalytics enabledModel
+                    in
+                    Expect.equal
+                        [ False, True, False ]
+                        [ initialModel.consentAnalytics
+                        , enabledModel.consentAnalytics
+                        , revokedModel.consentAnalytics
+                        ]
+            ]
         ]
