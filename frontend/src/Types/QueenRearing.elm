@@ -14,6 +14,7 @@ module Types.QueenRearing exposing
     , colonyEncoder
     , dataDecoder
     , trelloBatchExportEncoder
+    , trelloCardPayloadEncoder
     , trelloResourceAssignmentEncoder
     )
 
@@ -73,6 +74,9 @@ type alias RepeatingBatch =
     , isolationAt : Maybe String
     , emergenceAt : Maybe String
     , deadlineEpoch : Maybe Int
+    , trelloCardId : Maybe String
+    , trelloCardUrl : Maybe String
+    , trelloListId : Maybe String
     }
 
 
@@ -218,6 +222,9 @@ batchDecoder =
         |> andMap (optionalField "isolationAt" Decode.string)
         |> andMap (optionalField "emergenceAt" Decode.string)
         |> andMap (optionalField "deadlineEpoch" Decode.int)
+        |> andMap (optionalField "trelloCardId" Decode.string)
+        |> andMap (optionalField "trelloCardUrl" Decode.string)
+        |> andMap (optionalField "trelloListId" Decode.string)
 
 
 batchEncoder : RepeatingBatch -> Encode.Value
@@ -243,6 +250,9 @@ batchEncoder batch =
         , ( "isolationAt", maybeString batch.isolationAt )
         , ( "emergenceAt", maybeString batch.emergenceAt )
         , ( "deadlineEpoch", maybeInt batch.deadlineEpoch )
+        , ( "trelloCardId", maybeString batch.trelloCardId )
+        , ( "trelloCardUrl", maybeString batch.trelloCardUrl )
+        , ( "trelloListId", maybeString batch.trelloListId )
         ]
 
 
@@ -332,5 +342,35 @@ trelloBatchExportEncoder exportData =
         , ( "finisher", Maybe.withDefault Encode.null (Maybe.map trelloResourceAssignmentEncoder exportData.finisher) )
         , ( "labels", Encode.list Encode.string exportData.labels )
         , ( "description", Encode.string exportData.description )
+        ]
+
+
+trelloChecklistItemEncoder : Domain.TrelloChecklistItem -> Encode.Value
+trelloChecklistItemEncoder item =
+    Encode.object
+        [ ( "name", Encode.string item.name )
+        , ( "checked", Encode.bool item.checked )
+        ]
+
+
+trelloLabelSpecEncoder : Domain.TrelloLabelSpec -> Encode.Value
+trelloLabelSpecEncoder labelSpec =
+    Encode.object
+        [ ( "name", Encode.string labelSpec.name )
+        , ( "color", Encode.string labelSpec.color )
+        ]
+
+
+trelloCardPayloadEncoder : Domain.TrelloCardPayload -> Encode.Value
+trelloCardPayloadEncoder payload =
+    Encode.object
+        [ ( "batchId", Encode.string payload.batchId )
+        , ( "name", Encode.string payload.name )
+        , ( "description", Encode.string payload.description )
+        , ( "due", maybeString payload.due )
+        , ( "labels", Encode.list trelloLabelSpecEncoder payload.labels )
+        , ( "checklistName", Encode.string payload.checklistName )
+        , ( "checklistItems", Encode.list trelloChecklistItemEncoder payload.checklistItems )
+        , ( "targetListId", Encode.string payload.targetListId )
         ]
 

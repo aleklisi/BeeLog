@@ -773,4 +773,78 @@ suite =
                     , \_ -> Expect.equal Domain.TargetSeriesList (Domain.resolveBreedingFrameNfcTarget "UNKNOWN-TAG" frames batches)
                     ]
                     ()
+        , test "builds Free-Tier Trello card payload with name, rich description, labels, due date, dated checklist, and stage target list" <|
+            \_ ->
+                let
+                    settings =
+                        { apiKey = "key-1"
+                        , token = "tok-1"
+                        , boardId = "board-1"
+                        , listId = "list-default"
+                        , listStarterId = "list-starter"
+                        , listFinisherId = "list-finisher"
+                        , listIncubatorId = ""
+                        , listCompletedId = "list-done"
+                        }
+
+                    batch =
+                        { id = "b-trello"
+                        , number = "12"
+                        , status = Domain.InFinisher
+                        , breederQueenId = "q1"
+                        , breedingFrameId = Just "bf-1"
+                        , graftCount = 24
+                        , acceptedCount = Just 18
+                        , emergedCount = Nothing
+                        , incubatorBar = Just "7"
+                        , graftedAt = "2027-12-01"
+                        , starterDurationDays = 1
+                        , isolationDay = 10
+                        , emergenceDay = 12
+                        , starterTransferAt = Just "2027-12-02"
+                        , isolationAt = Just "2027-12-11"
+                        , emergenceAt = Just "2027-12-13"
+                        , starterColonyId = Just "s1"
+                        , finisherColonyId = Just "f1"
+                        }
+
+                    queens =
+                        [ { id = "q1", breed = "Krainka", line = "Karpatka", hiveNumber = 104, markingColor = "blue", markingCode = "17" } ]
+
+                    starters =
+                        [ { id = "s1", name = "Starter 1", hiveNumber = 5 } ]
+
+                    finishers =
+                        [ { id = "f1", name = "Finisher 12", hiveNumber = 12 } ]
+
+                    frames =
+                        [ { id = "bf-1", number = "RF-12", larvaeCount = 24 } ]
+
+                    payload =
+                        Domain.buildTrelloCardPayload False settings batch queens starters finishers frames [ batch ]
+
+                    encoded =
+                        Encode.encode 0 (Records.trelloCardPayloadEncoder payload)
+                in
+                Expect.all
+                    [ \_ -> Expect.equal "Seria #12 - Matka: Krainka Karpatka 104" payload.name
+                    , \_ -> Expect.equal (Just "2027-12-13T12:00:00.000Z") payload.due
+                    , \_ -> Expect.equal "list-finisher" payload.targetListId
+                    , \_ -> Expect.equal "list-default" (Domain.resolveTrelloTargetListId settings Domain.InIncubator)
+                    , \_ -> Expect.equal "list-done" (Domain.resolveTrelloTargetListId settings Domain.Completed)
+                    , \_ -> Expect.equal "[11/12/2027]" (Domain.formatTrelloChecklistDate "2027-12-11")
+                    , \_ -> Expect.equal True (String.contains "Liczba larw (przełożono): 24" payload.description)
+                    , \_ -> Expect.equal True (String.contains "Przyjęcia: 18 / 24 (75%)" payload.description)
+                    , \_ -> Expect.equal True (String.contains "Nr listwy w cieplarce: 7" payload.description)
+                    , \_ -> Expect.equal 4 (List.length payload.labels)
+                    , \_ -> Expect.equal True (List.any (\l -> l.name == "Listwa w cieplarce: 7") payload.labels)
+                    , \_ -> Expect.equal 4 (List.length payload.checklistItems)
+                    , \_ -> Expect.equal (Just True) (List.head payload.checklistItems |> Maybe.map .checked)
+                    , \_ -> Expect.equal True (List.any (\item -> String.startsWith "[11/12/2027] - " item.name && not item.checked) payload.checklistItems)
+                    , \_ -> Expect.equal True (String.contains "\"targetListId\":\"list-finisher\"" encoded)
+                    , \_ -> Expect.equal "AbCd1234" (Domain.extractTrelloBoardIdFromUrl "https://trello.com/b/AbCd1234/hodowla-matek")
+                    , \_ -> Expect.equal "AbCd1234" (Domain.extractTrelloBoardIdFromUrl "https://trello.com/b/AbCd1234?filter=none")
+                    , \_ -> Expect.equal "board-1" (Domain.extractTrelloBoardIdFromUrl "  board-1  ")
+                    ]
+                    ()
         ]

@@ -143,6 +143,19 @@ init flags =
       , starterDurationDays = 1
       , isolationDay = 10
       , emergenceDay = 12
+      , trelloApiKey = ""
+      , trelloToken = ""
+      , trelloBoardUrl = ""
+      , trelloBoardId = ""
+      , trelloListId = ""
+      , trelloListStarterId = ""
+      , trelloListFinisherId = ""
+      , trelloListIncubatorId = ""
+      , trelloListCompletedId = ""
+      , trelloBoards = []
+      , trelloLists = []
+      , trelloBusy = False
+      , trelloExportingBatchId = Nothing
       , menuExpanded = False
       , previousPrimaryView = Nothing
       , queenRearingData = QR.QueenRearingData [] [] [] [] []
@@ -351,7 +364,16 @@ port jsSaveUlikOrders : { apiaryId : String, uliki : List UlikWeselny } -> Cmd m
 port jsLoadUserSettings : { uid : String, email : String } -> Cmd msg
 
 
-port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int } -> Cmd msg
+port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
+
+
+port jsFetchTrelloBoards : { apiKey : String, token : String } -> Cmd msg
+
+
+port jsFetchTrelloLists : { apiKey : String, token : String, boardId : String } -> Cmd msg
+
+
+port jsExportBatchToTrello : { uid : String, apiKey : String, token : String, boardId : String, existingCardId : Maybe String, payload : Value } -> Cmd msg
 
 
 port jsLoadQueenRearing : String -> Cmd msg
@@ -436,6 +458,15 @@ port korpusDropReceived : (Value -> msg) -> Sub msg
 port orderDropReceived : (Value -> msg) -> Sub msg
 
 
+port trelloBoardsReceived : (Value -> msg) -> Sub msg
+
+
+port trelloListsReceived : (Value -> msg) -> Sub msg
+
+
+port trelloExportCompleted : (Value -> msg) -> Sub msg
+
+
 
 -- MESSAGES
 -- HELPER
@@ -460,6 +491,15 @@ saveSettings user model =
         , starterDurationDays = model.starterDurationDays
         , isolationDay = model.isolationDay
         , emergenceDay = model.emergenceDay
+        , trelloApiKey = model.trelloApiKey
+        , trelloToken = model.trelloToken
+        , trelloBoardUrl = model.trelloBoardUrl
+        , trelloBoardId = model.trelloBoardId
+        , trelloListId = model.trelloListId
+        , trelloListStarterId = model.trelloListStarterId
+        , trelloListFinisherId = model.trelloListFinisherId
+        , trelloListIncubatorId = model.trelloListIncubatorId
+        , trelloListCompletedId = model.trelloListCompletedId
         }
 
 
@@ -1053,7 +1093,49 @@ updateModel msg model =
         UserSettingsReceived result ->
             case result of
                 Ok settings ->
-                    ( { model | frameTypes = settings.frameTypes, ulikTypes = settings.ulikTypes, breedLines = settings.breedLines, darkMode = settings.darkMode, language = settings.language, hatchingToMatingDays = settings.hatchingToMatingDays, maxUlikHistoryLimit = settings.maxUlikHistoryLimit, enableTrutowiska = settings.enableTrutowiska, enablePasieczyskaTowarowe = settings.enablePasieczyskaTowarowe, enableQueenRearing = settings.enableQueenRearing, defaultGraftCount = settings.defaultGraftCount, starterDurationDays = settings.starterDurationDays, isolationDay = settings.isolationDay, emergenceDay = settings.emergenceDay }, Cmd.none )
+                    let
+                        nextModel =
+                            { model
+                                | frameTypes = settings.frameTypes
+                                , ulikTypes = settings.ulikTypes
+                                , breedLines = settings.breedLines
+                                , darkMode = settings.darkMode
+                                , language = settings.language
+                                , hatchingToMatingDays = settings.hatchingToMatingDays
+                                , maxUlikHistoryLimit = settings.maxUlikHistoryLimit
+                                , enableTrutowiska = settings.enableTrutowiska
+                                , enablePasieczyskaTowarowe = settings.enablePasieczyskaTowarowe
+                                , enableQueenRearing = settings.enableQueenRearing
+                                , defaultGraftCount = settings.defaultGraftCount
+                                , starterDurationDays = settings.starterDurationDays
+                                , isolationDay = settings.isolationDay
+                                , emergenceDay = settings.emergenceDay
+                                , trelloApiKey = settings.trelloApiKey
+                                , trelloToken = settings.trelloToken
+                                , trelloBoardUrl = settings.trelloBoardUrl
+                                , trelloBoardId = settings.trelloBoardId
+                                , trelloListId = settings.trelloListId
+                                , trelloListStarterId = settings.trelloListStarterId
+                                , trelloListFinisherId = settings.trelloListFinisherId
+                                , trelloListIncubatorId = settings.trelloListIncubatorId
+                                , trelloListCompletedId = settings.trelloListCompletedId
+                            }
+
+                        autoFetchCmd =
+                            if settings.trelloApiKey /= "" && settings.trelloToken /= "" then
+                                if settings.trelloBoardId /= "" then
+                                    Cmd.batch
+                                        [ jsFetchTrelloBoards { apiKey = settings.trelloApiKey, token = settings.trelloToken }
+                                        , jsFetchTrelloLists { apiKey = settings.trelloApiKey, token = settings.trelloToken, boardId = settings.trelloBoardId }
+                                        ]
+
+                                else
+                                    jsFetchTrelloBoards { apiKey = settings.trelloApiKey, token = settings.trelloToken }
+
+                            else
+                                Cmd.none
+                    in
+                    ( nextModel, autoFetchCmd )
 
                 Err _ ->
                     ( model, Cmd.none )
@@ -3037,6 +3119,272 @@ updateModel msg model =
         ClearMessages ->
             ( { model | errorMessage = Nothing, successMessage = Nothing }, Cmd.none )
 
+        UpdateTrelloSetting field value ->
+            let
+                extractedBoardId =
+                    if field == "boardUrl" then
+                        QueenDomain.extractTrelloBoardIdFromUrl value
+
+                    else
+                        ""
+
+                boardChanged =
+                    (field == "boardId" && value /= model.trelloBoardId)
+                        || (field == "boardUrl" && extractedBoardId /= "" && extractedBoardId /= model.trelloBoardId)
+
+                nextBoardId =
+                    if field == "boardId" then
+                        value
+
+                    else if field == "boardUrl" && extractedBoardId /= "" then
+                        extractedBoardId
+
+                    else
+                        model.trelloBoardId
+
+                updatedModel =
+                    case field of
+                        "apiKey" ->
+                            { model | trelloApiKey = value }
+
+                        "token" ->
+                            { model | trelloToken = value }
+
+                        "boardUrl" ->
+                            if boardChanged then
+                                { model
+                                    | trelloBoardUrl = value
+                                    , trelloBoardId = nextBoardId
+                                    , trelloListId = ""
+                                    , trelloListStarterId = ""
+                                    , trelloListFinisherId = ""
+                                    , trelloListIncubatorId = ""
+                                    , trelloListCompletedId = ""
+                                    , trelloLists = []
+                                }
+
+                            else
+                                { model | trelloBoardUrl = value }
+
+                        "boardId" ->
+                            if boardChanged then
+                                { model
+                                    | trelloBoardId = value
+                                    , trelloListId = ""
+                                    , trelloListStarterId = ""
+                                    , trelloListFinisherId = ""
+                                    , trelloListIncubatorId = ""
+                                    , trelloListCompletedId = ""
+                                    , trelloLists = []
+                                }
+
+                            else
+                                { model | trelloBoardId = value }
+
+                        "listId" ->
+                            { model | trelloListId = value }
+
+                        "listStarterId" ->
+                            { model | trelloListStarterId = value }
+
+                        "listFinisherId" ->
+                            { model | trelloListFinisherId = value }
+
+                        "listIncubatorId" ->
+                            { model | trelloListIncubatorId = value }
+
+                        "listCompletedId" ->
+                            { model | trelloListCompletedId = value }
+
+                        _ ->
+                            model
+
+                saveCmd =
+                    case model.authState of
+                        LoggedIn user ->
+                            saveSettings user updatedModel
+
+                        _ ->
+                            Cmd.none
+
+                fetchListsCmd =
+                    if boardChanged && nextBoardId /= "" && updatedModel.trelloApiKey /= "" && updatedModel.trelloToken /= "" then
+                        jsFetchTrelloLists { apiKey = updatedModel.trelloApiKey, token = updatedModel.trelloToken, boardId = nextBoardId }
+
+                    else
+                        Cmd.none
+            in
+            ( { updatedModel | trelloBusy = boardChanged && nextBoardId /= "" }
+            , Cmd.batch [ saveCmd, fetchListsCmd ]
+            )
+
+        FetchTrelloBoards ->
+            if String.trim model.trelloApiKey == "" || String.trim model.trelloToken == "" then
+                ( { model
+                    | errorMessage =
+                        Just
+                            (if model.language == EN then
+                                "Enter Trello API key and token first."
+
+                             else
+                                "Najpierw podaj klucz API i token Trello."
+                            )
+                  }
+                , Cmd.none
+                )
+
+            else
+                ( { model | trelloBusy = True, errorMessage = Nothing }
+                , jsFetchTrelloBoards { apiKey = String.trim model.trelloApiKey, token = String.trim model.trelloToken }
+                )
+
+        TrelloBoardsReceived result ->
+            case result of
+                Ok boards ->
+                    let
+                        fetchListsCmd =
+                            if model.trelloBoardId /= "" && model.trelloApiKey /= "" && model.trelloToken /= "" then
+                                jsFetchTrelloLists { apiKey = model.trelloApiKey, token = model.trelloToken, boardId = model.trelloBoardId }
+
+                            else
+                                Cmd.none
+                    in
+                    ( { model | trelloBusy = False, trelloBoards = boards }, fetchListsCmd )
+
+                Err err ->
+                    ( { model | trelloBusy = False, errorMessage = Just err }, Cmd.none )
+
+        TrelloListsReceived result ->
+            case result of
+                Ok lists ->
+                    let
+                        autoListId =
+                            if model.trelloListId == "" then
+                                List.head lists |> Maybe.map .id |> Maybe.withDefault ""
+
+                            else
+                                model.trelloListId
+
+                        updatedModel =
+                            { model | trelloBusy = False, trelloLists = lists, trelloListId = autoListId }
+
+                        saveCmd =
+                            if autoListId /= model.trelloListId then
+                                case model.authState of
+                                    LoggedIn user ->
+                                        saveSettings user updatedModel
+
+                                    _ ->
+                                        Cmd.none
+
+                            else
+                                Cmd.none
+                    in
+                    ( updatedModel, saveCmd )
+
+                Err err ->
+                    ( { model | trelloBusy = False, errorMessage = Just err }, Cmd.none )
+
+        ExportBatchToTrello batchId ->
+            case model.authState of
+                LoggedIn user ->
+                    if String.trim model.trelloApiKey == "" || String.trim model.trelloToken == "" || String.trim model.trelloBoardId == "" || String.trim model.trelloListId == "" then
+                        ( { model
+                            | errorMessage =
+                                Just
+                                    (if model.language == EN then
+                                        "Configure Trello API key, token, board, and default list in Settings first."
+
+                                     else
+                                        "Najpierw skonfiguruj klucz API, token, tablicę i domyślną listę Trello w Ustawieniach."
+                                    )
+                          }
+                        , Cmd.none
+                        )
+
+                    else
+                        case List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches |> List.head of
+                            Just batch ->
+                                let
+                                    trelloSettings =
+                                        { apiKey = String.trim model.trelloApiKey
+                                        , token = String.trim model.trelloToken
+                                        , boardId = String.trim model.trelloBoardId
+                                        , listId = String.trim model.trelloListId
+                                        , listStarterId = String.trim model.trelloListStarterId
+                                        , listFinisherId = String.trim model.trelloListFinisherId
+                                        , listIncubatorId = String.trim model.trelloListIncubatorId
+                                        , listCompletedId = String.trim model.trelloListCompletedId
+                                        }
+
+                                    payload =
+                                        QueenDomain.buildTrelloCardPayload
+                                            (model.language == EN)
+                                            trelloSettings
+                                            batch
+                                            model.queenRearingData.breederQueens
+                                            model.queenRearingData.starterColonies
+                                            model.queenRearingData.finisherColonies
+                                            model.queenRearingData.breedingFrames
+                                            model.queenRearingData.rearingBatches
+                                in
+                                ( { model | trelloExportingBatchId = Just batchId, errorMessage = Nothing }
+                                , jsExportBatchToTrello
+                                    { uid = user.uid
+                                    , apiKey = trelloSettings.apiKey
+                                    , token = trelloSettings.token
+                                    , boardId = trelloSettings.boardId
+                                    , existingCardId = batch.trelloCardId
+                                    , payload = QR.trelloCardPayloadEncoder payload
+                                    }
+                                )
+
+                            Nothing ->
+                                ( model, Cmd.none )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        TrelloExportResult result ->
+            case result of
+                Ok res ->
+                    let
+                        qrData =
+                            model.queenRearingData
+
+                        updatedBatches =
+                            List.map
+                                (\b ->
+                                    if b.id == res.batchId then
+                                        { b
+                                            | trelloCardId = Just res.cardId
+                                            , trelloCardUrl = Just res.cardUrl
+                                            , trelloListId = Just res.listId
+                                        }
+
+                                    else
+                                        b
+                                )
+                                qrData.rearingBatches
+                    in
+                    ( { model
+                        | trelloExportingBatchId = Nothing
+                        , queenRearingData = { qrData | rearingBatches = updatedBatches }
+                        , successMessage =
+                            Just
+                                (if model.language == EN then
+                                    "Batch exported to Trello."
+
+                                 else
+                                    "Seria została wyeksportowana do Trello."
+                                )
+                      }
+                    , trackFeatureUsedCmd "queen_rearing" "export_trello"
+                    )
+
+                Err err ->
+                    ( { model | trelloExportingBatchId = Nothing, errorMessage = Just err }, Cmd.none )
+
 
 
 -- SUBSCRIPTIONS
@@ -3069,6 +3417,65 @@ subscriptions _ =
         , korpusDropReceived KorpusDropReceived
         , orderDropReceived OrderDropReceived
         , hashChanged HashChanged
+        , trelloBoardsReceived
+            (\val ->
+                let
+                    itemDecoder =
+                        Decode.map2 (\id name -> { id = id, name = name })
+                            (Decode.field "id" Decode.string)
+                            (Decode.field "name" Decode.string)
+
+                    res =
+                        case Decode.decodeValue (Decode.field "error" Decode.string) val of
+                            Ok err ->
+                                Err err
+
+                            Err _ ->
+                                Decode.decodeValue (Decode.field "boards" (Decode.list itemDecoder)) val
+                                    |> Result.mapError Decode.errorToString
+                in
+                TrelloBoardsReceived res
+            )
+        , trelloListsReceived
+            (\val ->
+                let
+                    itemDecoder =
+                        Decode.map2 (\id name -> { id = id, name = name })
+                            (Decode.field "id" Decode.string)
+                            (Decode.field "name" Decode.string)
+
+                    res =
+                        case Decode.decodeValue (Decode.field "error" Decode.string) val of
+                            Ok err ->
+                                Err err
+
+                            Err _ ->
+                                Decode.decodeValue (Decode.field "lists" (Decode.list itemDecoder)) val
+                                    |> Result.mapError Decode.errorToString
+                in
+                TrelloListsReceived res
+            )
+        , trelloExportCompleted
+            (\val ->
+                let
+                    resDecoder =
+                        Decode.map4 (\batchId cardId cardUrl listId -> { batchId = batchId, cardId = cardId, cardUrl = cardUrl, listId = listId })
+                            (Decode.field "batchId" Decode.string)
+                            (Decode.field "cardId" Decode.string)
+                            (Decode.field "cardUrl" Decode.string)
+                            (Decode.field "listId" Decode.string)
+
+                    res =
+                        case Decode.decodeValue (Decode.field "error" Decode.string) val of
+                            Ok err ->
+                                Err err
+
+                            Err _ ->
+                                Decode.decodeValue resDecoder val
+                                    |> Result.mapError Decode.errorToString
+                in
+                TrelloExportResult res
+            )
         ]
 
 

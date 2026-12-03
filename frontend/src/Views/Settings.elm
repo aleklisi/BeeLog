@@ -287,6 +287,167 @@ settingsView t user model =
                                 , scheduleStep model.emergenceDay (if t.isEnglish then "Emergence" else "Wygryzienie") (if t.isEnglish then "Expected queen emergence" else "Przewidywane wygryzienie matek")
                                 ]
                             ]
+                        , div
+                            [ attribute "data-testid" "settings-trello-section"
+                            , style "display" "flex"
+                            , style "flex-direction" "column"
+                            , style "gap" "10px"
+                            , style "padding" "12px"
+                            , style "border-radius" "8px"
+                            , style "border" ("1px solid " ++ sectionBorderColor)
+                            , style "background" (if model.darkMode then "#1e293b" else "#f8fafc")
+                            ]
+                            [ settingHeader
+                                (if t.isEnglish then "Trello integration (Free Tier)" else "Integracja z Trello (darmowy plan)")
+                                (if t.isEnglish then "Connect a free Trello account using API Key and Token to export rearing batches as cards with checklists, labels, and due dates." else "Połącz darmowe konto Trello za pomocą klucza API i tokena, aby eksportować serie hodowlane jako karty z checklistą, etykietami i terminem.")
+                            , div [ style "display" "grid", style "grid-template-columns" "repeat(auto-fit, minmax(220px, 1fr))", style "gap" "10px" ]
+                                [ label [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "font-size" "13px" ]
+                                    [ text (if t.isEnglish then "Trello API Key" else "Klucz API Trello")
+                                    , input
+                                        [ class Ui.inputClass
+                                        , type_ "text"
+                                        , value model.trelloApiKey
+                                        , onInput (UpdateTrelloSetting "apiKey")
+                                        , placeholder "API Key"
+                                        , attribute "data-testid" "trello-api-key"
+                                        ]
+                                        []
+                                    ]
+                                , label [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "font-size" "13px" ]
+                                    [ text (if t.isEnglish then "Trello Token" else "Token Trello (nie Klucz tajny / Secret)")
+                                    , input
+                                        [ class Ui.inputClass
+                                        , type_ "password"
+                                        , value model.trelloToken
+                                        , onInput (UpdateTrelloSetting "token")
+                                        , placeholder "Token"
+                                        , attribute "data-testid" "trello-token"
+                                        ]
+                                        []
+                                    ]
+                                ]
+                            , p [ style "margin" "0", style "font-size" "12px", style "color" (if model.darkMode then "#94a3b8" else "#475569") ]
+                                [ text
+                                    (if t.isEnglish then
+                                        "Only API Key and Token are needed for Trello REST API (API Secret is not required)."
+
+                                     else
+                                        "Do połączenia z Trello wystarczą Klucz API oraz Token — Klucz tajny (Secret) nie jest potrzebny."
+                                    )
+                                ]
+                            , label [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "font-size" "13px" ]
+                                [ text (if t.isEnglish then "Trello board link (paste board URL)" else "Link do tablicy Trello (wklej adres tablicy)")
+                                , input
+                                    [ class Ui.inputClass
+                                    , type_ "url"
+                                    , value model.trelloBoardUrl
+                                    , onInput (UpdateTrelloSetting "boardUrl")
+                                    , placeholder "https://trello.com/b/..."
+                                    , attribute "data-testid" "trello-board-url"
+                                    ]
+                                    []
+                                ]
+                            , div [ style "display" "flex", style "align-items" "center", style "gap" "10px", style "flex-wrap" "wrap" ]
+                                [ button
+                                    [ type_ "button"
+                                    , class "settings-primary-action"
+                                    , onClick FetchTrelloBoards
+                                    , disabled model.trelloBusy
+                                    , attribute "data-testid" "trello-fetch-boards"
+                                    ]
+                                    [ text
+                                        (if model.trelloBusy then
+                                            (if t.isEnglish then "Loading…" else "Ładowanie…")
+
+                                         else if t.isEnglish then
+                                            "Connect & fetch boards"
+
+                                         else
+                                            "Połącz i pobierz tablice"
+                                        )
+                                    ]
+                                ]
+                            , div [ style "display" "grid", style "grid-template-columns" "repeat(auto-fit, minmax(220px, 1fr))", style "gap" "10px" ]
+                                [ label [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "font-size" "13px" ]
+                                    [ text (if t.isEnglish then "Trello Board" else "Tablica Trello")
+                                    , select
+                                        [ class Ui.selectClass
+                                        , value model.trelloBoardId
+                                        , on "change" (Decode.map (UpdateTrelloSetting "boardId") (Decode.at [ "target", "value" ] Decode.string))
+                                        , attribute "data-testid" "trello-board-select"
+                                        ]
+                                        (option [ value "" ] [ text (if t.isEnglish then "Select board…" else "Wybierz tablicę…") ]
+                                            :: List.map (\b -> option [ value b.id ] [ text b.name ]) model.trelloBoards
+                                        )
+                                    ]
+                                , label [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "font-size" "13px" ]
+                                    [ text (if t.isEnglish then "Default list" else "Domyślna lista")
+                                    , select
+                                        [ class Ui.selectClass
+                                        , value model.trelloListId
+                                        , on "change" (Decode.map (UpdateTrelloSetting "listId") (Decode.at [ "target", "value" ] Decode.string))
+                                        , attribute "data-testid" "trello-list-select"
+                                        ]
+                                        (option [ value "" ] [ text (if t.isEnglish then "Select list…" else "Wybierz listę…") ]
+                                            :: List.map (\l -> option [ value l.id ] [ text l.name ]) model.trelloLists
+                                        )
+                                    ]
+                                ]
+                            , if model.trelloBoardId /= "" then
+                                div [ style "display" "grid", style "grid-template-columns" "repeat(auto-fit, minmax(180px, 1fr))", style "gap" "10px", style "margin-top" "4px" ]
+                                    [ label [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "font-size" "12px" ]
+                                        [ text (if t.isEnglish then "List: In starter" else "Lista: W starterze")
+                                        , select
+                                            [ class Ui.selectClass
+                                            , value model.trelloListStarterId
+                                            , on "change" (Decode.map (UpdateTrelloSetting "listStarterId") (Decode.at [ "target", "value" ] Decode.string))
+                                            , attribute "data-testid" "trello-list-starter"
+                                            ]
+                                            (option [ value "" ] [ text (if t.isEnglish then "(Default list)" else "(Domyślna lista)") ]
+                                                :: List.map (\l -> option [ value l.id ] [ text l.name ]) model.trelloLists
+                                            )
+                                        ]
+                                    , label [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "font-size" "12px" ]
+                                        [ text (if t.isEnglish then "List: In finisher" else "Lista: W finisherze")
+                                        , select
+                                            [ class Ui.selectClass
+                                            , value model.trelloListFinisherId
+                                            , on "change" (Decode.map (UpdateTrelloSetting "listFinisherId") (Decode.at [ "target", "value" ] Decode.string))
+                                            , attribute "data-testid" "trello-list-finisher"
+                                            ]
+                                            (option [ value "" ] [ text (if t.isEnglish then "(Default list)" else "(Domyślna lista)") ]
+                                                :: List.map (\l -> option [ value l.id ] [ text l.name ]) model.trelloLists
+                                            )
+                                        ]
+                                    , label [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "font-size" "12px" ]
+                                        [ text (if t.isEnglish then "List: In incubator" else "Lista: W cieplarce")
+                                        , select
+                                            [ class Ui.selectClass
+                                            , value model.trelloListIncubatorId
+                                            , on "change" (Decode.map (UpdateTrelloSetting "listIncubatorId") (Decode.at [ "target", "value" ] Decode.string))
+                                            , attribute "data-testid" "trello-list-incubator"
+                                            ]
+                                            (option [ value "" ] [ text (if t.isEnglish then "(Default list)" else "(Domyślna lista)") ]
+                                                :: List.map (\l -> option [ value l.id ] [ text l.name ]) model.trelloLists
+                                            )
+                                        ]
+                                    , label [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "font-size" "12px" ]
+                                        [ text (if t.isEnglish then "List: Completed" else "Lista: Zakończona")
+                                        , select
+                                            [ class Ui.selectClass
+                                            , value model.trelloListCompletedId
+                                            , on "change" (Decode.map (UpdateTrelloSetting "listCompletedId") (Decode.at [ "target", "value" ] Decode.string))
+                                            , attribute "data-testid" "trello-list-completed"
+                                            ]
+                                            (option [ value "" ] [ text (if t.isEnglish then "(Default list)" else "(Domyślna lista)") ]
+                                                :: List.map (\l -> option [ value l.id ] [ text l.name ]) model.trelloLists
+                                            )
+                                        ]
+                                    ]
+
+                              else
+                                text ""
+                            ]
                         ]
                   else
                     text ""

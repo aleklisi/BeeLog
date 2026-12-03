@@ -466,6 +466,15 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
             , enableQueenRearing: defaultEnableQueenRearing
             , defaultGraftCount, starterDurationDays: defaultStarterDurationDays
             , isolationDay: defaultIsolationDay, emergenceDay: defaultEmergenceDay
+            , trelloApiKey: ''
+            , trelloToken: ''
+            , trelloBoardUrl: ''
+            , trelloBoardId: ''
+            , trelloListId: ''
+            , trelloListStarterId: ''
+            , trelloListFinisherId: ''
+            , trelloListIncubatorId: ''
+            , trelloListCompletedId: ''
         };
         localStorage.setItem('beelog_darkMode', settings.darkMode ? 'true' : 'false');
         applyDarkMode(settings.darkMode);
@@ -489,6 +498,15 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
         let isolationDayVal = defaultIsolationDay;
         let emergenceDayVal = defaultEmergenceDay;
         let languageVal = currentLanguage;
+        let trelloApiKeyVal = '';
+        let trelloTokenVal = '';
+        let trelloBoardUrlVal = '';
+        let trelloBoardIdVal = '';
+        let trelloListIdVal = '';
+        let trelloListStarterIdVal = '';
+        let trelloListFinisherIdVal = '';
+        let trelloListIncubatorIdVal = '';
+        let trelloListCompletedIdVal = '';
         const emailToSave = email || (auth.currentUser ? auth.currentUser.email : "");
         if (docSnap.exists()) {
             const data = docSnap.data();
@@ -505,6 +523,15 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
             if (data.isolationDay !== undefined) isolationDayVal = data.isolationDay;
             if (data.emergenceDay !== undefined) emergenceDayVal = data.emergenceDay;
             if (data.language === 'en' || data.language === 'pl') languageVal = data.language;
+            if (typeof data.trelloApiKey === 'string') trelloApiKeyVal = data.trelloApiKey;
+            if (typeof data.trelloToken === 'string') trelloTokenVal = data.trelloToken;
+            if (typeof data.trelloBoardUrl === 'string') trelloBoardUrlVal = data.trelloBoardUrl;
+            if (typeof data.trelloBoardId === 'string') trelloBoardIdVal = data.trelloBoardId;
+            if (typeof data.trelloListId === 'string') trelloListIdVal = data.trelloListId;
+            if (typeof data.trelloListStarterId === 'string') trelloListStarterIdVal = data.trelloListStarterId;
+            if (typeof data.trelloListFinisherId === 'string') trelloListFinisherIdVal = data.trelloListFinisherId;
+            if (typeof data.trelloListIncubatorId === 'string') trelloListIncubatorIdVal = data.trelloListIncubatorId;
+            if (typeof data.trelloListCompletedId === 'string') trelloListCompletedIdVal = data.trelloListCompletedId;
             const missingQueenDefaults = {};
             if (data.enableQueenRearing === undefined) missingQueenDefaults.enableQueenRearing = defaultEnableQueenRearing;
             if (data.defaultGraftCount === undefined) missingQueenDefaults.defaultGraftCount = defaultGraftCount;
@@ -527,13 +554,13 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
         localStorage.setItem('beelog_darkMode', currentDarkMode ? 'true' : 'false');
         applyDarkMode(currentDarkMode);
         localStorage.setItem('beelog_language', languageVal);
-        app.ports.userSettingsReceived.send({ frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal, enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enableQueenRearing: enableQueenRearingVal, defaultGraftCount: defaultGraftCountVal, starterDurationDays: starterDurationDaysVal, isolationDay: isolationDayVal, emergenceDay: emergenceDayVal });
+        app.ports.userSettingsReceived.send({ frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal, enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enableQueenRearing: enableQueenRearingVal, defaultGraftCount: defaultGraftCountVal, starterDurationDays: starterDurationDaysVal, isolationDay: isolationDayVal, emergenceDay: emergenceDayVal, trelloApiKey: trelloApiKeyVal, trelloToken: trelloTokenVal, trelloBoardUrl: trelloBoardUrlVal, trelloBoardId: trelloBoardIdVal, trelloListId: trelloListIdVal, trelloListStarterId: trelloListStarterIdVal, trelloListFinisherId: trelloListFinisherIdVal, trelloListIncubatorId: trelloListIncubatorIdVal, trelloListCompletedId: trelloListCompletedIdVal });
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
 });
 
-app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikTypes, breedLines, darkMode, language, hatchingToMatingDays, maxUlikHistoryLimit, enableTrutowiska, enablePasieczyskaTowarowe, enableQueenRearing, defaultGraftCount, starterDurationDays, isolationDay, emergenceDay }) => {
+app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikTypes, breedLines, darkMode, language, hatchingToMatingDays, maxUlikHistoryLimit, enableTrutowiska, enablePasieczyskaTowarowe, enableQueenRearing, defaultGraftCount, starterDurationDays, isolationDay, emergenceDay, trelloApiKey, trelloToken, trelloBoardUrl, trelloBoardId, trelloListId, trelloListStarterId, trelloListFinisherId, trelloListIncubatorId, trelloListCompletedId }) => {
     if (darkMode !== undefined) {
         localStorage.setItem('beelog_darkMode', darkMode ? 'true' : 'false');
         applyDarkMode(darkMode);
@@ -563,6 +590,15 @@ app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikType
             , starterDurationDays: starterDurationDays ?? (state.userSettings?.starterDurationDays ?? 1)
             , isolationDay: isolationDay ?? (state.userSettings?.isolationDay ?? 10)
             , emergenceDay: emergenceDay ?? (state.userSettings?.emergenceDay ?? 12)
+            , trelloApiKey: trelloApiKey !== undefined ? trelloApiKey : (state.userSettings?.trelloApiKey ?? '')
+            , trelloToken: trelloToken !== undefined ? trelloToken : (state.userSettings?.trelloToken ?? '')
+            , trelloBoardUrl: trelloBoardUrl !== undefined ? trelloBoardUrl : (state.userSettings?.trelloBoardUrl ?? '')
+            , trelloBoardId: trelloBoardId !== undefined ? trelloBoardId : (state.userSettings?.trelloBoardId ?? '')
+            , trelloListId: trelloListId !== undefined ? trelloListId : (state.userSettings?.trelloListId ?? '')
+            , trelloListStarterId: trelloListStarterId !== undefined ? trelloListStarterId : (state.userSettings?.trelloListStarterId ?? '')
+            , trelloListFinisherId: trelloListFinisherId !== undefined ? trelloListFinisherId : (state.userSettings?.trelloListFinisherId ?? '')
+            , trelloListIncubatorId: trelloListIncubatorId !== undefined ? trelloListIncubatorId : (state.userSettings?.trelloListIncubatorId ?? '')
+            , trelloListCompletedId: trelloListCompletedId !== undefined ? trelloListCompletedId : (state.userSettings?.trelloListCompletedId ?? '')
         };
         saveE2EState(state);
         return;
@@ -586,6 +622,15 @@ app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikType
         if (starterDurationDays !== undefined) dataToSave.starterDurationDays = starterDurationDays;
         if (isolationDay !== undefined) dataToSave.isolationDay = isolationDay;
         if (emergenceDay !== undefined) dataToSave.emergenceDay = emergenceDay;
+        if (trelloApiKey !== undefined) dataToSave.trelloApiKey = trelloApiKey;
+        if (trelloToken !== undefined) dataToSave.trelloToken = trelloToken;
+        if (trelloBoardUrl !== undefined) dataToSave.trelloBoardUrl = trelloBoardUrl;
+        if (trelloBoardId !== undefined) dataToSave.trelloBoardId = trelloBoardId;
+        if (trelloListId !== undefined) dataToSave.trelloListId = trelloListId;
+        if (trelloListStarterId !== undefined) dataToSave.trelloListStarterId = trelloListStarterId;
+        if (trelloListFinisherId !== undefined) dataToSave.trelloListFinisherId = trelloListFinisherId;
+        if (trelloListIncubatorId !== undefined) dataToSave.trelloListIncubatorId = trelloListIncubatorId;
+        if (trelloListCompletedId !== undefined) dataToSave.trelloListCompletedId = trelloListCompletedId;
         await setDoc(docRef, dataToSave, { merge: true });
     } catch (error) {
         app.ports.operationError.send(error.message);
@@ -853,6 +898,7 @@ app.ports.jsStartRearingBatch?.subscribe(async ({ uid, batchId, starterId, breed
             Object.assign(starter, { availability: 'ZAJETY', activeBatchId: batchId });
             saveE2EState(state);
             sendQueenRearingState(state.queenRearing);
+            await syncTrelloBatchListOnTransition(uid, batch);
             return;
         }
         const graftDate = localDateTimeToDate(graftedAt, timeZone);
@@ -875,6 +921,8 @@ app.ports.jsStartRearingBatch?.subscribe(async ({ uid, batchId, starterId, breed
             transaction.update(starterRef, { availability: 'ZAJETY', activeBatchId: batchId });
         });
         await reloadQueenRearing(uid);
+        const startedBatch = queenRearingCache?.rearingBatches?.find(item => item.id === batchId);
+        if (startedBatch) await syncTrelloBatchListOnTransition(uid, startedBatch);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -1065,6 +1113,7 @@ app.ports.jsTransitionRearingBatch?.subscribe(async ({ uid, batchId, action, col
             }
             saveE2EState(state);
             sendQueenRearingState(state.queenRearing);
+            await syncTrelloBatchListOnTransition(uid, batch);
             return;
         }
         await runTransaction(db, async (transaction) => {
@@ -1115,8 +1164,177 @@ app.ports.jsTransitionRearingBatch?.subscribe(async ({ uid, batchId, action, col
             }
         });
         await reloadQueenRearing(uid);
+        const transitionedBatch = queenRearingCache?.rearingBatches?.find(item => item.id === batchId);
+        if (transitionedBatch) await syncTrelloBatchListOnTransition(uid, transitionedBatch);
     } catch (error) {
         app.ports.operationError.send(error.message);
+    }
+});
+
+async function trelloRequest(path, apiKey, token, { method = 'GET', body } = {}) {
+    const sep = path.includes('?') ? '&' : '?';
+    const url = `https://api.trello.com/1${path}${sep}key=${encodeURIComponent(apiKey)}&token=${encodeURIComponent(token)}`;
+    const response = await fetch(url, {
+        method,
+        headers: body ? { 'Content-Type': 'application/json' } : undefined,
+        body: body ? JSON.stringify(body) : undefined
+    });
+    if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        throw new Error(`Trello API ${response.status}: ${text || response.statusText}`);
+    }
+    return response.json();
+}
+
+async function ensureTrelloBoardLabels(boardId, apiKey, token, labelSpecs) {
+    if (!Array.isArray(labelSpecs) || !labelSpecs.length) return [];
+    const existingLabels = await trelloRequest(`/boards/${encodeURIComponent(boardId)}/labels?fields=id,name,color`, apiKey, token);
+    const labelIds = [];
+    for (const spec of labelSpecs) {
+        const targetName = (spec.name || '').trim();
+        if (!targetName) continue;
+        let found = existingLabels.find(l => (l.name || '').trim().toLowerCase() === targetName.toLowerCase());
+        if (!found) {
+            found = await trelloRequest(`/boards/${encodeURIComponent(boardId)}/labels`, apiKey, token, {
+                method: 'POST',
+                body: { name: targetName, color: spec.color || 'purple' }
+            });
+            existingLabels.push(found);
+        }
+        if (found?.id && !labelIds.includes(found.id)) {
+            labelIds.push(found.id);
+        }
+    }
+    return labelIds;
+}
+
+async function syncTrelloCardChecklist(cardId, apiKey, token, checklistName, checklistItems) {
+    const existingChecklists = await trelloRequest(`/cards/${encodeURIComponent(cardId)}/checklists`, apiKey, token);
+    for (const cl of existingChecklists || []) {
+        await trelloRequest(`/checklists/${encodeURIComponent(cl.id)}`, apiKey, token, { method: 'DELETE' });
+    }
+    if (!Array.isArray(checklistItems) || !checklistItems.length) return;
+    const created = await trelloRequest(`/cards/${encodeURIComponent(cardId)}/checklists`, apiKey, token, {
+        method: 'POST',
+        body: { name: checklistName || 'Harmonogram' }
+    });
+    for (const item of checklistItems) {
+        await trelloRequest(`/checklists/${encodeURIComponent(created.id)}/checkItems`, apiKey, token, {
+            method: 'POST',
+            body: { name: item.name, checked: Boolean(item.checked) }
+        });
+    }
+}
+
+function resolveTrelloListForStatus(settings, status) {
+    if (!settings) return '';
+    const fallback = (settings.trelloListId || '').trim();
+    const pick = val => ((val || '').trim() || fallback);
+    switch (status) {
+        case 'W_STARTERZE': return pick(settings.trelloListStarterId);
+        case 'W_FINISHERZE': return pick(settings.trelloListFinisherId);
+        case 'W_CIEPLARCE': return pick(settings.trelloListIncubatorId);
+        case 'ZAKONCZONA': return pick(settings.trelloListCompletedId);
+        default: return fallback;
+    }
+}
+
+async function syncTrelloBatchListOnTransition(uid, batch) {
+    if (!batch?.trelloCardId) return;
+    try {
+        let settings = null;
+        if (window.__E2E__) {
+            settings = getE2EState().userSettings;
+        } else {
+            const snap = await getDoc(doc(db, 'users', uid));
+            settings = snap.exists() ? snap.data() : null;
+        }
+        const apiKey = (settings?.trelloApiKey || '').trim();
+        const token = (settings?.trelloToken || '').trim();
+        if (!apiKey || !token) return;
+        const targetListId = resolveTrelloListForStatus(settings, batch.status);
+        if (!targetListId || targetListId === batch.trelloListId) return;
+        await trelloRequest(`/cards/${encodeURIComponent(batch.trelloCardId)}`, apiKey, token, {
+            method: 'PUT',
+            body: { idList: targetListId }
+        });
+        if (window.__E2E__) {
+            const state = getE2EState();
+            const target = state.queenRearing.rearingBatches.find(item => item.id === batch.id);
+            if (target) target.trelloListId = targetListId;
+            saveE2EState(state);
+            sendQueenRearingState(state.queenRearing);
+        } else {
+            await updateDoc(doc(db, 'rearingBatches', batch.id), { trelloListId: targetListId });
+            await reloadQueenRearing(uid);
+        }
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+}
+
+app.ports.jsFetchTrelloBoards?.subscribe(async ({ apiKey, token }) => {
+    try {
+        const boards = await trelloRequest('/members/me/boards?fields=id,name,closed', apiKey, token);
+        const openBoards = (boards || []).filter(b => !b.closed).map(b => ({ id: b.id, name: b.name }));
+        app.ports.trelloBoardsReceived?.send({ boards: openBoards });
+    } catch (error) {
+        app.ports.trelloBoardsReceived?.send({ error: error.message });
+    }
+});
+
+app.ports.jsFetchTrelloLists?.subscribe(async ({ apiKey, token, boardId }) => {
+    try {
+        const lists = await trelloRequest(`/boards/${encodeURIComponent(boardId)}/lists?fields=id,name,closed`, apiKey, token);
+        const openLists = (lists || []).filter(l => !l.closed).map(l => ({ id: l.id, name: l.name }));
+        app.ports.trelloListsReceived?.send({ lists: openLists });
+    } catch (error) {
+        app.ports.trelloListsReceived?.send({ error: error.message });
+    }
+});
+
+app.ports.jsExportBatchToTrello?.subscribe(async ({ uid, apiKey, token, boardId, existingCardId, payload }) => {
+    try {
+        const idLabels = await ensureTrelloBoardLabels(boardId, apiKey, token, payload.labels);
+        const cardBody = {
+            idList: payload.targetListId,
+            name: payload.name,
+            desc: payload.description,
+            due: payload.due || null,
+            idLabels: idLabels.join(',')
+        };
+        const card = existingCardId
+            ? await trelloRequest(`/cards/${encodeURIComponent(existingCardId)}`, apiKey, token, { method: 'PUT', body: cardBody })
+            : await trelloRequest('/cards', apiKey, token, { method: 'POST', body: cardBody });
+        await syncTrelloCardChecklist(card.id, apiKey, token, payload.checklistName, payload.checklistItems);
+        const cardUrl = card.shortUrl || card.url || '';
+        const listId = card.idList || payload.targetListId;
+        if (window.__E2E__) {
+            const state = getE2EState();
+            const batch = state.queenRearing.rearingBatches.find(item => item.id === payload.batchId);
+            if (batch) {
+                batch.trelloCardId = card.id;
+                batch.trelloCardUrl = cardUrl;
+                batch.trelloListId = listId;
+            }
+            saveE2EState(state);
+            sendQueenRearingState(state.queenRearing);
+        } else {
+            await updateDoc(doc(db, 'rearingBatches', payload.batchId), {
+                trelloCardId: card.id,
+                trelloCardUrl: cardUrl,
+                trelloListId: listId
+            });
+            await reloadQueenRearing(uid);
+        }
+        app.ports.trelloExportCompleted?.send({
+            batchId: payload.batchId,
+            cardId: card.id,
+            cardUrl,
+            listId
+        });
+    } catch (error) {
+        app.ports.trelloExportCompleted?.send({ error: error.message });
     }
 });
 

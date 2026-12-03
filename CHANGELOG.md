@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026-12-03] Naprawa niestabilnego selektora finishera w teście E2E hodowli matek
+
+- Zawężono selektor karty finishera w `e2e/queen-rearing.spec.js` do sekcji `finisherSection`, eliminując kolizję z wygenerowanym identyfikatorem NFC ramki hodowlanej zawierającym liczbę `30`.
+
+## [2026-12-03] Integracja z darmowym Trello dla hodowli matek (OpenSpec)
+
+- Dodano konfigurację klucza API i tokena Trello, wybór darmowej tablicy i listy domyślnej oraz mapowanie list etapów (`W starterze`, `W finisherze`, `W cieplarce`, `Zakończona`) w `Views/Settings.elm`, `Main.elm`, `Types/Core.elm`, `Types/Decoders.elm` i `frontend/src/index.js`.
+- Zaimplementowano budowanie darmowego ładunku karty Trello (`buildTrelloCardPayload` w `QueenRearing/Domain.elm` i `trelloCardPayloadEncoder` w `Types/QueenRearing.elm`) obejmującego nazwę karty, bogaty opis tekstowy, termin wygryzienia (`due`), darmowe etykiety (matka, starter, finisher, listwa w cieplarce) oraz datowaną checklistę `[DD/MM/YYYY] - <Czynność>`.
+- Dodano eksport i bezduplikatową aktualizację karty z poziomu szczegółów serii w `Views/QueenRearing.elm`, automatyczne przenoszenie karty między listami przy zmianie etapu serii w `frontend/src/index.js`, testy jednostkowe (`QueenRearingTest.elm`) oraz test E2E (`e2e/queen-rearing.spec.js`).
+
 ## [2026-12-03] Ukrycie pola kodu NFC przy dodawaniu ramki hodowlanej
 
 - Usunięto pole wpisania kodu NFC z formularza dodawania nowej ramki hodowlanej w `frontend/src/Views/QueenRearingResources.elm` (pole pozostaje dostępne podczas edycji istniejącej ramki; przy dodawaniu kod NFC generuje się automatycznie).

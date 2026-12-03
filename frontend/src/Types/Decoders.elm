@@ -193,6 +193,15 @@ decodeUserSettings =
         |> andMap (optionalSetting "isolationDay" Decode.int 10)
         |> andMap (optionalSetting "emergenceDay" Decode.int 12)
         |> andMap (optionalSetting "language" (Decode.string |> Decode.map languageFromString) PL)
+        |> andMap (optionalSetting "trelloApiKey" Decode.string "")
+        |> andMap (optionalSetting "trelloToken" Decode.string "")
+        |> andMap (optionalSetting "trelloBoardUrl" Decode.string "")
+        |> andMap (optionalSetting "trelloBoardId" Decode.string "")
+        |> andMap (optionalSetting "trelloListId" Decode.string "")
+        |> andMap (optionalSetting "trelloListStarterId" Decode.string "")
+        |> andMap (optionalSetting "trelloListFinisherId" Decode.string "")
+        |> andMap (optionalSetting "trelloListIncubatorId" Decode.string "")
+        |> andMap (optionalSetting "trelloListCompletedId" Decode.string "")
 
 optionalSetting : String -> Decode.Decoder a -> a -> Decode.Decoder a
 optionalSetting name decoder fallback =

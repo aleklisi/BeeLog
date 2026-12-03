@@ -160,6 +160,15 @@ type alias UserSettings =
     , isolationDay : Int
     , emergenceDay : Int
     , language : Language
+    , trelloApiKey : String
+    , trelloToken : String
+    , trelloBoardUrl : String
+    , trelloBoardId : String
+    , trelloListId : String
+    , trelloListStarterId : String
+    , trelloListFinisherId : String
+    , trelloListIncubatorId : String
+    , trelloListCompletedId : String
     }
 
 
@@ -285,6 +294,19 @@ type alias Model =
     , starterDurationDays : Int
     , isolationDay : Int
     , emergenceDay : Int
+    , trelloApiKey : String
+    , trelloToken : String
+    , trelloBoardUrl : String
+    , trelloBoardId : String
+    , trelloListId : String
+    , trelloListStarterId : String
+    , trelloListFinisherId : String
+    , trelloListIncubatorId : String
+    , trelloListCompletedId : String
+    , trelloBoards : List { id : String, name : String }
+    , trelloLists : List { id : String, name : String }
+    , trelloBusy : Bool
+    , trelloExportingBatchId : Maybe String
     , menuExpanded : Bool
     , previousPrimaryView : Maybe ViewState
     , queenRearingData : QR.QueenRearingData
@@ -471,3 +493,9 @@ type Msg
     | HandleError String
     | SuccessMessageReceived String
     | ClearMessages
+    | UpdateTrelloSetting String String
+    | FetchTrelloBoards
+    | TrelloBoardsReceived (Result String (List { id : String, name : String }))
+    | TrelloListsReceived (Result String (List { id : String, name : String }))
+    | ExportBatchToTrello String
+    | TrelloExportResult (Result String { batchId : String, cardId : String, cardUrl : String, listId : String })
