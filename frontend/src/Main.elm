@@ -195,6 +195,8 @@ init flags =
       , newUlikName = ""
       , newUlikHiveType = "Mini plus"
       , newNoteText = ""
+      , isDictating = False
+      , dictationContext = Nothing
       , editingNoteId = Nothing
       , editNoteText = ""
       , showRenameHiveModal = Nothing
@@ -331,6 +333,9 @@ port jsMoveUlik : { sourceApiaryId : String, targetApiaryId : String, ulikId : S
 port jsStartSpeechRecognition : () -> Cmd msg
 
 
+port jsStopSpeechRecognition : () -> Cmd msg
+
+
 port jsLoadNotes : { apiaryId : String, hiveId : String } -> Cmd msg
 
 
@@ -432,6 +437,9 @@ port notesReceived : (Value -> msg) -> Sub msg
 
 
 port speechRecognized : (String -> msg) -> Sub msg
+
+
+port speechRecognitionEnded : (() -> msg) -> Sub msg
 
 
 port operationError : (String -> msg) -> Sub msg
@@ -2922,21 +2930,51 @@ updateModel msg model =
         UpdateNewNoteText text ->
             ( { model | newNoteText = text }, Cmd.none )
 
-        StartSpeechDictation ->
-            ( model, jsStartSpeechRecognition () )
+        StartSpeechDictation apiaryId hiveId authorId authorEmail ->
+            if model.isDictating then
+                ( model, jsStopSpeechRecognition () )
+
+            else
+                ( { model
+                    | isDictating = True
+                    , dictationContext = Just { apiaryId = apiaryId, hiveId = hiveId, authorId = authorId, authorEmail = authorEmail }
+                  }
+                , jsStartSpeechRecognition ()
+                )
 
         SpeechResultReceived text ->
             ( { model | newNoteText = model.newNoteText ++ " " ++ text }, Cmd.none )
+
+        SpeechRecognitionEnded ->
+            let
+                idleModel =
+                    { model | isDictating = False, dictationContext = Nothing }
+            in
+            case ( model.isDictating, model.dictationContext ) of
+                ( True, Just context ) ->
+                    if String.trim model.newNoteText == "" then
+                        ( idleModel, Cmd.none )
+
+                    else
+                        update (SubmitSaveNote context.apiaryId context.hiveId model.newNoteText context.authorId context.authorEmail) idleModel
+
+                _ ->
+                    ( idleModel, Cmd.none )
 
         SubmitSaveNote apiaryId hiveId text authorId authorEmail ->
             if String.isEmpty text then
                 ( model, Cmd.none )
 
             else
-                ( { model | newNoteText = "" }
+                ( { model | newNoteText = "", isDictating = False, dictationContext = Nothing }
                 , Cmd.batch
                     [ jsSaveNote { apiaryId = apiaryId, hiveId = hiveId, text = text, authorId = authorId, authorEmail = authorEmail }
                     , trackFeatureUsedCmd "commercial_hives" "log_inspection"
+                    , if model.isDictating then
+                        jsStopSpeechRecognition ()
+
+                      else
+                        Cmd.none
                     ]
                 )
 
@@ -3399,6 +3437,7 @@ subscriptions _ =
         , ulikiReceived (\val -> UlikiDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeUliki val)))
         , notesReceived (\val -> NotesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeNotes val)))
         , speechRecognized SpeechResultReceived
+        , speechRecognitionEnded (\_ -> SpeechRecognitionEnded)
         , operationError HandleError
         , accountDeletionResult
             (\value ->

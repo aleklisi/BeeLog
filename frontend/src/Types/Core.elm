@@ -264,6 +264,8 @@ type alias Model =
     , newUlikName : String
     , newUlikHiveType : String
     , newNoteText : String
+    , isDictating : Bool
+    , dictationContext : Maybe { apiaryId : String, hiveId : String, authorId : String, authorEmail : String }
     , editingNoteId : Maybe String
     , editNoteText : String
     , showRenameHiveModal : Maybe { apiaryId : String, hiveId : String, hiveName : String }
@@ -461,8 +463,9 @@ type Msg
     | TransitionUlikState String String UlikState
     | NotesDecoded (Result String (List Note))
     | UpdateNewNoteText String
-    | StartSpeechDictation
+    | StartSpeechDictation String String String String
     | SpeechResultReceived String
+    | SpeechRecognitionEnded
     | SubmitSaveNote String String String String String
     | StartEditNote Note
     | CancelEditNote

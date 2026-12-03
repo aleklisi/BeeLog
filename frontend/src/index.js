@@ -2038,22 +2038,64 @@ app.ports.jsUpdateHive.subscribe(async ({ apiaryId, hiveId, field, value }) => {
 
 
 
+let activeSpeechRecognition = null;
+
 app.ports.jsStartSpeechRecognition.subscribe(() => {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (SpeechRecognition) {
-        const recognition = new SpeechRecognition();
-        recognition.lang = 'pl-PL';
-        recognition.interimResults = false;
-        recognition.onresult = (event) => {
-            const text = event.results[0][0].transcript;
-            app.ports.speechRecognized.send(text);
-        };
-        recognition.onerror = (event) => {
-            app.ports.operationError.send("Błąd rozpoznawania mowy: " + event.error);
-        };
-        recognition.start();
-    } else {
+    if (!SpeechRecognition) {
         app.ports.operationError.send("Web Speech API nie jest obsługiwane w tej przeglądarce.");
+        app.ports.speechRecognitionEnded.send(null);
+        return;
+    }
+    if (activeSpeechRecognition) {
+        return;
+    }
+    const recognition = new SpeechRecognition();
+    activeSpeechRecognition = recognition;
+    recognition.lang = 'pl-PL';
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.onresult = (event) => {
+        let finalText = "";
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+            if (event.results[i].isFinal) {
+                finalText += event.results[i][0].transcript + " ";
+            }
+        }
+        if (finalText.trim()) {
+            app.ports.speechRecognized.send(finalText.trim());
+        }
+    };
+    recognition.onerror = (event) => {
+        // "aborted" and "no-speech" happen during normal stop/quiet periods.
+        if (event.error === 'aborted' || event.error === 'no-speech') {
+            return;
+        }
+        app.ports.operationError.send("Błąd rozpoznawania mowy: " + event.error);
+    };
+    recognition.onend = () => {
+        activeSpeechRecognition = null;
+        app.ports.speechRecognitionEnded.send(null);
+    };
+    try {
+        recognition.start();
+    } catch (error) {
+        activeSpeechRecognition = null;
+        app.ports.operationError.send("Błąd rozpoznawania mowy: " + error.message);
+        app.ports.speechRecognitionEnded.send(null);
+    }
+});
+
+app.ports.jsStopSpeechRecognition.subscribe(() => {
+    if (activeSpeechRecognition) {
+        try {
+            activeSpeechRecognition.stop();
+        } catch (error) {
+            activeSpeechRecognition = null;
+            app.ports.speechRecognitionEnded.send(null);
+        }
+    } else {
+        app.ports.speechRecognitionEnded.send(null);
     }
 });
 

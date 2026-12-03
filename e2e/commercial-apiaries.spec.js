@@ -267,7 +267,12 @@ test('commercial hive notes accept recognized speech text', async ({ page }) => 
     window.app.ports.authStateChanged.send({ uid: 'voice-test-user', email: 'voice@beelog.test' });
     window.SpeechRecognition = class {
       start() {
-        this.onresult({ results: [[{ transcript: 'notatka podyktowana' }]] });
+        const result = [{ transcript: 'notatka podyktowana' }];
+        result.isFinal = true;
+        this.onresult({ resultIndex: 0, results: [result] });
+      }
+      stop() {
+        if (this.onend) this.onend();
       }
     };
   });
@@ -285,4 +290,8 @@ test('commercial hive notes accept recognized speech text', async ({ page }) => 
 
   await page.getByRole('button', { name: '🎤 Dyktuj' }).click();
   await expect(page.locator('textarea').first()).toHaveValue(/notatka podyktowana/);
+
+  // Drugie kliknięcie kończy dyktowanie i zapisuje notatkę.
+  await page.getByRole('button', { name: '⏹ Zakończ' }).click();
+  await expect(page.locator('.ui-subcard').filter({ hasText: 'notatka podyktowana' })).toBeVisible();
 });

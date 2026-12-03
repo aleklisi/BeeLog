@@ -228,7 +228,9 @@ hiveDetailView t user info model =
                 , div [ style "margin-bottom" "15px" ]
                     [ textarea [ class Ui.textareaClass, value model.newNoteText, onInput UpdateNewNoteText, placeholder (t.localize "Wpisz notatkę lub użyj dyktowania głosowego...") ] []
                     , div [ class "ui-action-group", style "margin-top" "10px" ]
-                        [ Ui.actionButton Ui.Voice [ onClick StartSpeechDictation ] [ text (t.localize "🎤 Dyktuj") ]
+                        [ Ui.actionButton Ui.Voice
+                            [ onClick (StartSpeechDictation actualApiaryId info.hiveId user.uid user.email) ]
+                            [ text (if model.isDictating then t.localize "⏹ Zakończ" else t.localize "🎤 Dyktuj") ]
                         , Ui.actionButton Ui.Save [ onClick (SubmitSaveNote actualApiaryId info.hiveId model.newNoteText user.uid user.email) ] [ text (t.localize "Zapisz Notatkę") ]
                         , Ui.actionButton Ui.Secondary [ onClick (SubmitHiveSnapshot actualApiaryId info.hiveId user), title (t.localize "Zapisz pełny stan ula jako notatkę") ] [ text (t.localize "📸 Zrzut Ula") ]
                         ]

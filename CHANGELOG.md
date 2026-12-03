@@ -1,5 +1,11 @@
 # Changelog
 
+## [2026-12-04] Naprawa dyktowania notatek w ulach towarowych
+
+- Przycisk `🎤 Dyktuj` działa teraz jako przełącznik: pierwsze kliknięcie rozpoczyna nasłuch, a drugie kończy go i automatycznie zapisuje notatkę.
+- Ujednolicono obsługę `SpeechRecognition` w `frontend/src/index.js`: ciągłe rozpoznawanie, pomijanie nieszkodliwych błędów `aborted`/`no-speech` oraz sygnał zakończenia do Elma.
+- Rozszerzono test E2E o weryfikację automatycznego zapisu notatki po drugim kliknięciu.
+
 ## [2026-12-04] Ikona pszczoły w karcie przeglądarki
 
 - Dodano favicon BeeLog jako osadzony SVG data URI z emoji 🐝 w `frontend/index.html`.
