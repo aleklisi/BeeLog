@@ -8,9 +8,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          # elm-coverage's instrumentation currently breaks elm-test's port
-          # bootstrap on Node 24. Keep coverage on the compatible Node LTS.
-          node-version: '20'
+          node-version: '24'
           cache: npm
       - uses: jorelali/setup-elm@v6
         with:
@@ -22,6 +20,9 @@ jobs:
           restore-keys: ${{ runner.os }}-elm-
       - run: npm ci
       - name: Install Elm coverage tool
+        # elm-coverage 0.4.1 injects a fixture that relies on elm-test
+        # revision16 exposing `app` globally. Keep the elm-test devDependency
+        # pinned to 0.19.1-revision16 when upgrading either package.
         run: npm install --global elm-coverage@0.4.1
       - name: Measure Elm expression coverage
         run: |

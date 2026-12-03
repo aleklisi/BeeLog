@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026-12-04] Naprawa joba pomiaru coverage w GitHub Actions
+
+- Podniesiono `elm-test` z przestarzałego `0.19.1` do `0.19.1-revision16`, który jest zgodny z fixture'em portów `elm-coverage@0.4.1`.
+- Przywrócono Node 24 w jobie `coverage` i udokumentowano w workflow zależność między wersjami `elm-coverage` oraz `elm-test`.
+
 ## [2026-12-03] Implementacja responsywnego układu widoków (mobile i desktop)
 
 - Rozbudowano [frontend/src/styles.css](frontend/src/styles.css) o globalne zabezpieczenie przed poziomym przepełnieniem (`overflow-x: hidden`, `overflow-wrap: anywhere`, `min-width: 0`) oraz reguły `@media (max-width: 640px)` i `@media (min-width: 768px)` dla kart, nagłówków stron, formularzy i modali.
