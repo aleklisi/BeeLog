@@ -139,6 +139,9 @@ init flags =
       , queenRearingCalendarWeekOffset = 0
       , queenRearingBatchSearch = ""
       , queenRearingBatchStatusFilter = "all"
+      , queenRearingAnalyticsStartDate = ""
+      , queenRearingAnalyticsEndDate = ""
+      , queenRearingAnalyticsBreederId = "all"
       , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "incubatorBar", "" ) ]
       , editingQueenResource = Nothing
       , expandedSettingsSections = []
@@ -364,6 +367,12 @@ port jsTransitionRearingBatch : { uid : String, batchId : String, action : Strin
 port jsDeleteRearingBatch : { uid : String, batchId : String } -> Cmd msg
 
 
+port jsTrackAnalyticsEvent : { eventName : String, params : Value } -> Cmd msg
+
+
+port jsSetAnalyticsUserProperties : { appLanguage : String, usesQueenRearing : String, usesMatingHives : String, usesCommercialHives : String } -> Cmd msg
+
+
 
 -- PORTS (IN)
 
@@ -509,8 +518,156 @@ queenResourceFields kind isEditing model =
 -- UPDATE
 
 
+viewSectionInfo : ViewState -> Maybe { section : String, screenName : String }
+viewSectionInfo vs =
+    case vs of
+        QueenRearingView ->
+            Just { section = "queen_rearing", screenName = "queen_rearing" }
+
+        QueenRearingBatchView _ ->
+            Just { section = "queen_rearing", screenName = "queen_rearing_batch_detail" }
+
+        QueenRearingResourcesView ->
+            Just { section = "queen_rearing", screenName = "queen_rearing_resources" }
+
+        QueenResourceDetailView _ ->
+            Just { section = "queen_rearing", screenName = "queen_rearing_resource_detail" }
+
+        MatingApiariesView ->
+            Just { section = "mating_hives", screenName = "mating_apiaries" }
+
+        UlikListView _ ->
+            Just { section = "mating_hives", screenName = "mating_hive_list" }
+
+        UlikDetailView _ ->
+            Just { section = "mating_hives", screenName = "mating_hive_detail" }
+
+        CommercialApiariesView ->
+            Just { section = "commercial_hives", screenName = "commercial_apiaries" }
+
+        HiveListView _ ->
+            Just { section = "commercial_hives", screenName = "commercial_hive_list" }
+
+        HiveDetailView _ ->
+            Just { section = "commercial_hives", screenName = "commercial_hive_detail" }
+
+        SettingsView ->
+            Just { section = "settings", screenName = "settings" }
+
+        ApiariesView ->
+            Just { section = "commercial_hives", screenName = "apiaries" }
+
+        LoginView ->
+            Nothing
+
+
+trackSectionViewCmd : String -> String -> Cmd Msg
+trackSectionViewCmd section screenName =
+    jsTrackAnalyticsEvent
+        { eventName = "app_section_view"
+        , params =
+            Encode.object
+                [ ( "section", Encode.string section )
+                , ( "screen_name", Encode.string screenName )
+                ]
+        }
+
+
+trackFeatureUsedCmd : String -> String -> Cmd Msg
+trackFeatureUsedCmd section action =
+    jsTrackAnalyticsEvent
+        { eventName = "feature_used"
+        , params =
+            Encode.object
+                [ ( "section", Encode.string section )
+                , ( "action", Encode.string action )
+                ]
+        }
+
+
+analyticsUserPropertiesCmd : Model -> Cmd Msg
+analyticsUserPropertiesCmd m =
+    let
+        boolStr b =
+            if b then
+                "true"
+
+            else
+                "false"
+
+        langStr =
+            case m.language of
+                EN ->
+                    "en"
+
+                PL ->
+                    "pl"
+    in
+    jsSetAnalyticsUserProperties
+        { appLanguage = langStr
+        , usesQueenRearing = boolStr m.enableQueenRearing
+        , usesMatingHives = boolStr m.enableTrutowiska
+        , usesCommercialHives = boolStr m.enablePasieczyskaTowarowe
+        }
+
+
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
+    let
+        ( newModel, baseCmd ) =
+            updateModel msg model
+
+        viewChanged =
+            newModel.viewState /= model.viewState
+
+        sectionCmd =
+            if viewChanged then
+                case viewSectionInfo newModel.viewState of
+                    Just info ->
+                        trackSectionViewCmd info.section info.screenName
+
+                    Nothing ->
+                        Cmd.none
+
+            else
+                Cmd.none
+
+        propsChanged =
+            newModel.language
+                /= model.language
+                || newModel.enableQueenRearing
+                /= model.enableQueenRearing
+                || newModel.enableTrutowiska
+                /= model.enableTrutowiska
+                || newModel.enablePasieczyskaTowarowe
+                /= model.enablePasieczyskaTowarowe
+
+        isSettingsLoadedMsg =
+            case msg of
+                UserSettingsReceived (Ok _) ->
+                    True
+
+                SetConsent _ ->
+                    True
+
+                ToggleConsentAnalytics ->
+                    True
+
+                _ ->
+                    False
+
+        propsCmd =
+            if propsChanged || isSettingsLoadedMsg then
+                analyticsUserPropertiesCmd newModel
+
+            else
+                Cmd.none
+    in
+    ( newModel, Cmd.batch [ baseCmd, sectionCmd, propsCmd ] )
+
+
+updateModel : Msg -> Model -> ( Model, Cmd Msg )
+updateModel msg model =
     case msg of
         ClickLogout ->
             ( { model | authState = LoggedOut, viewState = LoginView, apiaries = [] }
@@ -900,7 +1057,9 @@ update msg model =
                                 Nothing ->
                                     jsCreateQueenResource { uid = user.uid, kind = kind, fields = fields }
                     in
-                    ( { model | editingQueenResource = Nothing, queenRearingForm = clearQueenResourceForm kind model.queenRearingForm }, command )
+                    ( { model | editingQueenResource = Nothing, queenRearingForm = clearQueenResourceForm kind model.queenRearingForm }
+                    , Cmd.batch [ command, trackFeatureUsedCmd "queen_rearing" "manage_resources" ]
+                    )
 
                 _ ->
                     ( model, Cmd.none )
@@ -951,7 +1110,10 @@ update msg model =
                                 _ ->
                                     model.viewState
                       }
-                    , jsDeleteQueenResource { uid = user.uid, kind = kind, id = id }
+                    , Cmd.batch
+                        [ jsDeleteQueenResource { uid = user.uid, kind = kind, id = id }
+                        , trackFeatureUsedCmd "queen_rearing" "manage_resources"
+                        ]
                     )
 
                 _ ->
@@ -961,7 +1123,10 @@ update msg model =
             case ( model.authState, String.toInt (String.left 4 model.currentDate) ) of
                 ( LoggedIn user, Just year ) ->
                     ( { model | queenRearingForm = Dict.insert "graftCount" (String.fromInt model.defaultGraftCount) model.queenRearingForm }
-                    , jsCreatePlannedRearingBatch { uid = user.uid, year = String.fromInt year, fields = Encode.object [ ( "createdAt", Encode.string model.currentDate ) ] }
+                    , Cmd.batch
+                        [ jsCreatePlannedRearingBatch { uid = user.uid, year = String.fromInt year, fields = Encode.object [ ( "createdAt", Encode.string model.currentDate ) ] }
+                        , trackFeatureUsedCmd "queen_rearing" "create_batch"
+                        ]
                     )
 
                 _ ->
@@ -999,24 +1164,27 @@ update msg model =
 
                             else
                                 ( model
-                                , jsStartRearingBatch
-                                    { uid = user.uid
-                                    , batchId = batchId
-                                    , starterId = starterId
-                                    , breederQueenId = queenFormValue "breederQueenId" model
-                                    , graftCount = graftCount
-                                    , graftedAt = queenFormValue "graftedAt" model
-                                    , timeZone = queenFormValue "timeZone" model
-                                    , starterDurationDays = model.starterDurationDays
-                                    , isolationDay = model.isolationDay
-                                    , emergenceDay = model.emergenceDay
-                                    , schedule =
-                                        Encode.object
-                                            [ ( "starterTransferAt", Encode.string schedule.starterTransferAt )
-                                            , ( "isolationAt", Encode.string schedule.isolationAt )
-                                            , ( "emergenceAt", Encode.string schedule.emergenceAt )
-                                            ]
-                                    }
+                                , Cmd.batch
+                                    [ jsStartRearingBatch
+                                        { uid = user.uid
+                                        , batchId = batchId
+                                        , starterId = starterId
+                                        , breederQueenId = queenFormValue "breederQueenId" model
+                                        , graftCount = graftCount
+                                        , graftedAt = queenFormValue "graftedAt" model
+                                        , timeZone = queenFormValue "timeZone" model
+                                        , starterDurationDays = model.starterDurationDays
+                                        , isolationDay = model.isolationDay
+                                        , emergenceDay = model.emergenceDay
+                                        , schedule =
+                                            Encode.object
+                                                [ ( "starterTransferAt", Encode.string schedule.starterTransferAt )
+                                                , ( "isolationAt", Encode.string schedule.isolationAt )
+                                                , ( "emergenceAt", Encode.string schedule.emergenceAt )
+                                                ]
+                                        }
+                                    , trackFeatureUsedCmd "queen_rearing" "start_batch"
+                                    ]
                                 )
 
                         _ ->
@@ -1082,14 +1250,17 @@ update msg model =
 
                     else
                         ( model
-                        , jsTransitionRearingBatch
-                            { uid = user.uid
-                            , batchId = batchId
-                            , action = action
-                            , colonyId = finisherId
-                            , count = count
-                            , incubatorBar = queenFormValue "incubatorBar" model
-                            }
+                        , Cmd.batch
+                            [ jsTransitionRearingBatch
+                                { uid = user.uid
+                                , batchId = batchId
+                                , action = action
+                                , colonyId = finisherId
+                                , count = count
+                                , incubatorBar = queenFormValue "incubatorBar" model
+                                }
+                            , trackFeatureUsedCmd "queen_rearing" "update_batch_stage"
+                            ]
                         )
 
                 _ ->
@@ -1113,7 +1284,19 @@ update msg model =
                     ( model, Cmd.none )
 
         SetQueenRearingSubView subView ->
-            ( { model | queenRearingSubView = subView }, Cmd.none )
+            let
+                subViewCmd =
+                    case subView of
+                        QRSubViewAnalytics ->
+                            trackFeatureUsedCmd "queen_rearing" "view_analytics"
+
+                        QRSubViewCalendar ->
+                            trackFeatureUsedCmd "queen_rearing" "view_calendar"
+
+                        QRSubViewList ->
+                            Cmd.none
+            in
+            ( { model | queenRearingSubView = subView }, subViewCmd )
 
         ChangeQueenRearingCalendarWeek delta ->
             ( { model | queenRearingCalendarWeekOffset = model.queenRearingCalendarWeekOffset + delta }, Cmd.none )
@@ -1129,6 +1312,18 @@ update msg model =
 
         ResetQueenRearingBatchFilters ->
             ( { model | queenRearingBatchSearch = "", queenRearingBatchStatusFilter = "all" }, Cmd.none )
+
+        SetQueenRearingAnalyticsStartDate startDate ->
+            ( { model | queenRearingAnalyticsStartDate = startDate }, Cmd.none )
+
+        SetQueenRearingAnalyticsEndDate endDate ->
+            ( { model | queenRearingAnalyticsEndDate = endDate }, Cmd.none )
+
+        SetQueenRearingAnalyticsBreederId breederId ->
+            ( { model | queenRearingAnalyticsBreederId = breederId }, Cmd.none )
+
+        ResetQueenRearingAnalyticsFilters ->
+            ( { model | queenRearingAnalyticsStartDate = "", queenRearingAnalyticsEndDate = "", queenRearingAnalyticsBreederId = "all" }, Cmd.none )
 
         ApiariesDecoded result ->
             case result of
@@ -1426,8 +1621,19 @@ update msg model =
         SubmitCreateApiary ->
             case model.authState of
                 LoggedIn user ->
+                    let
+                        apiarySection =
+                            if model.newApiaryType == "trutowisko" then
+                                "mating_hives"
+
+                            else
+                                "commercial_hives"
+                    in
                     ( { model | showNewApiaryModal = False }
-                    , jsCreateApiary { name = model.newApiaryName, apiaryType = model.newApiaryType, uid = user.uid }
+                    , Cmd.batch
+                        [ jsCreateApiary { name = model.newApiaryName, apiaryType = model.newApiaryType, uid = user.uid }
+                        , trackFeatureUsedCmd apiarySection "create_apiary"
+                        ]
                     )
 
                 _ ->
@@ -1601,20 +1807,23 @@ update msg model =
 
         SubmitCreateHive apiaryId ->
             ( { model | showNewHiveModal = False }
-            , jsCreateHive
-                { apiaryId = apiaryId
-                , name = model.newHiveName
-                , hiveType = model.newHiveType
-                , frameType = model.newHiveFrameType
-                , broodFrameType = model.newHiveBroodFrameType
-                , broodFrameCount = model.newHiveBroodFrameCount
-                , maxBroodFrames = model.newHiveMaxBroodFrames
-                , hasSuper = model.newHiveHasSuper
-                , superFrameType = model.newHiveSuperFrameType
-                , superCount = Basics.max 0 model.newHiveSuperCount
-                , superFrameCount = model.newHiveSuperFrameCount
-                , maxSuperFrames = model.newHiveMaxSuperFrames
-                }
+            , Cmd.batch
+                [ jsCreateHive
+                    { apiaryId = apiaryId
+                    , name = model.newHiveName
+                    , hiveType = model.newHiveType
+                    , frameType = model.newHiveFrameType
+                    , broodFrameType = model.newHiveBroodFrameType
+                    , broodFrameCount = model.newHiveBroodFrameCount
+                    , maxBroodFrames = model.newHiveMaxBroodFrames
+                    , hasSuper = model.newHiveHasSuper
+                    , superFrameType = model.newHiveSuperFrameType
+                    , superCount = Basics.max 0 model.newHiveSuperCount
+                    , superFrameCount = model.newHiveSuperFrameCount
+                    , maxSuperFrames = model.newHiveMaxSuperFrames
+                    }
+                , trackFeatureUsedCmd "commercial_hives" "create_commercial_hive"
+                ]
             )
 
         OpenNewUlikModal ->
@@ -1631,7 +1840,10 @@ update msg model =
 
         SubmitCreateUlik apiaryId ->
             ( { model | showNewUlikModal = False }
-            , jsCreateUlik { apiaryId = apiaryId, name = model.newUlikName, hiveType = model.newUlikHiveType }
+            , Cmd.batch
+                [ jsCreateUlik { apiaryId = apiaryId, name = model.newUlikName, hiveType = model.newUlikHiveType }
+                , trackFeatureUsedCmd "mating_hives" "create_mating_hive"
+                ]
             )
 
         CurrentDateReceived dateStr ->
@@ -2022,7 +2234,7 @@ update msg model =
                         [ jsUpdateUlik { apiaryId = apiaryId, ulikId = ulikId, field = field, value = value }
                         ]
             in
-            ( { model | uliki = updatedUliki }, Cmd.batch cmds )
+            ( { model | uliki = updatedUliki }, Cmd.batch (trackFeatureUsedCmd "mating_hives" "update_queen_status" :: cmds) )
 
         OpenUlikModal apiaryId ulikId modalType ->
             ( { model
@@ -2145,7 +2357,10 @@ update msg model =
                                 model.uliki
                     in
                     ( { model | uliki = updatedUliki, activeUlikModal = Nothing }
-                    , jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlik }
+                    , Cmd.batch
+                        [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlik }
+                        , trackFeatureUsedCmd "mating_hives" "update_queen_status"
+                        ]
                     )
 
                 Nothing ->
@@ -2231,7 +2446,10 @@ update msg model =
                                 model.uliki
                     in
                     ( { model | uliki = updatedUliki }
-                    , jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlik }
+                    , Cmd.batch
+                        [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlik }
+                        , trackFeatureUsedCmd "mating_hives" "update_queen_status"
+                        ]
                     )
 
                 Nothing ->
@@ -2260,7 +2478,10 @@ update msg model =
 
             else
                 ( { model | newNoteText = "" }
-                , jsSaveNote { apiaryId = apiaryId, hiveId = hiveId, text = text, authorId = authorId, authorEmail = authorEmail }
+                , Cmd.batch
+                    [ jsSaveNote { apiaryId = apiaryId, hiveId = hiveId, text = text, authorId = authorId, authorEmail = authorEmail }
+                    , trackFeatureUsedCmd "commercial_hives" "log_inspection"
+                    ]
                 )
 
         StartEditNote note ->
@@ -3562,7 +3783,12 @@ reorderDraggedItem collection apiaryId targetId after model =
                             ( { model | draggedOrderItem = Nothing }, Cmd.none )
 
                         else
-                            ( { model | hives = merged, draggedOrderItem = Nothing, suppressCardClick = True }, jsSaveHiveOrders { apiaryId = apiaryId, hives = normalizedVisible } )
+                            ( { model | hives = merged, draggedOrderItem = Nothing, suppressCardClick = True }
+                            , Cmd.batch
+                                [ jsSaveHiveOrders { apiaryId = apiaryId, hives = normalizedVisible }
+                                , trackFeatureUsedCmd "commercial_hives" "reorder_hives"
+                                ]
+                            )
 
                     MatingHives ->
                         if not (List.all (\ulik -> ulik.apiaryId == apiaryId) model.uliki) then

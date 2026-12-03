@@ -1,5 +1,17 @@
 # Changelog
 
+## [2026-12-03] Analityka użycia i geografii Firebase Analytics (OpenSpec)
+
+- Wyeksportowano `logEvent` i `setUserProperties` w `src/firebase.js` oraz dodano bramkowane zgodą funkcje `trackAnalyticsEvent` i `setAnalyticsUserProperties` w `frontend/src/index.js` z obsługą błędów i brakiem danych osobowych (PII).
+- Dodano porty `jsTrackAnalyticsEvent` i `jsSetAnalyticsUserProperties` w `frontend/src/Main.elm`, rejestrując `app_section_view` (bez duplikatów przy niezwiązanych aktualizacjach), `feature_used` dla Hodowli matek, Trutowisk i Pasieczysk Towarowych oraz właściwości użytkownika (`app_language`, `uses_queen_rearing`, `uses_mating_hives`, `uses_commercial_hives`).
+- Dodano testy E2E Playwright (`e2e/firebase-usage-analytics.spec.js`), utworzono specyfikację `openspec/specs/firebase-usage-analytics/spec.md` i zarchiwizowano zmianę jako `2026-12-03-firebase-usage-analytics`.
+
+## [2026-12-03] Zestawienia skuteczności hodowli matek (OpenSpec)
+
+- Dodano podwidok „Zestawienia” (`QRSubViewAnalytics`) w module Hodowli matek z sumami ukończonych serii, wskaźnikami przyjęcia i wygryzień (wraz z licznikiem i mianownikiem) oraz pomijaniem brakujących wartości zamiast traktowania ich jako zera.
+- Dodano łączone filtry zakresu dat przełożenia (`graftedAt`) i matki reproduktorki, obsługę trybu jasnego/ciemnego i tłumaczeń PL/EN oraz nawigację z pozycji zestawienia do szczegółów serii.
+- Dodano testy jednostkowe Elm (`QueenRearingTest.elm`) i testy E2E Playwright (`e2e/queen-rearing.spec.js`), zaktualizowano `openspec/specs/queen-rearing/spec.md` oraz zarchiwizowano zmianę jako `2026-12-03-queen-rearing-outcome-analytics`.
+
 ## [2026-12-03] Integracja Google Analytics z zarządzaniem zgodami (OpenSpec)
 
 - Dodano warunkową inicjalizację Firebase Analytics (`getAnalytics`, `isSupported`) oraz synchronizację `setAnalyticsCollectionEnabled` ze stanem zgody analitycznej (`beelog_consent`) w `src/firebase.js` i `frontend/src/index.js`.

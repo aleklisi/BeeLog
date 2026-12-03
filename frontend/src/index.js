@@ -1,6 +1,6 @@
 import { Elm } from './Main.elm';
 import './styles.css';
-import { app as firebaseApp, auth, db, getAnalytics, isSupported, setAnalyticsCollectionEnabled, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, query, where, getDocs, onSnapshot, runTransaction, Timestamp } from '../../src/firebase.js';
+import { app as firebaseApp, auth, db, getAnalytics, isSupported, logEvent, setAnalyticsCollectionEnabled, setUserProperties, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, query, where, getDocs, onSnapshot, runTransaction, Timestamp } from '../../src/firebase.js';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential } from 'firebase/auth';
 
 const googleClientId = '463631392264-t76kj0hsba8utbq52privcvhoh9m2qii.apps.googleusercontent.com';
@@ -81,6 +81,35 @@ const consentAnalytics = savedConsent ? Boolean(savedConsent.analytics) : false;
 let analyticsInstance = null;
 let analyticsInitPromise = null;
 let latestAnalyticsConsent = consentAnalytics;
+let latestUserProperties = {
+    app_language: savedLanguage,
+    uses_queen_rearing: 'false',
+    uses_mating_hives: 'false',
+    uses_commercial_hives: 'false'
+};
+const analyticsEventsLog = [];
+let analyticsLastUserProperties = null;
+window.__beelogAnalyticsEvents = analyticsEventsLog;
+window.__beelogAnalyticsUserProperties = () => analyticsLastUserProperties;
+
+function trackAnalyticsEvent(eventName, params) {
+    if (!latestAnalyticsConsent || !analyticsInstance) return;
+    try {
+        const safeParams = params && typeof params === 'object' ? { ...params } : {};
+        logEvent(analyticsInstance, eventName, safeParams);
+        analyticsEventsLog.push({ eventName, params: safeParams });
+    } catch (e) {}
+}
+
+function setAnalyticsUserProperties(props) {
+    if (!props || typeof props !== 'object') return;
+    latestUserProperties = { ...latestUserProperties, ...props };
+    if (!latestAnalyticsConsent || !analyticsInstance) return;
+    try {
+        setUserProperties(analyticsInstance, latestUserProperties);
+        analyticsLastUserProperties = { ...latestUserProperties };
+    } catch (e) {}
+}
 
 async function syncAnalyticsConsent(enabled) {
     const shouldEnable = Boolean(enabled);
@@ -95,10 +124,15 @@ async function syncAnalyticsConsent(enabled) {
             analyticsInstance = await analyticsInitPromise;
         }
         if (analyticsInstance) {
-            setAnalyticsCollectionEnabled(analyticsInstance, latestAnalyticsConsent);
+            try {
+                setAnalyticsCollectionEnabled(analyticsInstance, latestAnalyticsConsent);
+            } catch (e) {}
+            setAnalyticsUserProperties(latestUserProperties);
         }
     } else if (analyticsInstance) {
-        setAnalyticsCollectionEnabled(analyticsInstance, false);
+        try {
+            setAnalyticsCollectionEnabled(analyticsInstance, false);
+        } catch (e) {}
     }
     window.__beelogAnalyticsState = {
         initialized: Boolean(analyticsInstance),
@@ -131,6 +165,23 @@ if (app.ports && app.ports.jsSaveConsent) {
             decidedAt: new Date().toISOString()
         }));
         syncAnalyticsConsent(analyticsEnabled);
+    });
+}
+
+if (app.ports && app.ports.jsTrackAnalyticsEvent) {
+    app.ports.jsTrackAnalyticsEvent.subscribe(({ eventName, params }) => {
+        trackAnalyticsEvent(eventName, params);
+    });
+}
+
+if (app.ports && app.ports.jsSetAnalyticsUserProperties) {
+    app.ports.jsSetAnalyticsUserProperties.subscribe(props => {
+        setAnalyticsUserProperties({
+            app_language: props.appLanguage === 'en' ? 'en' : 'pl',
+            uses_queen_rearing: String(props.usesQueenRearing),
+            uses_mating_hives: String(props.usesMatingHives),
+            uses_commercial_hives: String(props.usesCommercialHives)
+        });
     });
 }
 

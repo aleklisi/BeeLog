@@ -523,4 +523,88 @@ suite =
                             (Domain.isColonyAvailableForPeriod "starter-2" True Nothing { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
                     ]
                     ()
+        , test "calculates outcome analytics for completed batches only and computes rates" <|
+            \_ ->
+                let
+                    batches =
+                        [ { id = "b1", status = Domain.Completed, graftedAt = "2026-05-10", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 20, emergedCount = Just 15 }
+                        , { id = "b2", status = Domain.Completed, graftedAt = "2026-05-20", breederQueenId = "q2", graftCount = 24, acceptedCount = Just 12, emergedCount = Just 9 }
+                        , { id = "b3", status = Domain.InStarter, graftedAt = "2026-05-15", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 24, emergedCount = Just 24 }
+                        , { id = "b4", status = Domain.Planned, graftedAt = "", breederQueenId = "q1", graftCount = 24, acceptedCount = Nothing, emergedCount = Nothing }
+                        ]
+
+                    summary =
+                        Domain.calculateOutcomeSummary { startDate = "", endDate = "", breederQueenId = "all" } batches
+                in
+                Expect.all
+                    [ \_ -> Expect.equal 2 summary.batchCount
+                    , \_ -> Expect.equal 48 summary.totalGrafted
+                    , \_ -> Expect.equal 32 summary.totalAccepted
+                    , \_ -> Expect.equal 24 summary.totalEmerged
+                    , \_ -> Expect.equal 32 summary.acceptanceRate.numerator
+                    , \_ -> Expect.equal 48 summary.acceptanceRate.denominator
+                    , \_ -> Expect.equal (Just "66.7%") (Maybe.map Domain.formatPercentage summary.acceptanceRate.percentage)
+                    , \_ -> Expect.equal 24 summary.emergenceRate.numerator
+                    , \_ -> Expect.equal 32 summary.emergenceRate.denominator
+                    , \_ -> Expect.equal (Just "75%") (Maybe.map Domain.formatPercentage summary.emergenceRate.percentage)
+                    ]
+                    ()
+        , test "filters outcome analytics by inclusive graftedAt range and breeder queen" <|
+            \_ ->
+                let
+                    batches =
+                        [ { id = "b1", status = Domain.Completed, graftedAt = "2026-05-01T08:00:00Z", breederQueenId = "q1", graftCount = 20, acceptedCount = Just 10, emergedCount = Just 8 }
+                        , { id = "b2", status = Domain.Completed, graftedAt = "2026-05-10", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 18, emergedCount = Just 12 }
+                        , { id = "b3", status = Domain.Completed, graftedAt = "2026-05-10", breederQueenId = "q2", graftCount = 24, acceptedCount = Just 20, emergedCount = Just 16 }
+                        , { id = "b4", status = Domain.Completed, graftedAt = "2026-05-20", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 12, emergedCount = Just 6 }
+                        ]
+
+                    summary =
+                        Domain.calculateOutcomeSummary { startDate = "2026-05-01", endDate = "2026-05-10", breederQueenId = "q1" } batches
+                in
+                Expect.all
+                    [ \_ -> Expect.equal [ "b1", "b2" ] (List.map .id summary.batches)
+                    , \_ -> Expect.equal 2 summary.batchCount
+                    , \_ -> Expect.equal 44 summary.totalGrafted
+                    , \_ -> Expect.equal 28 summary.totalAccepted
+                    , \_ -> Expect.equal 20 summary.totalEmerged
+                    ]
+                    ()
+        , test "excludes missing values from rate numerators and denominators and returns Nothing for zero denominator" <|
+            \_ ->
+                let
+                    partialBatches =
+                        [ { id = "b1", status = Domain.Completed, graftedAt = "2026-05-10", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 20, emergedCount = Just 15 }
+                        , { id = "b2", status = Domain.Completed, graftedAt = "2026-05-12", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 10, emergedCount = Nothing }
+                        , { id = "b3", status = Domain.Completed, graftedAt = "2026-05-14", breederQueenId = "q1", graftCount = 24, acceptedCount = Nothing, emergedCount = Nothing }
+                        ]
+
+                    partialSummary =
+                        Domain.calculateOutcomeSummary { startDate = "", endDate = "", breederQueenId = "all" } partialBatches
+
+                    zeroBatches =
+                        [ { id = "z1", status = Domain.Completed, graftedAt = "2026-05-15", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 0, emergedCount = Nothing }
+                        ]
+
+                    zeroSummary =
+                        Domain.calculateOutcomeSummary { startDate = "", endDate = "", breederQueenId = "all" } zeroBatches
+                in
+                Expect.all
+                    -- b3 has acceptedCount = Nothing, so its graftCount (24) is NOT in acceptance denominator!
+                    [ \_ -> Expect.equal 30 partialSummary.acceptanceRate.numerator
+                    , \_ -> Expect.equal 48 partialSummary.acceptanceRate.denominator
+                    -- b2 has emergedCount = Nothing, so its acceptedCount (10) is NOT in emergence denominator!
+                    , \_ -> Expect.equal 15 partialSummary.emergenceRate.numerator
+                    , \_ -> Expect.equal 20 partialSummary.emergenceRate.denominator
+                    , \_ -> Expect.equal (Just "75%") (Maybe.map Domain.formatPercentage partialSummary.emergenceRate.percentage)
+                    -- Totals still sum all available values across included batches
+                    , \_ -> Expect.equal 72 partialSummary.totalGrafted
+                    , \_ -> Expect.equal 30 partialSummary.totalAccepted
+                    , \_ -> Expect.equal 15 partialSummary.totalEmerged
+                    -- Zero acceptance batch: acceptance rate is 0%, emergence rate is Nothing (no data)
+                    , \_ -> Expect.equal (Just "0%") (Maybe.map Domain.formatPercentage zeroSummary.acceptanceRate.percentage)
+                    , \_ -> Expect.equal 0 zeroSummary.emergenceRate.denominator
+                    , \_ -> Expect.equal Nothing zeroSummary.emergenceRate.percentage
+                    ]
+                    ()
         ]

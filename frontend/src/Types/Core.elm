@@ -187,6 +187,7 @@ type ViewState
 type QueenRearingSubView
     = QRSubViewList
     | QRSubViewCalendar
+    | QRSubViewAnalytics
 
 
 type UlikModalType
@@ -289,6 +290,9 @@ type alias Model =
     , queenRearingCalendarWeekOffset : Int
     , queenRearingBatchSearch : String
     , queenRearingBatchStatusFilter : String
+    , queenRearingAnalyticsStartDate : String
+    , queenRearingAnalyticsEndDate : String
+    , queenRearingAnalyticsBreederId : String
     , queenRearingForm : Dict String String
     , editingQueenResource : Maybe { kind : String, id : String }
     , expandedSettingsSections : List SettingsSection
@@ -329,6 +333,10 @@ type Msg
     | SetQueenRearingBatchSearch String
     | SetQueenRearingBatchStatusFilter String
     | ResetQueenRearingBatchFilters
+    | SetQueenRearingAnalyticsStartDate String
+    | SetQueenRearingAnalyticsEndDate String
+    | SetQueenRearingAnalyticsBreederId String
+    | ResetQueenRearingAnalyticsFilters
     | ToggleSettingsSection SettingsSection
     | OpenPrivacyPolicy
     | ClosePrivacyPolicy
