@@ -9,6 +9,7 @@ import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Views.UlikDetail exposing (ulikDetailView)
 import I18n exposing (Translations)
+import Ui.Components as Ui
 
 
 attentionReasons : String -> String -> String -> String -> List String
@@ -121,13 +122,14 @@ ulikListView t user info model =
                 stateFilteredUliki
     in
     div []
-        [ div [ style "display" "flex", style "align-items" "center", style "gap" "15px", style "margin-bottom" "20px", style "flex-wrap" "wrap" ]
-            [ button [ class "secondary-action", onClick (NavigateTo ApiariesView), style "padding" "10px 16px", style "background" "#bdc3c7", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "40px" ] [ text t.back ]
+        [ Ui.pageHeader
+            [ Ui.actionButton Ui.Secondary [ onClick (NavigateTo ApiariesView) ] [ text t.back ]
             , h2 [ style "margin" "0", style "color" headingColor ] [ text (t.localize "Trutowisko: " ++ info.apiaryName) ]
             ]
+            []
         , div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "20px", style "flex-wrap" "wrap", style "gap" "12px" ]
-            [ div [ style "display" "flex", style "gap" "10px" ]
-                [ button [ onClick OpenNewUlikModal ] [ text t.addMatingHive ]
+            [ Ui.actionGroup
+                [ Ui.actionButton Ui.Primary [ onClick OpenNewUlikModal ] [ text t.addMatingHive ]
                 ]
             , div [ style "display" "flex", style "align-items" "center", style "gap" "16px", style "flex-wrap" "wrap" ]
                 [ label [ for "filter-action-required", style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "color" textColor, style "font-size" "14px", style "user-select" "none" ]
@@ -287,8 +289,9 @@ ulikCardView t apiaryId model ulik =
         headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
         borderColor = if model.darkMode then "#333" else "#eee"
         metaBg = if model.darkMode then "#2d2d2d" else "#f1f2f6"
+        isDragging = model.draggedOrderItem == Just { collection = MatingHives, apiaryId = apiaryId, id = ulik.id }
     in
-    div [ style "background" cardBg, style "padding" "16px", style "border-radius" "8px", style "box-shadow" "0 1px 3px rgba(0,0,0,0.1)", style "cursor" "grab", style "color" textColor
+    div [ class ("ui-card ui-card-interactive" ++ (if isDragging then " ui-card-dragging" else ""))
         , draggable "true"
         , on "dragstart" (Decode.succeed (StartOrderDrag MatingHives apiaryId ulik.id))
         , preventDefaultOn "dragover" (Decode.succeed ( OrderDragOver MatingHives apiaryId ulik.id, True ))
@@ -303,10 +306,10 @@ ulikCardView t apiaryId model ulik =
         ]
         [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "gap" "8px" ]
             ([ h3 [ style "margin" "0", style "color" headingColor, style "flex" "1", style "min-width" "0" ] [ text ulik.name ]
-             , div [ style "display" "flex", style "align-items" "center", style "flex-shrink" "0" ]
-                [ button [ attribute "data-testid" "MoveMatingHive", stopPropagationOn "click" (Decode.succeed (OpenMoveUlikModal apiaryId ulik, True)), style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "18px", style "padding" "6px", title t.moveMatingHive ] [ text (t.localize "🚚") ]
-                , button [ stopPropagationOn "click" (Decode.succeed (OpenRenameUlikModal apiaryId ulik, True)), style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "18px", style "padding" "6px", title t.edit ] [ text (t.localize "✏️") ]
-                , button [ stopPropagationOn "click" (Decode.succeed (OpenDeleteUlikModal apiaryId ulik, True)), style "background" "#c0392b", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "18px", style "padding" "6px", title t.delete ] [ text (t.localize "🗑️") ]
+             , Ui.itemActions
+                [ Ui.compactButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", stopPropagationOn "click" (Decode.succeed (OpenMoveUlikModal apiaryId ulik, True)), title t.moveMatingHive ] [ text (t.localize "🚚") ]
+                , Ui.compactButton (Ui.MatingState "m") [ stopPropagationOn "click" (Decode.succeed (OpenRenameUlikModal apiaryId ulik, True)), title t.edit ] [ text (t.localize "✏️") ]
+                , Ui.compactButton Ui.Destructive [ stopPropagationOn "click" (Decode.succeed (OpenDeleteUlikModal apiaryId ulik, True)), title t.delete ] [ text (t.localize "🗑️") ]
                 ]
              ]
                 ++ (let

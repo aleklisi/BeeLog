@@ -9,6 +9,7 @@ import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import I18n exposing (Translations)
+import Ui.Components as Ui
 
 hiveDetailView : Translations -> User -> { apiaryId : String, hiveId : String, hiveName : String } -> Model -> Html Msg
 hiveDetailView t user info model =
@@ -30,11 +31,12 @@ hiveDetailView t user info model =
     in
     case maybeHive of
         Just hive ->
-            div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "box-shadow" "0 1px 3px rgba(0,0,0,0.1)", style "color" textColor ]
-                [ div [ style "display" "flex", style "align-items" "center", style "gap" "15px", style "margin-bottom" "20px", style "flex-wrap" "wrap" ]
-                    [ button [ class "secondary-action", onClick (NavigateTo (HiveListView { apiaryId = actualApiaryId, apiaryName = apiaryName })), style "padding" "10px 16px", style "background" "#bdc3c7", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "40px" ] [ text t.back ]
+            Ui.card []
+                [ Ui.pageHeader
+                    [ Ui.actionButton Ui.Primary [ onClick (NavigateTo (HiveListView { apiaryId = actualApiaryId, apiaryName = apiaryName })) ] [ text t.back ]
                     , h2 [ style "margin" "0", style "color" headingColor ] [ text (t.localize "Karta Ula: " ++ hive.name) ]
                     ]
+                    []
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", style "margin-bottom" "20px" ]
                     [ div []
                         [ h3 [ style "color" headingColor ] [ text (if t.hive == "Hive" then "Technical data" else "Dane Techniczne") ]
@@ -91,10 +93,10 @@ hiveDetailView t user info model =
                             , option [ value "powałkowy", selected (hive.pollenTrap == "powałkowy") ] [ text (t.localize "Powałkowy") ]
                             , option [ value "dennicowy", selected (hive.pollenTrap == "dennicowy") ] [ text (t.localize "Dennicowy") ]
                             ]
-                        , label [] [ text (t.localize "Link do NFC:") ]
-                        , div [ style "display" "flex", style "gap" "10px", style "margin-bottom" "10px", style "flex-wrap" "wrap" ]
-                            [ input [ type_ "text", value hive.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px", style "padding" "10px", style "font-size" "16px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
-                            , button [ class "mating-state-m", onClick (CopyText hive.nfcLink), style "padding" "8px 14px", style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px" ] [ text (t.localize "📋 Kopiuj link do NFC") ]
+                        , Ui.fieldLabel (t.localize "Link do NFC:")
+                        , div [ class "ui-action-group", style "margin-bottom" "10px" ]
+                            [ input [ class Ui.inputClass, type_ "text", value hive.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
+                            , Ui.actionButton Ui.Nfc [ onClick (CopyText hive.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
                             ]
                         ]
                     , div []
@@ -162,15 +164,15 @@ hiveDetailView t user info model =
                             , p [] [ text (t.localize "Ramka: " ++ hive.broodFrameType ++ t.localize " | Maks. pojemność: " ++ String.fromInt hive.maxBroodFrames ++ t.localize " ramek") ]
                             , div [ style "display" "flex", style "align-items" "center", style "gap" "10px", style "margin-top" "10px" ]
                                 [ text (t.localize "Liczba ramek:")
-                                , button
+                                , Ui.compactButton Ui.Neutral
                                     [ onClick (UpdateHiveField actualApiaryId hive.id "broodFrameCount" (String.fromInt (Basics.max 1 (hive.broodFrameCount - 1))))
-                                    , style "padding" "6px 12px", style "font-size" "16px", style "border-radius" "4px", style "cursor" "pointer", style "background" (if model.darkMode then "#444" else "#e0e0e0"), style "border" "none", style "color" textColor
+                                    , attribute "aria-label" (t.localize "Zmniejsz liczbę ramek")
                                     ]
                                     [ text (t.localize "➖") ]
                                 , span [ style "font-weight" "bold", style "font-size" "18px" ] [ text (String.fromInt hive.broodFrameCount ++ " / " ++ String.fromInt hive.maxBroodFrames) ]
-                                , button
+                                , Ui.compactButton Ui.Neutral
                                     [ onClick (UpdateHiveField actualApiaryId hive.id "broodFrameCount" (String.fromInt (Basics.min hive.maxBroodFrames (hive.broodFrameCount + 1))))
-                                    , style "padding" "6px 12px", style "font-size" "16px", style "border-radius" "4px", style "cursor" "pointer", style "background" (if model.darkMode then "#444" else "#e0e0e0"), style "border" "none", style "color" textColor
+                                    , attribute "aria-label" (t.localize "Zwiększ liczbę ramek")
                                     ]
                                     [ text (t.localize "➕") ]
                                 ]
@@ -181,15 +183,15 @@ hiveDetailView t user info model =
                                 , p [] [ text (t.localize "Ramka nadstawki: " ++ hive.superFrameType ++ t.localize " | Maks. pojemność: " ++ String.fromInt hive.maxSuperFrames ++ t.localize " ramek") ]
                                 , div [ style "display" "flex", style "align-items" "center", style "gap" "10px", style "margin-top" "10px" ]
                                     [ text (t.localize "Liczba ramek w nadstawce:")
-                                    , button
+                                    , Ui.compactButton Ui.Neutral
                                         [ onClick (UpdateHiveField actualApiaryId hive.id "superFrameCount" (String.fromInt (Basics.max 1 (hive.superFrameCount - 1))))
-                                        , style "padding" "6px 12px", style "font-size" "16px", style "border-radius" "4px", style "cursor" "pointer", style "background" (if model.darkMode then "#444" else "#e0e0e0"), style "border" "none", style "color" textColor
+                                        , attribute "aria-label" (t.localize "Zmniejsz liczbę ramek w nadstawce")
                                         ]
                                         [ text (t.localize "➖") ]
                                     , span [ style "font-weight" "bold", style "font-size" "18px" ] [ text (String.fromInt hive.superFrameCount ++ " / " ++ String.fromInt hive.maxSuperFrames) ]
-                                    , button
+                                    , Ui.compactButton Ui.Neutral
                                         [ onClick (UpdateHiveField actualApiaryId hive.id "superFrameCount" (String.fromInt (Basics.min hive.maxSuperFrames (hive.superFrameCount + 1))))
-                                        , style "padding" "6px 12px", style "font-size" "16px", style "border-radius" "4px", style "cursor" "pointer", style "background" (if model.darkMode then "#444" else "#e0e0e0"), style "border" "none", style "color" textColor
+                                        , attribute "aria-label" (t.localize "Zwiększ liczbę ramek w nadstawce")
                                         ]
                                         [ text (t.localize "➕") ]
                                     ]
@@ -208,15 +210,13 @@ hiveDetailView t user info model =
                         , div [ style "background" (if model.darkMode then "#242424" else "#fdfefe"), style "border" ("1px solid " ++ (if model.darkMode then "#444" else "#dcdde1")), style "padding" "14px", style "border-radius" "6px", style "margin-bottom" "15px", style "color" textColor ]
                             [ p [ style "font-weight" "bold", style "margin-top" "0" ] [ text (t.localize "Nadstawki:") ]
                             , p [] [ text (t.localize "Ramka nadstawki: " ++ hive.superFrameType ++ t.localize " | Liczba nadstawek: " ++ String.fromInt hive.superCount) ]
-                            , div [ style "display" "flex", style "gap" "10px", style "margin-top" "10px", style "flex-wrap" "wrap" ]
-                                [ button
+                            , div [ class "ui-action-group", style "margin-top" "10px" ]
+                                [ Ui.actionButton Ui.Primary
                                     [ onClick (UpdateHiveField actualApiaryId hive.id "superCount" (String.fromInt (hive.superCount + 1)))
-                                    , style "padding" "8px 14px", style "background" "#27ae60", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "font-weight" "bold"
                                     ]
                                     [ text (t.localize "➕ Dodaj nadstawkę") ]
-                                , button
+                                , Ui.actionButton Ui.Destructive
                                     [ onClick (UpdateHiveField actualApiaryId hive.id "superCount" (String.fromInt (Basics.max 0 (hive.superCount - 1))))
-                                    , style "padding" "8px 14px", style "background" (if hive.superCount <= 0 then "#bdc3c7" else "#e74c3c"), style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" (if hive.superCount <= 0 then "not-allowed" else "pointer"), style "font-weight" "bold"
                                     , disabled (hive.superCount <= 0)
                                     ]
                                     [ text (t.localize "➖ Zabierz nadstawkę") ]
@@ -226,11 +226,11 @@ hiveDetailView t user info model =
                 , hr [] []
                 , h3 [ style "color" headingColor ] [ text (t.localize "Notatki") ]
                 , div [ style "margin-bottom" "15px" ]
-                    [ textarea [ value model.newNoteText, onInput UpdateNewNoteText, placeholder (t.localize "Wpisz notatkę lub użyj dyktowania głosowego..."), style "width" "100%", style "height" "80px", style "padding" "10px", style "font-size" "16px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
-                    , div [ style "display" "flex", style "gap" "10px", style "margin-top" "10px", style "flex-wrap" "wrap" ]
-                        [ button [ class "mating-state-m", onClick StartSpeechDictation, style "padding" "8px 14px", style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px" ] [ text (t.localize "🎤 Dyktuj") ]
-                        , button [ class "save-action", onClick (SubmitSaveNote actualApiaryId info.hiveId model.newNoteText user.uid user.email) ] [ text (t.localize "Zapisz Notatkę") ]
-                        , button [ class "mating-state-m", onClick (SubmitHiveSnapshot actualApiaryId info.hiveId user), style "padding" "8px 14px", style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px", title (t.localize "Zapisz pełny stan ula jako notatkę") ] [ text (t.localize "📸 Zrzut Ula") ]
+                    [ textarea [ class Ui.textareaClass, value model.newNoteText, onInput UpdateNewNoteText, placeholder (t.localize "Wpisz notatkę lub użyj dyktowania głosowego...") ] []
+                    , div [ class "ui-action-group", style "margin-top" "10px" ]
+                        [ Ui.actionButton Ui.Voice [ onClick StartSpeechDictation ] [ text (t.localize "🎤 Dyktuj") ]
+                        , Ui.actionButton Ui.Save [ onClick (SubmitSaveNote actualApiaryId info.hiveId model.newNoteText user.uid user.email) ] [ text (t.localize "Zapisz Notatkę") ]
+                        , Ui.actionButton Ui.Secondary [ onClick (SubmitHiveSnapshot actualApiaryId info.hiveId user), title (t.localize "Zapisz pełny stan ula jako notatkę") ] [ text (t.localize "📸 Zrzut Ula") ]
                         ]
                     ]
                 , div []
@@ -249,20 +249,20 @@ noteItemView t apiaryId hiveId model note =
         inputColor = if model.darkMode then "#e0e0e0" else "#333"
         inputBorder = if model.darkMode then "1px solid #444" else "1px solid #ccc"
     in
-    div [ style "background" cardBg, style "padding" "12px", style "border-radius" "4px", style "margin-bottom" "10px", style "border-left" "4px solid #27ae60", style "color" textColor ]
+    Ui.subcard [ style "margin-bottom" "10px", style "border-left" "4px solid #27ae60" ]
         (if isEditing then
-            [ textarea [ value model.editNoteText, onInput UpdateEditNoteText, style "width" "100%", style "height" "60px", style "padding" "8px", style "font-size" "16px", style "margin-bottom" "8px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
-            , div [ style "display" "flex", style "gap" "8px", style "flex-wrap" "wrap" ]
-                [ button [ onClick (SubmitUpdateNote apiaryId hiveId note.id), style "flex" "1" ] [ text (t.localize "Zapisz") ]
-                , button [ class "destructive-action", onClick CancelEditNote, style "flex" "1" ] [ text (t.localize "Anuluj") ]
+            [ textarea [ class Ui.textareaClass, value model.editNoteText, onInput UpdateEditNoteText, style "margin-bottom" "8px" ] []
+            , Ui.formActions
+                [ Ui.actionButton Ui.Secondary [ onClick CancelEditNote ] [ text (t.localize "Anuluj") ]
+                , Ui.actionButton Ui.Save [ onClick (SubmitUpdateNote apiaryId hiveId note.id) ] [ text (t.localize "Zapisz") ]
                 ]
             ]
          else
-            [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "4px", style "flex-wrap" "wrap" ]
+            [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "4px", style "flex-wrap" "wrap", style "gap" "8px" ]
                 [ span [ style "font-size" "12px", style "color" (if model.darkMode then "#95a5a6" else "#7f8c8d") ] [ text (note.authorEmail ++ " (" ++ note.timestamp ++ ")") ]
-                , div [ style "display" "flex", style "gap" "8px" ]
-                    [ button [ onClick (StartEditNote note), style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "16px", style "padding" "4px", title (t.localize "Edytuj") ] [ text (t.localize "✏️") ]
-                    , button [ onClick (SubmitDeleteNote apiaryId hiveId note.id), style "background" "#c0392b", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "16px", style "padding" "4px", title (t.localize "Usuń") ] [ text (t.localize "🗑️") ]
+                , Ui.itemActions
+                    [ Ui.compactButton Ui.Primary [ onClick (StartEditNote note), title (t.localize "Edytuj"), attribute "aria-label" (t.localize "Edytuj") ] [ text (t.localize "✏️") ]
+                    , Ui.compactButton Ui.Destructive [ onClick (SubmitDeleteNote apiaryId hiveId note.id), title (t.localize "Usuń"), attribute "aria-label" (t.localize "Usuń") ] [ text (t.localize "🗑️") ]
                     ]
                 ]
             , div [ style "white-space" "pre-wrap", style "word-break" "break-word" ] [ text note.text ]
@@ -311,11 +311,11 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
         , div [ style "background" boxBg, style "border" ("1px solid " ++ borderColor), style "padding" "14px", style "border-radius" "6px", style "color" textColor ]
             [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "8px", style "flex-wrap" "wrap", style "gap" "8px" ]
                 [ span [ style "font-weight" "bold" ] [ text (t.localize "Korpus #" ++ korpus.id) ]
-                , button [ attribute "data-korpus-drag-handle" korpus.id, draggable "true", class "transition-transform duration-150 hover:scale-110 active:scale-95", on "dragstart" (Decode.succeed (StartKorpusDrag korpus.id)), on "dragend" (Decode.succeed EndKorpusDrag), style "cursor" (if model.draggedKorpusId == Just korpus.id then "grabbing" else "grab"), style "font-size" "18px", style "padding" "6px 10px", style "border" "1px solid #aaa", style "border-radius" "4px", title (t.localize "Przeciągnij korpus, aby zmienić jego położenie") ] [ text "⠿" ]
-                , div [ style "display" "flex", style "gap" "6px", style "align-items" "center", style "flex-wrap" "wrap" ]
+                , Ui.compactButton Ui.Neutral [ attribute "data-korpus-drag-handle" korpus.id, draggable "true", class "transition-transform duration-150 hover:scale-110 active:scale-95", on "dragstart" (Decode.succeed (StartKorpusDrag korpus.id)), on "dragend" (Decode.succeed EndKorpusDrag), style "cursor" (if model.draggedKorpusId == Just korpus.id then "grabbing" else "grab"), style "font-size" "18px", title (t.localize "Przeciągnij korpus, aby zmienić jego położenie") ] [ text "⠿" ]
+                , Ui.itemActions
                     [ button [ class "korpus-action min-h-9 rounded-md bg-green-100 px-2.5 py-1.5 font-semibold text-green-900 shadow-sm transition-colors hover:bg-green-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600", onClick (AddKorpusAbove apiaryId hiveId korpus.id), title (t.localize "Dodaj korpus nad") ] [ text (t.localize "+ ⬆️") ]
                     , button [ class "korpus-action min-h-9 rounded-md bg-green-100 px-2.5 py-1.5 font-semibold text-green-900 shadow-sm transition-colors hover:bg-green-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600", onClick (AddKorpusBelow apiaryId hiveId korpus.id), title (t.localize "Dodaj korpus pod") ] [ text (t.localize "+ ⬇️") ]
-                    , button [ class "destructive-action", onClick (DeleteKorpus apiaryId hiveId korpus.id), disabled (totalCount <= 1), style "padding" "6px 10px", style "background" "#c0392b", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" (if totalCount <= 1 then "not-allowed" else "pointer"), style "opacity" (if totalCount <= 1 then "0.6" else "1"), style "min-height" "36px", title (if totalCount <= 1 then "W ulu musi pozostać co najmniej jeden korpus" else "Usuń ten korpus") ] [ text (t.localize "🗑️") ]
+                    , Ui.compactButton Ui.Destructive [ onClick (DeleteKorpus apiaryId hiveId korpus.id), disabled (totalCount <= 1), title (if totalCount <= 1 then "W ulu musi pozostać co najmniej jeden korpus" else "Usuń ten korpus") ] [ text (t.localize "🗑️") ]
                     ]
                 ]
             , div [ style "display" "flex", style "flex-direction" "column", style "gap" "8px", style "margin-top" "8px", style "border-top" ("1px solid " ++ borderColor), style "padding-top" "8px" ]

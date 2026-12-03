@@ -401,13 +401,13 @@ test('queen-rearing resources edit safely, protect active assignments, and delet
 
 test('queen rearing work calendar displays weekly events, visual distinction, navigation and navigation to batch detail', async ({ page }) => {
     await page.evaluate(() => {
-      const formatUtcDate = (date) => {
+      const formatLocalDate = (date) => {
         const pad = (n) => String(n).padStart(2, '0');
-        return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
       };
       const now = new Date();
-      const today = formatUtcDate(now);
-      const sevenDaysAgo = formatUtcDate(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000));
+      const today = formatLocalDate(now);
+      const sevenDaysAgo = formatLocalDate(new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000));
 
       localStorage.setItem('__E2E_STATE__', JSON.stringify({
         apiaries: [], hives: {}, notes: {}, userSettings: {
@@ -725,4 +725,129 @@ test('queen-rearing batch filters distinguishes empty list from empty search res
     await page.getByTestId('qr-batches-no-results-reset').click();
     await expect(statusSelect).toHaveValue('all');
     await expect(page.locator('[data-testid^="qr-batch-"]')).toHaveCount(1);
+  });
+
+test('queen-rearing starter and finisher calendar availability: conflict rejection, boundary date reuse, and calendar update on batch deletion', async ({ page }) => {
+    await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-calendar-conflict-user', email: 'calendar-conflict@beelog.test' }));
+
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
+    await page.getByTestId('settings-section-toggle-queen-rearing').click();
+    await page.getByTestId('queen-rearing-toggle').check();
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+
+    // Setup resources
+    await page.getByRole('button', { name: 'Zasoby' }).click();
+    await page.getByTestId('qr-resource-toggle-breederQueens').click();
+    const breederSection = page.getByTestId('qr-resource-section-breederQueens');
+    await page.getByTestId('qr-input-breedLine').selectOption('car. Galicja');
+    await breederSection.getByTestId('qr-input-breederQueens-hiveNumber').fill('10');
+    await page.getByTestId('qr-resource-save-breederQueens').click();
+
+    await page.getByTestId('qr-resource-toggle-starterColonies').click();
+    const starterSection = page.getByTestId('qr-resource-section-starterColonies');
+    await starterSection.getByTestId('qr-input-starterColonies-hiveNumber').fill('20');
+    await page.getByTestId('qr-resource-save-starterColonies').click();
+
+    await page.getByTestId('qr-resource-toggle-finisherColonies').click();
+    const finisherSection = page.getByTestId('qr-resource-section-finisherColonies');
+    await finisherSection.getByTestId('qr-input-finisherColonies-hiveNumber').fill('30');
+    await page.getByTestId('qr-resource-save-finisherColonies').click();
+
+    await page.getByRole('button', { name: '← Hodowla matek' }).click();
+
+    // Create Batch 1: grafted 2026-06-01, transfer 2026-06-02
+    await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
+    const batch1 = page.locator('[data-testid^="qr-batch-"]').first();
+    const batch1Id = await batch1.getAttribute('data-testid');
+    await batch1.click();
+    await batch1.locator('select[data-testid^="qr-breeder-"]').selectOption({ label: '10 · car. Galicja' });
+    await batch1.locator('select[data-testid^="qr-starter-"]').selectOption({ label: '20' });
+    await page.getByTestId('qr-input-graftCount').fill('24');
+    await batch1.getByTestId('qr-input-graftedAt').fill('2026-06-01');
+    await batch1.getByRole('button', { name: 'Rozpocznij serię' }).click();
+    await expect(batch1).toContainText('W starterze');
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+
+    // Create Batch 2: propose overlapping date 2026-06-01 for starter 20
+    await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
+    const batch2 = page.locator('[data-testid^="qr-batch-"]').filter({ hasText: 'Zaplanowana' }).first();
+    const batch2Id = await batch2.getAttribute('data-testid');
+    await batch2.click();
+    await batch2.locator('select[data-testid^="qr-breeder-"]').selectOption({ label: '10 · car. Galicja' });
+    await batch2.locator('select[data-testid^="qr-starter-"]').selectOption({ label: '20' });
+    await page.getByTestId('qr-input-graftCount').fill('24');
+    await batch2.getByTestId('qr-input-graftedAt').fill('2026-06-01');
+
+    // Check availability display shows Occupied
+    const starterAvail = page.locator(`[data-testid^="qr-starter-availability-"]`);
+    await expect(starterAvail).toContainText('Zajęty');
+
+    // Attempt to start overlapping batch 2 -> Rejected
+    await batch2.getByRole('button', { name: 'Rozpocznij serię' }).click();
+    await expect(batch2).toContainText('Zaplanowana');
+    await expect(page.getByText('Wybrany starter jest już zarezerwowany.')).toBeVisible();
+    await page.getByText('✕').click();
+
+    // Move Batch 1 to finisher 30
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+    await page.getByTestId(batch1Id).click();
+    await page.getByTestId('qr-input-count').fill('18');
+    await page.getByTestId('qr-finisher-select').selectOption({ label: '30' });
+    await page.getByTestId(batch1Id).getByRole('button', { name: 'Przenieś do finishera' }).click();
+    await expect(page.getByTestId(batch1Id)).toContainText('W finisherze');
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+
+    // Batch 2: reuse starter 20 starting exactly on previous transfer date 2026-06-02
+    await page.getByTestId(batch2Id).click();
+    await batch2.getByTestId('qr-input-graftedAt').fill('2026-06-02');
+    await expect(starterAvail).toContainText('Wolny');
+    await batch2.getByRole('button', { name: 'Rozpocznij serię' }).click();
+    await expect(page.getByTestId(batch2Id)).toContainText('W starterze');
+
+    // Finisher conflict check: Batch 1 occupies finisher 30 (2026-06-02 to 2026-06-11)
+    // Batch 2 transfer is 2026-06-03 to 2026-06-12 -> overlaps with finisher 30
+    await page.getByTestId('qr-input-count').fill('12');
+    await page.getByTestId('qr-finisher-select').selectOption({ label: '30' });
+    const finisherAvail = page.locator(`[data-testid^="qr-finisher-availability-"]`);
+    await expect(finisherAvail).toContainText('Zajęty');
+    await page.getByTestId(batch2Id).getByRole('button', { name: 'Przenieś do finishera' }).click();
+    await expect(page.getByTestId(batch2Id)).toContainText('W starterze');
+    await expect(page.getByText('Wybrany finisher jest już zarezerwowany.')).toBeVisible();
+    await page.getByText('✕').click();
+
+    // Delete Batch 1 -> finisher 30 becomes available
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+    await page.getByTestId(batch1Id).click();
+    await page.getByTestId(batch1Id).getByTitle('Usuń serię').click();
+    await expect(page.getByTestId(batch1Id)).toHaveCount(0);
+
+    // Now Batch 2 can move to finisher 30
+    await page.getByTestId(batch2Id).click();
+    await page.getByTestId('qr-input-count').fill('12');
+    await page.getByTestId('qr-finisher-select').selectOption({ label: '30' });
+    await expect(finisherAvail).toContainText('Wolny');
+    await page.getByTestId(batch2Id).getByRole('button', { name: 'Przenieś do finishera' }).click();
+    await expect(page.getByTestId(batch2Id)).toContainText('W finisherze');
+
+    // Check resource details calendar and rename
+    await page.getByRole('button', { name: 'Zasoby' }).click();
+    const finisherToggle = page.getByTestId('qr-resource-toggle-finisherColonies');
+    if (await finisherToggle.getAttribute('aria-expanded') === 'false') {
+        await finisherToggle.click();
+    }
+    const finisherCard = page.locator('[data-testid^="qr-resource-qr-"]').filter({ hasText: '30' });
+    const finisherColonyId = await finisherCard.getAttribute('data-testid').then(id => id.replace('qr-resource-', ''));
+    await finisherCard.getByTestId(`qr-resource-open-${finisherColonyId}`).click();
+    await expect(page.getByText('Kalendarz zajętości')).toBeVisible();
+    await expect(page.getByText(/Seria .+\/2/)).toBeVisible();
+
+    // Rename finisher
+    await page.getByTestId('qr-resource-edit').click();
+    await page.getByTestId('qr-input-finisherColonies-name').fill('Finisher Główny');
+    await page.getByTestId('qr-resource-save-finisherColonies').click();
+    await expect(page.getByRole('heading', { name: /Finisher Główny/ })).toBeVisible();
   });

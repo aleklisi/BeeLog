@@ -8,6 +8,7 @@ import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import I18n exposing (Translations)
+import Ui.Components as Ui
 
 settingsView : Translations -> User -> Model -> Html Msg
 settingsView t user model =
@@ -114,11 +115,12 @@ settingsView t user model =
                     [ text (sectionToggleIcon section) ]
                 ]
     in
-    div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "box-shadow" "0 1px 3px rgba(0,0,0,0.1)", style "color" textColor ]
-        [ div [ style "display" "flex", style "align-items" "center", style "gap" "15px", style "margin-bottom" "20px" ]
-            [ button [ class "settings-primary-action", onClick (NavigateTo ApiariesView), style "padding" "6px 12px" ] [ text t.back ]
+    Ui.card []
+        [ Ui.pageHeader
+            [ button [ class "settings-primary-action", onClick (NavigateTo ApiariesView) ] [ text t.back ]
             , h2 [ style "margin" "0", style "color" headingColor ] [ text t.settings ]
             ]
+            []
         , div [ style "display" "flex", style "flex-direction" "column", style "gap" "30px" ]
             [ -- Sekcja 1: Ogólne
               div [ style "display" "flex", style "flex-direction" "column" ]
@@ -140,14 +142,10 @@ settingsView t user model =
                         , div []
                             [ settingHeader t.language ""
                             , select
-                                [ value (languageToString model.language)
+                                [ class Ui.selectClass
+                                , value (languageToString model.language)
                                 , on "change" (Decode.map (ChangeLanguage << languageFromString) (Decode.at [ "target", "value" ] Decode.string))
                                 , attribute "data-testid" "language-select"
-                                , style "padding" "8px"
-                                , style "background" inputBg
-                                , style "color" inputColor
-                                , style "border" inputBorder
-                                , style "border-radius" "4px"
                                 ]
                                 [ option [ value "pl" ] [ text "Polski" ]
                                 , option [ value "en" ] [ text "English" ]
@@ -174,9 +172,9 @@ settingsView t user model =
                             ]
                         , div []
                             [ settingHeader t.frameTypes t.frameTypesHelp
-                            , div [ style "display" "flex", style "gap" "10px", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                                [ input [ type_ "text", placeholder t.newFrameType, value model.newFrameTypeInput, onInput UpdateNewFrameTypeInput, style "flex" "1", style "padding" "8px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px" ] []
-                                , button [ class "settings-primary-action", onClick (AddFrameType model.newFrameTypeInput), style "padding" "8px 16px" ] [ text t.add ]
+                            , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
+                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newFrameType, value model.newFrameTypeInput, onInput UpdateNewFrameTypeInput, style "flex" "1", style "min-width" "180px" ] []
+                                , button [ class "settings-primary-action", onClick (AddFrameType model.newFrameTypeInput) ] [ text t.add ]
                                 ]
                             , ul [ style "list-style" "none", style "padding" "0", style "margin" "0", style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
                                 (List.map
@@ -210,9 +208,9 @@ settingsView t user model =
                             ]
                         , div []
                             [ settingHeader t.ulikTypes t.ulikTypesHelp
-                            , div [ style "display" "flex", style "gap" "10px", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                                [ input [ type_ "text", placeholder t.newUlikType, value model.newUlikTypeInput, onInput UpdateNewUlikTypeInput, style "flex" "1", style "padding" "8px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px" ] []
-                                , button [ class "settings-primary-action", onClick (AddUlikType model.newUlikTypeInput), style "padding" "8px 16px" ] [ text t.add ]
+                            , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
+                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newUlikType, value model.newUlikTypeInput, onInput UpdateNewUlikTypeInput, style "flex" "1", style "min-width" "180px" ] []
+                                , button [ class "settings-primary-action", onClick (AddUlikType model.newUlikTypeInput) ] [ text t.add ]
                                 ]
                             , ul [ style "list-style" "none", style "padding" "0", style "margin" "0", style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
                                 (List.map
@@ -227,9 +225,9 @@ settingsView t user model =
                             ]
                         , div []
                             [ settingHeader t.breedLines t.breedLinesHelp
-                            , div [ style "display" "flex", style "gap" "10px", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                                [ input [ type_ "text", placeholder t.newBreedLine, value model.newBreedLineInput, onInput UpdateNewBreedLineInput, style "flex" "1", style "padding" "8px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px" ] []
-                                , button [ class "settings-primary-action", onClick (AddBreedLine model.newBreedLineInput), style "padding" "8px 16px" ] [ text t.add ]
+                            , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
+                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newBreedLine, value model.newBreedLineInput, onInput UpdateNewBreedLineInput, style "flex" "1", style "min-width" "180px" ] []
+                                , button [ class "settings-primary-action", onClick (AddBreedLine model.newBreedLineInput) ] [ text t.add ]
                                 ]
                             , ul [ style "list-style" "none", style "padding" "0", style "margin" "0", style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
                                 (List.map
@@ -309,7 +307,7 @@ settingsView t user model =
                             , span [] [ text (t.localize "Opcjonalna diagnostyka i analityka") ]
                             ]
                         , p [ style "margin" "0", style "font-size" "14px" ] [ text (t.localize "Opcja jest domyślnie wyłączona. Zmiana zostaje zapisana w tej przeglądarce.") ]
-                        , button [ onClick OpenPrivacyPolicy, attribute "data-testid" "open-privacy-policy", style "align-self" "flex-start", style "padding" "8px 12px" ] [ text (t.localize "Polityka prywatności") ]
+                        , Ui.actionButton Ui.Secondary [ onClick OpenPrivacyPolicy, attribute "data-testid" "open-privacy-policy", style "align-self" "flex-start" ] [ text (t.localize "Polityka prywatności") ]
                         ]
                   else
                     text ""
@@ -318,23 +316,23 @@ settingsView t user model =
         ]
         |> (\page ->
             if model.showAccountDeletion then
-                div [] [ page, div [ style "position" "fixed", style "inset" "0", style "background" "rgba(0,0,0,.6)", style "display" "grid", style "place-items" "center", style "z-index" "1000" ]
-                    [ div [ style "background" cardBg, style "color" textColor, style "padding" "24px", style "border-radius" "8px", style "width" "min(420px,90vw)" ]
+                div []
+                    [ page
+                    , Ui.modalView []
                         [ h2 [] [ text (if t.isEnglish then "Delete account" else "Usuń konto") ]
                         , p [] [ text ((if t.isEnglish then "Type exactly " else "Wpisz dokładnie: ") ++ "Tak, usuwam konto!") ]
-                        , input [ type_ "text", value model.deletionPhrase, onInput UpdateDeletionPhrase, disabled model.deletionBusy, attribute "autocomplete" "off", attribute "data-testid" "delete-account-phrase", style "width" "100%", style "padding" "8px", style "box-sizing" "border-box" ] []
+                        , input [ class Ui.inputClass, type_ "text", value model.deletionPhrase, onInput UpdateDeletionPhrase, disabled model.deletionBusy, attribute "autocomplete" "off", attribute "data-testid" "delete-account-phrase" ] []
                         , case model.deletionError of
                             Just err ->
                                 p [ style "color" "#dc2626" ] [ text (t.localize err) ]
 
                             Nothing ->
                                 text ""
-                        , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "8px", style "margin-top" "16px" ]
+                        , Ui.formActions
                             [ button [ class "destructive-action", onClick CloseAccountDeletion, disabled model.deletionBusy ] [ text (if t.isEnglish then "Cancel" else "Anuluj") ]
                             , button [ class "destructive-action", onClick SubmitAccountDeletion, disabled model.deletionBusy, attribute "data-testid" "confirm-delete-account" ] [ text (if model.deletionBusy then (if t.isEnglish then "Deleting…" else "Usuwanie…") else (if t.isEnglish then "Delete" else "Usuń")) ]
                             ]
                         ]
                     ]
-                ]
             else page
         )

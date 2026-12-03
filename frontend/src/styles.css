@@ -5,18 +5,50 @@
 
 @source "./**/*.elm";
 
-/* Shared Tailwind button system. Keep action colors consistent across Elm views. */
-button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-transparent px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
-    background-color: #166534 !important;
+/* ==========================================================================
+   Unified Component & Button Standards
+   ========================================================================== */
+
+/* Base button layout and accessible focus treatment */
+.ui-btn,
+button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-transparent px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
     cursor: pointer;
 }
 
-button.mating-state-unc {
+/* Fallback primary green for plain <button> without explicit role class */
+button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
     background-color: #166534 !important;
+    border-color: #14532d !important;
+    color: #ffffff !important;
 }
 
-/* Save and submit actions should be easy to spot in forms and dialogs. */
+.dark button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
+    background-color: #15803d !important;
+    border-color: #4ade80 !important;
+    color: #ffffff !important;
+}
+
+/* Primary action role */
+button.ui-btn-primary,
+button.settings-primary-action,
+button.settings-preference-action {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+    background-color: #166534 !important;
+    border-color: #14532d !important;
+    color: #ffffff !important;
+    cursor: pointer;
+}
+
+.dark button.ui-btn-primary,
+.dark button.settings-primary-action,
+.dark button.settings-preference-action {
+    background-color: #15803d !important;
+    border-color: #4ade80 !important;
+    color: #ffffff !important;
+}
+
+/* Save and submit actions: visually prominent commit role */
 button.save-action {
     min-height: 3rem !important;
     border: 2px solid #14532d !important;
@@ -25,6 +57,7 @@ button.save-action {
     font-weight: 700 !important;
     box-shadow: 0 4px 10px rgb(20 83 45 / 28%) !important;
     background-color: #15803d !important;
+    color: #ffffff !important;
 }
 
 .dark button.save-action {
@@ -40,35 +73,19 @@ button.save-action.move-action,
     color: #422006 !important;
 }
 
-button.secondary-action {
-    background-color: #ecfccb !important;
-    color: #14532d !important;
-    border-color: #84cc16 !important;
-}
-
-/* Semantic action roles used by the Settings panel. */
-button.settings-primary-action,
-button.settings-preference-action {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
-    background-color: #166534 !important;
-    border-color: #14532d !important;
-    color: #ffffff !important;
-}
-
-.dark button.settings-primary-action,
-.dark button.settings-preference-action {
-    background-color: #15803d !important;
-    border-color: #4ade80 !important;
-    color: #ffffff !important;
-}
-
+/* Secondary action role */
+button.ui-btn-secondary,
+button.secondary-action,
 button.settings-secondary-action {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
     background-color: #ecfccb !important;
     border-color: #84cc16 !important;
     color: #14532d !important;
+    cursor: pointer;
 }
 
+.dark button.ui-btn-secondary,
+.dark button.secondary-action,
 .dark button.settings-secondary-action {
     background-color: #365314 !important;
     border-color: #65a30d !important;
@@ -88,44 +105,179 @@ button.settings-section-toggle {
     color: #f7fee7 !important;
 }
 
+/* Neutral action role (steppers, drag handles, dismiss icons) */
+button.ui-btn-neutral {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+    background-color: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #1e293b !important;
+    cursor: pointer;
+}
+
+.dark button.ui-btn-neutral {
+    background-color: #334155 !important;
+    border-color: #475569 !important;
+    color: #f1f5f9 !important;
+}
+
+/* Menu item & link button variants */
+button.ui-btn-menu-item {
+    @apply flex w-full items-center justify-start rounded-md border border-transparent px-3 py-2 text-left text-sm font-medium transition-colors focus-visible:outline-none;
+    min-height: 40px;
+    background-color: transparent !important;
+    color: inherit !important;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+
+button.ui-btn-menu-item:hover {
+    background-color: #ecfccb !important;
+    color: #14532d !important;
+}
+
+.dark button.ui-btn-menu-item:hover {
+    background-color: #365314 !important;
+    color: #f7fee7 !important;
+}
+
+button.ui-btn-link {
+    @apply inline-flex items-center justify-center border-0 bg-transparent p-1 text-sm font-medium underline transition-colors focus-visible:outline-none;
+    min-height: auto;
+    background-color: transparent !important;
+    color: #15803d !important;
+    box-shadow: none !important;
+    cursor: pointer;
+}
+
+.dark button.ui-btn-link {
+    color: #86efac !important;
+}
+
+/* Destructive action role */
+button.ui-btn-destructive,
+button.destructive-action,
+button[data-testid="delete-account"] {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+    background-color: #dc2626 !important;
+    border-color: #b91c1c !important;
+    color: #ffffff !important;
+    cursor: pointer;
+}
+
+.dark button.ui-btn-destructive,
+.dark button.destructive-action,
+.dark button[data-testid="delete-account"] {
+    background-color: #b91c1c !important;
+    border-color: #f87171 !important;
+    color: #ffffff !important;
+}
+
 button.settings-icon-destructive-action {
-    @apply inline-flex min-h-9 items-center justify-center rounded-md border border-red-300 bg-red-50 px-2 py-1 text-sm text-red-700 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2;
+    @apply inline-flex min-h-9 items-center justify-center rounded-md border border-red-300 bg-red-50 px-2.5 py-1.5 text-sm text-red-700 transition-all focus-visible:outline-none;
+    cursor: pointer;
 }
 
 .dark button.settings-icon-destructive-action {
     @apply border-red-700 bg-red-950 text-red-200;
 }
 
-button.settings-primary-action:focus-visible,
-button.settings-secondary-action:focus-visible,
-button.settings-preference-action:focus-visible,
-button.settings-icon-destructive-action:focus-visible,
-button.settings-primary-action:focus,
-button.settings-secondary-action:focus,
-button.settings-preference-action:focus,
-button.settings-icon-destructive-action:focus {
-    outline: 3px solid #84cc16 !important;
-    outline-offset: 2px !important;
-    box-shadow: 0 0 0 3px rgb(132 204 22 / 35%) !important;
+/* Compact size modifier for icon and inline item buttons */
+button.ui-btn-sm {
+    min-height: 36px !important;
+    padding: 0.375rem 0.625rem !important;
+    font-size: 0.875rem !important;
 }
 
-.dark button.secondary-action {
-    background-color: #365314 !important;
-    color: #f7fee7 !important;
-    border-color: #65a30d !important;
+/* Domain-specific exceptions (NFC, Voice Dictation, Mating Hive States) */
+button.ui-btn-nfc {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+    background-color: #1d4ed8 !important;
+    border-color: #1e40af !important;
+    color: #ffffff !important;
+    cursor: pointer;
 }
 
-button:not(.korpus-action):not([data-testid="delete-account"]):hover {
+.dark button.ui-btn-nfc {
+    background-color: #2563eb !important;
+    border-color: #60a5fa !important;
+    color: #ffffff !important;
+}
+
+button.ui-btn-voice {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
+    background-color: #92400e !important;
+    border-color: #78350f !important;
+    color: #ffffff !important;
+    cursor: pointer;
+}
+
+.dark button.ui-btn-voice {
+    background-color: #b45309 !important;
+    border-color: #fbbf24 !important;
+    color: #ffffff !important;
+}
+
+button.mating-state-b {
+    background-color: #e74c3c !important;
+    border-color: #a93226 !important;
+    color: white !important;
+}
+
+button.mating-state-m {
+    background-color: #f7dc6f !important;
+    border-color: #b88900 !important;
+    color: #422006 !important;
+}
+
+button.mating-state-n {
+    background-color: #d4ac0d !important;
+    border-color: #8a6d00 !important;
+    color: #422006 !important;
+}
+
+button.mating-state-unc {
+    background-color: #27ae60 !important;
+    border-color: #1e8449 !important;
+    color: white !important;
+}
+
+.state-transition-buttons > button {
+    box-sizing: border-box;
+    min-height: 48px;
+}
+
+/* Hover and Focus-Visible states */
+button:not(.korpus-action):not(.ui-btn-menu-item):not(.ui-btn-link):hover:not(:disabled) {
     filter: brightness(0.92);
 }
 
-button:not(.korpus-action):not([data-testid="delete-account"]):focus-visible,
+button:focus-visible,
+button.settings-primary-action:focus,
+button.settings-secondary-action:focus,
+button.settings-preference-action:focus,
+button.settings-icon-destructive-action:focus,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-    outline: none;
-    box-shadow: 0 0 0 3px rgb(132 204 22 / 55%);
+    outline: 3px solid #84cc16 !important;
+    outline-offset: 2px !important;
+    box-shadow: 0 0 0 3px rgb(132 204 22 / 40%) !important;
 }
+
+button[style*="background" i][style*="none"] {
+    background-color: transparent !important;
+    @apply text-inherit shadow-none;
+}
+
+button[style*="background" i][style*="none"][title*="delete" i],
+button[style*="background" i][style*="none"][title*="usuń" i],
+button[style*="background" i][style*="none"][title*="remove" i] {
+    @apply text-red-600;
+}
+
+/* ==========================================================================
+   Shared Form Controls, Cards, Headers, Action Groups & Modals
+   ========================================================================== */
 
 input,
 select,
@@ -139,71 +291,228 @@ textarea {
     color-scheme: dark;
 }
 
-button[data-testid="delete-account"] {
-    background-color: oklch(57.7% 0.245 27.325) !important;
+.ui-field {
+    margin-bottom: 0.875rem;
+}
+
+.ui-label {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    margin-bottom: 0.375rem;
+    color: #1f2937;
+}
+
+.dark .ui-label {
+    color: #e2e8f0;
+}
+
+.ui-input,
+.ui-select,
+.ui-textarea {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    font-size: 1rem;
     border-radius: 0.375rem;
-    min-height: 36px;
-}
-
-button.mating-state-b {
-    background-color: #e74c3c !important;
-    color: white !important;
-}
-
-button.mating-state-m {
-    background-color: #f7dc6f !important;
-    color: #422006 !important;
-}
-
-button.mating-state-n {
-    background-color: #d4ac0d !important;
-    color: #422006 !important;
-}
-
-button.mating-state-unc {
-    background-color: #27ae60 !important;
-    color: white !important;
-}
-
-.state-transition-buttons > button {
+    border: 1px solid #cbd5e1;
+    background-color: #ffffff;
+    color: #111827;
     box-sizing: border-box;
-    height: 48px;
-    min-height: 48px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-button.destructive-action {
-    background-color: #dc2626 !important;
-    color: white !important;
-    min-height: 36px;
+.ui-textarea {
+    min-height: 84px;
+    resize: vertical;
+}
+
+.dark .ui-input,
+.dark .ui-select,
+.dark .ui-textarea {
+    border-color: #475569;
+    background-color: #1e293b;
+    color: #f1f5f9;
+}
+
+.ui-card {
+    background-color: #f0fdf4;
+    color: #1f2937;
+    border: 1px solid #bbf7d0;
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.dark .ui-card {
+    background-color: #17231b;
+    color: #e2e8f0;
+    border-color: #26402e;
+}
+
+.ui-card-interactive {
+    cursor: grab;
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.ui-card-interactive:hover {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.ui-card-dragging {
+    opacity: 0.65;
+    transform: scale(1.01);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    outline: 2px solid #84cc16;
+}
+
+.ui-subcard {
+    background-color: #ecfccb;
+    color: #1f2937;
+    border: 1px solid #bef264;
     border-radius: 0.375rem;
+    padding: 0.75rem;
 }
 
-.dark button.destructive-action,
-.dark button[data-testid="delete-account"] {
-    background-color: #b91c1c !important;
-    color: white !important;
+.dark .ui-subcard {
+    background-color: #1f3326;
+    color: #e2e8f0;
+    border-color: #365314;
 }
 
-button[style*="background" i][style*="none"] {
-    background-color: transparent !important;
-    @apply text-inherit shadow-none;
+.ui-page-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
 }
 
-button[style*="background" i][style*="none"][title*="delete" i],
-button[style*="background" i][style*="none"][title*="usuń" i],
-button[style*="background" i][style*="none"][title*="remove" i] {
-    @apply text-red-600;
+.ui-page-title-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.75rem;
 }
+
+.ui-section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+    padding-bottom: 0.375rem;
+    border-bottom: 1px solid #d1d5db;
+}
+
+.dark .ui-section-header {
+    border-bottom-color: #374151;
+}
+
+.ui-action-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.625rem;
+}
+
+.ui-form-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-top: 1.25rem;
+}
+
+.ui-item-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+.ui-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.ui-modal-panel {
+    background-color: #ffffff;
+    color: #1f2937;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    width: min(460px, 94vw);
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+.dark .ui-modal-panel {
+    background-color: #1e293b;
+    color: #f1f5f9;
+    border-color: #334155;
+}
+
+.ui-banner-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.375rem;
+    margin-bottom: 1rem;
+    background-color: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fca5a5;
+}
+
+.dark .ui-banner-error {
+    background-color: #450a0a;
+    color: #fecaca;
+    border-color: #991b1b;
+}
+
+.ui-banner-success {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.375rem;
+    margin-bottom: 1rem;
+    background-color: #dcfce7;
+    color: #14532d;
+    border: 1px solid #86efac;
+}
+
+.dark .ui-banner-success {
+    background-color: #052e16;
+    color: #bbf7d0;
+    border-color: #166534;
+}
+
 .loading-spinner {
-  display: inline-block;
-  width: 22px;
-  height: 22px;
-  border: 3px solid rgba(128, 128, 128, 0.25);
-  border-top-color: #2e8b57;
-  border-radius: 50%;
-  animation: loading-spinner-rotate 0.7s linear infinite;
+    display: inline-block;
+    width: 22px;
+    height: 22px;
+    border: 3px solid rgba(128, 128, 128, 0.25);
+    border-top-color: #2e8b57;
+    border-radius: 50%;
+    animation: loading-spinner-rotate 0.7s linear infinite;
 }
 
 @keyframes loading-spinner-rotate {
-  to { transform: rotate(360deg); }
+    to {
+        transform: rotate(360deg);
+    }
 }

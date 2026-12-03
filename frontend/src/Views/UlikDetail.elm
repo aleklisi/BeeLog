@@ -8,6 +8,7 @@ import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import I18n exposing (Translations)
+import Ui.Components as Ui
 
 
 statusColors : UlikState -> ( String, String )
@@ -125,11 +126,12 @@ ulikDetailView t user info model =
     in
     case maybeUlik of
         Just ulik ->
-            div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "box-shadow" "0 1px 3px rgba(0,0,0,0.1)", style "color" textColor ]
-                [ div [ style "display" "flex", style "align-items" "center", style "gap" "15px", style "margin-bottom" "20px", style "flex-wrap" "wrap" ]
-                    [ button [ class "secondary-action", onClick (NavigateTo (UlikListView { apiaryId = actualApiaryId, apiaryName = apiaryName })), style "padding" "10px 16px", style "background" "#bdc3c7", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "40px" ] [ text t.back ]
+            Ui.card []
+                [ Ui.pageHeader
+                    [ Ui.actionButton Ui.Secondary [ onClick (NavigateTo (UlikListView { apiaryId = actualApiaryId, apiaryName = apiaryName })) ] [ text t.back ]
                     , h2 [ style "margin" "0", style "color" headingColor ] [ text ("Ulik Weselny: " ++ ulik.name) ]
-                    , button [ attribute "data-testid" "MoveMatingHive", onClick (OpenMoveUlikModal actualApiaryId ulik), style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer" ] [ text ("🚚 " ++ t.moveMatingHive) ]
+                    ]
+                    [ Ui.actionButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", onClick (OpenMoveUlikModal actualApiaryId ulik) ] [ text ("🚚 " ++ t.moveMatingHive) ]
                     ]
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", style "margin-bottom" "20px" ]
                     [ div []
@@ -139,10 +141,10 @@ ulikDetailView t user info model =
                         , label [] [ text (t.localize "Typ ula:") ]
                         , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hiveType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
                             (List.map (\ut -> option [ value ut, selected (ulik.hiveType == ut) ] [ text ut ]) model.ulikTypes)
-                        , label [] [ text (t.localize "Link do NFC:") ]
-                        , div [ style "display" "flex", style "gap" "10px", style "margin-bottom" "10px", style "flex-wrap" "wrap" ]
-                            [ input [ type_ "text", value ulik.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px", style "padding" "10px", style "font-size" "16px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
-                            , button [ class "mating-state-m", onClick (CopyText ulik.nfcLink), style "padding" "8px 14px", style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px" ] [ text (t.localize "📋 Kopiuj link do NFC") ]
+                        , Ui.fieldLabel (t.localize "Link do NFC:")
+                        , div [ class "ui-action-group", style "margin-bottom" "10px" ]
+                            [ input [ class Ui.inputClass, type_ "text", value ulik.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
+                            , Ui.actionButton Ui.Nfc [ onClick (CopyText ulik.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
                             ]
                         , label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
                         , input [ type_ "date", value ulik.expectedHatchDate, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "expectedHatchDate" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
@@ -183,36 +185,36 @@ ulikDetailView t user info model =
                         , div [ class "state-transition-buttons", style "display" "flex", style "flex-direction" "column", style "gap" "8px", style "margin-bottom" "15px" ]
                             (case getUlikState ulik of
                                 Bezmatek ->
-                                    [ button [ class "mating-state-m", onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatecznik), style "padding" "8px 14px", style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px" ] [ text (t.localize "➕ Poddano matecznik (M)") ]
-                                    , button [ class "mating-state-n", onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatkeNieunasiennioną), style "padding" "8px 14px", style "background" "#d4ac0d", style "color" "#422006", style "border" "2px solid #8a6d00", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px" ] [ text (t.localize "➕ Poddano matkę nieunasiennioną (N)") ]
-                                    , button [ class "destructive-action", onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik), attribute "data-testid" "delete-account" ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                    [ Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatecznik) ] [ text (t.localize "➕ Poddano matecznik (M)") ]
+                                    , Ui.actionButton (Ui.MatingState "n") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatkeNieunasiennioną) ] [ text (t.localize "➕ Poddano matkę nieunasiennioną (N)") ]
+                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
                                     ]
                                 ZMatecznikiem ->
-                                    [ button [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaWygryziona), style "padding" "8px 12px", style "margin" "4px", style "cursor" "pointer" ] [ text (t.localize "🦋 Matka się wygryzła (N)") ]
-                                    , button [ class "destructive-action", onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "❌ Matecznik się nie wygryzł (B)") ]
-                                    , button [ class "destructive-action", onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik), attribute "data-testid" "delete-account" ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                    [ Ui.actionButton (Ui.MatingState "n") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaWygryziona) ] [ text (t.localize "🦋 Matka się wygryzła (N)") ]
+                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "❌ Matecznik się nie wygryzł (B)") ]
+                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
                                     ]
                                 MatkaWygryziona ->
-                                    [ button [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaCzerwi) ] [ text (t.localize "👑 Matka się unasienniła (UNC)") ]
+                                    [ Ui.actionButton (Ui.MatingState "unc") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaCzerwi) ] [ text (t.localize "👑 Matka się unasienniła (UNC)") ]
                                     , if not ulik.queen.hasOpalit then
-                                        button [ class "mating-state-m", onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj), style "padding" "8px 14px", style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px" ] [ text (t.localize "🏷️ Zaopalitkuj") ]
+                                        Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
                                       else
                                         text (t.localize "")
-                                    , button [ class "destructive-action", onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek), attribute "data-testid" "delete-account" ] [ text (t.localize "⚠️ Matka strutowiała / zniknęła (B)") ]
-                                    , button [ class "destructive-action", onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik), attribute "data-testid" "delete-account" ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "⚠️ Matka strutowiała / zniknęła (B)") ]
+                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
                                     ]
                                 MatkaCzerwi ->
                                     [ span [ style "color" "#27ae60", style "font-style" "italic", style "display" "block", style "margin-bottom" "10px" ] [ text (t.localize "Matka unasienniona / czerwi (pełny sukces uliku weselnego)") ]
                                     , if not ulik.queen.hasOpalit then
-                                        button [ class "mating-state-m", onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj), style "padding" "8px 14px", style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px" ] [ text (t.localize "🏷️ Zaopalitkuj") ]
+                                        Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
                                       else
                                         text (t.localize "")
-                                    , button [ class "mating-state-m", onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek), style "padding" "8px 14px", style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px" ] [ text (t.localize "zabieram matkę (B)") ]
-                                    , button [ class "destructive-action", onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik), attribute "data-testid" "delete-account" ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                    , Ui.actionButton (Ui.MatingState "b") [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "zabieram matkę (B)") ]
+                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
                                     ]
                                 PustyUlik ->
-                                    [ button [ class "mating-state-b", onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek), style "padding" "8px 14px", style "background" "#e74c3c", style "color" "white", style "border" "2px solid #a93226", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px" ] [ text (t.localize "➕ Przejdź do Bezmatek (B)") ]
-                                    , button [ class "mating-state-n", onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatkeNieunasiennioną), style "padding" "8px 14px", style "background" "#d4ac0d", style "color" "#422006", style "border" "2px solid #8a6d00", style "border-radius" "4px", style "cursor" "pointer", style "min-height" "36px" ] [ text (t.localize "➕ Poddano matkę nieunasiennioną (N)") ]
+                                    [ Ui.actionButton (Ui.MatingState "b") [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "➕ Przejdź do Bezmatek (B)") ]
+                                    , Ui.actionButton (Ui.MatingState "n") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatkeNieunasiennioną) ] [ text (t.localize "➕ Poddano matkę nieunasiennioną (N)") ]
                                     ]
                             )
                         , label [] [ text (t.localize "Czy jest tam matka:") ]

@@ -257,7 +257,9 @@ function computeBatchDeadline(batch) {
     return Number.isFinite(date.getTime()) ? date.getTime() : null;
 }
 
-const todayStr = new Date().toISOString().split('T')[0];
+const todayNow = new Date();
+const padTwo = (n) => String(n).padStart(2, '0');
+const todayStr = `${todayNow.getFullYear()}-${padTwo(todayNow.getMonth() + 1)}-${padTwo(todayNow.getDate())}`;
 if (app.ports.todayReceived) {
     app.ports.todayReceived.send(todayStr);
 }
@@ -651,15 +653,67 @@ app.ports.jsCreatePlannedRearingBatch?.subscribe(async ({ uid, year, fields }) =
     }
 });
 
+function periodsConflict(p1, p2) {
+    return p1.startDate < p2.endDate && p2.startDate < p1.endDate;
+}
+
+function resolveMilestoneDateStr(savedDate, offsetDays, graftDate) {
+    if (savedDate && typeof savedDate === 'string' && savedDate.trim().length >= 10) {
+        return savedDate.trim().slice(0, 10);
+    }
+    const d = new Date(graftDate + 'T00:00:00Z');
+    d.setUTCDate(d.getUTCDate() + (offsetDays || 0));
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+
+function isColonyAvailableInBatches(colonyId, isStarter, excludeBatchId, candidatePeriod, batches) {
+    if (!candidatePeriod || !candidatePeriod.startDate || !candidatePeriod.endDate) return true;
+    for (const b of (batches || [])) {
+        if (b.id === excludeBatchId) continue;
+        const status = b.status;
+        const isReserving = isStarter
+            ? (status === 'ZAPLANOWANA' || status === 'W_STARTERZE')
+            : (status === 'ZAPLANOWANA' || status === 'W_FINISHERZE');
+        if (!isReserving) continue;
+        const bColonyId = isStarter ? b.starterColonyId : b.finisherColonyId;
+        if (bColonyId !== colonyId) continue;
+        const rawGraft = b.graftedAt?.toDate ? b.graftedAt.toDate().toISOString().slice(0, 10) : (b.graftedAt || '');
+        const graftDate = rawGraft.slice(0, 10);
+        if (!graftDate || graftDate.length < 10) continue;
+        const rawTransfer = b.starterTransferAt?.toDate ? b.starterTransferAt.toDate().toISOString().slice(0, 10) : b.starterTransferAt;
+        const rawIsolation = b.isolationAt?.toDate ? b.isolationAt.toDate().toISOString().slice(0, 10) : b.isolationAt;
+        let start, end;
+        if (isStarter) {
+            start = graftDate;
+            end = resolveMilestoneDateStr(rawTransfer, b.starterDurationDays || 1, graftDate);
+        } else {
+            start = resolveMilestoneDateStr(rawTransfer, b.starterDurationDays || 1, graftDate);
+            end = resolveMilestoneDateStr(rawIsolation, b.isolationDay || 10, graftDate);
+        }
+        if (periodsConflict(candidatePeriod, { startDate: start, endDate: end })) {
+            return false;
+        }
+    }
+    return true;
+}
+
 app.ports.jsStartRearingBatch?.subscribe(async ({ uid, batchId, starterId, breederQueenId, graftCount, graftedAt, timeZone, starterDurationDays, isolationDay, emergenceDay, schedule }) => {
     try {
+        const candidateStart = graftedAt.slice(0, 10);
+        const candidateEnd = (schedule.starterTransferAt || resolveMilestoneDateStr(null, starterDurationDays, candidateStart)).slice(0, 10);
+        const candidatePeriod = { startDate: candidateStart, endDate: candidateEnd };
+
         if (window.__E2E__) {
             const state = getE2EState();
             const batch = state.queenRearing.rearingBatches.find(item => item.id === batchId);
             const starter = state.queenRearing.starterColonies.find(item => item.id === starterId);
             const queen = state.queenRearing.breederQueens.find(item => item.id === breederQueenId && item.active !== false);
             if (!batch || batch.status !== 'ZAPLANOWANA') throw new Error('Only a planned batch can be started.');
-            if (!starter || starter.availability !== 'PUSTY' || starter.activeBatchId) throw new Error('The selected starter is already reserved.');
+            if (!starter || (starter.activeBatchId && starter.activeBatchId !== batchId)) throw new Error('The selected starter is already reserved.');
+            if (!isColonyAvailableInBatches(starterId, true, batchId, candidatePeriod, state.queenRearing.rearingBatches)) {
+                throw new Error('The selected starter is already reserved.');
+            }
             if (!queen) throw new Error('Select an active breeder queen.');
             if (!Number.isInteger(graftCount) || graftCount < 1) throw new Error('Enter a positive whole graft count.');
             Object.assign(batch, { status: 'W_STARTERZE', breederQueenId, graftCount, starterColonyId: starterId, graftedAt, timeZone, starterDurationDays, isolationDay, emergenceDay, ...schedule });
@@ -676,7 +730,10 @@ app.ports.jsStartRearingBatch?.subscribe(async ({ uid, batchId, starterId, breed
             const breederRef = doc(db, 'breederQueens', breederQueenId);
             const [batch, starter, breeder] = await Promise.all([transaction.get(batchRef), transaction.get(starterRef), transaction.get(breederRef)]);
             if (!batch.exists() || batch.data().status !== 'ZAPLANOWANA') throw new Error('Only a planned batch can be started.');
-            if (!starter.exists() || starter.data().availability !== 'PUSTY' || starter.data().activeBatchId) throw new Error('The selected starter is already reserved.');
+            if (!starter.exists() || (starter.data().activeBatchId && starter.data().activeBatchId !== batchId)) throw new Error('The selected starter is already reserved.');
+            if (!isColonyAvailableInBatches(starterId, true, batchId, candidatePeriod, queenRearingCache.rearingBatches)) {
+                throw new Error('The selected starter is already reserved.');
+            }
             if (!breeder.exists() || breeder.data().active === false) throw new Error('Select an active breeder queen.');
             if (!Number.isInteger(graftCount) || graftCount < 1) throw new Error('Enter a positive whole graft count.');
             transaction.update(batchRef, { status: 'W_STARTERZE', breederQueenId, graftCount, starterColonyId: starterId, graftedAt: Timestamp.fromDate(graftDate), timeZone, starterDurationDays, isolationDay, emergenceDay, ...timestamps });
@@ -703,7 +760,14 @@ app.ports.jsTransitionRearingBatch?.subscribe(async ({ uid, batchId, action, col
             if (action === 'toFinisher') {
                 if (batch.status !== 'W_STARTERZE' || !Number.isInteger(count) || count < 1 || count > batch.graftCount) throw new Error('Accepted cell count must be between 1 and the graft count.');
                 const finisher = state.queenRearing.finisherColonies.find(item => item.id === colonyId);
-                if (!finisher || finisher.availability === 'ZAJETY') throw new Error('The selected finisher is already reserved.');
+                if (!finisher || (finisher.activeBatchId && finisher.activeBatchId !== batchId)) throw new Error('The selected finisher is already reserved.');
+                const graftDate = (batch.graftedAt || '').slice(0, 10);
+                const transferDate = resolveMilestoneDateStr(batch.starterTransferAt, batch.starterDurationDays || 1, graftDate);
+                const isolationDate = resolveMilestoneDateStr(batch.isolationAt, batch.isolationDay || 10, graftDate);
+                const candidatePeriod = { startDate: transferDate, endDate: isolationDate };
+                if (!isColonyAvailableInBatches(colonyId, false, batchId, candidatePeriod, state.queenRearing.rearingBatches)) {
+                    throw new Error('The selected finisher is already reserved.');
+                }
                 release('starter', true);
                 Object.assign(finisher, { availability: 'ZAJETY', activeBatchId: batchId });
                 Object.assign(batch, { status: 'W_FINISHERZE', acceptedCount: count, finisherColonyId: colonyId });
@@ -714,7 +778,7 @@ app.ports.jsTransitionRearingBatch?.subscribe(async ({ uid, batchId, action, col
             } else if (action === 'toIncubator') {
                 if (batch.status !== 'W_FINISHERZE' || !batch.acceptedCount || !incubatorBar?.trim()) throw new Error('Enter an incubator bar number for an accepted batch.');
                 release('finisher', true);
-                Object.assign(batch, { status: 'W_CIEPLARCE', incubatorBar, finisherColonyId: null });
+                Object.assign(batch, { status: 'W_CIEPLARCE', incubatorBar });
             } else if (action === 'completeDirect' || action === 'completeIncubator') {
                 const maxCount = batch.acceptedCount;
                 if (!['W_FINISHERZE', 'W_CIEPLARCE'].includes(batch.status) || !Number.isInteger(count) || count < 0 || count > maxCount) throw new Error('Emergence count is outside the accepted count.');
@@ -746,7 +810,14 @@ app.ports.jsTransitionRearingBatch?.subscribe(async ({ uid, batchId, action, col
             if (action === 'toFinisher') {
                 if (batch.status !== 'W_STARTERZE' || !Number.isInteger(count) || count < 1 || count > batch.graftCount) throw new Error('Accepted cell count must be between 1 and the graft count.');
                 const finisher = byId.get(colonyId);
-                if (!finisher || !finisher.snap.exists() || finisher.snap.data().availability === 'ZAJETY' || finisher.snap.data().activeBatchId) throw new Error('The selected finisher is already reserved.');
+                if (!finisher || !finisher.snap.exists() || (finisher.snap.data().activeBatchId && finisher.snap.data().activeBatchId !== batchId)) throw new Error('The selected finisher is already reserved.');
+                const graftDate = (batch.graftedAt?.toDate ? batch.graftedAt.toDate().toISOString().slice(0, 10) : (batch.graftedAt || '')).slice(0, 10);
+                const transferDate = resolveMilestoneDateStr(batch.starterTransferAt?.toDate ? batch.starterTransferAt.toDate().toISOString().slice(0, 10) : batch.starterTransferAt, batch.starterDurationDays || 1, graftDate);
+                const isolationDate = resolveMilestoneDateStr(batch.isolationAt?.toDate ? batch.isolationAt.toDate().toISOString().slice(0, 10) : batch.isolationAt, batch.isolationDay || 10, graftDate);
+                const candidatePeriod = { startDate: transferDate, endDate: isolationDate };
+                if (!isColonyAvailableInBatches(colonyId, false, batchId, candidatePeriod, queenRearingCache.rearingBatches)) {
+                    throw new Error('The selected finisher is already reserved.');
+                }
                 release('starter', true);
                 transaction.update(finisher.ref, { availability: 'ZAJETY', activeBatchId: batchId });
                 transaction.update(batchRef, { status: 'W_FINISHERZE', acceptedCount: count, finisherColonyId: colonyId });
@@ -757,7 +828,7 @@ app.ports.jsTransitionRearingBatch?.subscribe(async ({ uid, batchId, action, col
             } else if (action === 'toIncubator') {
                 if (batch.status !== 'W_FINISHERZE' || !batch.acceptedCount || !incubatorBar?.trim()) throw new Error('Enter an incubator bar number for an accepted batch.');
                 release('finisher', true);
-                transaction.update(batchRef, { status: 'W_CIEPLARCE', incubatorBar, finisherColonyId: null });
+                transaction.update(batchRef, { status: 'W_CIEPLARCE', incubatorBar });
             } else if (action === 'completeDirect' || action === 'completeIncubator') {
                 const maxCount = batch.acceptedCount;
                 if (!['W_FINISHERZE', 'W_CIEPLARCE'].includes(batch.status) || !Number.isInteger(count) || count < 0 || count > maxCount) throw new Error('Emergence count is outside the accepted count.');

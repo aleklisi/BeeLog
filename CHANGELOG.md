@@ -723,3 +723,9 @@
 ## [2026-11-21] Specyfikacja obecnej hodowli matek
 
 - Uaktualniono bazową specyfikację OpenSpec do aktualnych wartości domyślnych harmonogramu i sortowania serii.
+
+## [2026-12-03] Unify component and button standards
+
+- Added shared semantic button, form, card, section header, modal, and action-group styles in `frontend/src/styles.css` and `frontend/src/Ui/Components.elm`.
+- Migrated `Main.elm`, `Settings.elm`, `ApiaryList.elm`, `PasieczyskoTowarowe.elm`, `HiveDetail.elm`, `Trutowisko.elm`, `UlikDetail.elm`, `QueenRearing.elm`, and `QueenRearingResources.elm` to the unified standards while preserving domain-specific status, NFC, and voice colors.
+- Reconciled `commercial-apiary-hive-button-colors` with the unified button roles and added component/E2E tests (`UiComponentsTest.elm`, `e2e/component-standards.spec.js`).

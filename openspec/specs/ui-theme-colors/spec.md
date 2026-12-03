@@ -6,9 +6,7 @@ Określa zasady kolorystyki interfejsu BeeLog, w tym kontrast w motywach jasnym 
 ## Requirements
 
 ### Requirement: Zielona paleta interfejsu z wysokim kontrastem tekstu (Light i Dark)
-Elementy interfejsu oparte na Tailwind CSS MUSZĄ używać spójnej kolorystyki w odcieniach zieleni (np. `green`, `lime`) w trybie jasnym oraz ciemnym (`dark:`), przy zachowaniu czytelnego kontrastu między tłem a tekstem.
-
-Implementacja MUST spełnić to wymaganie w obu motywach.
+Elementy interfejsu oparte na Tailwind CSS MUST używać spójnej zielonej palety w trybie jasnym oraz ciemnym (`dark:`), z czytelnym kontrastem tła i tekstu. Główne akcje tworzenia, zapisu i zatwierdzania SHALL używać zielonej roli głównej, a akcje drugorzędne, nawigacyjne i anulujące — roli drugorzędnej lub neutralnej. Rola akcji MUST być czytelna także poza kolorem (etykieta, położenie, obramowanie).
 
 #### Scenario: Kontrast przycisków głównych i drugorzędnych w obu motywach
 - **WHEN** użytkownik ogląda przyciski główne lub drugorzędne w trybie jasnym lub ciemnym (`dark:`)
@@ -19,13 +17,11 @@ Implementacja MUST spełnić to wymaganie w obu motywach.
 - **THEN** powierzchnie zachowują spójny kontrast z tekstem i etykietami, a aktywne pole formularza (`focus`) wyróżnia się spójnym zielonym/limonkowym obramowaniem lub pierścieniem
 
 ### Requirement: Czerwone przyciski akcji usuwania
-Przyciski oraz akcje powodujące usunięcie zasobu lub elementu MUSZĄ być ostylowane na czerwono, tak aby wizualnie odróżniały się od zielonych/limonkowych akcji tworzenia, zapisu i nawigacji.
-
-Przyciski usuwania MUST zachować czytelny kontrast w obu motywach.
+Przyciski oraz akcje powodujące usunięcie zasobu lub elementu MUST używać wspólnego czerwonego stylu destrukcyjnego, odróżnialnego od pozostałych ról akcji. Przyciski usuwania MUST zachować czytelny kontrast w obu motywach, a ich rola nie może być rozpoznawalna wyłącznie po kolorze.
 
 #### Scenario: Rozpoznawalność akcji usuwania na liście i w formularzu/potwierdzeniu
 - **WHEN** przy elemencie lub w panelu akcji dostępny jest przycisk usuwania
-- **THEN** przycisk posiada czerwoną stylistykę z czytelnym tekstem w trybie jasnym oraz ciemnym (`dark:`)
+- **THEN** przycisk posiada czerwoną stylistykę z czytelnym tekstem w trybie jasnym oraz ciemnym (`dark:`), a jego etykieta lub położenie odróżnia go od innych akcji
 
 ### Requirement: Spójność przycisków zmiany stanów ulików weselnych z osią czasu
 Przyciski zmiany stanów ulików weselnych — **(B)** Bezmatek, **(M)** Matecznik, **(N)** Matka nieunasienniona oraz **(UNC)** Matka unasienniona — MUSZĄ odzwierciedlać kolory przypisane tym stanom na osi czasu.

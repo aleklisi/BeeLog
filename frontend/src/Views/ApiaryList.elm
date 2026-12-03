@@ -9,6 +9,7 @@ import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Views.Trutowisko exposing (attentionSummaryText, attentionUlikNames)
 import I18n exposing (Translations)
+import Ui.Components as Ui
 
 apiariesView : Translations -> Model -> Html Msg
 apiariesView t model =
@@ -30,10 +31,9 @@ apiariesView t model =
                 model.apiaries
     in
     div []
-        [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "15px" ]
-            [ h2 [ style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (if model.apiaryFilter == "trutowisko" then t.matingApiariesHeading else if model.apiaryFilter == "towarowe" then t.commercialApiariesHeading else t.apiaries) ]
-            , button [ onClick OpenNewApiaryModal ] [ text t.addApiary ]
-            ]
+        [ Ui.pageHeader
+            [ h2 [ style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (if model.apiaryFilter == "trutowisko" then t.matingApiariesHeading else if model.apiaryFilter == "towarowe" then t.commercialApiariesHeading else t.apiaries) ] ]
+            [ Ui.actionButton Ui.Primary [ onClick OpenNewApiaryModal ] [ text t.addApiary ] ]
         , if not model.apiariesLoaded then
             div [ attribute "role" "status", attribute "aria-label" (if t.isEnglish then "Loading apiaries" else "Ładowanie pasieczysk"), style "display" "flex", style "justify-content" "center", style "padding" "24px" ]
                 [ span [ class "loading-spinner", attribute "aria-hidden" "true" ] [] ]
@@ -95,8 +95,10 @@ apiaryCardView t model apiary =
                 otherFrameTypes
 
         allHivesTypeCounts = frameTypeCounts ++ extraCounts
+        isDragging =
+            model.draggedOrderItem == Just { collection = Apiaries, apiaryId = "", id = apiary.id }
     in
-    div [ style "background" cardBg, style "padding" "15px", style "border-radius" "8px", style "box-shadow" "0 1px 3px rgba(0,0,0,0.1)", style "cursor" "grab", style "color" textColor
+    div [ class ("ui-card ui-card-interactive" ++ (if isDragging then " ui-card-dragging" else ""))
         , draggable "true"
         , on "dragstart" (Decode.succeed (StartOrderDrag Apiaries "" apiary.id))
         , preventDefaultOn "dragover" (Decode.succeed ( OrderDragOver Apiaries "" apiary.id, True ))
@@ -139,9 +141,9 @@ apiaryCardView t model apiary =
                     )
                 , div [ style "display" "flex", style "align-items" "center", style "gap" "8px" ]
                     [ span [ style "background" typeBadgeBg, style "color" "white", style "padding" "2px 8px", style "border-radius" "12px", style "font-size" "11px" ] [ text typeLabel ]
-                    , div [ style "display" "flex", style "align-items" "center", style "gap" "8px", stopPropagationOn "click" (Decode.succeed ( NoOp, True )) ]
-                        [ button [ onClick (OpenEditApiaryModal apiary), style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "14px", style "padding" "6px", title t.edit ] [ text "✏️" ]
-                        , button [ onClick (OpenDeleteApiaryModal apiary), style "background" "#c0392b", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "14px", style "padding" "6px", title t.delete ] [ text "🗑️" ]
+                    , div [ class "ui-item-actions", stopPropagationOn "click" (Decode.succeed ( NoOp, True )) ]
+                        [ Ui.compactButton Ui.Primary [ onClick (OpenEditApiaryModal apiary), title t.edit, attribute "aria-label" t.edit ] [ text "✏️" ]
+                        , Ui.compactButton Ui.Destructive [ onClick (OpenDeleteApiaryModal apiary), title t.delete, attribute "aria-label" t.delete ] [ text "🗑️" ]
                         ]
                     ]
                 ]

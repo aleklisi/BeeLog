@@ -10,6 +10,7 @@ import String
 import Types.Core exposing (..)
 import Types.QueenRearing as QueenRearing
 import I18n exposing (Translations)
+import Ui.Components as Ui
 
 
 queenRearingView : Translations -> User -> Model -> Html Msg
@@ -131,6 +132,34 @@ queenRearingView t _ model =
                         ( Domain.DueWithin24Hours, Just due ) -> tr "Due in " "Termin za " ++ remainingText (due - model.currentEpoch)
                         ( Domain.Later, Just due ) -> tr "Due in " "Termin za " ++ remainingText (due - model.currentEpoch)
                         _ -> tr "No upcoming action" "Brak nadchodzących działań"
+                candidateStarterPeriod =
+                    let
+                        rawGraft =
+                            formValue "graftedAt"
+
+                        effectiveGraftDate =
+                            if Domain.isValidDateStr rawGraft then
+                                rawGraft
+
+                            else if Domain.isValidDateStr batch.graftedAt then
+                                String.left 10 (String.trim batch.graftedAt)
+
+                            else
+                                model.currentDate
+                    in
+                    { startDate = effectiveGraftDate
+                    , endDate = Domain.resolveMilestoneDate Nothing model.starterDurationDays effectiveGraftDate
+                    }
+
+                candidateFinisherPeriod =
+                    let
+                        batchGraftDate =
+                            String.left 10 (String.trim batch.graftedAt)
+                    in
+                    { startDate = Domain.resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays batchGraftDate
+                    , endDate = Domain.resolveMilestoneDate batch.isolationAt batch.isolationDay batchGraftDate
+                    }
+
                 transitionControls =
                     case batch.status of
                         Domain.Planned ->
@@ -141,8 +170,46 @@ queenRearingView t _ model =
                             , input "graftCount" (tr "Grafts" "Liczba przełożonych larw") "number"
                             , label [] [ text (tr "Starter colony" "Starter")
                               , selectField "starterId" ("qr-starter-" ++ batch.id)
-                                    (option [ value "" ] [ text (tr "Choose a free starter" "Wybierz wolny starter") ] :: List.map (\colony -> option [ value colony.id ] [ text (String.fromInt colony.hiveNumber) ]) availableStarters)
+                                    (option [ value "" ] [ text (tr "Choose a free starter" "Wybierz wolny starter") ] :: List.map (\colony -> option [ value colony.id ] [ text (String.fromInt colony.hiveNumber) ]) model.queenRearingData.starterColonies)
                               ]
+                            , div [ class "mb-3 rounded border border-slate-200 p-2 text-xs", attribute "data-testid" ("qr-starter-availability-" ++ batch.id) ]
+                                [ strong [ class "block mb-1 text-slate-700" ] [ text (tr "Starter availability (" "Dostępność starterów (" ++ candidateStarterPeriod.startDate ++ " – " ++ candidateStarterPeriod.endDate ++ "):") ]
+                                , div [ class "space-y-1" ]
+                                    (List.map
+                                        (\colony ->
+                                            let
+                                                isAvailable =
+                                                    Domain.isColonyAvailableForPeriod colony.id True (Just batch.id) candidateStarterPeriod model.queenRearingData.rearingBatches
+                                                        && (colony.activeBatchId == Nothing || colony.activeBatchId == Just batch.id)
+
+                                                periods =
+                                                    Domain.colonyOccupancyPeriods colony.id True model.queenRearingData.rearingBatches
+
+                                                colonyName =
+                                                    (if colony.name == "" then tr "Hive " "Ul " else colony.name ++ " · ") ++ String.fromInt colony.hiveNumber
+                                            in
+                                            div [ class "flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 py-1" ]
+                                                [ span [ class "font-medium" ] [ text colonyName ]
+                                                , if isAvailable then
+                                                    span [ class "text-emerald-600 font-semibold" ] [ text (tr "Available" "Wolny") ]
+
+                                                  else
+                                                    span [ class "text-rose-600 font-semibold" ]
+                                                        [ text
+                                                            (tr "Occupied" "Zajęty"
+                                                                ++ (if List.isEmpty periods then
+                                                                        ""
+
+                                                                    else
+                                                                        " (" ++ String.join ", " (List.map (\p -> p.startDate ++ " – " ++ p.endDate ++ " [" ++ p.batchNumber ++ "]") periods) ++ ")"
+                                                                   )
+                                                            )
+                                                        ]
+                                                ]
+                                        )
+                                        model.queenRearingData.starterColonies
+                                    )
+                                ]
                             , input "graftedAt" (tr "Graft date" "Data przekładania") "date"
                             , actionButton (tr "Start batch" "Rozpocznij serię") (StartRearingBatch batch.id)
                             ]
@@ -151,8 +218,46 @@ queenRearingView t _ model =
                             [ input "count" (tr "Accepted cells (0 to graft count)" "Przyjęte mateczniki (0 do liczby larw)") "number"
                             , label [] [ text (tr "Free finisher" "Wolny finisher")
                               , selectField "finisherId" "qr-finisher-select"
-                                    (option [ value "" ] [ text (tr "Choose a free finisher" "Wybierz wolny finisher") ] :: List.map (\colony -> option [ value colony.id ] [ text (String.fromInt colony.hiveNumber) ]) availableFinishers)
+                                    (option [ value "" ] [ text (tr "Choose a free finisher" "Wybierz wolny finisher") ] :: List.map (\colony -> option [ value colony.id ] [ text (String.fromInt colony.hiveNumber) ]) model.queenRearingData.finisherColonies)
                               ]
+                            , div [ class "mb-3 rounded border border-slate-200 p-2 text-xs", attribute "data-testid" ("qr-finisher-availability-" ++ batch.id) ]
+                                [ strong [ class "block mb-1 text-slate-700" ] [ text (tr "Finisher availability (" "Dostępność finisherów (" ++ candidateFinisherPeriod.startDate ++ " – " ++ candidateFinisherPeriod.endDate ++ "):") ]
+                                , div [ class "space-y-1" ]
+                                    (List.map
+                                        (\colony ->
+                                            let
+                                                isAvailable =
+                                                    Domain.isColonyAvailableForPeriod colony.id False (Just batch.id) candidateFinisherPeriod model.queenRearingData.rearingBatches
+                                                        && (colony.activeBatchId == Nothing || colony.activeBatchId == Just batch.id)
+
+                                                periods =
+                                                    Domain.colonyOccupancyPeriods colony.id False model.queenRearingData.rearingBatches
+
+                                                colonyName =
+                                                    (if colony.name == "" then tr "Hive " "Ul " else colony.name ++ " · ") ++ String.fromInt colony.hiveNumber
+                                            in
+                                            div [ class "flex flex-wrap items-center justify-between gap-1 border-t border-slate-100 py-1" ]
+                                                [ span [ class "font-medium" ] [ text colonyName ]
+                                                , if isAvailable then
+                                                    span [ class "text-emerald-600 font-semibold" ] [ text (tr "Available" "Wolny") ]
+
+                                                  else
+                                                    span [ class "text-rose-600 font-semibold" ]
+                                                        [ text
+                                                            (tr "Occupied" "Zajęty"
+                                                                ++ (if List.isEmpty periods then
+                                                                        ""
+
+                                                                    else
+                                                                        " (" ++ String.join ", " (List.map (\p -> p.startDate ++ " – " ++ p.endDate ++ " [" ++ p.batchNumber ++ "]") periods) ++ ")"
+                                                                   )
+                                                            )
+                                                        ]
+                                                ]
+                                        )
+                                        model.queenRearingData.finisherColonies
+                                    )
+                                ]
                             , actionButton (tr "Move to finisher" "Przenieś do finishera") (TransitionRearingBatch batch.id "toFinisher")
                             , actionButton (tr "Complete with zero accepted cells" "Zakończ bez przyjętych mateczników") (TransitionRearingBatch batch.id "zeroComplete")
                             ]
@@ -194,7 +299,7 @@ queenRearingView t _ model =
                         text ""
                  ]
                     ++ transitionControls
-                    ++ [ button [ stopPropagationOn "click" (Decode.succeed (DeleteRearingBatch batch.id, True)), style "background" "#c0392b", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "18px", style "padding" "6px", title (tr "Delete batch" "Usuń serię") ] [ text "🗑️" ] ]
+                    ++ [ Ui.compactButton Ui.Destructive [ stopPropagationOn "click" (Decode.succeed (DeleteRearingBatch batch.id, True)), title (tr "Delete batch" "Usuń serię"), attribute "aria-label" (tr "Delete batch" "Usuń serię") ] [ text "🗑️" ] ]
                 )
                 else
                     [ batchHeader

@@ -1,6 +1,6 @@
 # Zmiana specyfikacji hodowli matek
 
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: Inspect starter and finisher calendars
 Użytkownik SHALL móc otworzyć szczegóły startera lub finishera z listy zasobów i zobaczyć przedziały zajętości wraz z numerami serii, które używają zasobu. Użytkownik SHALL móc edytować nazwę startera lub finishera.
@@ -12,6 +12,8 @@ Użytkownik SHALL móc otworzyć szczegóły startera lub finishera z listy zaso
 #### Scenario: Rename a colony
 - **WHEN** użytkownik zapisze nową nazwę startera lub finishera
 - **THEN** nazwa zostanie zachowana po ponownym wczytaniu zasobu
+
+## MODIFIED Requirements
 
 ### Requirement: Reserve and release colonies exclusively
 Starter lub finisher przypisany do serii SHALL być niedostępny dla innych serii w dniach swojego okresu użycia. Dostępność zasobu SHALL być wyliczana z kalendarza serii używających tego zasobu. Aplikacja SHALL odrzucać przypisanie, którego okres nakłada się na okres innej serii dla tego samego zasobu, z wyjątkiem gdy nowy proponowany okres zaczyna się dokładnie w dniu zakończenia poprzedniej serii. Reguła SHALL dotyczyć zarówno starterów, jak i finisherów. Walidacja, przypisanie zasobu oraz zapis serii SHALL być spójne także przy równoczesnych operacjach. Zasób SHALL być zwalniany po zakończeniu jego etapu, a licznik serii SHALL wzrastać wyłącznie po normalnym zakończeniu etapu.

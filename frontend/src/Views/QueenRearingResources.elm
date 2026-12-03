@@ -7,6 +7,7 @@ import Html.Events exposing (..)
 import I18n exposing (Translations)
 import QueenRearing.Domain as QueenDomain
 import Types.Core exposing (..)
+import Ui.Components as Ui
 
 
 queenRearingResourcesView : Translations -> Model -> Html Msg
@@ -203,7 +204,7 @@ queenRearingResourcesView t model =
 
                 cancel =
                     if editing then
-                        [ button [ class "destructive-action", onClick CancelQueenResourceEdit ] [ text (tr "Cancel" "Anuluj") ] ]
+                        [ Ui.actionButton Ui.Secondary [ onClick CancelQueenResourceEdit ] [ text (tr "Cancel" "Anuluj") ] ]
 
                     else
                         []
@@ -270,19 +271,22 @@ queenRearingResourcesView t model =
 
                 occupied batch =
                     let
+                        graftDate =
+                            String.left 10 (String.trim batch.graftedAt)
+
                         startDate =
                             if starters then
-                                batch.graftedAt
+                                graftDate
 
                             else
-                                Maybe.withDefault batch.graftedAt batch.starterTransferAt
+                                QueenDomain.resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays graftDate
 
                         endDate =
                             if starters then
-                                Maybe.withDefault batch.graftedAt batch.starterTransferAt
+                                QueenDomain.resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays graftDate
 
                             else
-                                Maybe.withDefault (Maybe.withDefault batch.graftedAt batch.starterTransferAt) batch.isolationAt
+                                QueenDomain.resolveMilestoneDate batch.isolationAt batch.isolationDay graftDate
                     in
                     div [ class "rounded border p-3", attribute "data-testid" ("qr-occupancy-" ++ batch.id) ]
                         [ strong [] [ text (tr "Batch " "Seria " ++ batch.number) ]
@@ -362,9 +366,9 @@ queenRearingResourcesView t model =
                                   else
                                     div [ class "space-y-2" ] (List.map occupied queenBatches)
                                 , if editingSelectedResource then editor info.kind else text ""
-                                , div [ class "flex flex-wrap gap-2" ]
-                                    [ button [ onClick (EditQueenResource info.kind queen.id), style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "14px", style "padding" "6px", title (tr "Edit" "Edytuj"), attribute "data-testid" "qr-resource-edit" ] [ text "✏️" ]
-                                    , button [ onClick (DeleteQueenResource info.kind queen.id), style "background" "#c0392b", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "14px", style "padding" "6px", title (tr "Delete" "Usuń"), attribute "data-testid" "qr-resource-delete" ] [ text "🗑️" ]
+                                , div [ class "ui-item-actions" ]
+                                    [ Ui.compactButton Ui.Primary [ onClick (EditQueenResource info.kind queen.id), title (tr "Edit" "Edytuj"), attribute "aria-label" (tr "Edit" "Edytuj"), attribute "data-testid" "qr-resource-edit" ] [ text "✏️" ]
+                                    , Ui.compactButton Ui.Destructive [ onClick (DeleteQueenResource info.kind queen.id), title (tr "Delete" "Usuń"), attribute "aria-label" (tr "Delete" "Usuń"), attribute "data-testid" "qr-resource-delete" ] [ text "🗑️" ]
                                     ]
                                 ]
                         Nothing ->
@@ -385,9 +389,9 @@ queenRearingResourcesView t model =
 
                               else
                                 text ""
-                            , div [ class "flex flex-wrap gap-2" ]
-                                [ button [ onClick (EditQueenResource info.kind colony.id), style "background" "#f7dc6f", style "color" "#422006", style "border" "2px solid #b88900", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "14px", style "padding" "6px", title (tr "Edit" "Edytuj") ] [ text "✏️" ]
-                                , button [ onClick (DeleteQueenResource info.kind colony.id), style "background" "#c0392b", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer", style "font-size" "14px", style "padding" "6px", title (tr "Delete" "Usuń") ] [ text "🗑️" ]
+                            , div [ class "ui-item-actions" ]
+                                [ Ui.compactButton Ui.Primary [ onClick (EditQueenResource info.kind colony.id), title (tr "Edit" "Edytuj"), attribute "aria-label" (tr "Edit" "Edytuj"), attribute "data-testid" "qr-resource-edit" ] [ text "✏️" ]
+                                , Ui.compactButton Ui.Destructive [ onClick (DeleteQueenResource info.kind colony.id), title (tr "Delete" "Usuń"), attribute "aria-label" (tr "Delete" "Usuń"), attribute "data-testid" "qr-resource-delete" ] [ text "🗑️" ]
                                 ]
                             ]
 

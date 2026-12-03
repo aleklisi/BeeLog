@@ -21,6 +21,7 @@ import Views.QueenRearingResources exposing (queenRearingResourcesView)
 import Views.Settings exposing (settingsView)
 import Views.Trutowisko exposing (ulikAttentionReasons, ulikListView)
 import Views.UlikDetail exposing (ulikDetailView)
+import Ui.Components as Ui
 
 
 type alias OrderDrop =
@@ -971,14 +972,37 @@ update msg model =
                 LoggedIn user ->
                     case ( String.toInt (queenFormValue "graftCount" model), QueenDomain.calculateSchedule { graftCount = model.defaultGraftCount, starterDurationDays = model.starterDurationDays, isolationDay = model.isolationDay, emergenceDay = model.emergenceDay } (queenFormValue "graftedAt" model) ) of
                         ( Just graftCount, Just schedule ) ->
-                            if graftCount <= 0 || queenFormValue "breederQueenId" model == "" || queenFormValue "starterId" model == "" then
+                            let
+                                starterId =
+                                    queenFormValue "starterId" model
+
+                                graftDate =
+                                    String.left 10 (String.trim (queenFormValue "graftedAt" model))
+
+                                candidatePeriod =
+                                    { startDate = graftDate
+                                    , endDate = schedule.starterTransferAt
+                                    }
+
+                                isStarterAvailable =
+                                    QueenDomain.isColonyAvailableForPeriod starterId True (Just batchId) candidatePeriod model.queenRearingData.rearingBatches
+                                        && (model.queenRearingData.starterColonies
+                                                |> List.filter (\c -> c.id == starterId)
+                                                |> List.all (\c -> c.activeBatchId == Nothing || c.activeBatchId == Just batchId)
+                                           )
+                            in
+                            if graftCount <= 0 || queenFormValue "breederQueenId" model == "" || starterId == "" then
                                 ( { model | errorMessage = Just "Choose a breeder queen and enter a positive whole graft count." }, Cmd.none )
+
+                            else if not isStarterAvailable then
+                                ( { model | errorMessage = Just "The selected starter is already reserved." }, Cmd.none )
+
                             else
                                 ( model
                                 , jsStartRearingBatch
                                     { uid = user.uid
                                     , batchId = batchId
-                                    , starterId = queenFormValue "starterId" model
+                                    , starterId = starterId
                                     , breederQueenId = queenFormValue "breederQueenId" model
                                     , graftCount = graftCount
                                     , graftedAt = queenFormValue "graftedAt" model
@@ -1004,21 +1028,69 @@ update msg model =
         TransitionRearingBatch batchId action ->
             case ( model.authState, String.toInt (queenFormValue "count" model) ) of
                 ( LoggedIn user, Just count ) ->
-                    ( model
-                    , jsTransitionRearingBatch
-                        { uid = user.uid
-                        , batchId = batchId
-                        , action = action
-                        , colonyId =
+                    let
+                        finisherId =
                             if action == "toFinisher" then
                                 queenFormValue "finisherId" model
 
                             else
                                 ""
-                        , count = count
-                        , incubatorBar = queenFormValue "incubatorBar" model
-                        }
-                    )
+
+                        maybeBatch =
+                            List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches
+                                |> List.head
+
+                        isFinisherAvailable =
+                            case ( action, maybeBatch ) of
+                                ( "toFinisher", Just batch ) ->
+                                    let
+                                        graftDate =
+                                            String.left 10 (String.trim batch.graftedAt)
+
+                                        transferDate =
+                                            QueenDomain.resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays graftDate
+
+                                        isolationDate =
+                                            QueenDomain.resolveMilestoneDate batch.isolationAt batch.isolationDay graftDate
+
+                                        candidatePeriod =
+                                            { startDate = transferDate
+                                            , endDate = isolationDate
+                                            }
+                                    in
+                                    QueenDomain.isColonyAvailableForPeriod finisherId False (Just batchId) candidatePeriod model.queenRearingData.rearingBatches
+                                        && (model.queenRearingData.finisherColonies
+                                                |> List.filter (\c -> c.id == finisherId)
+                                                |> List.all (\c -> c.activeBatchId == Nothing || c.activeBatchId == Just batchId)
+                                           )
+
+                                _ ->
+                                    True
+                        isCountValid =
+                            case maybeBatch of
+                                Just b ->
+                                    count >= 1 && count <= b.graftCount
+
+                                Nothing ->
+                                    True
+                    in
+                    if action == "toFinisher" && not isCountValid then
+                        ( { model | errorMessage = Just "Accepted cell count must be between 1 and the graft count." }, Cmd.none )
+
+                    else if action == "toFinisher" && (finisherId == "" || not isFinisherAvailable) then
+                        ( { model | errorMessage = Just "The selected finisher is already reserved." }, Cmd.none )
+
+                    else
+                        ( model
+                        , jsTransitionRearingBatch
+                            { uid = user.uid
+                            , batchId = batchId
+                            , action = action
+                            , colonyId = finisherId
+                            , count = count
+                            , incubatorBar = queenFormValue "incubatorBar" model
+                            }
+                        )
 
                 _ ->
                     ( { model | errorMessage = Just "Enter a whole-number count for this transition." }, Cmd.none )
@@ -2486,14 +2558,8 @@ headerView t model =
     let
         menuItem label action =
             button
-                [ onClick action
-                , style "display" "block"
-                , style "width" "100%"
-                , style "padding" "10px 12px"
-                , style "text-align" "left"
-                , style "background" "none"
-                , style "border" "none"
-                , style "cursor" "pointer"
+                [ class "ui-btn-menu-item"
+                , onClick action
                 ]
                 [ text label ]
 
@@ -2505,7 +2571,7 @@ headerView t model =
             LoggedIn user ->
                 topRow []
                     [ div [ style "position" "relative" ]
-                        [ button
+                        [ Ui.compactButton Ui.Neutral
                             [ onClick ToggleMainMenu
                             , attribute "aria-label" t.menu
                             , attribute "aria-expanded"
@@ -2517,9 +2583,7 @@ headerView t model =
                                 )
                             , attribute "aria-controls" "main-navigation"
                             , attribute "data-testid" "main-menu-toggle"
-                            , style "padding" "8px 12px"
-                            , style "font-size" "22px"
-                            , style "cursor" "pointer"
+                            , style "font-size" "20px"
                             ]
                             [ text (t.localize "☰") ]
                         , if model.menuExpanded then
@@ -2597,18 +2661,18 @@ notificationsView t model =
     div []
         [ case model.errorMessage of
             Just err ->
-                div [ style "background-color" "#fadbd8", style "color" "#900c3f", style "padding" "10px", style "border-radius" "4px", style "margin-bottom" "15px", style "display" "flex", style "justify-content" "space-between" ]
+                div [ class "ui-banner-error", attribute "role" "alert" ]
                     [ span [] [ text (t.localize err) ]
-                    , button [ onClick ClearMessages, style "background" "none", style "border" "none", style "cursor" "pointer" ] [ text (t.localize "✕") ]
+                    , Ui.compactButton Ui.Neutral [ onClick ClearMessages, attribute "aria-label" (t.localize "Zamknij") ] [ text (t.localize "✕") ]
                     ]
 
             Nothing ->
                 text (t.localize "")
         , case model.successMessage of
             Just succ ->
-                div [ style "background-color" "#d4efdf", style "color" "#145a32", style "padding" "10px", style "border-radius" "4px", style "margin-bottom" "15px", style "display" "flex", style "justify-content" "space-between" ]
+                div [ class "ui-banner-success", attribute "role" "status" ]
                     [ span [] [ text (t.localize succ) ]
-                    , button [ onClick ClearMessages, style "background" "none", style "border" "none", style "cursor" "pointer" ] [ text (t.localize "✕") ]
+                    , Ui.compactButton Ui.Neutral [ onClick ClearMessages, attribute "aria-label" (t.localize "Zamknij") ] [ text (t.localize "✕") ]
                     ]
 
             Nothing ->
@@ -2654,7 +2718,7 @@ loginView t model =
             ]
             [ text t.loginDescription ]
         , div [ id "google-signin-button", style "display" "flex", style "justify-content" "center", style "margin" "4px" ] []
-        , p [] [ button [ onClick OpenPrivacyPolicy, attribute "data-testid" "login-privacy-policy", style "margin-top" "16px", style "background" "none", style "border" "none", style "color" "#2563eb", style "text-decoration" "underline", style "cursor" "pointer" ] [ text (t.localize "Polityka prywatności") ] ]
+        , p [] [ button [ class "ui-btn-link", onClick OpenPrivacyPolicy, attribute "data-testid" "login-privacy-policy", style "margin-top" "16px" ] [ text (t.localize "Polityka prywatności") ] ]
         ]
 
 
@@ -2798,32 +2862,34 @@ consentBannerView t model =
                             "BeeLog korzysta z niezbędnej pamięci przeglądarki do logowania i zapamiętania ustawień. Opcjonalna diagnostyka i analityka są domyślnie wyłączone."
                         )
                     ]
-                , button [ onClick (SetConsent { necessary = True, analytics = False }), attribute "data-testid" "consent-necessary", style "margin-right" "8px", style "padding" "8px 12px" ]
-                    [ text
-                        (if t.isEnglish then
-                            "Only necessary"
+                , Ui.actionGroup
+                    [ Ui.actionButton Ui.Secondary [ onClick (SetConsent { necessary = True, analytics = False }), attribute "data-testid" "consent-necessary" ]
+                        [ text
+                            (if t.isEnglish then
+                                "Only necessary"
 
-                         else
-                            "Tylko niezbędne"
-                        )
-                    ]
-                , button [ onClick (SetConsent { necessary = True, analytics = True }), attribute "data-testid" "consent-all", style "margin-right" "8px", style "padding" "8px 12px" ]
-                    [ text
-                        (if t.isEnglish then
-                            "Allow all"
+                             else
+                                "Tylko niezbędne"
+                            )
+                        ]
+                    , Ui.actionButton Ui.Primary [ onClick (SetConsent { necessary = True, analytics = True }), attribute "data-testid" "consent-all" ]
+                        [ text
+                            (if t.isEnglish then
+                                "Allow all"
 
-                         else
-                            "Zezwól na wszystkie"
-                        )
-                    ]
-                , button [ onClick OpenPrivacyPolicy, attribute "data-testid" "consent-privacy-policy", style "padding" "8px 12px" ]
-                    [ text
-                        (if t.isEnglish then
-                            "Privacy policy"
+                             else
+                                "Zezwól na wszystkie"
+                            )
+                        ]
+                    , Ui.actionButton Ui.Secondary [ onClick OpenPrivacyPolicy, attribute "data-testid" "consent-privacy-policy" ]
+                        [ text
+                            (if t.isEnglish then
+                                "Privacy policy"
 
-                         else
-                            "Polityka prywatności"
-                        )
+                             else
+                                "Polityka prywatności"
+                            )
+                        ]
                     ]
                 ]
             ]
@@ -2879,54 +2945,47 @@ modalsView t model =
     in
     div []
         [ if model.showNewApiaryModal then
-            div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center" ]
-                [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "color" textColor ]
-                    [ h3 [ style "color" headingColor ] [ text (t.localize "Nowe Pasieczysko") ]
-                    , label [] [ text (t.localize "Nazwa pasieczyska:") ]
-                    , input [ type_ "text", placeholder (t.localize "Nazwa pasieczyska"), value model.newApiaryName, onInput UpdateNewApiaryName, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                    , if typeScoped then
-                        text (t.localize "")
+            Ui.modalView []
+                [ h3 [ style "color" headingColor ] [ text (t.localize "Nowe Pasieczysko") ]
+                , Ui.fieldLabel (t.localize "Nazwa pasieczyska:")
+                , input [ class Ui.inputClass, type_ "text", placeholder (t.localize "Nazwa pasieczyska"), value model.newApiaryName, onInput UpdateNewApiaryName, style "margin-bottom" "10px" ] []
+                , if typeScoped then
+                    text (t.localize "")
 
-                      else
-                        label [] [ text (t.localize "Typ pasieczyska:") ]
-                    , if typeScoped then
-                        text (t.localize "")
+                  else
+                    Ui.fieldLabel (t.localize "Typ pasieczyska:")
+                , if typeScoped then
+                    text (t.localize "")
 
-                      else
-                        select
-                            [ value
-                                (if model.enablePasieczyskaTowarowe && (model.newApiaryType == "towarowe" || not model.enableTrutowiska) then
-                                    "towarowe"
+                  else
+                    select
+                        [ class Ui.selectClass
+                        , value
+                            (if model.enablePasieczyskaTowarowe && (model.newApiaryType == "towarowe" || not model.enableTrutowiska) then
+                                "towarowe"
 
-                                 else
-                                    "trutowisko"
-                                )
-                            , onInput UpdateNewApiaryType
-                            , style "width" "100%"
-                            , style "padding" "8px"
-                            , style "margin-bottom" "15px"
-                            , style "box-sizing" "border-box"
-                            , style "background" inputBg
-                            , style "color" inputColor
-                            , style "border" inputBorder
-                            ]
-                            ((if model.enablePasieczyskaTowarowe then
-                                [ option [ value "towarowe" ] [ text (t.localize "Pasieczysko towarowe") ] ]
-
-                              else
-                                []
-                             )
-                                ++ (if model.enableTrutowiska then
-                                        [ option [ value "trutowisko" ] [ text (t.localize "Trutowisko (uliki weselne)") ] ]
-
-                                    else
-                                        []
-                                   )
+                             else
+                                "trutowisko"
                             )
-                    , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                        [ button [ class "destructive-action", onClick CloseNewApiaryModal ] [ text (t.localize "Anuluj") ]
-                        , button [ onClick SubmitCreateApiary ] [ text (t.localize "Zapisz") ]
+                        , onInput UpdateNewApiaryType
+                        , style "margin-bottom" "15px"
                         ]
+                        ((if model.enablePasieczyskaTowarowe then
+                            [ option [ value "towarowe" ] [ text (t.localize "Pasieczysko towarowe") ] ]
+
+                          else
+                            []
+                         )
+                            ++ (if model.enableTrutowiska then
+                                    [ option [ value "trutowisko" ] [ text (t.localize "Trutowisko (uliki weselne)") ] ]
+
+                                else
+                                    []
+                               )
+                        )
+                , Ui.formActions
+                    [ Ui.actionButton Ui.Secondary [ onClick CloseNewApiaryModal ] [ text (t.localize "Anuluj") ]
+                    , Ui.actionButton Ui.Save [ onClick SubmitCreateApiary ] [ text (t.localize "Zapisz") ]
                     ]
                 ]
 
@@ -2934,14 +2993,12 @@ modalsView t model =
             text (t.localize "")
         , case model.showEditApiaryModal of
             Just apiary ->
-                div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center" ]
-                    [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "color" textColor ]
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Edytuj Nazwę Pasieczyska") ]
-                        , input [ type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                        , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                            [ button [ class "destructive-action", onClick CloseEditApiaryModal ] [ text (t.localize "Anuluj") ]
-                            , button [ onClick SubmitUpdateApiary ] [ text (t.localize "Zapisz") ]
-                            ]
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Edytuj Nazwę Pasieczyska") ]
+                    , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, style "margin-bottom" "15px" ] []
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseEditApiaryModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Save [ onClick SubmitUpdateApiary ] [ text (t.localize "Zapisz") ]
                         ]
                     ]
 
@@ -2949,14 +3006,12 @@ modalsView t model =
                 text (t.localize "")
         , case model.showDeleteApiaryModal of
             Just apiary ->
-                div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center" ]
-                    [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "color" textColor ]
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń Pasieczysko") ]
-                        , p [] [ text (t.localize "Czy na pewno chcesz usunąć pasieczysko \"" ++ apiary.name ++ t.localize "\" wraz ze wszystkimi ulami i notatkami?") ]
-                        , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                            [ button [ class "destructive-action", onClick CloseDeleteApiaryModal ] [ text (t.localize "Anuluj") ]
-                            , button [ class "destructive-action", onClick (SubmitDeleteApiary apiary.id), style "padding" "8px 12px", style "background" "#e74c3c", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer" ] [ text (t.localize "Potwierdź usunięcie") ]
-                            ]
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń Pasieczysko") ]
+                    , p [] [ text (t.localize "Czy na pewno chcesz usunąć pasieczysko \"" ++ apiary.name ++ t.localize "\" wraz ze wszystkimi ulami i notatkami?") ]
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseDeleteApiaryModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Destructive [ onClick (SubmitDeleteApiary apiary.id) ] [ text (t.localize "Potwierdź usunięcie") ]
                         ]
                     ]
 
@@ -3022,11 +3077,11 @@ modalsView t model =
                             , label [] [ text (t.localize "Początkowa liczba nadstawek:") ]
                             , input [ type_ "number", attribute "min" "0", value (String.fromInt model.newHiveSuperCount), onInput (\val -> UpdateNewHiveSuperCount (Basics.max 0 (Maybe.withDefault 0 (String.toInt val)))), style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
                             ]
-                    , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                        [ button [ class "destructive-action", onClick CloseNewHiveModal ] [ text (t.localize "Anuluj") ]
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseNewHiveModal ] [ text (t.localize "Anuluj") ]
                         , case model.viewState of
                             HiveListView info ->
-                                button [ onClick (SubmitCreateHive info.apiaryId) ] [ text (t.localize "Zapisz") ]
+                                Ui.actionButton Ui.Save [ onClick (SubmitCreateHive info.apiaryId) ] [ text (t.localize "Zapisz") ]
 
                             _ ->
                                 text (t.localize "")
@@ -3037,23 +3092,21 @@ modalsView t model =
           else
             text (t.localize "")
         , if model.showNewUlikModal then
-            div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center" ]
-                [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "color" textColor ]
-                    [ h3 [ style "color" headingColor ] [ text (t.localize "Nowy Ulik Weselny") ]
-                    , label [] [ text (t.localize "Nazwa / Numer uliku:") ]
-                    , input [ type_ "text", placeholder (t.localize "np. Ulik #01"), value model.newUlikName, onInput UpdateNewUlikName, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                    , label [] [ text (t.localize "Typ ula:") ]
-                    , select [ value model.newUlikHiveType, onInput UpdateNewUlikHiveType, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                        (List.map (\ut -> option [ value ut, selected (model.newUlikHiveType == ut) ] [ text ut ]) model.ulikTypes)
-                    , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                        [ button [ class "destructive-action", onClick CloseNewUlikModal ] [ text (t.localize "Anuluj") ]
-                        , case model.viewState of
-                            UlikListView info ->
-                                button [ onClick (SubmitCreateUlik info.apiaryId) ] [ text (t.localize "Zapisz") ]
+            Ui.modalView []
+                [ h3 [ style "color" headingColor ] [ text (t.localize "Nowy Ulik Weselny") ]
+                , Ui.fieldLabel (t.localize "Nazwa / Numer uliku:")
+                , input [ class Ui.inputClass, type_ "text", placeholder (t.localize "np. Ulik #01"), value model.newUlikName, onInput UpdateNewUlikName, style "margin-bottom" "10px" ] []
+                , Ui.fieldLabel (t.localize "Typ ula:")
+                , select [ class Ui.selectClass, value model.newUlikHiveType, onInput UpdateNewUlikHiveType, style "margin-bottom" "15px" ]
+                    (List.map (\ut -> option [ value ut, selected (model.newUlikHiveType == ut) ] [ text ut ]) model.ulikTypes)
+                , Ui.formActions
+                    [ Ui.actionButton Ui.Secondary [ onClick CloseNewUlikModal ] [ text (t.localize "Anuluj") ]
+                    , case model.viewState of
+                        UlikListView info ->
+                            Ui.actionButton Ui.Save [ onClick (SubmitCreateUlik info.apiaryId) ] [ text (t.localize "Zapisz") ]
 
-                            _ ->
-                                text (t.localize "")
-                        ]
+                        _ ->
+                            text (t.localize "")
                     ]
                 ]
 
@@ -3061,14 +3114,12 @@ modalsView t model =
             text (t.localize "")
         , case model.showRenameHiveModal of
             Just info ->
-                div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center" ]
-                    [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "color" textColor ]
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Zmień nazwę ula") ]
-                        , input [ type_ "text", value model.renameHiveInput, onInput UpdateRenameHiveInput, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                        , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                            [ button [ class "destructive-action", onClick CloseRenameHiveModal ] [ text (t.localize "Anuluj") ]
-                            , button [ onClick (SubmitRenameHive info.apiaryId info.hiveId) ] [ text (t.localize "Zapisz") ]
-                            ]
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Zmień nazwę ula") ]
+                    , input [ class Ui.inputClass, type_ "text", value model.renameHiveInput, onInput UpdateRenameHiveInput, style "margin-bottom" "15px" ] []
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseRenameHiveModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Save [ onClick (SubmitRenameHive info.apiaryId info.hiveId) ] [ text (t.localize "Zapisz") ]
                         ]
                     ]
 
@@ -3076,14 +3127,12 @@ modalsView t model =
                 text (t.localize "")
         , case model.showDeleteHiveModal of
             Just info ->
-                div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center" ]
-                    [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "color" textColor ]
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń ul") ]
-                        , p [] [ text (t.localize "Czy na pewno chcesz usunąć ul \"" ++ info.hiveName ++ t.localize "\" wraz ze wszystkimi notatkami?") ]
-                        , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                            [ button [ class "destructive-action", onClick CloseDeleteHiveModal ] [ text (t.localize "Anuluj") ]
-                            , button [ class "destructive-action", attribute "data-testid" "confirm-delete-hive", onClick (SubmitDeleteHive info.apiaryId info.hiveId), style "padding" "8px 12px", style "background" "#e74c3c", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer" ] [ text (t.localize "Potwierdź usunięcie") ]
-                            ]
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń ul") ]
+                    , p [] [ text (t.localize "Czy na pewno chcesz usunąć ul \"" ++ info.hiveName ++ t.localize "\" wraz ze wszystkimi notatkami?") ]
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseDeleteHiveModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Destructive [ attribute "data-testid" "confirm-delete-hive", onClick (SubmitDeleteHive info.apiaryId info.hiveId) ] [ text (t.localize "Potwierdź usunięcie") ]
                         ]
                     ]
 
@@ -3091,14 +3140,12 @@ modalsView t model =
                 text (t.localize "")
         , case model.showRenameUlikModal of
             Just info ->
-                div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center" ]
-                    [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "color" textColor ]
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Zmień nazwę uliku") ]
-                        , input [ type_ "text", value model.renameUlikInput, onInput UpdateRenameUlikInput, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                        , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                            [ button [ class "destructive-action", onClick CloseRenameUlikModal ] [ text (t.localize "Anuluj") ]
-                            , button [ onClick (SubmitRenameUlik info.apiaryId info.ulikId) ] [ text (t.localize "Zapisz") ]
-                            ]
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Zmień nazwę uliku") ]
+                    , input [ class Ui.inputClass, type_ "text", value model.renameUlikInput, onInput UpdateRenameUlikInput, style "margin-bottom" "15px" ] []
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseRenameUlikModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Save [ onClick (SubmitRenameUlik info.apiaryId info.ulikId) ] [ text (t.localize "Zapisz") ]
                         ]
                     ]
 
@@ -3106,14 +3153,12 @@ modalsView t model =
                 text (t.localize "")
         , case model.showDeleteUlikModal of
             Just info ->
-                div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center" ]
-                    [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "color" textColor ]
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń ulik weselny") ]
-                        , p [] [ text (t.localize "Czy na pewno chcesz usunąć ulik \"" ++ info.ulikName ++ t.localize "\" wraz ze wszystkimi notatkami?") ]
-                        , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                            [ button [ class "destructive-action", onClick CloseDeleteUlikModal ] [ text (t.localize "Anuluj") ]
-                            , button [ class "destructive-action", onClick (SubmitDeleteUlik info.apiaryId info.ulikId), style "padding" "8px 12px", style "background" "#e74c3c", style "color" "white", style "border" "none", style "border-radius" "4px", style "cursor" "pointer" ] [ text (t.localize "Potwierdź usunięcie") ]
-                            ]
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń ulik weselny") ]
+                    , p [] [ text (t.localize "Czy na pewno chcesz usunąć ulik \"" ++ info.ulikName ++ t.localize "\" wraz ze wszystkimi notatkami?") ]
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseDeleteUlikModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Destructive [ onClick (SubmitDeleteUlik info.apiaryId info.ulikId) ] [ text (t.localize "Potwierdź usunięcie") ]
                         ]
                     ]
 
@@ -3150,10 +3195,10 @@ modalsView t model =
                           else
                             select [ onInput SelectMoveUlikTargetApiary, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
                                 (List.map (\a -> option [ value a.id, selected (targetId == a.id) ] [ text a.name ]) otherTrutowiska)
-                        , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                            [ button [ class "destructive-action", onClick CloseMoveUlikModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.formActions
+                            [ Ui.actionButton Ui.Secondary [ onClick CloseMoveUlikModal ] [ text (t.localize "Anuluj") ]
                             , if not (List.isEmpty otherTrutowiska) then
-                                button [ class "save-action move-action", attribute "data-testid" "submit-move-mating-hive", onClick (SubmitMoveUlik info.sourceApiaryId info.ulikId targetId) ] [ text (t.localize "Przenieś") ]
+                                button [ class "ui-btn save-action move-action", attribute "data-testid" "submit-move-mating-hive", onClick (SubmitMoveUlik info.sourceApiaryId info.ulikId targetId) ] [ text (t.localize "Przenieś") ]
 
                               else
                                 text (t.localize "")
@@ -3218,9 +3263,9 @@ modalsView t model =
 
                           else
                             text (t.localize "")
-                        , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "10px" ]
-                            [ button [ class "destructive-action", onClick CloseUlikModal ] [ text (t.localize "Anuluj") ]
-                            , button [ onClick (SubmitUlikModal info.apiaryId info.ulikId info.modalType) ] [ text (t.localize "Zapisz") ]
+                        , Ui.formActions
+                            [ Ui.actionButton Ui.Secondary [ onClick CloseUlikModal ] [ text (t.localize "Anuluj") ]
+                            , Ui.actionButton Ui.Save [ onClick (SubmitUlikModal info.apiaryId info.ulikId info.modalType) ] [ text (t.localize "Zapisz") ]
                             ]
                         ]
                     ]

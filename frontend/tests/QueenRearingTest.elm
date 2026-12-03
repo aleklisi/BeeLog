@@ -387,4 +387,140 @@ suite =
                     , \_ -> Expect.equal [ "2026/05", "2026/03", "2026/01" ] (List.map .number (Domain.filterBatches "" (Domain.batchStatusFromFilterString "W_STARTERZE") breederQueens sortedBatches))
                     ]
                     ()
+        , test "validates occupancy period conflicts with border-date reuse exception" <|
+            \_ ->
+                let
+                    p1 =
+                        { startDate = "2026-05-10", endDate = "2026-05-12" }
+                in
+                Expect.all
+                    [ \_ -> Expect.equal False (Domain.periodsConflict p1 { startDate = "2026-05-12", endDate = "2026-05-14" })
+                    , \_ -> Expect.equal False (Domain.periodsConflict p1 { startDate = "2026-05-08", endDate = "2026-05-10" })
+                    , \_ -> Expect.equal True (Domain.periodsConflict p1 { startDate = "2026-05-11", endDate = "2026-05-13" })
+                    , \_ -> Expect.equal True (Domain.periodsConflict p1 { startDate = "2026-05-09", endDate = "2026-05-11" })
+                    , \_ -> Expect.equal True (Domain.periodsConflict p1 { startDate = "2026-05-10", endDate = "2026-05-12" })
+                    , \_ -> Expect.equal True (Domain.periodsConflict p1 { startDate = "2026-05-09", endDate = "2026-05-13" })
+                    , \_ -> Expect.equal True (Domain.periodsConflict p1 { startDate = "2026-05-10", endDate = "2026-05-11" })
+                    , \_ -> Expect.equal False (Domain.periodsConflict p1 { startDate = "2026-05-13", endDate = "2026-05-15" })
+                    ]
+                    ()
+        , test "calculates starter and finisher occupancy periods from batch milestones" <|
+            \_ ->
+                let
+                    batch =
+                        { id = "batch-1"
+                        , number = "2026/01"
+                        , graftedAt = "2026-05-10"
+                        , starterDurationDays = 1
+                        , isolationDay = 10
+                        , starterTransferAt = Just "2026-05-11"
+                        , isolationAt = Just "2026-05-20"
+                        , starterColonyId = Just "starter-1"
+                        , finisherColonyId = Just "finisher-1"
+                        }
+
+                    calculatedBatch =
+                        { id = "batch-2"
+                        , number = "2026/02"
+                        , graftedAt = "2026-06-01"
+                        , starterDurationDays = 2
+                        , isolationDay = 10
+                        , starterTransferAt = Nothing
+                        , isolationAt = Nothing
+                        , starterColonyId = Just "starter-1"
+                        , finisherColonyId = Just "finisher-1"
+                        }
+                in
+                Expect.all
+                    [ \_ ->
+                        Expect.equal (Just { batchId = "batch-1", batchNumber = "2026/01", startDate = "2026-05-10", endDate = "2026-05-11" })
+                            (Domain.starterOccupancyPeriod batch)
+                    , \_ ->
+                        Expect.equal (Just { batchId = "batch-1", batchNumber = "2026/01", startDate = "2026-05-11", endDate = "2026-05-20" })
+                            (Domain.finisherOccupancyPeriod batch)
+                    , \_ ->
+                        Expect.equal (Just { batchId = "batch-2", batchNumber = "2026/02", startDate = "2026-06-01", endDate = "2026-06-03" })
+                            (Domain.starterOccupancyPeriod calculatedBatch)
+                    , \_ ->
+                        Expect.equal (Just { batchId = "batch-2", batchNumber = "2026/02", startDate = "2026-06-03", endDate = "2026-06-11" })
+                            (Domain.finisherOccupancyPeriod calculatedBatch)
+                    ]
+                    ()
+        , test "checks starter and finisher colony availability across scheduled batches" <|
+            \_ ->
+                let
+                    batches =
+                        [ { id = "batch-1"
+                          , number = "2026/01"
+                          , status = Domain.InStarter
+                          , graftedAt = "2026-05-10"
+                          , starterDurationDays = 1
+                          , isolationDay = 10
+                          , starterTransferAt = Just "2026-05-11"
+                          , isolationAt = Just "2026-05-20"
+                          , starterColonyId = Just "starter-1"
+                          , finisherColonyId = Nothing
+                          }
+                        , { id = "batch-2"
+                          , number = "2026/02"
+                          , status = Domain.InFinisher
+                          , graftedAt = "2026-05-10"
+                          , starterDurationDays = 1
+                          , isolationDay = 10
+                          , starterTransferAt = Just "2026-05-11"
+                          , isolationAt = Just "2026-05-20"
+                          , starterColonyId = Nothing
+                          , finisherColonyId = Just "finisher-1"
+                          }
+                        , { id = "batch-3"
+                          , number = "2026/03"
+                          , status = Domain.Completed
+                          , graftedAt = "2026-05-10"
+                          , starterDurationDays = 1
+                          , isolationDay = 10
+                          , starterTransferAt = Just "2026-05-11"
+                          , isolationAt = Just "2026-05-20"
+                          , starterColonyId = Just "starter-released"
+                          , finisherColonyId = Just "finisher-released"
+                          }
+                        ]
+                in
+                Expect.all
+                    -- Starter: overlapping rejected
+                    [ \_ ->
+                        Expect.equal False
+                            (Domain.isColonyAvailableForPeriod "starter-1" True Nothing { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
+                    -- Starter: reuse starting on previous end date allowed
+                    , \_ ->
+                        Expect.equal True
+                            (Domain.isColonyAvailableForPeriod "starter-1" True Nothing { startDate = "2026-05-11", endDate = "2026-05-12" } batches)
+                    -- Starter: earlier period ending on start date allowed
+                    , \_ ->
+                        Expect.equal True
+                            (Domain.isColonyAvailableForPeriod "starter-1" True Nothing { startDate = "2026-05-09", endDate = "2026-05-10" } batches)
+                    -- Finisher: overlapping rejected
+                    , \_ ->
+                        Expect.equal False
+                            (Domain.isColonyAvailableForPeriod "finisher-1" False Nothing { startDate = "2026-05-15", endDate = "2026-05-25" } batches)
+                    -- Finisher: reuse starting on previous isolation date allowed
+                    , \_ ->
+                        Expect.equal True
+                            (Domain.isColonyAvailableForPeriod "finisher-1" False Nothing { startDate = "2026-05-20", endDate = "2026-05-29" } batches)
+                    -- Exclude own batch ID (self) when editing
+                    , \_ ->
+                        Expect.equal True
+                            (Domain.isColonyAvailableForPeriod "starter-1" True (Just "batch-1") { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
+                    -- Released resource from completed batch is available
+                    , \_ ->
+                        Expect.equal True
+                            (Domain.isColonyAvailableForPeriod "starter-released" True Nothing { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
+                    , \_ ->
+                        Expect.equal True
+                            (Domain.isColonyAvailableForPeriod "finisher-released" False Nothing { startDate = "2026-05-15", endDate = "2026-05-25" } batches)
+                    -- Other colony ID is available
+                    , \_ ->
+                        Expect.equal True
+                            (Domain.isColonyAvailableForPeriod "starter-2" True Nothing { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
+                    ]
+                    ()
         ]
