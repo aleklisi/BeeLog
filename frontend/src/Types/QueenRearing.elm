@@ -10,6 +10,8 @@ module Types.QueenRearing exposing
     , colonyDecoder
     , colonyEncoder
     , dataDecoder
+    , trelloBatchExportEncoder
+    , trelloResourceAssignmentEncoder
     )
 
 import Json.Decode as Decode
@@ -262,3 +264,35 @@ encodeStatus status =
 
         Domain.Completed ->
             "ZAKONCZONA"
+
+
+trelloResourceAssignmentEncoder : Domain.TrelloResourceAssignment -> Encode.Value
+trelloResourceAssignmentEncoder assignment =
+    Encode.object
+        [ ( "colonyId", Encode.string assignment.colonyId )
+        , ( "colonyName", Encode.string assignment.colonyName )
+        , ( "hiveNumber", Encode.int assignment.hiveNumber )
+        , ( "startDate", Encode.string assignment.startDate )
+        , ( "endDate", Encode.string assignment.endDate )
+        , ( "conflictStatus", Encode.string assignment.conflictStatus )
+        , ( "conflictBatchNumbers", Encode.list Encode.string assignment.conflictBatchNumbers )
+        , ( "handoverBatchNumbers", Encode.list Encode.string assignment.handoverBatchNumbers )
+        ]
+
+
+trelloBatchExportEncoder : Domain.TrelloBatchExport -> Encode.Value
+trelloBatchExportEncoder exportData =
+    Encode.object
+        [ ( "batchId", Encode.string exportData.batchId )
+        , ( "batchNumber", Encode.string exportData.batchNumber )
+        , ( "status", Encode.string exportData.status )
+        , ( "graftedAt", Encode.string exportData.graftedAt )
+        , ( "starterTransferAt", maybeString exportData.starterTransferAt )
+        , ( "isolationAt", maybeString exportData.isolationAt )
+        , ( "emergenceAt", maybeString exportData.emergenceAt )
+        , ( "starter", Maybe.withDefault Encode.null (Maybe.map trelloResourceAssignmentEncoder exportData.starter) )
+        , ( "finisher", Maybe.withDefault Encode.null (Maybe.map trelloResourceAssignmentEncoder exportData.finisher) )
+        , ( "labels", Encode.list Encode.string exportData.labels )
+        , ( "description", Encode.string exportData.description )
+        ]
+

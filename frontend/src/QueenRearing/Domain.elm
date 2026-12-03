@@ -6,6 +6,7 @@ module QueenRearing.Domain exposing
     , CalendarEvent
     , CalendarStage(..)
     , CalendarWeek
+    , ColonyAssignmentCheck
     , ColonyAvailability(..)
     , DateRange
     , EventTiming(..)
@@ -15,15 +16,19 @@ module QueenRearing.Domain exposing
     , QueenRearingDefaults
     , Schedule
     , SortableBatch
+    , TrelloBatchExport
+    , TrelloResourceAssignment
     , Urgency(..)
     , addCalendarDays
     , batchActionAlert
     , batchStatusFromFilterString
     , batchStatusToFilterString
+    , buildTrelloBatchExport
     , calculateBatchEvents
     , calculateCalendarEvents
     , calculateOutcomeSummary
     , calculateSchedule
+    , checkColonyAssignment
     , classifyEventTiming
     , classifyUrgency
     , colonyOccupancyPeriods
@@ -38,6 +43,7 @@ module QueenRearing.Domain exposing
     , getCalendarWeek
     , isActionAlertDue
     , isColonyAvailableForPeriod
+    , isHandover
     , isValidDateStr
     , matchesSearch
     , matchesStatus
@@ -825,6 +831,18 @@ periodsConflict p1 p2 =
     p1.startDate < p2.endDate && p2.startDate < p1.endDate
 
 
+isHandover : DateRange -> DateRange -> Bool
+isHandover p1 p2 =
+    not (periodsConflict p1 p2)
+        && (p1.endDate == p2.startDate || p2.endDate == p1.startDate)
+
+
+type alias ColonyAssignmentCheck =
+    { conflicts : List OccupancyPeriod
+    , handovers : List OccupancyPeriod
+    }
+
+
 colonyOccupancyPeriods :
     String
     -> Bool
@@ -868,7 +886,56 @@ isBatchReservingStage isStarter status =
         status == Planned || status == InStarter
 
     else
-        status == Planned || status == InFinisher
+        status == Planned || status == InStarter || status == InFinisher
+
+
+checkColonyAssignment :
+    String
+    -> Bool
+    -> Maybe String
+    -> DateRange
+    ->
+        List
+            { b
+                | id : String
+                , number : String
+                , status : BatchStatus
+                , graftedAt : String
+                , starterDurationDays : Int
+                , isolationDay : Int
+                , starterTransferAt : Maybe String
+                , isolationAt : Maybe String
+                , starterColonyId : Maybe String
+                , finisherColonyId : Maybe String
+            }
+    -> ColonyAssignmentCheck
+checkColonyAssignment colonyId isStarter maybeExcludeBatchId candidatePeriod batches =
+    if not (isValidDateStr candidatePeriod.startDate && isValidDateStr candidatePeriod.endDate) then
+        { conflicts = [], handovers = [] }
+
+    else
+        let
+            reservingBatches =
+                batches
+                    |> List.filter
+                        (\b ->
+                            case maybeExcludeBatchId of
+                                Just excludeId ->
+                                    b.id /= excludeId && isBatchReservingStage isStarter b.status
+
+                                Nothing ->
+                                    isBatchReservingStage isStarter b.status
+                        )
+
+            existingPeriods =
+                colonyOccupancyPeriods colonyId isStarter reservingBatches
+
+            toRange p =
+                { startDate = p.startDate, endDate = p.endDate }
+        in
+        { conflicts = List.filter (periodsConflict candidatePeriod << toRange) existingPeriods
+        , handovers = List.filter (isHandover candidatePeriod << toRange) existingPeriods
+        }
 
 
 isColonyAvailableForPeriod :
@@ -892,27 +959,7 @@ isColonyAvailableForPeriod :
             }
     -> Bool
 isColonyAvailableForPeriod colonyId isStarter maybeExcludeBatchId candidatePeriod batches =
-    if not (isValidDateStr candidatePeriod.startDate && isValidDateStr candidatePeriod.endDate) then
-        True
-
-    else
-        let
-            reservingBatches =
-                batches
-                    |> List.filter
-                        (\b ->
-                            case maybeExcludeBatchId of
-                                Just excludeId ->
-                                    b.id /= excludeId && isBatchReservingStage isStarter b.status
-
-                                Nothing ->
-                                    isBatchReservingStage isStarter b.status
-                        )
-
-            existingPeriods =
-                colonyOccupancyPeriods colonyId isStarter reservingBatches
-        in
-        not (List.any (periodsConflict candidatePeriod << (\p -> { startDate = p.startDate, endDate = p.endDate })) existingPeriods)
+    List.isEmpty (checkColonyAssignment colonyId isStarter maybeExcludeBatchId candidatePeriod batches).conflicts
 
 
 type alias AnalyticsFilter =
@@ -1109,5 +1156,218 @@ formatPercentage pct =
 
     else
         String.fromInt whole ++ "." ++ String.fromInt frac ++ "%"
+
+
+type alias TrelloResourceAssignment =
+    { colonyId : String
+    , colonyName : String
+    , hiveNumber : Int
+    , startDate : String
+    , endDate : String
+    , conflictStatus : String
+    , conflictBatchNumbers : List String
+    , handoverBatchNumbers : List String
+    }
+
+
+type alias TrelloBatchExport =
+    { batchId : String
+    , batchNumber : String
+    , status : String
+    , graftedAt : String
+    , starterTransferAt : Maybe String
+    , isolationAt : Maybe String
+    , emergenceAt : Maybe String
+    , starter : Maybe TrelloResourceAssignment
+    , finisher : Maybe TrelloResourceAssignment
+    , labels : List String
+    , description : String
+    }
+
+
+batchStatusLabel : BatchStatus -> String
+batchStatusLabel status =
+    case status of
+        Planned ->
+            "ZAPLANOWANA"
+
+        InStarter ->
+            "W_STARTERZE"
+
+        InFinisher ->
+            "W_FINISHERZE"
+
+        InIncubator ->
+            "W_CIEPLARCE"
+
+        Completed ->
+            "ZAKONCZONA"
+
+
+buildTrelloBatchExport :
+    { a
+        | id : String
+        , number : String
+        , status : BatchStatus
+        , graftedAt : String
+        , starterDurationDays : Int
+        , isolationDay : Int
+        , starterTransferAt : Maybe String
+        , isolationAt : Maybe String
+        , emergenceAt : Maybe String
+        , starterColonyId : Maybe String
+        , finisherColonyId : Maybe String
+    }
+    -> List { c | id : String, name : String, hiveNumber : Int }
+    -> List { d | id : String, name : String, hiveNumber : Int }
+    ->
+        List
+            { b
+                | id : String
+                , number : String
+                , status : BatchStatus
+                , graftedAt : String
+                , starterDurationDays : Int
+                , isolationDay : Int
+                , starterTransferAt : Maybe String
+                , isolationAt : Maybe String
+                , starterColonyId : Maybe String
+                , finisherColonyId : Maybe String
+            }
+    -> TrelloBatchExport
+buildTrelloBatchExport batch starterColonies finisherColonies allBatches =
+    let
+        resolveAssignment isStarter maybeColonyId colonies maybePeriod =
+            maybeColonyId
+                |> Maybe.map
+                    (\colonyId ->
+                        let
+                            maybeColony =
+                                List.filter (\c -> c.id == colonyId) colonies |> List.head
+
+                            colonyName =
+                                case maybeColony of
+                                    Just col ->
+                                        if String.trim col.name == "" then
+                                            "Ul " ++ String.fromInt col.hiveNumber
+
+                                        else
+                                            col.name ++ " (Ul " ++ String.fromInt col.hiveNumber ++ ")"
+
+                                    Nothing ->
+                                        colonyId
+
+                            hiveNum =
+                                maybeColony |> Maybe.map .hiveNumber |> Maybe.withDefault 0
+
+                            ( startDate, endDate ) =
+                                case maybePeriod of
+                                    Just p ->
+                                        ( p.startDate, p.endDate )
+
+                                    Nothing ->
+                                        ( "", "" )
+
+                            check =
+                                checkColonyAssignment colonyId isStarter (Just batch.id) { startDate = startDate, endDate = endDate } allBatches
+
+                            conflictStatus =
+                                if not (List.isEmpty check.conflicts) then
+                                    "conflict"
+
+                                else if not (List.isEmpty check.handovers) then
+                                    "handover"
+
+                                else
+                                    "none"
+                        in
+                        { colonyId = colonyId
+                        , colonyName = colonyName
+                        , hiveNumber = hiveNum
+                        , startDate = startDate
+                        , endDate = endDate
+                        , conflictStatus = conflictStatus
+                        , conflictBatchNumbers = List.map .batchNumber check.conflicts
+                        , handoverBatchNumbers = List.map .batchNumber check.handovers
+                        }
+                    )
+
+        starterAssignment =
+            resolveAssignment True batch.starterColonyId starterColonies (starterOccupancyPeriod batch)
+
+        finisherAssignment =
+            resolveAssignment False batch.finisherColonyId finisherColonies (finisherOccupancyPeriod batch)
+
+        formatResourceLine role assignment =
+            let
+                dates =
+                    if assignment.startDate /= "" && assignment.endDate /= "" then
+                        assignment.startDate ++ " – " ++ assignment.endDate
+
+                    else
+                        "brak terminu"
+
+                statusNote =
+                    case assignment.conflictStatus of
+                        "conflict" ->
+                            " [KONFLIKT: " ++ String.join ", " assignment.conflictBatchNumbers ++ "]"
+
+                        "handover" ->
+                            " [HANDOVER: " ++ String.join ", " assignment.handoverBatchNumbers ++ "]"
+
+                        _ ->
+                            " [OK]"
+            in
+            role ++ ": " ++ assignment.colonyName ++ " (" ++ dates ++ ")" ++ statusNote
+
+        hasConflict =
+            (starterAssignment |> Maybe.map (\a -> a.conflictStatus == "conflict") |> Maybe.withDefault False)
+                || (finisherAssignment |> Maybe.map (\a -> a.conflictStatus == "conflict") |> Maybe.withDefault False)
+
+        hasHandover =
+            (starterAssignment |> Maybe.map (\a -> a.conflictStatus == "handover") |> Maybe.withDefault False)
+                || (finisherAssignment |> Maybe.map (\a -> a.conflictStatus == "handover") |> Maybe.withDefault False)
+
+        labels =
+            List.filterMap identity
+                [ starterAssignment |> Maybe.map (\a -> "Starter: " ++ a.colonyName)
+                , finisherAssignment |> Maybe.map (\a -> "Finisher: " ++ a.colonyName)
+                , if hasConflict then
+                    Just "Konflikt zasobów"
+
+                  else
+                    Nothing
+                , if not hasConflict && hasHandover then
+                    Just "Handover"
+
+                  else
+                    Nothing
+                ]
+
+        descriptionLines =
+            List.filterMap identity
+                [ Just ("Seria: " ++ batch.number ++ " (" ++ batchStatusLabel batch.status ++ ")")
+                , if String.trim batch.graftedAt /= "" then
+                    Just ("Szczepienie: " ++ String.left 10 (String.trim batch.graftedAt))
+
+                  else
+                    Nothing
+                , starterAssignment |> Maybe.map (formatResourceLine "Starter")
+                , finisherAssignment |> Maybe.map (formatResourceLine "Finisher")
+                ]
+    in
+    { batchId = batch.id
+    , batchNumber = batch.number
+    , status = batchStatusLabel batch.status
+    , graftedAt = String.left 10 (String.trim batch.graftedAt)
+    , starterTransferAt = batch.starterTransferAt
+    , isolationAt = batch.isolationAt
+    , emergenceAt = batch.emergenceAt
+    , starter = starterAssignment
+    , finisher = finisherAssignment
+    , labels = labels
+    , description = String.join "\n" descriptionLines
+    }
+
 
 

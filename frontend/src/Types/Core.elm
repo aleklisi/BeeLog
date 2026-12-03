@@ -325,6 +325,7 @@ type Msg
     | DeleteQueenResource String String
     | CreatePlannedRearingBatch
     | StartRearingBatch String
+    | AssignRearingBatchResources String
     | TransitionRearingBatch String String
     | DeleteRearingBatch String
     | SetQueenRearingSubView QueenRearingSubView

@@ -5,7 +5,7 @@
 ### Requirement: Kalendarz terminów serii hodowlanych
 Widok Hodowli matek SHALL udostępniać podwidok kalendarza prezentujący terminy etapów serii zaplanowanych i aktywnych, wyliczone z ich zapisanych harmonogramów. Widok tygodnia kalendarza SHALL wyświetlać kolejne dni w układzie pionowym (jeden pod drugim) zamiast poziomego, a kolejne zadania/wydarzenia dla danego dnia SHALL być wyświetlane jako lista jedno wydarzenie pod drugim. Wydarzenie SHALL wskazywać numer serii i etap oraz prowadzić do szczegółów tej serii.
 
-#### Scenario: Przegląd terminów tygodnia w układzie pionowym
+#### Scenario: Przegląd terminów tygodnia
 - **GIVEN** serie mają terminy przekładania, transferu, izolacji lub wygryzienia w wybranym tygodniu
 - **WHEN** użytkownik otwiera tydzień w kalendarzu
 - **THEN** kolejne dni są wyświetlane pionowo (jeden pod drugim), a przypadające w danym dniu terminy są listą jedno wydarzenie pod drugim, wskazując numer serii i nazwę etapu

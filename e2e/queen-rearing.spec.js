@@ -441,6 +441,27 @@ test('queen rearing work calendar displays weekly events, visual distinction, na
               deadlineEpoch: null
             },
             {
+              id: 'batch-active-2',
+              number: '2026/02',
+              status: 'ZAPLANOWANA',
+              breederQueenId: 'queen-1',
+              starterColonyId: null,
+              finisherColonyId: null,
+              graftCount: 20,
+              acceptedCount: null,
+              emergedCount: null,
+              incubatorBar: null,
+              graftedAt: today,
+              timeZone: 'Europe/Warsaw',
+              starterDurationDays: 1,
+              isolationDay: 7,
+              emergenceDay: 12,
+              starterTransferAt: null,
+              isolationAt: null,
+              emergenceAt: null,
+              deadlineEpoch: null
+            },
+            {
               id: 'batch-overdue',
               number: '2026/00',
               status: 'W_FINISHERZE',
@@ -500,8 +521,33 @@ test('queen rearing work calendar displays weekly events, visual distinction, na
     await page.getByTestId('qr-view-calendar').click();
     await expect(page.getByTestId('qr-calendar-week-grid')).toBeVisible();
 
+    // Days are stacked vertically (each day below the previous one)
+    const dayBoxes = await page.locator('[data-testid^="qr-calendar-day-"]:not([data-testid="qr-calendar-day-today"])').evaluateAll((els) =>
+      els.map((el) => {
+        const rect = el.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, height: rect.height };
+      })
+    );
+    expect(dayBoxes.length).toBe(7);
+    for (let i = 1; i < dayBoxes.length; i++) {
+      expect(dayBoxes[i].y).toBeGreaterThanOrEqual(dayBoxes[i - 1].y + dayBoxes[i - 1].height);
+    }
+
     // Today is marked
     await expect(page.getByTestId('qr-calendar-day-today')).toBeVisible();
+
+    // Multiple events on the same day are stacked vertically (one under another)
+    const todayDayCard = page.locator('[data-testid^="qr-calendar-day-"]', { has: page.getByTestId('qr-calendar-day-today') });
+    const todayEventBoxes = await todayDayCard.locator('[data-testid^="qr-calendar-event-"]').evaluateAll((els) =>
+      els.map((el) => {
+        const rect = el.getBoundingClientRect();
+        return { x: rect.x, y: rect.y, height: rect.height };
+      })
+    );
+    expect(todayEventBoxes.length).toBeGreaterThanOrEqual(2);
+    for (let i = 1; i < todayEventBoxes.length; i++) {
+      expect(todayEventBoxes[i].y).toBeGreaterThanOrEqual(todayEventBoxes[i - 1].y + todayEventBoxes[i - 1].height);
+    }
 
     // The event for batch-active (grafting today) is shown with series number and stage name
     const activeEvent = page.getByTestId('qr-calendar-event-batch-active').first();
@@ -981,4 +1027,85 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     await expect(page.getByTestId('qr-batch-b-comp-1')).toContainText('Wygryzione: 15');
     await page.getByRole('button', { name: '← Lista serii' }).click();
     await expect(page.getByTestId('qr-analytics-summary')).toBeVisible();
+  });
+
+  test('queen-rearing independent starter and finisher assignment without status change, conflict warning, and same-day handover', async ({ page }) => {
+    await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-assign-user', email: 'assign@beelog.test' }));
+
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
+    await page.getByTestId('settings-section-toggle-queen-rearing').click();
+    await page.getByTestId('queen-rearing-toggle').check();
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+
+    // Setup resources: starter 21, starter 22, finisher 31
+    await page.getByRole('button', { name: 'Zasoby' }).click();
+    await page.getByTestId('qr-resource-toggle-starterColonies').click();
+    await page.getByTestId('qr-resource-section-starterColonies').getByTestId('qr-input-starterColonies-hiveNumber').fill('21');
+    await page.getByTestId('qr-resource-save-starterColonies').click();
+    await page.getByTestId('qr-resource-section-starterColonies').getByTestId('qr-input-starterColonies-hiveNumber').fill('22');
+    await page.getByTestId('qr-resource-save-starterColonies').click();
+
+    await page.getByTestId('qr-resource-toggle-finisherColonies').click();
+    await page.getByTestId('qr-resource-section-finisherColonies').getByTestId('qr-input-finisherColonies-hiveNumber').fill('31');
+    await page.getByTestId('qr-resource-save-finisherColonies').click();
+    await page.getByRole('button', { name: '← Hodowla matek' }).click();
+
+    // Create Planned Batch 1 (2026-12-01 -> starter ends 2026-12-02, finisher 2026-12-02..2026-12-11)
+    await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
+    const batch1 = page.locator('[data-testid^="qr-batch-"]').first();
+    const batch1IdAttr = await batch1.getAttribute('data-testid');
+    const batch1Id = batch1IdAttr.replace('qr-batch-', '');
+    await batch1.click();
+
+    // Assign starter 21 and finisher 31 independently without changing status (remains Zaplanowana)
+    await page.getByTestId(`qr-assign-graftedAt-${batch1Id}`).fill('2026-12-01');
+    await page.getByTestId(`qr-assign-starter-${batch1Id}`).selectOption({ label: '21' });
+    await page.getByTestId(`qr-assign-finisher-${batch1Id}`).selectOption({ label: '31' });
+    await page.getByTestId(`qr-save-resources-${batch1Id}`).click();
+    await expect(batch1).toContainText('Zaplanowana');
+    await expect(batch1).toContainText('Starter: 21');
+    await expect(batch1).toContainText('Finisher: 31');
+
+    // Change starter to 22 and remove finisher, still Zaplanowana
+    await page.getByTestId(`qr-assign-starter-${batch1Id}`).selectOption({ label: '22' });
+    await page.getByTestId(`qr-assign-finisher-${batch1Id}`).selectOption('');
+    await page.getByTestId(`qr-save-resources-${batch1Id}`).click();
+    await expect(batch1).toContainText('Zaplanowana');
+    await expect(batch1).toContainText('Starter: 22');
+    await expect(batch1).toContainText('Finisher: —');
+
+    // Restore starter 21 and finisher 31 for conflict & handover checks
+    await page.getByTestId(`qr-assign-starter-${batch1Id}`).selectOption({ label: '21' });
+    await page.getByTestId(`qr-assign-finisher-${batch1Id}`).selectOption({ label: '31' });
+    await page.getByTestId(`qr-save-resources-${batch1Id}`).click();
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+
+    // Create Planned Batch 2: overlapping date 2026-12-01 -> conflict warning
+    await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
+    const batch2 = page.locator('[data-testid^="qr-batch-"]').filter({ hasText: '/2' }).first();
+    const batch2IdAttr = await batch2.getAttribute('data-testid');
+    const batch2Id = batch2IdAttr.replace('qr-batch-', '');
+    await batch2.click();
+
+    await page.getByTestId(`qr-assign-graftedAt-${batch2Id}`).fill('2026-12-01');
+    await page.getByTestId(`qr-assign-starter-${batch2Id}`).selectOption({ label: '21' });
+    await expect(page.getByTestId('qr-assignment-conflict-warning')).toBeVisible();
+    await expect(page.getByTestId('qr-assignment-conflict-warning')).toContainText('Konflikt startera');
+
+    // Trying to save conflicting assignment is rejected
+    await page.getByTestId(`qr-save-resources-${batch2Id}`).click();
+    await expect(page.getByText('Wybrany starter jest już zarezerwowany.')).toBeVisible();
+    await page.getByText('✕').click();
+
+    // Same-day handover: Batch 2 starts starter on 2026-12-02 (exact end date of Batch 1 starter) -> allowed!
+    await page.getByTestId(`qr-assign-graftedAt-${batch2Id}`).fill('2026-12-02');
+    await expect(page.getByTestId('qr-assignment-conflict-warning')).toHaveCount(0);
+    await expect(page.getByTestId('qr-assignment-handover-info')).toBeVisible();
+    await page.getByTestId(`qr-save-resources-${batch2Id}`).click();
+    await expect(batch2).toContainText('Zaplanowana');
+    await expect(batch2).toContainText('Starter: 21');
   });

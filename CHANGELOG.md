@@ -1,5 +1,21 @@
 # Changelog
 
+## [2026-12-03] Synchronizacja i archiwizacja przypisywania startera i finishera (OpenSpec)
+
+- Zsynchronizowano i zweryfikowano zgodność specyfikacji `openspec/specs/queen-rearing/spec.md` ze zmianą `queen-rearing-starter-finisher-assignment`.
+- Zarchiwizowano zmianę `queen-rearing-starter-finisher-assignment` jako `openspec/changes/archive/2026-12-03-queen-rearing-starter-finisher-assignment` oraz potwierdzono walidację OpenSpec (`make test_openspec`).
+
+## [2026-12-03] Zakończenie procesu OpenSpec dla pionowego kalendarza prac (OpenSpec)
+
+- Utworzono dokumentację projektową (`design.md`) i listę zadań (`tasks.md`) dla zmiany `vertical-queen-rearing-work-calendar`.
+- Rozszerzono test E2E w `e2e/queen-rearing.spec.js` o weryfikację pionowego układania wielu wydarzeń w tym samym dniu oraz zweryfikowano pełny zestaw testów (`make all_test`).
+- Zaktualizowano kanoniczną specyfikację `openspec/specs/queen-rearing/spec.md` i zarchiwizowano zmianę jako `2026-12-03-vertical-queen-rearing-work-calendar`.
+
+## [2026-12-03] Pionowy układ kalendarza prac w hodowli matek
+
+- Poprawiono specyfikację delta w `openspec/changes/vertical-queen-rearing-work-calendar/specs/queen-rearing/spec.md`, przywracając nazwę scenariusza `Przegląd terminów tygodnia`, dzięki czemu `make test_openspec` przechodzi bez błędów.
+- Zmieniono siatkę tygodnia w `frontend/src/Views/QueenRearing.elm` na pionowy układ dni (`flex flex-col gap-3`) oraz układ wydarzeń jedno pod drugim (`flex flex-col gap-1.5`) i dodano weryfikację w `e2e/queen-rearing.spec.js`.
+
 ## [2026-12-03] Analityka użycia i geografii Firebase Analytics (OpenSpec)
 
 - Wyeksportowano `logEvent` i `setUserProperties` w `src/firebase.js` oraz dodano bramkowane zgodą funkcje `trackAnalyticsEvent` i `setAnalyticsUserProperties` w `frontend/src/index.js` z obsługą błędów i brakiem danych osobowych (PII).
@@ -765,3 +781,9 @@
 ## [2026-12-03] Add OpenSpec for Firebase user geography and module usage analytics
 
 - Added OpenSpec change `firebase-usage-analytics` (`proposal.md`, `design.md`, `tasks.md`, and `specs/firebase-usage-analytics/spec.md`) specifying consent-gated Firebase Analytics for user geography/language and usage tracking across Queen Rearing, Mating Hives Management, and Commercial Hives Management (*ule towarowe*).
+
+## [2026-12-03] Independent starter/finisher assignment, conflict warnings, and Trello export data model
+
+- Added independent starter and finisher assignment (`AssignRearingBatchResources` / `jsAssignRearingBatchResources`) in any batch status without modifying batch `status`, with real-time conflict warnings and same-day handover (`EndA == StartB`) support.
+- Updated finisher reservation checks so `W_STARTERZE` batches with pre-assigned finishers reserve their finisher period, and added `checkColonyAssignment`, `isHandover`, `buildTrelloBatchExport`, and `trelloBatchExportEncoder` as the structured foundation for Trello card export.
+- Added Elm unit tests, Playwright E2E tests, and updated `openspec/specs/queen-rearing/spec.md`.

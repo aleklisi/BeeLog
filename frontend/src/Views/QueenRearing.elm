@@ -35,6 +35,12 @@ queenRearingView t _ model =
                 ]
         selectField key testId options =
             select ([ value (formValue key), onInput (QueenRearingInput key), attribute "data-testid" testId ] ++ fieldStyles) options
+        selectFieldWithDefault key defaultVal testId options =
+            let
+                currentVal =
+                    Dict.get key model.queenRearingForm |> Maybe.withDefault defaultVal
+            in
+            select ([ value currentVal, onInput (QueenRearingInput key), attribute "data-testid" testId ] ++ fieldStyles) options
         actionButton label msg = button [ onClick msg, style "padding" "8px 12px", style "margin" "4px", style "cursor" "pointer" ] [ text label ]
         section title children =
             div [ class ("mb-4 rounded-xl border p-4 shadow-sm " ++ (if model.darkMode then "border-slate-700 bg-slate-900 text-slate-100" else "border-slate-200 bg-white text-slate-900")) ]
@@ -169,7 +175,7 @@ queenRearingView t _ model =
                               ]
                             , input "graftCount" (tr "Grafts" "Liczba przełożonych larw") "number"
                             , label [] [ text (tr "Starter colony" "Starter")
-                              , selectField "starterId" ("qr-starter-" ++ batch.id)
+                              , selectFieldWithDefault "starterId" (Maybe.withDefault "" batch.starterColonyId) ("qr-starter-" ++ batch.id)
                                     (option [ value "" ] [ text (tr "Choose a free starter" "Wybierz wolny starter") ] :: List.map (\colony -> option [ value colony.id ] [ text (String.fromInt colony.hiveNumber) ]) model.queenRearingData.starterColonies)
                               ]
                             , div [ class "mb-3 rounded border border-slate-200 p-2 text-xs", attribute "data-testid" ("qr-starter-availability-" ++ batch.id) ]
@@ -217,7 +223,7 @@ queenRearingView t _ model =
                         Domain.InStarter ->
                             [ input "count" (tr "Accepted cells (0 to graft count)" "Przyjęte mateczniki (0 do liczby larw)") "number"
                             , label [] [ text (tr "Free finisher" "Wolny finisher")
-                              , selectField "finisherId" "qr-finisher-select"
+                              , selectFieldWithDefault "finisherId" (Maybe.withDefault "" batch.finisherColonyId) "qr-finisher-select"
                                     (option [ value "" ] [ text (tr "Choose a free finisher" "Wybierz wolny finisher") ] :: List.map (\colony -> option [ value colony.id ] [ text (String.fromInt colony.hiveNumber) ]) model.queenRearingData.finisherColonies)
                               ]
                             , div [ class "mb-3 rounded border border-slate-200 p-2 text-xs", attribute "data-testid" ("qr-finisher-availability-" ++ batch.id) ]
@@ -276,6 +282,186 @@ queenRearingView t _ model =
 
                         Domain.Completed ->
                             []
+
+                resourceAssignmentSection =
+                    let
+                        assignStarterKey =
+                            "assignStarterId." ++ batch.id
+
+                        assignFinisherKey =
+                            "assignFinisherId." ++ batch.id
+
+                        assignGraftedAtKey =
+                            "assignGraftedAt." ++ batch.id
+
+                        selectedStarterId =
+                            Dict.get assignStarterKey model.queenRearingForm
+                                |> Maybe.withDefault (Maybe.withDefault "" batch.starterColonyId)
+
+                        selectedFinisherId =
+                            Dict.get assignFinisherKey model.queenRearingForm
+                                |> Maybe.withDefault (Maybe.withDefault "" batch.finisherColonyId)
+
+                        effectiveGraftDate =
+                            if batch.status == Domain.Planned then
+                                let
+                                    assignGraft =
+                                        formValue assignGraftedAtKey
+
+                                    formGraft =
+                                        formValue "graftedAt"
+                                in
+                                if Domain.isValidDateStr (String.left 10 (String.trim assignGraft)) then
+                                    String.left 10 (String.trim assignGraft)
+
+                                else if Domain.isValidDateStr (String.left 10 (String.trim formGraft)) then
+                                    String.left 10 (String.trim formGraft)
+
+                                else
+                                    String.left 10 (String.trim batch.graftedAt)
+
+                            else
+                                String.left 10 (String.trim batch.graftedAt)
+
+                        hasValidGraft =
+                            Domain.isValidDateStr effectiveGraftDate
+
+                        assignTransferDate =
+                            if hasValidGraft then
+                                Domain.resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays effectiveGraftDate
+
+                            else
+                                ""
+
+                        assignIsolationDate =
+                            if hasValidGraft then
+                                Domain.resolveMilestoneDate batch.isolationAt batch.isolationDay effectiveGraftDate
+
+                            else
+                                ""
+
+                        assignStarterPeriod =
+                            { startDate = effectiveGraftDate, endDate = assignTransferDate }
+
+                        assignFinisherPeriod =
+                            { startDate = assignTransferDate, endDate = assignIsolationDate }
+
+                        starterCheck =
+                            if selectedStarterId /= "" && hasValidGraft then
+                                Domain.checkColonyAssignment selectedStarterId True (Just batch.id) assignStarterPeriod model.queenRearingData.rearingBatches
+
+                            else
+                                { conflicts = [], handovers = [] }
+
+                        finisherCheck =
+                            if selectedFinisherId /= "" && hasValidGraft then
+                                Domain.checkColonyAssignment selectedFinisherId False (Just batch.id) assignFinisherPeriod model.queenRearingData.rearingBatches
+
+                            else
+                                { conflicts = [], handovers = [] }
+
+                        colonyLabel colony =
+                            (if String.trim colony.name == "" then
+                                ""
+
+                             else
+                                colony.name ++ " · "
+                            )
+                                ++ String.fromInt colony.hiveNumber
+
+                        conflictMessages =
+                            List.map
+                                (\p ->
+                                    tr "Starter conflict: overlaps with batch " "Konflikt startera: nakłada się z serią "
+                                        ++ p.batchNumber
+                                        ++ " ("
+                                        ++ p.startDate
+                                        ++ " – "
+                                        ++ p.endDate
+                                        ++ ")"
+                                )
+                                starterCheck.conflicts
+                                ++ List.map
+                                    (\p ->
+                                        tr "Finisher conflict: overlaps with batch " "Konflikt finishera: nakłada się z serią "
+                                            ++ p.batchNumber
+                                            ++ " ("
+                                            ++ p.startDate
+                                            ++ " – "
+                                            ++ p.endDate
+                                            ++ ")"
+                                    )
+                                    finisherCheck.conflicts
+
+                        handoverMessages =
+                            List.map
+                                (\p ->
+                                    tr "Starter handover on " "Ciągłość startera (handover) w dniu "
+                                        ++ p.endDate
+                                        ++ tr " with batch " " z serią "
+                                        ++ p.batchNumber
+                                )
+                                starterCheck.handovers
+                                ++ List.map
+                                    (\p ->
+                                        tr "Finisher handover on " "Ciągłość finishera (handover) w dniu "
+                                            ++ p.endDate
+                                            ++ tr " with batch " " z serią "
+                                            ++ p.batchNumber
+                                    )
+                                    finisherCheck.handovers
+                    in
+                    div [ class "my-3 rounded border border-slate-200 p-3", attribute "data-testid" ("qr-resource-assignment-" ++ batch.id) ]
+                        [ h5 [ class "mt-0 mb-2 font-semibold text-sm" ] [ text (tr "Resource assignment (without changing status)" "Przypisanie zasobów (bez zmiany stanu)") ]
+                        , if batch.status == Domain.Planned then
+                            label [ class "block text-xs mb-2" ]
+                                [ text (tr "Planned graft date" "Planowana data przekładania")
+                                , Html.input ([ type_ "date", value effectiveGraftDate, onInput (QueenRearingInput assignGraftedAtKey), attribute "data-testid" ("qr-assign-graftedAt-" ++ batch.id) ] ++ fieldStyles) []
+                                ]
+
+                          else
+                            text ""
+                        , label [ class "block text-xs mb-1" ]
+                            [ text (tr "Assigned starter" "Przypisany starter")
+                            , selectFieldWithDefault assignStarterKey (Maybe.withDefault "" batch.starterColonyId) ("qr-assign-starter-" ++ batch.id)
+                                (option [ value "" ] [ text (tr "None / Unassigned" "Brak / Nieprzypisany") ]
+                                    :: List.map (\colony -> option [ value colony.id ] [ text (colonyLabel colony) ]) model.queenRearingData.starterColonies
+                                )
+                            ]
+                        , label [ class "block text-xs mb-1" ]
+                            [ text (tr "Assigned finisher" "Przypisany finisher")
+                            , selectFieldWithDefault assignFinisherKey (Maybe.withDefault "" batch.finisherColonyId) ("qr-assign-finisher-" ++ batch.id)
+                                (option [ value "" ] [ text (tr "None / Unassigned" "Brak / Nieprzypisany") ]
+                                    :: List.map (\colony -> option [ value colony.id ] [ text (colonyLabel colony) ]) model.queenRearingData.finisherColonies
+                                )
+                            ]
+                        , if not (List.isEmpty conflictMessages) then
+                            div
+                                [ class "mb-2 rounded border border-rose-300 bg-rose-50 p-2 text-xs text-rose-800"
+                                , attribute "role" "alert"
+                                , attribute "data-testid" "qr-assignment-conflict-warning"
+                                ]
+                                (List.map (\msg -> div [] [ text ("⚠️ " ++ msg) ]) conflictMessages)
+
+                          else if not (List.isEmpty handoverMessages) then
+                            div
+                                [ class "mb-2 rounded border border-emerald-300 bg-emerald-50 p-2 text-xs text-emerald-800"
+                                , attribute "data-testid" "qr-assignment-handover-info"
+                                ]
+                                (List.map (\msg -> div [] [ text ("✓ " ++ msg) ]) handoverMessages)
+
+                          else
+                            text ""
+                        , button
+                            [ type_ "button"
+                            , onClick (AssignRearingBatchResources batch.id)
+                            , attribute "data-testid" ("qr-save-resources-" ++ batch.id)
+                            , style "padding" "8px 12px"
+                            , style "margin" "4px 0"
+                            , style "cursor" "pointer"
+                            ]
+                            [ text (tr "Save resource assignment" "Zapisz przypisanie zasobów") ]
+                        ]
             in
             div
                 ([ attribute "data-testid" ("qr-batch-" ++ batch.id), style "padding" "12px", style "margin" "8px 0", style "border" "1px solid #ddd", style "border-radius" "6px" ]
@@ -298,6 +484,7 @@ queenRearingView t _ model =
                     Nothing ->
                         text ""
                  ]
+                    ++ [ resourceAssignmentSection ]
                     ++ transitionControls
                     ++ [ Ui.compactButton Ui.Destructive [ stopPropagationOn "click" (Decode.succeed (DeleteRearingBatch batch.id, True)), title (tr "Delete batch" "Usuń serię"), attribute "aria-label" (tr "Delete batch" "Usuń serię") ] [ text "🗑️" ] ]
                 )
@@ -448,7 +635,7 @@ queenRearingView t _ model =
                         , attribute "data-testid" ("qr-calendar-event-" ++ event.batchId)
                         , attribute "data-timing" styleConfig.timingTestId
                         , class
-                            ("qr-custom-btn w-full text-left p-2.5 my-1.5 rounded-lg border text-sm cursor-pointer block hover:brightness-95 dark:hover:brightness-110 "
+                            ("qr-custom-btn w-full text-left p-2.5 rounded-lg border text-sm cursor-pointer block hover:brightness-95 dark:hover:brightness-110 "
                                 ++ styleConfig.cardBg
                                 ++ " "
                                 ++ styleConfig.cardBorder
@@ -486,12 +673,12 @@ queenRearingView t _ model =
                                 "bg-white border-slate-200 shadow-xs"
                     in
                     div
-                        [ class ("rounded-xl border p-3 flex flex-col min-h-[160px] " ++ dayBg)
+                        [ class ("rounded-xl border p-3 flex flex-col " ++ dayBg)
                         , attribute "data-testid" ("qr-calendar-day-" ++ day.date)
                         ]
                         [ div [ class "flex items-center justify-between border-b pb-2 mb-2 border-slate-200 dark:border-slate-700" ]
-                            [ div []
-                                [ span [ class "font-bold text-sm block" ] [ text (dayShort day.dayOfWeek) ]
+                            [ div [ class "flex items-baseline gap-2" ]
+                                [ span [ class "font-bold text-sm" ] [ text (dayShort day.dayOfWeek) ]
                                 , span [ class "text-xs text-slate-500 dark:text-slate-400 font-mono" ] [ text day.date ]
                                 ]
                             , if isToday then
@@ -505,11 +692,11 @@ queenRearingView t _ model =
                                 text ""
                             ]
                         , if List.isEmpty day.events then
-                            div [ class "flex-1 flex items-center justify-center text-xs text-slate-400 dark:text-slate-500 italic py-4" ]
+                            div [ class "flex items-center text-xs text-slate-400 dark:text-slate-500 italic py-2" ]
                                 [ text (tr "No tasks" "Brak zadań") ]
 
                           else
-                            div [ class "flex-1 space-y-1" ]
+                            div [ class "flex flex-col gap-1.5" ]
                                 (List.map renderEvent day.events)
                         ]
             in
@@ -552,7 +739,7 @@ queenRearingView t _ model =
                   else
                     text ""
                 , div
-                    [ class "grid grid-cols-1 md:grid-cols-7 gap-3 mt-4"
+                    [ class "flex flex-col gap-3 mt-4"
                     , attribute "data-testid" "qr-calendar-week-grid"
                     ]
                     (List.map renderDay calendarWeek.days)

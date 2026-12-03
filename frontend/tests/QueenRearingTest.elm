@@ -607,4 +607,99 @@ suite =
                     , \_ -> Expect.equal Nothing zeroSummary.emergenceRate.percentage
                     ]
                     ()
+        , test "detects colony conflicts and allows same-day handover via checkColonyAssignment" <|
+            \_ ->
+                let
+                    batches =
+                        [ { id = "b1"
+                          , number = "2026/01"
+                          , status = Domain.InStarter
+                          , graftedAt = "2026-12-01"
+                          , starterDurationDays = 9
+                          , isolationDay = 15
+                          , starterTransferAt = Just "2026-12-10"
+                          , isolationAt = Just "2026-12-16"
+                          , starterColonyId = Just "s1"
+                          , finisherColonyId = Just "f1"
+                          }
+                        ]
+
+                    overlappingStarterCheck =
+                        Domain.checkColonyAssignment "s1" True (Just "b2") { startDate = "2026-12-05", endDate = "2026-12-15" } batches
+
+                    handoverStarterCheck =
+                        Domain.checkColonyAssignment "s1" True (Just "b2") { startDate = "2026-12-10", endDate = "2026-12-15" } batches
+
+                    overlappingFinisherFromInStarterCheck =
+                        Domain.checkColonyAssignment "f1" False (Just "b2") { startDate = "2026-12-12", endDate = "2026-12-18" } batches
+
+                    handoverFinisherCheck =
+                        Domain.checkColonyAssignment "f1" False (Just "b2") { startDate = "2026-12-16", endDate = "2026-12-22" } batches
+                in
+                Expect.all
+                    [ \_ -> Expect.equal [ "2026/01" ] (List.map .batchNumber overlappingStarterCheck.conflicts)
+                    , \_ -> Expect.equal [] overlappingStarterCheck.handovers
+                    , \_ -> Expect.equal [] handoverStarterCheck.conflicts
+                    , \_ -> Expect.equal [ "2026/01" ] (List.map .batchNumber handoverStarterCheck.handovers)
+                    , \_ -> Expect.equal [ "2026/01" ] (List.map .batchNumber overlappingFinisherFromInStarterCheck.conflicts)
+                    , \_ -> Expect.equal [] handoverFinisherCheck.conflicts
+                    , \_ -> Expect.equal [ "2026/01" ] (List.map .batchNumber handoverFinisherCheck.handovers)
+                    ]
+                    ()
+        , test "builds structured Trello export data with starter, finisher, schedule, and handover/conflict status" <|
+            \_ ->
+                let
+                    batchA =
+                        { id = "b1"
+                        , number = "2026/01"
+                        , status = Domain.InStarter
+                        , graftedAt = "2026-12-01"
+                        , starterDurationDays = 9
+                        , isolationDay = 15
+                        , emergenceDay = 17
+                        , starterTransferAt = Just "2026-12-10"
+                        , isolationAt = Just "2026-12-16"
+                        , emergenceAt = Just "2026-12-18"
+                        , starterColonyId = Just "s1"
+                        , finisherColonyId = Just "f1"
+                        }
+
+                    batchB =
+                        { id = "b2"
+                        , number = "2026/02"
+                        , status = Domain.Planned
+                        , graftedAt = "2026-12-10"
+                        , starterDurationDays = 5
+                        , isolationDay = 12
+                        , emergenceDay = 14
+                        , starterTransferAt = Just "2026-12-15"
+                        , isolationAt = Just "2026-12-22"
+                        , emergenceAt = Just "2026-12-24"
+                        , starterColonyId = Just "s1"
+                        , finisherColonyId = Just "f1"
+                        }
+
+                    starters =
+                        [ { id = "s1", name = "Starter Alfa", hiveNumber = 11 } ]
+
+                    finishers =
+                        [ { id = "f1", name = "Finisher Beta", hiveNumber = 22 } ]
+
+                    exportB =
+                        Domain.buildTrelloBatchExport batchB starters finishers [ batchA, batchB ]
+
+                    encoded =
+                        Encode.encode 0 (Records.trelloBatchExportEncoder exportB)
+                in
+                Expect.all
+                    [ \_ -> Expect.equal (Just "handover") (Maybe.map .conflictStatus exportB.starter)
+                    , \_ -> Expect.equal (Just "conflict") (Maybe.map .conflictStatus exportB.finisher)
+                    , \_ -> Expect.equal (Just "Starter Alfa (Ul 11)") (Maybe.map .colonyName exportB.starter)
+                    , \_ -> Expect.equal (Just "2026-12-10") (Maybe.map .startDate exportB.starter)
+                    , \_ -> Expect.equal (Just "2026-12-15") (Maybe.map .endDate exportB.starter)
+                    , \_ -> Expect.equal True (List.member "Konflikt zasobów" exportB.labels)
+                    , \_ -> Expect.equal True (String.contains "\"batchNumber\":\"2026/02\"" encoded)
+                    , \_ -> Expect.equal True (String.contains "\"conflictStatus\":\"handover\"" encoded)
+                    ]
+                    ()
         ]

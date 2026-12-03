@@ -361,6 +361,9 @@ port jsCreatePlannedRearingBatch : { uid : String, year : String, fields : Value
 port jsStartRearingBatch : { uid : String, batchId : String, starterId : String, breederQueenId : String, graftCount : Int, graftedAt : String, timeZone : String, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, schedule : Value } -> Cmd msg
 
 
+port jsAssignRearingBatchResources : { uid : String, batchId : String, starterId : String, finisherId : String, graftedAt : String, schedule : Value } -> Cmd msg
+
+
 port jsTransitionRearingBatch : { uid : String, batchId : String, action : String, colonyId : String, count : Int, incubatorBar : String } -> Cmd msg
 
 
@@ -1138,8 +1141,19 @@ updateModel msg model =
                     case ( String.toInt (queenFormValue "graftCount" model), QueenDomain.calculateSchedule { graftCount = model.defaultGraftCount, starterDurationDays = model.starterDurationDays, isolationDay = model.isolationDay, emergenceDay = model.emergenceDay } (queenFormValue "graftedAt" model) ) of
                         ( Just graftCount, Just schedule ) ->
                             let
-                                starterId =
+                                maybeBatch =
+                                    List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches
+                                        |> List.head
+
+                                formStarterId =
                                     queenFormValue "starterId" model
+
+                                starterId =
+                                    if formStarterId /= "" then
+                                        formStarterId
+
+                                    else
+                                        maybeBatch |> Maybe.andThen .starterColonyId |> Maybe.withDefault ""
 
                                 graftDate =
                                     String.left 10 (String.trim (queenFormValue "graftedAt" model))
@@ -1193,20 +1207,155 @@ updateModel msg model =
                 _ ->
                     ( model, Cmd.none )
 
-        TransitionRearingBatch batchId action ->
-            case ( model.authState, String.toInt (queenFormValue "count" model) ) of
-                ( LoggedIn user, Just count ) ->
+        AssignRearingBatchResources batchId ->
+            case ( model.authState, List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches |> List.head ) of
+                ( LoggedIn user, Just batch ) ->
                     let
+                        starterId =
+                            Dict.get ("assignStarterId." ++ batchId) model.queenRearingForm
+                                |> Maybe.withDefault (Maybe.withDefault "" batch.starterColonyId)
+
                         finisherId =
-                            if action == "toFinisher" then
-                                queenFormValue "finisherId" model
+                            Dict.get ("assignFinisherId." ++ batchId) model.queenRearingForm
+                                |> Maybe.withDefault (Maybe.withDefault "" batch.finisherColonyId)
+
+                        rawGraftedAt =
+                            if batch.status == QueenDomain.Planned then
+                                let
+                                    assignGraft =
+                                        queenFormValue ("assignGraftedAt." ++ batchId) model
+
+                                    formGraft =
+                                        queenFormValue "graftedAt" model
+                                in
+                                if QueenDomain.isValidDateStr (String.left 10 (String.trim assignGraft)) then
+                                    String.left 10 (String.trim assignGraft)
+
+                                else if QueenDomain.isValidDateStr (String.left 10 (String.trim formGraft)) then
+                                    String.left 10 (String.trim formGraft)
+
+                                else
+                                    batch.graftedAt
+
+                            else
+                                batch.graftedAt
+
+                        graftDate =
+                            String.left 10 (String.trim rawGraftedAt)
+
+                        hasValidGraftDate =
+                            QueenDomain.isValidDateStr graftDate
+
+                        transferDate =
+                            if hasValidGraftDate then
+                                QueenDomain.resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays graftDate
 
                             else
                                 ""
 
+                        isolationDate =
+                            if hasValidGraftDate then
+                                QueenDomain.resolveMilestoneDate batch.isolationAt batch.isolationDay graftDate
+
+                            else
+                                ""
+
+                        starterPeriod =
+                            { startDate = graftDate, endDate = transferDate }
+
+                        finisherPeriod =
+                            { startDate = transferDate, endDate = isolationDate }
+
+                        starterConflict =
+                            if starterId /= "" && hasValidGraftDate then
+                                not (QueenDomain.isColonyAvailableForPeriod starterId True (Just batchId) starterPeriod model.queenRearingData.rearingBatches)
+                                    || (batch.status == QueenDomain.InStarter
+                                            && not
+                                                (model.queenRearingData.starterColonies
+                                                    |> List.filter (\c -> c.id == starterId)
+                                                    |> List.all (\c -> c.activeBatchId == Nothing || c.activeBatchId == Just batchId)
+                                                )
+                                       )
+
+                            else
+                                False
+
+                        finisherConflict =
+                            if finisherId /= "" && hasValidGraftDate then
+                                not (QueenDomain.isColonyAvailableForPeriod finisherId False (Just batchId) finisherPeriod model.queenRearingData.rearingBatches)
+                                    || (batch.status == QueenDomain.InFinisher
+                                            && not
+                                                (model.queenRearingData.finisherColonies
+                                                    |> List.filter (\c -> c.id == finisherId)
+                                                    |> List.all (\c -> c.activeBatchId == Nothing || c.activeBatchId == Just batchId)
+                                                )
+                                       )
+
+                            else
+                                False
+
+                        scheduleValue =
+                            if batch.status == QueenDomain.Planned && hasValidGraftDate then
+                                case QueenDomain.calculateSchedule { graftCount = batch.graftCount, starterDurationDays = batch.starterDurationDays, isolationDay = batch.isolationDay, emergenceDay = batch.emergenceDay } graftDate of
+                                    Just s ->
+                                        Encode.object
+                                            [ ( "starterTransferAt", Encode.string s.starterTransferAt )
+                                            , ( "isolationAt", Encode.string s.isolationAt )
+                                            , ( "emergenceAt", Encode.string s.emergenceAt )
+                                            ]
+
+                                    Nothing ->
+                                        Encode.null
+
+                            else
+                                Encode.null
+                    in
+                    if starterConflict then
+                        ( { model | errorMessage = Just "The selected starter is already reserved." }, Cmd.none )
+
+                    else if finisherConflict then
+                        ( { model | errorMessage = Just "The selected finisher is already reserved." }, Cmd.none )
+
+                    else
+                        ( model
+                        , Cmd.batch
+                            [ jsAssignRearingBatchResources
+                                { uid = user.uid
+                                , batchId = batchId
+                                , starterId = starterId
+                                , finisherId = finisherId
+                                , graftedAt = rawGraftedAt
+                                , schedule = scheduleValue
+                                }
+                            , trackFeatureUsedCmd "queen_rearing" "assign_batch_resources"
+                            ]
+                        )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        TransitionRearingBatch batchId action ->
+            case ( model.authState, String.toInt (queenFormValue "count" model) ) of
+                ( LoggedIn user, Just count ) ->
+                    let
                         maybeBatch =
                             List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches
                                 |> List.head
+
+                        finisherId =
+                            if action == "toFinisher" then
+                                let
+                                    formFinisherId =
+                                        queenFormValue "finisherId" model
+                                in
+                                if formFinisherId /= "" then
+                                    formFinisherId
+
+                                else
+                                    maybeBatch |> Maybe.andThen .finisherColonyId |> Maybe.withDefault ""
+
+                            else
+                                ""
 
                         isFinisherAvailable =
                             case ( action, maybeBatch ) of

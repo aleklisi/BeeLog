@@ -757,7 +757,7 @@ function isColonyAvailableInBatches(colonyId, isStarter, excludeBatchId, candida
         const status = b.status;
         const isReserving = isStarter
             ? (status === 'ZAPLANOWANA' || status === 'W_STARTERZE')
-            : (status === 'ZAPLANOWANA' || status === 'W_FINISHERZE');
+            : (status === 'ZAPLANOWANA' || status === 'W_STARTERZE' || status === 'W_FINISHERZE');
         if (!isReserving) continue;
         const bColonyId = isStarter ? b.starterColonyId : b.finisherColonyId;
         if (bColonyId !== colonyId) continue;
@@ -821,6 +821,139 @@ app.ports.jsStartRearingBatch?.subscribe(async ({ uid, batchId, starterId, breed
             if (!Number.isInteger(graftCount) || graftCount < 1) throw new Error('Enter a positive whole graft count.');
             transaction.update(batchRef, { status: 'W_STARTERZE', breederQueenId, graftCount, starterColonyId: starterId, graftedAt: Timestamp.fromDate(graftDate), timeZone, starterDurationDays, isolationDay, emergenceDay, ...timestamps });
             transaction.update(starterRef, { availability: 'ZAJETY', activeBatchId: batchId });
+        });
+        await reloadQueenRearing(uid);
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+app.ports.jsAssignRearingBatchResources?.subscribe(async ({ uid, batchId, starterId, finisherId, graftedAt, schedule }) => {
+    try {
+        const nextStarterId = starterId || null;
+        const nextFinisherId = finisherId || null;
+        if (window.__E2E__) {
+            const state = getE2EState();
+            const batch = state.queenRearing.rearingBatches.find(item => item.id === batchId);
+            if (!batch) throw new Error('Batch not found.');
+            const rawGraft = (batch.status === 'ZAPLANOWANA' && graftedAt) ? graftedAt : (batch.graftedAt || '');
+            const graftDate = rawGraft.slice(0, 10);
+            if (graftDate.length === 10) {
+                const transferDate = resolveMilestoneDateStr((schedule && schedule.starterTransferAt) || batch.starterTransferAt, batch.starterDurationDays || 1, graftDate);
+                const isolationDate = resolveMilestoneDateStr((schedule && schedule.isolationAt) || batch.isolationAt, batch.isolationDay || 10, graftDate);
+                if (nextStarterId && !isColonyAvailableInBatches(nextStarterId, true, batchId, { startDate: graftDate, endDate: transferDate }, state.queenRearing.rearingBatches)) {
+                    throw new Error('The selected starter is already reserved.');
+                }
+                if (nextFinisherId && !isColonyAvailableInBatches(nextFinisherId, false, batchId, { startDate: transferDate, endDate: isolationDate }, state.queenRearing.rearingBatches)) {
+                    throw new Error('The selected finisher is already reserved.');
+                }
+            }
+            if (batch.status === 'W_STARTERZE' && nextStarterId !== (batch.starterColonyId || null)) {
+                if (nextStarterId) {
+                    const nextStarter = state.queenRearing.starterColonies.find(item => item.id === nextStarterId);
+                    if (!nextStarter || (nextStarter.activeBatchId && nextStarter.activeBatchId !== batchId)) {
+                        throw new Error('The selected starter is already reserved.');
+                    }
+                    Object.assign(nextStarter, { availability: 'ZAJETY', activeBatchId: batchId });
+                }
+                if (batch.starterColonyId) {
+                    const prevStarter = state.queenRearing.starterColonies.find(item => item.id === batch.starterColonyId);
+                    if (prevStarter && prevStarter.activeBatchId === batchId) {
+                        Object.assign(prevStarter, { availability: 'PUSTY', activeBatchId: null });
+                    }
+                }
+            }
+            if (batch.status === 'W_FINISHERZE' && nextFinisherId !== (batch.finisherColonyId || null)) {
+                if (nextFinisherId) {
+                    const nextFinisher = state.queenRearing.finisherColonies.find(item => item.id === nextFinisherId);
+                    if (!nextFinisher || (nextFinisher.activeBatchId && nextFinisher.activeBatchId !== batchId)) {
+                        throw new Error('The selected finisher is already reserved.');
+                    }
+                    Object.assign(nextFinisher, { availability: 'ZAJETY', activeBatchId: batchId });
+                }
+                if (batch.finisherColonyId) {
+                    const prevFinisher = state.queenRearing.finisherColonies.find(item => item.id === batch.finisherColonyId);
+                    if (prevFinisher && prevFinisher.activeBatchId === batchId) {
+                        Object.assign(prevFinisher, { availability: 'PUSTY', activeBatchId: null });
+                    }
+                }
+            }
+            batch.starterColonyId = nextStarterId;
+            batch.finisherColonyId = nextFinisherId;
+            if (batch.status === 'ZAPLANOWANA' && graftedAt) {
+                batch.graftedAt = graftedAt;
+                if (schedule && typeof schedule === 'object') {
+                    Object.assign(batch, schedule);
+                }
+            }
+            saveE2EState(state);
+            sendQueenRearingState(state.queenRearing);
+            return;
+        }
+        await runTransaction(db, async (transaction) => {
+            const batchRef = doc(db, 'rearingBatches', batchId);
+            const batchSnap = await transaction.get(batchRef);
+            if (!batchSnap.exists()) throw new Error('Batch not found.');
+            const batch = batchSnap.data();
+            const rawGraft = (batch.status === 'ZAPLANOWANA' && graftedAt) ? graftedAt : (batch.graftedAt?.toDate ? batch.graftedAt.toDate().toISOString().slice(0, 10) : (batch.graftedAt || ''));
+            const graftDate = rawGraft.slice(0, 10);
+            if (graftDate.length === 10) {
+                const rawTransfer = (schedule && schedule.starterTransferAt) || (batch.starterTransferAt?.toDate ? batch.starterTransferAt.toDate().toISOString().slice(0, 10) : batch.starterTransferAt);
+                const rawIsolation = (schedule && schedule.isolationAt) || (batch.isolationAt?.toDate ? batch.isolationAt.toDate().toISOString().slice(0, 10) : batch.isolationAt);
+                const transferDate = resolveMilestoneDateStr(rawTransfer, batch.starterDurationDays || 1, graftDate);
+                const isolationDate = resolveMilestoneDateStr(rawIsolation, batch.isolationDay || 10, graftDate);
+                if (nextStarterId && !isColonyAvailableInBatches(nextStarterId, true, batchId, { startDate: graftDate, endDate: transferDate }, queenRearingCache.rearingBatches)) {
+                    throw new Error('The selected starter is already reserved.');
+                }
+                if (nextFinisherId && !isColonyAvailableInBatches(nextFinisherId, false, batchId, { startDate: transferDate, endDate: isolationDate }, queenRearingCache.rearingBatches)) {
+                    throw new Error('The selected finisher is already reserved.');
+                }
+            }
+            const updates = { starterColonyId: nextStarterId, finisherColonyId: nextFinisherId };
+            if (batch.status === 'W_STARTERZE' && nextStarterId !== (batch.starterColonyId || null)) {
+                const prevRef = batch.starterColonyId ? doc(db, 'starterColonies', batch.starterColonyId) : null;
+                const nextRef = nextStarterId ? doc(db, 'starterColonies', nextStarterId) : null;
+                const [prevSnap, nextSnap] = await Promise.all([
+                    prevRef ? transaction.get(prevRef) : Promise.resolve(null),
+                    nextRef ? transaction.get(nextRef) : Promise.resolve(null)
+                ]);
+                if (nextRef) {
+                    if (!nextSnap.exists() || (nextSnap.data().activeBatchId && nextSnap.data().activeBatchId !== batchId)) {
+                        throw new Error('The selected starter is already reserved.');
+                    }
+                    transaction.update(nextRef, { availability: 'ZAJETY', activeBatchId: batchId });
+                }
+                if (prevRef && prevSnap && prevSnap.exists() && prevSnap.data().activeBatchId === batchId) {
+                    transaction.update(prevRef, { availability: 'PUSTY', activeBatchId: null });
+                }
+            }
+            if (batch.status === 'W_FINISHERZE' && nextFinisherId !== (batch.finisherColonyId || null)) {
+                const prevRef = batch.finisherColonyId ? doc(db, 'finisherColonies', batch.finisherColonyId) : null;
+                const nextRef = nextFinisherId ? doc(db, 'finisherColonies', nextFinisherId) : null;
+                const [prevSnap, nextSnap] = await Promise.all([
+                    prevRef ? transaction.get(prevRef) : Promise.resolve(null),
+                    nextRef ? transaction.get(nextRef) : Promise.resolve(null)
+                ]);
+                if (nextRef) {
+                    if (!nextSnap.exists() || (nextSnap.data().activeBatchId && nextSnap.data().activeBatchId !== batchId)) {
+                        throw new Error('The selected finisher is already reserved.');
+                    }
+                    transaction.update(nextRef, { availability: 'ZAJETY', activeBatchId: batchId });
+                }
+                if (prevRef && prevSnap && prevSnap.exists() && prevSnap.data().activeBatchId === batchId) {
+                    transaction.update(prevRef, { availability: 'PUSTY', activeBatchId: null });
+                }
+            }
+            if (batch.status === 'ZAPLANOWANA' && graftedAt) {
+                const timeZone = batch.timeZone || 'UTC';
+                updates.graftedAt = Timestamp.fromDate(localDateTimeToDate(graftedAt, timeZone));
+                if (schedule && typeof schedule === 'object') {
+                    for (const [key, value] of Object.entries(schedule)) {
+                        updates[key] = Timestamp.fromDate(localDateTimeToDate(value, timeZone));
+                    }
+                }
+            }
+            transaction.update(batchRef, updates);
         });
         await reloadQueenRearing(uid);
     } catch (error) {
