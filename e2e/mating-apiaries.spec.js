@@ -152,8 +152,10 @@ test('7.1. Alerts wymagające uwagi na liście ulików weselnych', async ({ page
     const { yesterday, tomorrow, past35Days } = await page.evaluate(() => {
       const dateOffset = offset => {
         const date = new Date();
-        date.setUTCDate(date.getUTCDate() + offset);
-        return date.toISOString().slice(0, 10);
+        date.setHours(12, 0, 0, 0);
+        date.setDate(date.getDate() + offset);
+        const pad = n => String(n).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
       };
       return { yesterday: dateOffset(-1), tomorrow: dateOffset(1), past35Days: dateOffset(-35) };
     });
@@ -201,8 +203,10 @@ test('7.2. Alert wymagający uwagi na karcie trutowiska na liście pasiek', asyn
     const { yesterday, tomorrow } = await page.evaluate(() => {
       const dateOffset = offset => {
         const date = new Date();
-        date.setUTCDate(date.getUTCDate() + offset);
-        return date.toISOString().slice(0, 10);
+        date.setHours(12, 0, 0, 0);
+        date.setDate(date.getDate() + offset);
+        const pad = n => String(n).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
       };
       return { yesterday: dateOffset(-1), tomorrow: dateOffset(1) };
     });
@@ -306,8 +310,10 @@ test('7.3. Filtr tylko wymagające akcji na liście ulików weselnych', async ({
     const { today, yesterday, tomorrow } = await page.evaluate(() => {
       const dateOffset = offset => {
         const date = new Date();
-        date.setUTCDate(date.getUTCDate() + offset);
-        return date.toISOString().slice(0, 10);
+        date.setHours(12, 0, 0, 0);
+        date.setDate(date.getDate() + offset);
+        const pad = n => String(n).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
       };
       return { today: dateOffset(0), yesterday: dateOffset(-1), tomorrow: dateOffset(1) };
     });

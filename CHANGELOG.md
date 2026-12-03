@@ -827,3 +827,6 @@
 
 - Synced `openspec/changes/queen-rearing-trello-integration/specs/queen-rearing/spec.md` into `openspec/specs/queen-rearing/spec.md` (+1 requirement added) and archived the change to `openspec/changes/archive/2026-12-03-queen-rearing-trello-integration`.
 
+## [2026-12-04] Fix date handling in mating apiary E2E tests
+
+- Updated `e2e/mating-apiaries.spec.js` date helpers to use local dates, matching the app's `currentDate`, so alert/filter tests are stable around midnight and in non-UTC timezones.
