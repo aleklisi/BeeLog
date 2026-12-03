@@ -823,3 +823,7 @@
 
 - Synced and archived `openspec/changes/2026-12-03-breeding-frames-and-nfc` to `openspec/changes/archive/2026-12-03-breeding-frames-and-nfc` (main `queen-rearing` spec was already in sync).
 
+## [2026-12-03] Archive OpenSpec change queen-rearing-trello-integration
+
+- Synced `openspec/changes/queen-rearing-trello-integration/specs/queen-rearing/spec.md` into `openspec/specs/queen-rearing/spec.md` (+1 requirement added) and archived the change to `openspec/changes/archive/2026-12-03-queen-rearing-trello-integration`.
+
