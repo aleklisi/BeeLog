@@ -55,12 +55,32 @@ A user SHALL be able to create a uniquely numbered planned batch and start it wi
 - **AND** adding schedule days preserves the local start time in the batch's saved time zone
 
 ### Requirement: Reserve and release colonies exclusively
-An active batch SHALL exclusively reserve its assigned starter or finisher. Reservation, status transition, and batch update SHALL succeed or fail together, including when users act concurrently. Resources SHALL be released when their stage ends; their counters increase only after normal stage completion and not when an active batch is deleted.
+Starter lub finisher przypisany do serii SHALL być niedostępny w jej okresie użycia wyliczanym z kalendarza serii. Aplikacja SHALL odrzucać nakładające się okresy dla tego samego startera lub finishera, z wyjątkiem rozpoczęcia nowego okresu w dniu zakończenia poprzedniego. Walidacja i zapis serii SHALL być atomowe także przy równoczesnych operacjach. Zasób SHALL być zwalniany po zakończeniu etapu, a licznik serii SHALL wzrastać wyłącznie po normalnym zakończeniu etapu.
+
+#### Scenario: Reject overlapping use of a starter
+- **GIVEN** starter `S-1` jest używany przez serię w określonym przedziale
+- **WHEN** użytkownik proponuje inną serię dla `S-1` z nakładającym się okresem
+- **THEN** aplikacja odrzuca przypisanie i nie zapisuje konfliktującej serii
 
 #### Scenario: Reject a colony already reserved by another batch
 - **GIVEN** another active batch has reserved starter `S-1`
 - **WHEN** a user attempts to start a batch using `S-1`
 - **THEN** the action is rejected and no batch or colony state is partially updated
+
+#### Scenario: Allow reuse starting on the previous end date
+- **GIVEN** seria używająca startera `S-1` kończy korzystanie z niego w określonym dniu
+- **WHEN** nowy proponowany okres użycia `S-1` zaczyna się dokładnie w tym dniu
+- **THEN** przypisanie jest dozwolone
+
+#### Scenario: Apply calendar conflict rule to finishers
+- **GIVEN** finisher `F-1` jest używany przez serię w określonym przedziale
+- **WHEN** użytkownik proponuje inną serię dla `F-1` z nakładającym się okresem, który nie zaczyna się w dniu zakończenia poprzedniej serii
+- **THEN** aplikacja odrzuca przypisanie i nie zapisuje konfliktującej serii
+
+#### Scenario: Update availability after changing a batch
+- **GIVEN** seria rezerwuje starter lub finisher w swoim kalendarzu
+- **WHEN** użytkownik zmienia daty serii, przypisany zasób albo usuwa serię
+- **THEN** kalendarz odzwierciedla nowe terminy i dostępność zasobu
 
 #### Scenario: Move an accepted batch to a finisher
 - **GIVEN** a batch is in `W_STARTERZE` and has at least one accepted cell
@@ -71,6 +91,11 @@ An active batch SHALL exclusively reserve its assigned starter or finisher. Rese
 - **GIVEN** a batch in `W_STARTERZE` or `W_FINISHERZE` is deleted
 - **WHEN** the deletion completes
 - **THEN** its assigned colony is released and its completed-series counter remains unchanged
+
+#### Scenario: Reject concurrent conflicting reservations
+- **GIVEN** dwie operacje próbują przypisać ten sam starter lub finisher do nakładających się okresów
+- **WHEN** operacje zapisują serie równocześnie
+- **THEN** najwyżej jedna operacja zostaje zapisana, a druga otrzymuje informację o braku dostępności
 
 ### Requirement: Progress and complete a rearing batch
 Users SHALL progress batches through `ZAPLANOWANA`, `W_STARTERZE`, `W_FINISHERZE`, `W_CIEPLARCE`, and `ZAKONCZONA` in order, with a direct completion path from finisher to completed. Counts SHALL be whole numbers within the batch's recorded counts.
@@ -212,3 +237,14 @@ Lista serii SHALL oferować filtr z każdą wartością statusu dostępną w cyk
 #### Scenario: Reset filtrów
 - **WHEN** użytkownik wybierze reset
 - **THEN** tekst wyszukiwania jest pusty, status obejmuje wszystkie serie i lista pokazuje wszystkie serie w kolejności pilności
+
+### Requirement: Inspect starter and finisher calendars
+Użytkownik SHALL móc otworzyć szczegóły startera lub finishera z listy zasobów i zobaczyć przedziały zajętości wraz z numerami serii, które używają zasobu. Użytkownik SHALL móc edytować nazwę startera lub finishera.
+
+#### Scenario: Open resource details
+- **WHEN** użytkownik kliknie starter lub finisher na liście zasobów
+- **THEN** aplikacja pokaże jego nazwę, numer ula oraz kalendarz terminów przypisanych serii
+
+#### Scenario: Rename a colony
+- **WHEN** użytkownik zapisze nową nazwę startera lub finishera
+- **THEN** nazwa zostanie zachowana po ponownym wczytaniu zasobu

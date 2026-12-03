@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026-12-03] Kalendarz zajętości starterów i finisherów (OpenSpec)
+
+- Zweryfikowano implementację kalendarza zajętości starterów i finisherów (obliczanie przedziałów, walidacja nakładania z wyjątkiem dnia granicznego, dostępność przy wyborze zasobów oraz szczegóły kalendarza zasobu).
+- Zaktualizowano zadania i zarchiwizowano zmianę `starter-finisher-availability-calendar` jako `2026-12-03-starter-finisher-availability-calendar` wraz z aktualizacją `openspec/specs/queen-rearing/spec.md`.
+
 ## [2026-11-28] Usuń pusty katalog zmiany OpenSpec dla konsolidacji serii
 
 - Usunięto nieużywany, pusty katalog `openspec/changes/queen-rearing-batch-consolidation`, naprawiając walidację OpenSpec (`make test_openspec`).
