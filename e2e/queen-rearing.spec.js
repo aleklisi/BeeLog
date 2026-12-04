@@ -1,4 +1,21 @@
 const { test, expect } = require('@playwright/test');
+const fs = require('node:fs/promises');
+
+function parseSemicolonCsv(source) {
+  const rows = [];
+  let row = [], field = '', quoted = false;
+  const input = source.replace(/^\uFEFF/, '');
+  for (let i = 0; i < input.length; i++) {
+    const ch = input[i];
+    if (quoted && ch === '"' && input[i + 1] === '"') { field += '"'; i++; }
+    else if (ch === '"') quoted = !quoted;
+    else if (!quoted && ch === ';') { row.push(field); field = ''; }
+    else if (!quoted && ch === '\n') { row.push(field.replace(/\r$/, '')); rows.push(row); row = []; field = ''; }
+    else field += ch;
+  }
+  if (field || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -1464,4 +1481,75 @@ test('breeding frames manage NFC links, block active deletion, require batch ass
 
     const moveCall = trelloCalls.filter(c => c.method === 'PUT' && c.path === '/cards/card-1').pop();
     expect(moveCall.body.idList).toBe('list-finisher');
+  });
+
+  test('queen rearing exports both localized CSV files with parsed rows', async ({ page }) => {
+    await page.evaluate(() => {
+      localStorage.setItem('__E2E_STATE__', JSON.stringify({
+        userSettings: { frameTypes: ['Dadant'], ulikTypes: [], breedLines: [], darkMode: false, language: 'pl', enableQueenRearing: true },
+        queenRearing: {
+          breederQueens: [{ id: 'q1', breed: 'Carnica', line: 'Łódź', markingColor: 'blue', markingCode: '12', hiveNumber: 7, active: false }],
+          starterColonies: [{ id: 's1', name: 'Starter; główny', hiveNumber: 10, availability: 'PUSTY', completedSeries: 3, activeBatchId: 'b1' }],
+          finisherColonies: [],
+          breedingFrames: [{ id: 'f1', number: 'F-1', larvaeCount: 20, nfcTagId: 'tag-1', nfcLink: 'https://example.test/f1' }],
+          rearingBatches: [{ id: 'b1', number: '2026/01', status: 'W_STARTERZE', breederQueenId: 'q1', breedingFrameId: 'f1', starterColonyId: 's1', finisherColonyId: null, graftCount: 24, acceptedCount: 18, emergedCount: null, incubatorBar: 'A-2', graftedAt: '2026-05-10', timeZone: 'Europe/Warsaw', starterDurationDays: 1, isolationDay: 10, emergenceDay: 12, starterTransferAt: '2026-05-11', isolationAt: null, emergenceAt: null, trelloCardUrl: 'https://trello.test/card' }]
+        }
+      }));
+    });
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'csv-user', email: 'csv@beelog.test' }));
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await expect(page.getByTestId('qr-export-series')).toBeEnabled();
+    await page.evaluate(() => {
+      window.__csvRevokedUrls = [];
+      const revokeObjectURL = URL.revokeObjectURL.bind(URL);
+      URL.revokeObjectURL = url => { window.__csvRevokedUrls.push(url); revokeObjectURL(url); };
+    });
+
+    const seriesButton = page.getByTestId('qr-export-series');
+    expect((await seriesButton.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    const seriesDownloadPromise = page.waitForEvent('download');
+    await seriesButton.focus();
+    await page.keyboard.press('Enter');
+    const seriesDownload = await seriesDownloadPromise;
+    expect(seriesDownload.suggestedFilename()).toMatch(/^beelog-hodowla-matek-serie-\d{4}-\d{2}-\d{2}\.csv$/);
+    const seriesRows = parseSemicolonCsv(await fs.readFile(await seriesDownload.path(), 'utf8'));
+    await expect.poll(() => page.evaluate(() => window.__csvRevokedUrls.length)).toBe(1);
+    expect(seriesRows[0]).toHaveLength(16);
+    expect(seriesRows[0][0]).toBe('Numer serii');
+    expect(seriesRows[1]).toContain('W starterze');
+    expect(seriesRows[1].some(value => value.includes('Łódź'))).toBe(true);
+    expect(seriesRows[1]).toContain('2026-05-10');
+    expect(seriesRows[1]).toContain('https://trello.test/card');
+
+    const resourcesDownloadPromise = page.waitForEvent('download');
+    await page.getByTestId('qr-export-resources').click();
+    const resourcesDownload = await resourcesDownloadPromise;
+    expect(resourcesDownload.suggestedFilename()).toMatch(/^beelog-hodowla-matek-zasoby-\d{4}-\d{2}-\d{2}\.csv$/);
+    const resourceRows = parseSemicolonCsv(await fs.readFile(await resourcesDownload.path(), 'utf8'));
+    await expect.poll(() => page.evaluate(() => window.__csvRevokedUrls.length)).toBe(2);
+    expect(resourceRows[0]).toHaveLength(16);
+    expect(resourceRows.some(row => row.includes('Nieaktywna') && row.includes('Łódź'))).toBe(true);
+    expect(resourceRows.some(row => row.includes('F-1') && row.includes('https://example.test/f1'))).toBe(true);
+    expect(resourceRows.some(row => row.includes('Starter; główny'))).toBe(true);
+  });
+
+  test('queen rearing CSV actions are disabled and do not download when their datasets are empty', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('__E2E_STATE__', JSON.stringify({
+      userSettings: { frameTypes: [], ulikTypes: [], breedLines: [], darkMode: false, language: 'pl', enableQueenRearing: true },
+      queenRearing: { breederQueens: [], starterColonies: [], finisherColonies: [], breedingFrames: [], rearingBatches: [] }
+    })));
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'csv-empty-user', email: 'csv-empty@beelog.test' }));
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    const downloads = [];
+    page.on('download', download => downloads.push(download));
+    await expect(page.getByTestId('qr-export-series')).toBeDisabled();
+    await expect(page.getByTestId('qr-export-series')).toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByTestId('qr-export-resources')).toBeDisabled();
+    await expect(page.getByTestId('qr-export-resources')).toHaveAttribute('aria-disabled', 'true');
+    await page.waitForTimeout(100);
+    expect(downloads).toHaveLength(0);
   });

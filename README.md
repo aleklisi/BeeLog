@@ -58,9 +58,9 @@ CI w GitHub Actions sprawdza specyfikacje, testy Elm, budowanie, testy E2E i pok
 
 ### Dostępne
 
-- **Pasieki i ule towarowe:** ewidencja uli, ich konfiguracji i przeglądów oraz sortowanie — [specyfikacja uli](openspec/specs/hives/spec.md), [widoki pasiek](openspec/specs/apiary-views/spec.md).
+- **Pasieki i ule towarowe:** ewidencja uli, ich konfiguracji i przeglądów, sortowanie uli towarowych myszą lub klawiaturą oraz spójne role akcji — [specyfikacja uli](openspec/specs/hives/spec.md), [widoki pasiek](openspec/specs/apiary-views/spec.md).
 - **Pasieki weselne:** śledzenie etapów ulików, terminów, alertów i filtrowanie — [specyfikacja](openspec/specs/mating-apiaries/spec.md).
-- **Hodowla matek:** zasoby, serie, harmonogram, kalendarz i eksport do Trello — [specyfikacja](openspec/specs/queen-rearing/spec.md).
+- **Hodowla matek:** zasoby, serie, harmonogram, kalendarz, eksport do Trello oraz pobieranie serii i zasobów do CSV — [specyfikacja](openspec/specs/queen-rearing/spec.md).
 - **Praca w terenie:** stałe linki pasiek zapisywane na tagach NFC oraz dyktowanie notatek w przeglądarkach obsługujących te funkcje — [specyfikacja NFC](openspec/specs/nfc-and-data/spec.md), [specyfikacja linku NFC pasieki](openspec/specs/apiary-nfc-link/spec.md).
 - **Ustawienia i konto:** język polski lub angielski, moduły, zgody prywatności i usuwanie konta — [ustawienia](openspec/specs/settings-and-user/spec.md), [prywatność](openspec/specs/privacy-and-consent/spec.md), [usuwanie konta](openspec/specs/account-deletion/spec.md).
 
@@ -68,7 +68,6 @@ CI w GitHub Actions sprawdza specyfikacje, testy Elm, budowanie, testy E2E i pok
 
 Poniższe zmiany są w toku planowania lub implementacji i nie są deklarowane jako dostępne:
 
-- **Eksport serii hodowlanych do CSV:** [zmiana OpenSpec](openspec/changes/queen-rearing-csv-export/).
 - **Eksport kalendarza hodowli do Google Calendar:** [zmiana OpenSpec](openspec/changes/queen-rearing-google-calendar-export/).
 - **Publiczny katalog i strona pasieki:** [zmiana OpenSpec](openspec/changes/apiary-public-page-and-directory/).
 

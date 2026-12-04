@@ -125,6 +125,8 @@ type alias Note =
     , authorId : String
     , authorEmail : String
     , timestamp : String
+    , timestampEpoch : Int
+    , timestampDate : String
     }
 
 
@@ -236,6 +238,7 @@ type alias Model =
     , suppressCardClick : Bool
     , uliki : List UlikWeselny
     , notes : List Note
+    , notesByHive : Dict String (List Note)
     , errorMessage : Maybe String
     , successMessage : Maybe String
     , darkMode : Bool
@@ -349,6 +352,8 @@ type Msg
     | ToggleEnableQueenRearing
     | ToggleMainMenu
     | QueenRearingDataReceived (Result String QR.QueenRearingData)
+    | ExportQueenRearingSeries
+    | ExportQueenRearingResources
     | QueenRearingInput String String
     | SaveQueenResource String
     | CancelQueenResourceEdit
@@ -443,11 +448,13 @@ type Msg
     | ToggleKorpusFoil String String String
     | ToggleKorpusEntrance String String String
     | StartKorpusDrag String
+    | MoveKorpusByKeyboard String String String Int
     | DropKorpusOn String String String
     | DropKorpusAfter String String String
     | EndKorpusDrag
     | KorpusDropReceived Decode.Value
     | StartOrderDrag OrderCollection String String
+    | MoveCommercialHiveByKeyboard String String Int
     | OrderDragOver OrderCollection String String
     | EndOrderDrag
     | OrderDropReceived Decode.Value
@@ -470,7 +477,7 @@ type Msg
     | UpdateModalOpalitNumber String
     | SubmitUlikModal String String UlikModalType
     | TransitionUlikState String String UlikState
-    | NotesDecoded (Result String (List Note))
+    | NotesDecoded (Result String { apiaryId : String, hiveId : String, notes : List Note })
     | UpdateNewNoteText String
     | StartSpeechDictation String String String String
     | SpeechResultReceived String

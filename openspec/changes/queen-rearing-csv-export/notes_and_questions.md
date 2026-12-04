@@ -25,3 +25,15 @@
 - Puste wartości `Maybe` mapuj na `""`; nie wypisuj `Nothing`.
 - Testy E2E pobrania wymagają obsługi zdarzenia `download` w Playwright; parsowanie CSV można zrobić prostym splitterem respektującym cudzysłowy.
 - Uważaj na podwójne escapowanie: buduj wiersz z już escapowanych pól i łącz je separatorem, bez ponownego cytowania całego wiersza.
+
+## Grill me — wynik przeglądu przed implementacją
+
+- **Zachowanie i przepływ:** potwierdzono dwa niezależne eksporty pełnych zbiorów oraz brak ZIP; wymagania weryfikują widoczność, pusty stan i oddzielne pliki.
+- **Dane i Firestore:** źródłem są istniejące `QueenRearingData` i powiązania po identyfikatorach w `frontend/src/Types/QueenRearing.elm`; eksport jest tylko do odczytu, bez zmian modelu ani reguł Firestore.
+- **Uprawnienia i prywatność:** dane są eksportowane wyłącznie jawnie przez zalogowanego użytkownika w przeglądarce; nie dodaje się endpointu ani nowego udostępniania danych.
+- **Błędy i przypadki brzegowe:** rozstrzygnięto puste kolekcje, brakujące powiązania, puste wartości, brak Trello i datę modelu przed aktywacją akcji.
+- **Offline, PWA, urządzenia i motywy:** eksport korzysta z już załadowanych danych; przyciski zachowują obsługę klawiatury, min. 44 px oraz style jasne/ciemne. Nie zmienia się cache ani przepływ offline.
+- **Wydajność i koszt:** generowanie jest lokalne i nie wykonuje dodatkowych odczytów ani zapisów; ryzyko pamięci przy bardzo dużych zbiorach ograniczono do typowych rozmiarów danych aplikacji.
+- **Testy i kryteria akceptacji:** wymagania mają scenariusze WHEN/THEN; pokrywają format, mapowanie, tłumaczenia, nazwy plików, parsowanie pobrań i pusty stan.
+- **Fakty sprawdzone w repozytorium:** statusy serii pochodzą z `QueenRearing.Domain.BatchStatus`, a dane zasobów z `frontend/src/Types/QueenRearing.elm`; `model.currentDate` jest dostarczane przez istniejący port daty w `frontend/src/Main.elm`.
+- **Decyzje użytkownika:** brak nierozstrzygniętych pytań blokujących; trzy pytania zapisane wyżej mają potwierdzone odpowiedzi i są odzwierciedlone w propozycji oraz specyfikacji.

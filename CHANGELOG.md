@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026-12-04] Eksport CSV hodowli matek
+
+- Dodano lokalne pobieranie CSV dla serii i zasobów hodowlanych z polskimi i angielskimi nagłówkami.
+- Dodano testy generatora CSV oraz pobrań w przeglądarce.
+
+## [2026-12-04] Ujednolicenie ról przycisków w pasiekach i ulach towarowych
+
+- Ujednolicono role akcji NFC, nawigacji, zapisu, anulowania i usuwania oraz poprawiono stany ładowania i fokus.
+- Dodano widoczne uchwyty zmiany kolejności uli i korpusów z obsługą klawiatury.
+
 ## [2026-12-04] Synchronizacja i archiwizacja linku NFC pasieczyska
 
 - Dodano główną specyfikację `apiary-nfc-link` i zarchiwizowano ukończoną zmianę OpenSpec.

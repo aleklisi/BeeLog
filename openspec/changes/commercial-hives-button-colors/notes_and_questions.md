@@ -24,3 +24,12 @@
 - Dla przycisków nieaktywnych sprawdzić, czy globalny styl `button:not(...)` w `styles.css` nie nadpisuje ról; w razie potrzeby dodać wyjątek dla `ui-btn-*` zamiast stylów inline.
 - Testy mogą sprawdzać klasy `ui-btn-primary`, `ui-btn-destructive`, `ui-btn-secondary`, `ui-btn-nfc`, `ui-btn-voice` oraz brak `ui-btn-destructive` na anulowaniu.
 - Nie zmieniać kolejności ani układu akcji poza poprawą czytelności; zmiana ma charakter wizualno-semantyczny.
+
+## Audyt implementacyjny
+- `ApiaryList.elm`: dodawanie i edycja używają `Primary`, zapis w modalu `Save`, usuwanie i potwierdzenie `Destructive`, anulowanie `Secondary`; lista używa `Primary` dla nawigacji.
+- `PasieczyskoTowarowe.elm`: tworzenie i powrót używają `Primary`, usuwanie `Destructive`; dodano neutralny, nazwany uchwyt zmiany kolejności.
+- `HiveDetail.elm` i `UlikDetail.elm`: zapis `Save`, anulowanie `Secondary`, usuwanie `Destructive`, NFC `Nfc`, dyktowanie `Voice`; nawigacja szczegółów korzysta z `Primary`.
+- Dialogi utworzenia/zmiany nazwy i usuwania w `Main.elm` zachowują role zapisu, anulowania i potwierdzenia; kopiowanie linku NFC w edycji pasieki używa `Nfc`.
+- Audyt `frontend/src/styles.css` wykazał, że globalny fallback `button:not(...)` obejmował także `ui-btn-primary` i `save-action`; wykluczono role jawnie. Wspólne reguły `:focus-visible` obejmują wszystkie przyciski i rozróżniają oba motywy.
+- Ule komercyjne i korpusy zachowują przeciąganie wskaźnikiem. Ich neutralne uchwyty obsługują też strzałki góra/dół; nie dodano widocznych przycisków strzałek wbrew `commercial-hive-ordering`.
+- Wymagania są wizualne i lokalne dla klienta; zmiana nie dotyczy modelu danych, Firestore, uprawnień, offline ani kosztu odczytów/zapisów. Testy Elm i E2E obejmują role, anulowanie, focus, reorder i wyłączony/ładujący przycisk NFC.

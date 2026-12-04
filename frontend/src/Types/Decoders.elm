@@ -169,13 +169,23 @@ decodeApiaries =
 decodeNotes : Decode.Decoder (List Note)
 decodeNotes =
     Decode.list
-        (Decode.map5 Note
+        (Decode.map7 Note
             (Decode.field "id" Decode.string)
             (Decode.field "text" Decode.string)
             (Decode.field "authorId" Decode.string)
             (Decode.field "authorEmail" Decode.string)
             (Decode.field "timestamp" Decode.string)
+            (Decode.oneOf [ Decode.field "timestampEpoch" Decode.int, Decode.field "rawTimestamp" Decode.int, Decode.succeed 0 ])
+            (Decode.field "timestampDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
         )
+
+
+decodeNotesEnvelope : Decode.Decoder { apiaryId : String, hiveId : String, notes : List Note }
+decodeNotesEnvelope =
+    Decode.map3 (\apiaryId hiveId notes -> { apiaryId = apiaryId, hiveId = hiveId, notes = notes })
+        (Decode.field "apiaryId" Decode.string)
+        (Decode.field "hiveId" Decode.string)
+        (Decode.field "notes" decodeNotes)
 
 decodeUserSettings : Decode.Decoder UserSettings
 decodeUserSettings =

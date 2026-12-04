@@ -6,7 +6,7 @@ Pszczelarze prowadzący wiele pasieczysk oraz serii hodowlanych potrzebują zbio
 ## What Changes
 - Dodanie widoku `PerformanceView` z dwiema zakładkami: „Pasieczyska” i „Serie hodowlane”.
 - Wejście do widoku z menu głównego (zawsze dla zalogowanych) oraz z nagłówków pasieczyska i hodowli matek.
-- Metryki pasieczysk: liczby uli/ulików, rozkład stanów hodowlanych, liczba wymagających uwagi, notatki i przeglądy w okresie, data ostatniego przeglądu, skuteczność unasiennienia, średnia notatek na ul; dla pasieczysk towarowych: liczba uli, korpusów, obecność matki i zaległe przeglądy.
+- Metryki pasieczysk: liczby uli/ulików, rozkład stanów hodowlanych, liczba wymagających uwagi, skuteczność unasiennienia; dla pasieczysk weselnych dodatkowo częściowe metryki notatek już wczytanych dla uli tego pasieczyska. Dla pasieczysk towarowych: liczba uli, korpusów i obecność matki.
 - Metryki serii hodowlanych: liczba serii, sumy larw/przyjętych/wygryzionych, skuteczność, rozkład statusów, średni czas trwania, terminowość, wykorzystanie starterów/finiszerów i najlepsze linie.
 - Filtr okresu: ostatnie 30 dni, ostatnie 90 dni, bieżący sezon, cały czas; domyślnie 90 dni.
 - Obliczenia wyłącznie na danych już wczytanych do pamięci; bez nowych odczytów Firestore, z memoizacją po wersji danych.
@@ -39,14 +39,14 @@ Dla każdego pasieczyska:
 - `ulikCount` — liczba ulików weselnych (`apiary.uliki`).
 - `matingStateDistribution` — liczby ulików w stanach: B (bezmatek), M (matecznik), N (matka nieunasienniona / wygryziona), UNC (matka unasienniona czerwiąca). Stan P (pusty ulik) jest liczony osobno i prezentowany jako dodatkowa wartość, aby nie zniekształcać rozkładu hodowlanego.
 - `attentionCount` — liczba ulików w stanach B lub M (wymagają interwencji). Dla pasieczyska towarowego analogicznie liczona jest liczba uli z zaległym przeglądem (patrz niżej).
-- `notesInPeriod` — liczba notatek w wybranym okresie, wyliczona z notatek aktualnie wczytanych do pamięci.
-- `lastInspectionDate` — najpóźniejszy znany timestamp notatki wśród uli pasieczyska; „—” gdy brak wczytanych notatek, „brak” gdy wczytano i nie ma żadnej.
+- `notesInPeriod` — liczba notatek w wybranym okresie, wyliczona z notatek już wczytanych dla ulików weselnych danego pasieczyska.
+- `lastInspectionDate` — najpóźniejszy znany timestamp notatki wśród wczytanych notatek ulików weselnych danego pasieczyska.
 - `matingSuccessRate` — `UNC / ulikCount` (wszystkie uliki, łącznie z P), prezentowany jako procent z jednym miejscem po przecinku; „—” gdy `ulikCount == 0`.
-- `averageNotesPerHive` — suma wczytanych notatek / liczba uli, dla których notatki są wczytane; „—” gdy brak takich uli.
+- `averageNotesPerHive` — suma wczytanych notatek / liczba ulików weselnych, dla których notatki są wczytane; „—” gdy brak takich ulików.
 - Dla pasieczyska towarowego dodatkowo:
   - `korpusCount` — suma długości `korpusy` wszystkich uli;
   - `queenPresenceCount` — liczba uli, w których co najmniej jeden korpus ma `hasQueen == true`;
-  - `overdueInspectionCount` — liczba uli, których ostatnia znana notatka jest starsza niż 30 dni; liczone wyłącznie dla uli z wczytanymi notatkami, z wyraźnym oznaczeniem „dane częściowe”.
+  - Pasieczyska towarowe nie prezentują metryk notatek ani zaległych przeglądów.
 - „Uwaga” w tabeli zbiera `attentionCount` (uliki B/M) oraz `overdueInspectionCount` (ule towarowe), z rozbiciem w tooltipie/legendzie.
 - Brak modułu (np. brak trutowisk) nie ukrywa pasieczyska towarowego; pokazuje 0 ulików i „—” dla metryk niemających danych.
 
@@ -95,7 +95,7 @@ Dla wybranego okresu (po `graftedAt`) i wszystkich serii, jeśli filtr to „ca�
 - Testy jednostkowe `frontend/tests/PerformanceTest.elm` na fixture'ach:
   - rozkład stanów B/M/N/UNC/P i `attentionCount`;
   - `matingSuccessRate` z różnymi mianownikami, w tym 0;
-  - notatki w okresie 30/90 dni, ostatni przegląd, średnia notatek na ul;
+  - częściowe notatki w okresie 30/90 dni, ostatni przegląd i średnia notatek na ulik weselny;
   - korpusy, obecność matki, zaległe przeglądy;
   - sumy i skuteczność serii, pomijanie nieznanych wartości;
   - rozkład statusów, średni czas trwania, terminowość;
@@ -125,10 +125,10 @@ Dla wybranego okresu (po `graftedAt`) i wszystkich serii, jeśli filtr to „ca�
 
 1. **Czy „bieżący sezon” ma być rokiem kalendarzowym, czy sezonem biologicznym (np. marzec–październik)?** Decyzja MVP: rok kalendarzowy — prosty, testowalny i zrozumiały. Jeśli pszczelarze oczekują sezonu biologicznego, można dodać drugą opcję bez zmiany reszty metryk.
 2. **Czy mianownik skuteczności unasiennienia powinien wykluczać P (puste uliki)?** Zgodnie z decyzją: `UNC / wszystkie uliki`, łącznie z P. Ma to tę wadę, że puste uliki obniżają wskaźnik. Alternatywa: `UNC / (B+M+N+UNC)`. Do potwierdzenia z użytkownikami; zmiana jest lokalna w funkcji metryki.
-3. **Czy „zaległy przegląd” ma być liczony tylko dla uli z wczytanymi notatkami, czy wymaga przyszłego globalnego odczytu notatek?** MVP: tylko wczytane, oznaczone „dane częściowe”. Docelowo osobna zmiana może dodać zbiorczy odczyt notatek lub pole `lastInspectionAt` w ulu.
+3. **Zakres notatek w metrykach:** decyzja: wyłącznie pasieczyska weselne, dla ulików z notatkami już wczytanymi w tej sesji; pasieczyska towarowe nie pokazują metryk notatek ani zaległych przeglądów.
 4. **Czy widok ma być adresowalny URL-em (np. `#performance/series`)?** MVP: nie, stan w pamięci. To upraszcza implementację, ale uniemożliwia linkowanie do konkretnej zakładki. Do potwierdzenia, jeśli potrzebne są deep linki.
 5. **Czy eksport CSV ma obejmować obie zakładki naraz, czy tylko aktualną?** Decyzja MVP: tylko aktualna zakładka i filtr. Eksport „wszystko” można dodać później.
 6. **Czy metryki towarowe mają korzystać z `hive.queen` (opalitek/numer) czy z `korpusy[].hasQueen`?** Decyzja MVP: `korpusy[].hasQueen`, bo to bezpośredni znacznik obecności matki w korpusie. `hive.queen` opisuje oznaczenie matki, nie jej obecność.
 
 7. **Timestampy notatek:** zachować timestamp liczbowy przy dekodowaniu zamiast parsować zlokalizowany tekst; bez dodatkowych odczytów.
-8. **Zakres notatek:** w MVP liczyć tylko już wczytane notatki i oznaczać metryki jako częściowe; nie dodawać osobnego indeksu `notesByHive` ani nowych odczytów.
+8. **Zakres notatek:** w MVP liczyć tylko już wczytane notatki dla pasieczysk weselnych, zachowując ich powiązanie z ulikem; oznaczać metryki jako częściowe i nie dodawać nowych odczytów.

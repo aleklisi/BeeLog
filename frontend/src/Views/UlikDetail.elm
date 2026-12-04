@@ -128,7 +128,7 @@ ulikDetailView t user info model =
         Just ulik ->
             Ui.card []
                 [ Ui.pageHeader
-                    [ Ui.actionButton Ui.Secondary [ onClick (NavigateTo (UlikListView { apiaryId = actualApiaryId, apiaryName = apiaryName })) ] [ text t.back ]
+                    [ Ui.actionButton Ui.Primary [ onClick (NavigateTo (UlikListView { apiaryId = actualApiaryId, apiaryName = apiaryName })) ] [ text t.back ]
                     , h2 [ style "margin" "0", style "color" headingColor ] [ text ("Ulik Weselny: " ++ ulik.name) ]
                     ]
                     [ Ui.actionButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", onClick (OpenMoveUlikModal actualApiaryId ulik) ] [ text ("🚚 " ++ t.moveMatingHive) ]

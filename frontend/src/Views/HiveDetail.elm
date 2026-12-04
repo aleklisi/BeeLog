@@ -313,11 +313,43 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
         , div [ style "background" boxBg, style "border" ("1px solid " ++ borderColor), style "padding" "14px", style "border-radius" "6px", style "color" textColor ]
             [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "8px", style "flex-wrap" "wrap", style "gap" "8px" ]
                 [ span [ style "font-weight" "bold" ] [ text (t.localize "Korpus #" ++ korpus.id) ]
-                , Ui.compactButton Ui.Neutral [ attribute "data-korpus-drag-handle" korpus.id, draggable "true", class "transition-transform duration-150 hover:scale-110 active:scale-95", on "dragstart" (Decode.succeed (StartKorpusDrag korpus.id)), on "dragend" (Decode.succeed EndKorpusDrag), style "cursor" (if model.draggedKorpusId == Just korpus.id then "grabbing" else "grab"), style "font-size" "18px", title (t.localize "Przeciągnij korpus, aby zmienić jego położenie") ] [ text "⠿" ]
+                , Ui.compactButton Ui.Neutral
+                    [ attribute "data-korpus-drag-handle" korpus.id
+                    , attribute "aria-label" (t.localize ("Zmień kolejność korpusu " ++ korpus.id ++ ". Użyj strzałek w górę lub w dół."))
+                    , draggable "true"
+                    , class "transition-transform duration-150 hover:scale-110 active:scale-95 focus-visible:ring-2 focus-visible:ring-lime-500"
+                    , on "dragstart" (Decode.succeed (StartKorpusDrag korpus.id))
+                    , on "dragend" (Decode.succeed EndKorpusDrag)
+                    , preventDefaultOn "keydown"
+                        (Decode.field "key" Decode.string
+                            |> Decode.andThen
+                                (\key ->
+                                    case key of
+                                        "ArrowUp" ->
+                                            Decode.succeed ( MoveKorpusByKeyboard apiaryId hiveId korpus.id -1, True )
+
+                                        "ArrowDown" ->
+                                            Decode.succeed ( MoveKorpusByKeyboard apiaryId hiveId korpus.id 1, True )
+
+                                        _ ->
+                                            Decode.fail "Not a reorder key"
+                                )
+                        )
+                    , style "cursor" (if model.draggedKorpusId == Just korpus.id then "grabbing" else "grab")
+                    , style "font-size" "18px"
+                    , title (t.localize "Przeciągnij korpus, aby zmienić jego położenie; użyj strzałek w górę lub w dół.")
+                    ]
+                    [ text "⠿" ]
                 , Ui.itemActions
                     [ button [ class "korpus-action min-h-9 rounded-md bg-green-100 px-2.5 py-1.5 font-semibold text-green-900 shadow-sm transition-colors hover:bg-green-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600", onClick (AddKorpusAbove apiaryId hiveId korpus.id), title (t.localize "Dodaj korpus nad") ] [ text (t.localize "+ ⬆️") ]
                     , button [ class "korpus-action min-h-9 rounded-md bg-green-100 px-2.5 py-1.5 font-semibold text-green-900 shadow-sm transition-colors hover:bg-green-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green-600", onClick (AddKorpusBelow apiaryId hiveId korpus.id), title (t.localize "Dodaj korpus pod") ] [ text (t.localize "+ ⬇️") ]
-                    , Ui.compactButton Ui.Destructive [ onClick (DeleteKorpus apiaryId hiveId korpus.id), disabled (totalCount <= 1), title (if totalCount <= 1 then "W ulu musi pozostać co najmniej jeden korpus" else "Usuń ten korpus") ] [ text (t.localize "🗑️") ]
+                    , Ui.compactButton Ui.Destructive
+                        [ onClick (DeleteKorpus apiaryId hiveId korpus.id)
+                        , disabled (totalCount <= 1)
+                        , attribute "aria-label" (t.localize "Usuń korpus")
+                        , title (t.localize (if totalCount <= 1 then "W ulu musi pozostać co najmniej jeden korpus" else "Usuń ten korpus"))
+                        ]
+                        [ text (t.localize "🗑️") ]
                     ]
                 ]
             , div [ style "display" "flex", style "flex-direction" "column", style "gap" "8px", style "margin-top" "8px", style "border-top" ("1px solid " ++ borderColor), style "padding-top" "8px" ]

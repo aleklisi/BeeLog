@@ -157,6 +157,19 @@ const app = Elm.Main.init({
 window.app = app;
 renderGoogleSignInButton();
 
+app.ports.jsDownloadCsv?.subscribe(({ fileName, content }) => {
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = objectUrl;
+    link.download = fileName;
+    link.style.display = 'none';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+});
+
 window.addEventListener('hashchange', () => {
     if (app.ports && app.ports.hashChanged) {
         app.ports.hashChanged.send(window.location.hash || '');
@@ -2006,7 +2019,7 @@ app.ports.jsUpdateNote.subscribe(async ({ apiaryId, hiveId, noteId, text }) => {
         if (state.notes[hiveId]) {
             state.notes[hiveId] = state.notes[hiveId].map(n => n.id === noteId ? { ...n, text } : n);
             saveE2EState(state);
-            app.ports.notesReceived.send(state.notes[hiveId]);
+            app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
         }
         return;
     }
@@ -2024,7 +2037,7 @@ app.ports.jsDeleteNote.subscribe(async ({ apiaryId, hiveId, noteId }) => {
         if (state.notes[hiveId]) {
             state.notes[hiveId] = state.notes[hiveId].filter(n => n.id !== noteId);
             saveE2EState(state);
-            app.ports.notesReceived.send(state.notes[hiveId]);
+            app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
         }
         return;
     }
@@ -2136,7 +2149,7 @@ app.ports.jsStopSpeechRecognition.subscribe(() => {
 app.ports.jsLoadNotes.subscribe(async ({ apiaryId, hiveId }) => {
     if (window.__E2E__) {
         const state = getE2EState();
-        app.ports.notesReceived.send(state.notes[hiveId] || []);
+        app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] || [] });
         return;
     }
     try {
@@ -2169,7 +2182,9 @@ app.ports.jsLoadNotes.subscribe(async ({ apiaryId, hiveId }) => {
                     authorId: data.authorId || "",
                     authorEmail: data.authorEmail || "",
                     timestamp: dateObj ? dateObj.toLocaleString() : (typeof ts === 'string' ? ts : ""),
-                    rawTimestamp: rawTimestamp
+                    rawTimestamp: rawTimestamp,
+                    timestampEpoch: rawTimestamp,
+                    timestampDate: dateObj && !isNaN(dateObj.getTime()) ? [dateObj.getFullYear(), String(dateObj.getMonth() + 1).padStart(2, '0'), String(dateObj.getDate()).padStart(2, '0')].join('-') : ""
                 });
             });
             notes.sort((a, b) => b.rawTimestamp - a.rawTimestamp);
@@ -2178,9 +2193,11 @@ app.ports.jsLoadNotes.subscribe(async ({ apiaryId, hiveId }) => {
                 text: n.text,
                 authorId: n.authorId,
                 authorEmail: n.authorEmail,
-                timestamp: n.timestamp
+                timestamp: n.timestamp,
+                timestampEpoch: n.timestampEpoch,
+                timestampDate: n.timestampDate
             }));
-            app.ports.notesReceived.send(cleanedNotes);
+            app.ports.notesReceived.send({ apiaryId, hiveId, notes: cleanedNotes });
         });
     } catch (error) {
         app.ports.operationError.send(error.message);
@@ -2191,15 +2208,18 @@ app.ports.jsSaveNote.subscribe(async ({ apiaryId, hiveId, text, authorId, author
     if (window.__E2E__) {
         const state = getE2EState();
         if (!state.notes[hiveId]) state.notes[hiveId] = [];
+        const now = new Date();
         state.notes[hiveId].unshift({
             id: 'note-' + Math.random().toString(36).substr(2, 9),
             text: text,
             authorId: authorId,
             authorEmail: authorEmail,
-            timestamp: new Date().toLocaleString()
+            timestamp: now.toLocaleString(),
+            timestampEpoch: now.getTime(),
+            timestampDate: [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
         });
         saveE2EState(state);
-        app.ports.notesReceived.send(state.notes[hiveId]);
+        app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
         return;
     }
     try {

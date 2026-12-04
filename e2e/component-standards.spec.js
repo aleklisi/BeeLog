@@ -2,6 +2,10 @@ const { test, expect } = require('@playwright/test');
 
 test.describe('Unified component and button standards', () => {
   test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__E2E__ = true;
+      localStorage.removeItem('__E2E_STATE__');
+    });
     await page.goto('/');
     const consentButton = page.getByRole('button', { name: 'Tylko niezbędne' });
     if (await consentButton.isVisible()) {
@@ -37,10 +41,58 @@ test.describe('Unified component and button standards', () => {
     await expect(editBtn).toHaveClass(/ui-btn-primary/);
     await expect(deleteBtn).toHaveClass(/ui-btn-destructive/);
 
+    await editBtn.click();
+    await page.evaluate(() => {
+      window.app.ports.webNfcSupportReceived.send(true);
+      window.app.ports.nfcOperationReceived.send('writing');
+    });
+    const nfcWrite = page.getByTestId('apiary-nfc-write');
+    await expect(nfcWrite).toBeDisabled();
+    await expect(nfcWrite).toContainText(/Zapisuję|Writing/);
+    await expect(nfcWrite).toHaveAttribute('aria-disabled', 'true');
+    await expect(nfcWrite).toHaveAttribute('aria-busy', 'true');
+    await page.getByRole('button', { name: 'Anuluj' }).click();
+
     await deleteBtn.click();
     const confirmDelete = page.getByRole('button', { name: 'Potwierdź usunięcie' });
     await expect(confirmDelete).toHaveClass(/ui-btn-destructive/);
     await page.getByRole('button', { name: 'Anuluj' }).click();
+    await expect(card).toBeVisible();
+  });
+
+  test('commercial hive reorder handle supports keyboard and deletion cancel preserves the hive', async ({ page }) => {
+    await page.getByRole('button', { name: '+ Dodaj Pasieczysko' }).click();
+    await page.fill('input[placeholder="Nazwa pasieczyska"]', 'Pasieka Kolejność');
+    await page.getByRole('button', { name: 'Zapisz' }).click();
+    await page.getByText('Pasieka Kolejność').click();
+
+    for (const name of ['Ul Pierwszy', 'Ul Drugi']) {
+      await page.getByRole('button', { name: '+ Dodaj Nowy Ul' }).click();
+      await page.fill('input[placeholder="np. Ul #04"]', name);
+      await page.getByRole('button', { name: 'Zapisz' }).click();
+    }
+
+    const cards = page.getByTestId('commercial-hive-card');
+    const dragHandle = page.getByTestId('commercial-hive-drag-handle').nth(1);
+    await expect(dragHandle).toHaveClass(/ui-btn-neutral/);
+    await expect(dragHandle).toHaveAttribute('aria-label', /Użyj strzałek/);
+    await dragHandle.focus();
+    await expect(dragHandle).toBeFocused();
+    await expect.poll(() => dragHandle.evaluate((el) => getComputedStyle(el).outlineWidth)).not.toBe('0px');
+    await page.keyboard.press('ArrowUp');
+    await expect(cards.nth(0)).toContainText('Ul Drugi');
+
+    const deleteButton = cards.nth(0).getByTestId('delete-hive-trigger');
+    await deleteButton.click();
+    await expect(page.getByRole('button', { name: 'Anuluj' })).toHaveClass(/ui-btn-secondary/);
+    await page.getByRole('button', { name: 'Anuluj' }).click();
+    await expect(page.getByTestId('commercial-hive-card').filter({ hasText: 'Ul Drugi' })).toBeVisible();
+
+    await page.getByRole('heading', { name: 'Ul Drugi' }).click();
+    const lastCorpusDelete = page.locator('[data-korpus-id]').first().locator('button[title*="co najmniej jeden korpus"]');
+    await expect(lastCorpusDelete).toBeDisabled();
+    await expect(lastCorpusDelete).toHaveAttribute('aria-label', 'Usuń korpus');
+    await expect(lastCorpusDelete).toHaveAttribute('title', /co najmniej jeden korpus/);
   });
 
   test('commercial hive detail preserves NFC blue, voice brown, and dark/light contrast', async ({ page }) => {

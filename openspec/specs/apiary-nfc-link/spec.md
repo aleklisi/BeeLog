@@ -2,7 +2,7 @@
 
 ## Purpose
 
-TBD — Update Purpose after archive.
+Definiuje deterministyczne linki NFC pasieczysk, które prowadzą do właściwej pasieki bez zapisywania linku w Firestore.
 
 ## Requirements
 

@@ -9,6 +9,7 @@ import I18n exposing (Translations, translationsFor)
 import Json.Decode as Decode exposing (Value)
 import Json.Encode as Encode
 import QueenRearing.Domain as QueenDomain
+import QueenRearing.Csv as QueenCsv
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
@@ -125,6 +126,7 @@ init flags =
       , suppressCardClick = False
       , uliki = []
       , notes = []
+      , notesByHive = Dict.empty
       , errorMessage = Nothing
       , successMessage = Nothing
       , darkMode = flags.darkMode
@@ -416,6 +418,9 @@ port jsExportBatchToTrello : { uid : String, apiKey : String, token : String, bo
 
 
 port jsLoadQueenRearing : String -> Cmd msg
+
+
+port jsDownloadCsv : { fileName : String, content : String } -> Cmd msg
 
 
 port jsCreateQueenResource : { uid : String, kind : String, fields : Value } -> Cmd msg
@@ -1187,6 +1192,25 @@ updateModel msg model =
 
                 Err _ ->
                     ( model, Cmd.none )
+
+        ExportQueenRearingSeries ->
+            let
+                content = QueenCsv.series (model.language == EN) model.queenRearingData
+            in
+            if List.isEmpty model.queenRearingData.rearingBatches || model.currentDate == "" then
+                ( model, Cmd.none )
+            else
+                ( model, jsDownloadCsv { fileName = "beelog-hodowla-matek-serie-" ++ model.currentDate ++ ".csv", content = content } )
+
+        ExportQueenRearingResources ->
+            let
+                data = model.queenRearingData
+                hasResources = not (List.isEmpty data.breederQueens && List.isEmpty data.starterColonies && List.isEmpty data.finisherColonies && List.isEmpty data.breedingFrames)
+            in
+            if not hasResources || model.currentDate == "" then
+                ( model, Cmd.none )
+            else
+                ( model, jsDownloadCsv { fileName = "beelog-hodowla-matek-zasoby-" ++ model.currentDate ++ ".csv", content = QueenCsv.resources (model.language == EN) data } )
 
         QueenRearingDataReceived result ->
             case result of
@@ -2556,6 +2580,42 @@ updateModel msg model =
             in
             updateKorpusyForHive apiaryId hiveId newKorpusy model
 
+        MoveKorpusByKeyboard apiaryId hiveId korpusId direction ->
+            let
+                maybeHive =
+                    List.head (List.filter (\h -> h.id == hiveId && h.apiaryId == apiaryId) model.hives)
+            in
+            case maybeHive of
+                Just hive ->
+                    let
+                        korpusy =
+                            hive.korpusy
+
+                        target =
+                            findIndex (\k -> k.id == korpusId) korpusy
+                                |> Maybe.andThen (\currentIndex -> List.drop (currentIndex + direction) korpusy |> List.head)
+
+                        reordered =
+                            case target of
+                                Just adjacent ->
+                                    if direction < 0 then
+                                        moveKorpusBefore korpusId adjacent.id korpusy
+
+                                    else
+                                        moveKorpusAfter korpusId adjacent.id korpusy
+
+                                Nothing ->
+                                    korpusy
+                    in
+                    if reordered == korpusy then
+                        ( model, Cmd.none )
+
+                    else
+                        updateKorpusyForHive apiaryId hiveId reordered model
+
+                Nothing ->
+                    ( model, Cmd.none )
+
         ToggleKorpusQueen apiaryId hiveId korpusId ->
             let
                 maybeHive =
@@ -2633,6 +2693,29 @@ updateModel msg model =
 
         StartOrderDrag collection apiaryId id ->
             ( { model | draggedOrderItem = Just { collection = collection, apiaryId = apiaryId, id = id }, suppressCardClick = False }, Cmd.none )
+
+        MoveCommercialHiveByKeyboard apiaryId hiveId direction ->
+            let
+                hivesInApiary =
+                    List.filter (\hive -> hive.apiaryId == apiaryId) model.hives
+
+                target =
+                    findIndex (\hive -> hive.id == hiveId) hivesInApiary
+                        |> Maybe.andThen (\currentIndex -> List.drop (currentIndex + direction) hivesInApiary |> List.head)
+            in
+            case target of
+                Just adjacent ->
+                    let
+                        after =
+                            direction > 0
+
+                        modelWithDrag =
+                            { model | draggedOrderItem = Just { collection = CommercialHives, apiaryId = apiaryId, id = hiveId } }
+                    in
+                    reorderDraggedItem CommercialHives apiaryId adjacent.id after modelWithDrag
+
+                Nothing ->
+                    ( model, Cmd.none )
 
         OrderDragOver _ _ _ ->
             ( model, Cmd.none )
@@ -3016,8 +3099,8 @@ updateModel msg model =
 
         NotesDecoded result ->
             case result of
-                Ok list ->
-                    ( { model | notes = list }, Cmd.none )
+                Ok loaded ->
+                    ( { model | notes = loaded.notes, notesByHive = Dict.insert loaded.hiveId loaded.notes model.notesByHive }, Cmd.none )
 
                 Err err ->
                     ( { model | errorMessage = Just ("Błąd dekodowania notatek: " ++ err) }, Cmd.none )
@@ -3531,7 +3614,7 @@ subscriptions _ =
         , apiariesReceived (\val -> ApiariesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeApiaries val)))
         , hivesReceived (\val -> HivesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeHives val)))
         , ulikiReceived (\val -> UlikiDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeUliki val)))
-        , notesReceived (\val -> NotesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeNotes val)))
+        , notesReceived (\val -> NotesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeNotesEnvelope val)))
         , speechRecognized SpeechResultReceived
         , speechRecognitionEnded (\_ -> SpeechRecognitionEnded)
         , operationError HandleError
@@ -4139,10 +4222,17 @@ modalsView t model =
                     , label [ style "display" "block", style "margin-bottom" "6px" ] [ text (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska") ]
                     , input [ class Ui.inputClass, type_ "text", value (model.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska"), style "margin-bottom" "10px" ] []
                     , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "margin-bottom" "12px" ]
-                        ([ Ui.actionButton Ui.Secondary [ onClick CopyApiaryNfcLink ] [ text (if t.isEnglish then "📋 Copy NFC link" else "📋 Kopiuj link do NFC") ]
+                        ([ Ui.actionButton Ui.Nfc [ onClick CopyApiaryNfcLink ] [ text (if t.isEnglish then "📋 Copy NFC link" else "📋 Kopiuj link do NFC") ]
                          ]
                             ++ (if model.webNfcSupported then
-                                    [ Ui.actionButton Ui.Nfc [ onClick WriteApiaryNfcLink, disabled (model.nfcOperation /= "") ] [ text (if model.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
+                                    [ Ui.actionButton Ui.Nfc
+                                        [ onClick WriteApiaryNfcLink
+                                        , attribute "data-testid" "apiary-nfc-write"
+                                        , disabled (model.nfcOperation /= "")
+                                        , attribute "aria-disabled" (if model.nfcOperation /= "" then "true" else "false")
+                                        , attribute "aria-busy" (if model.nfcOperation == "writing" then "true" else "false")
+                                        ]
+                                        [ text (if model.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
                                     ]
                                 else
                                     []
@@ -4758,6 +4848,15 @@ isApiaryVisible model apiary =
     (model.enablePasieczyskaTowarowe || apiary.apiaryType /= "towarowe")
         && (model.enableTrutowiska || apiary.apiaryType /= "trutowisko")
         && (model.apiaryFilter == "all" || apiary.apiaryType == model.apiaryFilter)
+
+
+findIndex : (a -> Bool) -> List a -> Maybe Int
+findIndex predicate items =
+    items
+        |> List.indexedMap Tuple.pair
+        |> List.filter (\( _, item ) -> predicate item)
+        |> List.head
+        |> Maybe.map Tuple.first
 
 
 moveById : (a -> String) -> String -> String -> Bool -> List a -> List a

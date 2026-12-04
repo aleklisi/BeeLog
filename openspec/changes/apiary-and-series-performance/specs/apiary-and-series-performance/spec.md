@@ -75,7 +75,7 @@ Widok wydajności SHALL udostępniać filtr okresu z opcjami ostatnie 30 dni, os
 ---
 
 ### Requirement: Metryki pasieczysk hodowlanych
-Zakładka „Pasieczyska” SHALL prezentować dla każdego pasieczyska liczby uli i ulików, rozkład stanów B/M/N/UNC/P, liczbę wymagających uwagi, notatki w okresie, datę ostatniego przeglądu, skuteczność unasiennienia i średnią notatek na ul.
+Zakładka „Pasieczyska” SHALL prezentować dla każdego pasieczyska liczby uli i ulików, rozkład stanów B/M/N/UNC/P, liczbę wymagających uwagi i skuteczność unasiennienia. Wyłącznie dla pasieczysk weselnych SHALL prezentować częściowe metryki notatek już wczytanych dla ich ulików: notatki w okresie, datę ostatniej notatki i średnią notatek na ulik. Pasieczyska towarowe nie prezentują metryk notatek ani zaległych przeglądów.
 
 #### Scenario: Rozkład stanów ulików
 - **WHEN** pasieczysko zawiera uliki w stanach B, M, N, UNC i P
@@ -94,23 +94,23 @@ Zakładka „Pasieczyska” SHALL prezentować dla każdego pasieczyska liczby u
 - **AND** mianownikiem jest łączna liczba ulików, łącznie z P
 - **AND** dla pasieczyska bez ulików wartość wynosi „—”, a nie 0%
 
-#### Scenario: Notatki w okresie
-- **WHEN** w pamięci znajdują się notatki z różnych dni dla uli pasieczyska
+#### Scenario: Notatki w okresie pasieczyska weselnego
+- **WHEN** w pamięci znajdują się notatki z różnych dni dla ulików weselnych pasieczyska
 - **THEN** `notesInPeriod` liczy wyłącznie notatki w wybranym okresie
 - **AND** notatki poza okresem nie są wliczane
-- **AND** jeżeli notatki nie są wczytane dla części uli, tabela oznacza metrykę jako „dane częściowe”
+- **AND** jeżeli notatki nie są wczytane dla części ulików, tabela oznacza metrykę jako „dane częściowe”
+- **AND** notatki z pasieczysk towarowych nie są wliczane
 
-#### Scenario: Data ostatniego przeglądu
-- **WHEN** pasieczysko ma wczytane notatki
+#### Scenario: Data ostatniej notatki
+- **WHEN** pasieczysko weselne ma wczytane notatki
 - **THEN** `lastInspectionDate` pokazuje najpóźniejszy znany timestamp notatki
-- **AND** jeżeli minęło więcej niż 30 dni, data jest oznaczona jako zaległa
 - **AND** jeżeli nie ma żadnych wczytanych notatek, wartość wynosi „brak”, a nie data bieżąca
 
-#### Scenario: Średnia notatek na ul
-- **WHEN** notatki są wczytane dla 4 uli i łącznie zawierają 12 notatek
+#### Scenario: Średnia notatek na ulik weselny
+- **WHEN** notatki są wczytane dla 4 ulików weselnych i łącznie zawierają 12 notatek
 - **THEN** `averageNotesPerHive` wynosi 3,0
-- **AND** ule bez wczytanych notatek nie są wliczane do mianownika
-- **AND** przy braku uli z wczytanymi notatkami wartość wynosi „—”
+- **AND** uliki bez wczytanych notatek nie są wliczane do mianownika
+- **AND** przy braku ulików z wczytanymi notatkami wartość wynosi „—”
 
 #### Scenario: Pasieczysko bez danych
 - **WHEN** pasieczysko nie ma uli, ulików ani wczytanych notatek
@@ -133,16 +133,10 @@ Dla pasieczysk towarowych zakładka „Pasieczyska” SHALL dodatkowo prezentowa
 - **THEN** `queenPresenceCount` wynosi 2
 - **AND** ule bez korpusu z matką nie są wliczane
 
-#### Scenario: Zaległe przeglądy
-- **WHEN** ostatnia znana notatka ula jest starsza niż 30 dni
-- **THEN** ul jest wliczany do `overdueInspectionCount`
-- **AND** ule bez wczytanych notatek nie są wliczane, a metryka jest oznaczona jako „dane częściowe”
-- **AND** ule z notatką z ostatnich 30 dni nie są wliczane
-
-#### Scenario: Pasieczysko bez uli towarowych
+#### Scenario: Pasieczysko bez ulików weselnych
 - **WHEN** pasieczysko jest trutowiskiem i nie ma uli towarowych
-- **THEN** metryki towarowe pokazują 0 lub „—”
-- **AND** widok nie ukrywa metryk ulików
+- **THEN** widok pokazuje metryki ulików, a metryki notatek jako „—” lub „brak danych”
+- **AND** metryki notatek pasieczyska towarowego pozostają ukryte
 
 ---
 
@@ -206,11 +200,12 @@ Widok wydajności SHALL obliczać metryki wyłącznie z danych już obecnych w p
 - **THEN** aplikacja nie wykonuje nowych zapytań `getDocs`, `onSnapshot` ani zapisów
 - **AND** korzysta wyłącznie z `model.apiaries`, `model.notes` i `model.queenRearingData`
 
-#### Scenario: Częściowe dane notatek
-- **WHEN** notatki są wczytane tylko dla jednego ula
-- **THEN** metryki notatek obejmują wyłącznie ten ul
+#### Scenario: Częściowe dane notatek pasieczyska weselnego
+- **WHEN** notatki są wczytane tylko dla jednego ulik weselnego
+- **THEN** metryki notatek obejmują wyłącznie ten ulik
 - **AND** interfejs oznacza je jako „dane częściowe”
 - **AND** brak notatek nie jest prezentowany jako 0 dla całego pasieczyska
+- **AND** notatki nie są przypisywane do pasieczysk towarowych
 
 #### Scenario: Memoizacja wyniku
 - **WHEN** dane, filtr i zakładka nie zmieniły się między dwoma renderami

@@ -22,19 +22,19 @@ body {
 
 /* Base button layout and accessible focus treatment */
 .ui-btn,
-button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
+button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-transparent px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
     cursor: pointer;
 }
 
 /* Fallback primary green for plain <button> without explicit role class */
-button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
+button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
     background-color: #166534 !important;
     border-color: #14532d !important;
     color: #ffffff !important;
 }
 
-.dark button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
+.dark button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
     background-color: #15803d !important;
     border-color: #4ade80 !important;
     color: #ffffff !important;

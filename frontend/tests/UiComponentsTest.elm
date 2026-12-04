@@ -1,6 +1,7 @@
 module UiComponentsTest exposing (suite)
 
 import Expect
+import Html
 import Html.Attributes as Attr
 import Test exposing (..)
 import Test.Html.Query as Query
@@ -39,6 +40,14 @@ suite =
                 compactButton Destructive [ Attr.title "Delete" ] []
                     |> Query.fromHtml
                     |> Query.has [ Selector.classes [ "ui-btn", "ui-btn-destructive", "destructive-action", "ui-btn-sm" ] ]
+        , test "neutral compact buttons keep an accessible name and neutral role" <|
+            \() ->
+                compactButton Neutral [ Attr.attribute "aria-label" "Reorder hive" ] [ Html.text "⠿" ]
+                    |> Query.fromHtml
+                    |> Query.has
+                        [ Selector.classes [ "ui-btn", "ui-btn-neutral", "ui-btn-sm" ]
+                        , Selector.attribute (Attr.attribute "aria-label" "Reorder hive")
+                        ]
         , test "formActions groups action buttons inside ui-form-actions" <|
             \() ->
                 formActions
