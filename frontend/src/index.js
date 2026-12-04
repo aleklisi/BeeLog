@@ -394,6 +394,19 @@ app.ports.jsLogout.subscribe(async () => {
 });
 
 app.ports.jsDeleteAccount.subscribe(async (confirmation) => {
+    if (window.__E2E__) {
+        const isEnglish = localStorage.getItem('beelog_language') === 'en';
+        if (confirmation !== 'Tak, usuwam konto!') {
+            app.ports.accountDeletionResult.send({
+                success: false,
+                error: isEnglish ? 'The confirmation phrase is incorrect.' : 'Wpisana fraza jest nieprawidłowa.'
+            });
+            return;
+        }
+        localStorage.removeItem('__E2E_STATE__');
+        app.ports.accountDeletionResult.send({ success: true, error: '' });
+        return;
+    }
     try {
         if (confirmation !== 'Tak, usuwam konto!') {
             throw Object.assign(new Error('Invalid confirmation phrase.'), { code: 'invalid-confirmation' });

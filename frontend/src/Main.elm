@@ -1,4 +1,4 @@
-port module Main exposing (Flags, init, main, moveById, normalizeOrder, replaceVisibleItems, update)
+port module Main exposing (Flags, addKorpusAbove, addKorpusBelow, deleteKorpus, init, main, moveById, normalizeOrder, replaceVisibleItems, toggleKorpusEntrance, toggleKorpusExcluder, toggleKorpusFoil, toggleKorpusQueen, update)
 
 import Browser
 import Dict
