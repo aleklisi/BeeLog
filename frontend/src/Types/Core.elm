@@ -249,7 +249,6 @@ type alias Model =
     , newApiaryType : String
     , showEditApiaryModal : Maybe Apiary
     , editApiaryNameInput : String
-    , editApiaryNfcLinkInput : String
     , webNfcSupported : Bool
     , baseUrl : String
     , nfcOperation : String
@@ -397,10 +396,7 @@ type Msg
     | OpenEditApiaryModal Apiary
     | CloseEditApiaryModal
     | UpdateEditApiaryNameInput String
-    | UpdateEditApiaryNfcLinkInput String
-    | ApiaryNfcLinkRead String
     | CopyApiaryNfcLink
-    | ReadApiaryNfcLink
     | WriteApiaryNfcLink
     | WebNfcSupportChanged Bool
     | NfcOperationChanged String

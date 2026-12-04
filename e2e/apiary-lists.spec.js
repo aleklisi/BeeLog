@@ -160,7 +160,8 @@ test('2, 3, 4. Dodanie, Edycja i Usunięcie Pasieczyska', async ({ page }) => {
     await expect(page.locator('h3:has-text("Pasieka E2E Edytowana")')).not.toBeVisible();
   });
 
-test('apiary NFC links trim, persist, reject apiary duplicates, and show manual fallback', async ({ page }) => {
+test('apiary NFC link is generated, read-only, and can be copied', async ({ page }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'apiary-nfc-user', email: 'apiary-nfc@beelog.test' }));
@@ -173,20 +174,38 @@ test('apiary NFC links trim, persist, reject apiary duplicates, and show manual 
       await expect(page.getByText(name)).toBeVisible();
     }
 
+    await page.evaluate(() => {
+      const state = JSON.parse(localStorage.getItem('__E2E_STATE__'));
+      state.apiaries[0].nfcLink = 'legacy-custom-link';
+      localStorage.setItem('__E2E_STATE__', JSON.stringify(state));
+    });
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'apiary-nfc-user', email: 'apiary-nfc@beelog.test' }));
+    await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+
     const first = page.locator('[data-testid="apiary-card"]', { hasText: 'NFC apiary one' });
     await first.getByRole('button', { name: 'Edytuj' }).click();
     const linkInput = page.getByRole('textbox', { name: 'Link NFC pasieczyska' });
-    await expect(linkInput).toHaveValue(/#apiary\//);
-    await expect(page.getByText('Ta przeglądarka nie obsługuje Web NFC. Wpisz lub skopiuj link ręcznie.')).toBeVisible();
-    await linkInput.fill('  tag-123  ');
+    const apiaryId = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).apiaries.find(a => a.name === 'NFC apiary one').id);
+    await expect(linkInput).toHaveValue(new RegExp(`#apiary/${apiaryId}$`));
+    await expect(linkInput).toHaveAttribute('readonly', '');
+    await expect(page.getByRole('button', { name: 'Wyczyść' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Odczytaj tag NFC' })).toHaveCount(0);
+    await expect(page.getByText('Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie.')).toBeVisible();
+    await page.getByRole('button', { name: '📋 Kopiuj link do NFC' }).click();
+    await expect(page.getByText('Skopiowano do schowka.')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain(`#apiary/${apiaryId}`);
+    await page.evaluate(() => {
+      window.__lastNfcWrite = '';
+      window.NDEFReader = class {
+        async write(message) { window.__lastNfcWrite = message.records[0].data; }
+      };
+      window.app.ports.webNfcSupportReceived.send(true);
+    });
+    await page.getByRole('button', { name: '✍️ Zapisz tag NFC' }).click();
+    await expect.poll(() => page.evaluate(() => window.__lastNfcWrite)).toBe(await linkInput.inputValue());
     await page.getByRole('button', { name: 'Zapisz', exact: true }).click();
-    await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).apiaries.find(a => a.name === 'NFC apiary one').nfcLink)).toBe('tag-123');
-
-    const second = page.locator('[data-testid="apiary-card"]', { hasText: 'NFC apiary two' });
-    await second.getByRole('button', { name: 'Edytuj' }).click();
-    await page.getByRole('textbox', { name: 'Link NFC pasieczyska' }).fill('tag-123');
-    await page.getByRole('button', { name: 'Zapisz', exact: true }).click();
-    await expect(page.getByText('Ten link NFC jest już przypisany do innego pasieczyska.')).toBeVisible();
+    await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).apiaries.find(a => a.name === 'NFC apiary one').nfcLink)).toBe('legacy-custom-link');
 });
 
 test('apiary deep links wait for sign-in and open the owned apiary', async ({ page }) => {
@@ -205,34 +224,6 @@ test('apiary deep links wait for sign-in and open the owned apiary', async ({ pa
 
     await page.evaluate(() => { window.location.hash = '#apiary/missing-apiary'; });
     await expect(page.getByText('Nie znaleziono pasieczyska.')).toBeVisible();
-});
-
-test('NFC scanning reads text records and reports unsupported tags', async ({ page }) => {
-    await page.addInitScript(() => {
-      window.__nfcRecords = [{ recordType: 'mime', data: new Uint8Array([1]) }, { recordType: 'text', data: new Uint8Array([2, 101, 110, ...new TextEncoder().encode('read-link')]) }];
-      window.__nfcUrlRecord = [{ recordType: 'url', data: new Uint8Array([4, ...new TextEncoder().encode('example.test/tag')]) }];
-      window.NDEFReader = class {
-        async scan() { setTimeout(() => this.onreading({ message: { records: window.__nfcRecords } }), 0); }
-        async write() {}
-      };
-    });
-    await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
-    await page.reload();
-    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'nfc-scan-user', email: 'nfc-scan@beelog.test' }));
-    await page.getByText('+ Dodaj Pasieczysko').click();
-    await page.locator('input[placeholder="Nazwa pasieczyska"]').fill('NFC scan apiary');
-    await page.getByRole('button', { name: 'Zapisz' }).click();
-    await page.locator('[data-testid="apiary-card"]', { hasText: 'NFC scan apiary' }).getByRole('button', { name: 'Edytuj' }).click();
-    await page.getByRole('button', { name: '📖 Odczytaj tag NFC' }).click();
-    await expect(page.getByRole('textbox', { name: 'Link NFC pasieczyska' })).toHaveValue('read-link');
-
-    await page.evaluate(() => { window.__nfcRecords = window.__nfcUrlRecord; });
-    await page.getByRole('button', { name: '📖 Odczytaj tag NFC' }).click();
-    await expect(page.getByRole('textbox', { name: 'Link NFC pasieczyska' })).toHaveValue('https://example.test/tag');
-
-    await page.evaluate(() => { window.__nfcRecords = [{ recordType: 'mime', data: new Uint8Array([1]) }]; });
-    await page.getByRole('button', { name: '📖 Odczytaj tag NFC' }).click();
-    await expect(page.getByText('Tag nie zawiera obsługiwanego rekordu linku lub tekstu.')).toBeVisible();
 });
 
 test('5. Dodanie 3 pasieczysk, zmiana kolejności i trwałość po odświeżeniu', async ({ page }) => {

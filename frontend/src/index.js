@@ -166,41 +166,6 @@ window.addEventListener('hashchange', () => {
 if (app.ports?.webNfcSupportReceived) {
     app.ports.webNfcSupportReceived.send('NDEFReader' in window);
 }
-if (app.ports?.jsReadNfc) {
-    app.ports.jsReadNfc.subscribe(async () => {
-        const setNfcOperation = operation => app.ports.nfcOperationReceived?.send(operation);
-        setNfcOperation('reading');
-        try {
-            if (!('NDEFReader' in window)) throw new Error('unsupported');
-            const reader = new NDEFReader();
-            await reader.scan();
-            reader.onreading = event => {
-                setNfcOperation('');
-                const records = Array.from(event.message.records || []);
-                const supported = records.find(record => record.recordType === 'url' || record.recordType === 'text');
-                if (!supported) {
-                    app.ports.operationError.send(savedLanguage === 'en' ? 'This tag has no supported link or text record.' : 'Tag nie zawiera obsługiwanego rekordu linku lub tekstu.');
-                    return;
-                }
-                let value = '';
-                if (supported.recordType === 'url') {
-                    const bytes = new Uint8Array(supported.data);
-                    const prefixes = ['', 'http://www.', 'https://www.', 'http://', 'https://', 'tel:', 'mailto:', 'ftp://anonymous:anonymous@', 'ftp://ftp.', 'ftps://', 'sftp://', 'smb://', 'nfs://', 'ftp://', 'dav://', 'news:', 'telnet://', 'imap:', 'rtsp://', 'urn:', 'pop:', 'sip:', 'sips:', 'tftp:', 'btspp://', 'btl2cap://', 'btgoep://', 'tcpobex://', 'irdaobex://', 'file://', 'urn:epc:id:', 'urn:epc:tag:', 'urn:epc:pat:', 'urn:epc:raw:', 'urn:epc:', 'urn:nfc:'];
-                    value = (prefixes[bytes[0]] || '') + new TextDecoder().decode(bytes.slice(1));
-                } else {
-                    const bytes = new Uint8Array(supported.data);
-                    const languageLength = bytes.length ? bytes[0] & 0x3f : 0;
-                    value = new TextDecoder().decode(bytes.slice(1 + languageLength));
-                }
-                app.ports.nfcLinkRead.send(value.trim());
-            };
-            reader.onreadingerror = () => { setNfcOperation(''); app.ports.operationError.send(savedLanguage === 'en' ? 'Could not read the NFC tag.' : 'Nie udało się odczytać tagu NFC.'); };
-        } catch (_) {
-            setNfcOperation('');
-            app.ports.operationError.send(savedLanguage === 'en' ? 'Could not start NFC scanning.' : 'Nie udało się rozpocząć odczytu NFC.');
-        }
-    });
-}
 if (app.ports?.jsWriteNfc) {
     app.ports.jsWriteNfc.subscribe(async value => {
         const setNfcOperation = operation => app.ports.nfcOperationReceived?.send(operation);
@@ -1833,22 +1798,6 @@ app.ports.jsUpdateApiary.subscribe(async ({ apiaryId, name }) => {
     try {
         const docRef = doc(db, "pasieczyska", apiaryId);
         await updateDoc(docRef, { name: name });
-    } catch (error) {
-        app.ports.operationError.send(error.message);
-    }
-});
-
-app.ports.jsUpdateApiaryNfcLink.subscribe(async ({ apiaryId, nfcLink }) => {
-    const cleanLink = String(nfcLink || '').trim();
-    if (window.__E2E__) {
-        const state = getE2EState();
-        state.apiaries = (state.apiaries || []).map(a => a.id === apiaryId ? { ...a, nfcLink: cleanLink } : a);
-        saveE2EState(state);
-        app.ports.apiariesReceived.send(state.apiaries);
-        return;
-    }
-    try {
-        await updateDoc(doc(db, "pasieczyska", apiaryId), { nfcLink: cleanLink });
     } catch (error) {
         app.ports.operationError.send(error.message);
     }

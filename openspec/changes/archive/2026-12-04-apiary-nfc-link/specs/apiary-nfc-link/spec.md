@@ -3,29 +3,18 @@
 ## ADDED Requirements
 
 ### Requirement: Model i trwałość linku NFC pasieczyska
-Dokument pasieczyska w Cloud Firestore SHALL przechowywać opcjonalne pole `nfcLink` typu tekstowego, a aplikacja SHALL dekodować jego brak jako pusty ciąg znaków i wyliczać link domyślny bez zapisywania go w bazie.
+Link NFC pasieczyska SHALL być wyliczany jako `baseUrl + '#apiary/' + apiaryId`, tylko do odczytu i bez zapisywania pola `nfcLink` w Cloud Firestore.
 
 #### Scenario: Odczyt pasieczyska bez zapisanego linku NFC
 - **WHEN** aplikacja wczytuje dokument `pasieczyska/{apiaryId}`, który nie zawiera pola `nfcLink`
-- **THEN** model pasieczyska otrzymuje `nfcLink = ""`
-- **AND** interfejs prezentuje wyliczony link domyślny `baseUrl + '#apiary/' + apiaryId`
+- **THEN** interfejs prezentuje `baseUrl + '#apiary/' + apiaryId`
+- **AND** model udostępnia wygenerowany link do kopiowania i zapisu na tagu NFC
 - **AND** odczyt nie powoduje zapisu do Firestore
 
-#### Scenario: Odczyt pasieczyska z zapisanym linkiem NFC
-- **WHEN** dokument pasieczyska zawiera niepuste pole `nfcLink`
-- **THEN** aplikacja używa zapisanej wartości bez zastępowania jej linkiem domyślnym
-- **AND** wartość jest prezentowana w polu linku NFC w ustawieniach pasieczyska
-
-#### Scenario: Zapis linku NFC przypisanego przez użytkownika
-- **WHEN** właściciel pasieczyska zapisze niepusty link NFC
-- **THEN** pole `nfcLink` zostaje zapisane w dokumencie tego pasieczyska
-- **AND** link jest widoczny po ponownym otwarciu pasieczyska oraz po odświeżeniu aplikacji
-
-#### Scenario: Wyczyszczenie linku NFC
-- **WHEN** właściciel pasieczyska wyczyści pole linku NFC i potwierdzi zapis
-- **THEN** do dokumentu zostaje zapisany `nfcLink = ""`
-- **AND** interfejs ponownie prezentuje link domyślny jako wartość roboczą
-- **AND** inne pasieczyska oraz ich linki pozostają bez zmian
+#### Scenario: Ignorowanie wcześniej zapisanego linku
+- **WHEN** dokument pasieczyska zawiera starsze pole `nfcLink` z niestandardową wartością
+- **THEN** aplikacja ignoruje tę wartość i generuje link z id pasieki
+- **AND** nie aktualizuje dokumentu Firestore
 
 #### Scenario: Brak zapisu przy samym otwarciu pasieczyska
 - **WHEN** użytkownik otwiera pasieczysko bez zapisanego linku NFC i nie wykonuje żadnej akcji edycji
@@ -33,20 +22,19 @@ Dokument pasieczyska w Cloud Firestore SHALL przechowywać opcjonalne pole `nfcL
 
 ---
 
-### Requirement: Interfejs edycji linku NFC w pasieczysku
-Widok ustawień/edycji pasieczyska SHALL udostępniać pole linku NFC oraz akcje kopiowania, czyszczenia, odczytu i zapisu tagu NFC, z czytelnym fallbackiem, gdy Web NFC nie jest wspierane.
+### Requirement: Interfejs linku NFC w pasieczysku
+Widok edycji pasieczyska SHALL udostępniać link NFC tylko do odczytu oraz akcje kopiowania i zapisu tego linku na tagu NFC, z czytelnym fallbackiem, gdy Web NFC nie jest wspierane.
 
-#### Scenario: Edycja i kopiowanie linku NFC
+#### Scenario: Odczyt i kopiowanie linku NFC
 - **WHEN** właściciel otworzy ustawienia pasieczyska
-- **THEN** widzi pole tekstowe z aktualnym lub domyślnym linkiem NFC
-- **AND** może edytować wartość oraz użyć przycisku „📋 Kopiuj link do NFC”
+- **THEN** widzi pole tylko do odczytu z linkiem `baseUrl + '#apiary/' + apiaryId`
+- **AND** może użyć przycisku „📋 Kopiuj link do NFC”
 - **AND** po skopiowaniu otrzymuje potwierdzenie, a schowek zawiera przyciętą wartość linku
 
-#### Scenario: Odczyt tagu NFC przez Web NFC
-- **WHEN** przeglądarka wspiera Web NFC, a właściciel wybierze „📖 Odczytaj tag NFC”
-- **THEN** aplikacja uruchamia skanowanie tagu przez `NDEFReader`
-- **AND** po odczytaniu tekstu lub adresu URL pole linku zostaje wypełnione odczytaną wartością
-- **AND** użytkownik musi jawnie zapisać zmianę, aby została utrwalona
+#### Scenario: Link pasieki jest nieedytowalny
+- **WHEN** użytkownik otworzy modal edycji pasieki
+- **THEN** pole linku jest tylko do odczytu i nie ma akcji czyszczenia ani odczytu tagu
+- **AND** zapis nazwy pasieki nie zapisuje pola `nfcLink`
 
 #### Scenario: Zapis tagu NFC przez Web NFC
 - **WHEN** przeglądarka wspiera Web NFC, a właściciel wybierze „✍️ Zapisz tag NFC” dla niepustego, poprawnego linku
@@ -56,18 +44,18 @@ Widok ustawień/edycji pasieczyska SHALL udostępniać pole linku NFC oraz akcje
 
 #### Scenario: Brak wsparcia Web NFC
 - **WHEN** przeglądarka nie udostępnia `NDEFReader`
-- **THEN** przyciski odczytu i zapisu NFC są ukryte lub nieaktywne
-- **AND** widoczny jest komunikat „Ta przeglądarka nie obsługuje Web NFC. Wpisz lub skopiuj link ręcznie.”
-- **AND** edycja, kopiowanie i czyszczenie linku pozostają dostępne
+- **THEN** przycisk zapisu tagu NFC jest ukryty
+- **AND** widoczny jest komunikat, że link można skopiować ręcznie
+- **AND** kopiowanie linku pozostaje dostępne
 
-#### Scenario: Anulowanie lub błąd operacji NFC
-- **WHEN** użytkownik anuluje skanowanie, odmówi uprawnień lub zapis tagu zakończy się błędem
+#### Scenario: Błąd zapisu tagu NFC
+- **WHEN** zapis tagu zakończy się błędem lub użytkownik odmówi uprawnień
 - **THEN** aplikacja pokazuje czytelny komunikat błędu
-- **AND** zapisany wcześniej link w modelu i Firestore pozostaje niezmieniony
+- **AND** wygenerowany link pasieki pozostaje niezmieniony
 
 #### Scenario: Stan operacji NFC
-- **WHEN** trwa odczyt lub zapis tagu NFC
-- **THEN** interfejs pokazuje stan „Odczytuję…” lub „Zapisuję…”
+- **WHEN** trwa zapis tagu NFC
+- **THEN** interfejs pokazuje stan „Zapisuję…”
 - **AND** ponowne kliknięcie tej samej akcji jest zablokowane do zakończenia operacji
 
 #### Scenario: Niebieska stylizacja akcji NFC
@@ -77,39 +65,13 @@ Widok ustawień/edycji pasieczyska SHALL udostępniać pole linku NFC oraz akcje
 
 ---
 
-### Requirement: Walidacja i unikalność linku NFC pasieczyska
-Aplikacja SHALL przycinać wartość linku przed zapisem, blokować duplikat wśród pasieczysk tego samego użytkownika i ostrzegać o kolizji z linkiem innego zasobu bez blokowania zapisu.
+### Requirement: Deterministyczny link NFC pasieczyska
+Aplikacja SHALL wyliczać link pasieki z `baseUrl` i `apiaryId`; użytkownik nie może przypisać, wyczyścić ani wczytać innej wartości.
 
-#### Scenario: Przycinanie białych znaków
-- **WHEN** użytkownik wpisze link z wiodącymi lub końcowymi spacjami
-- **THEN** aplikacja zapisuje i porównuje wartość po `String.trim`
-- **AND** pole po zapisie pokazuje wartość bez zbędnych spacji
-
-#### Scenario: Duplikat wśród pasieczysk
-- **WHEN** użytkownik próbuje zapisać link identyczny z linkiem innego pasieczyska tego samego użytkownika
-- **THEN** zapis jest blokowany
-- **AND** przy polu pojawia się błąd „Ten link NFC jest już przypisany do innego pasieczyska.”
-
-#### Scenario: Zapis bez zmiany własnego linku
-- **WHEN** użytkownik edytuje pasieczysko i zapisuje ten sam link, który jest już przypisany do tego pasieczyska
-- **THEN** zapis jest dozwolony
-- **AND** aplikacja nie traktuje własnego linku jako duplikatu
-
-#### Scenario: Kolizja z linkiem ula, ulika lub ramki hodowlanej
-- **WHEN** użytkownik zapisuje link, który jest już używany przez ul, ulik lub ramkę hodowlaną
-- **THEN** zapis jest dozwolony
-- **AND** aplikacja pokazuje ostrzeżenie o możliwej niejednoznaczności skanów
-- **AND** ostrzeżenie nie blokuje zapisu
-
-#### Scenario: Pusty link
-- **WHEN** użytkownik zapisze puste pole linku NFC
-- **THEN** zapis jest dozwolony i ustawia `nfcLink = ""`
-- **AND** aplikacja nie traktuje pustej wartości jako duplikatu
-
-#### Scenario: Link zewnętrzny lub identyfikator tagu
-- **WHEN** użytkownik zapisze adres spoza aplikacji BeeLog lub dowolny identyfikator tagu
-- **THEN** wartość jest przechowywana bez modyfikacji
-- **AND** aplikacja nie próbuje automatycznie otwierać takiego adresu jako widoku BeeLog
+#### Scenario: Ten sam link po odświeżeniu
+- **WHEN** aplikacja ponownie wczyta pasiekę o danym id
+- **THEN** generuje ten sam link `baseUrl + '#apiary/' + apiaryId`
+- **AND** nie wykonuje zapisu Firestore z tego powodu
 
 ---
 
@@ -144,20 +106,20 @@ Aplikacja SHALL obsługiwać deep link `#apiary/{apiaryId}` prowadzący do pasie
 - **THEN** aplikacja pokazuje komunikat „Nie znaleziono pasieczyska”
 - **AND** pozostaje na liście pasieczysk lub w widoku logowania
 
-#### Scenario: Link zewnętrzny w polu NFC
-- **WHEN** pole linku NFC zawiera adres zewnętrzny, a użytkownik wybierze akcję otwarcia
-- **THEN** aplikacja nie nawiguje do niego jako do widoku BeeLog
-- **AND** udostępnia wyłącznie kopiowanie wartości; nie oferuje akcji „otwórz” jako widoku BeeLog
+#### Scenario: Stały link aplikacji
+- **WHEN** użytkownik otworzy link NFC pasieki
+- **THEN** fragment adresu wskazuje `#apiary/{apiaryId}`
+- **AND** link nie może być zastąpiony adresem zewnętrznym
 
 ---
 
-### Requirement: Uprawnienia do edycji linku NFC pasieczyska
-Aplikacja SHALL zezwalać na odczyt i edycję linku NFC pasieczyska wyłącznie właścicielowi pasieczyska, zgodnie z regułami Cloud Firestore.
+### Requirement: Dostęp do linku NFC pasieczyska
+Aplikacja SHALL wyświetlać wygenerowany link NFC w modalnym widoku edycji pasieki; dostęp do danych pasieki SHALL pozostać chroniony istniejącymi regułami Cloud Firestore.
 
-#### Scenario: Właściciel edytuje link NFC
+#### Scenario: Właściciel widzi link NFC
 - **WHEN** zalogowany użytkownik jest właścicielem pasieczyska (`adminId == uid`)
-- **THEN** może odczytać, skopiować, zmienić i wyczyścić link NFC
-- **AND** zapis przechodzi reguły Firestore
+- **THEN** może odczytać i skopiować link NFC
+- **AND** aplikacja nie zapisuje `nfcLink` w Firestore
 
 #### Scenario: Inny użytkownik próbuje edytować link NFC
 - **WHEN** użytkownik niebędący właścicielem próbuje odczytać lub zapisać dokument pasieczyska
@@ -194,17 +156,18 @@ Obsługa linku NFC pasieczyska SHALL być spójna wizualnie z resztą aplikacji,
 ### Requirement: Testy i obserwowalność linku NFC pasieczyska
 Zmiana SHALL być pokryta testami jednostkowymi, E2E i testami reguł Firestore, a błędy operacji NFC SHALL być raportowane bez ujawniania danych wrażliwych.
 
-#### Scenario: Testy jednostkowe modelu i walidacji
+#### Scenario: Testy jednostkowe modelu i linku
 - **WHEN** uruchomione zostaną testy Elm
-- **THEN** testy obejmują dekodowanie brakującego `nfcLink`, link domyślny, przycinanie, unikalność wśród pasieczysk, kolizję między typami oraz parsowanie `#apiary/{id}`
+- **THEN** testy obejmują dekodowanie brakującego `nfcLink`, generowanie linku z identyfikatora oraz parsowanie `#apiary/{id}`
 
-#### Scenario: Test E2E przypisania i czyszczenia linku
+#### Scenario: Test E2E tylko do odczytu
 - **WHEN** uruchomiony zostanie scenariusz E2E
-- **THEN** obejmuje on przypisanie linku, kopiowanie, wyczyszczenie, ponowne otwarcie pasieczyska oraz widoczny komunikat o braku Web NFC w przeglądarce testowej
+- **THEN** obejmuje on pole `readonly`, kopiowanie, zapis wygenerowanego linku na tag oraz brak akcji wyczyszczenia/odczytu
+- **AND** zapis nazwy nie zapisuje pola linku
 
 #### Scenario: Test reguł Firestore
 - **WHEN** uruchomione zostaną testy reguł
-- **THEN** właściciel może zapisać `nfcLink`, inny użytkownik nie może, a odczyt bez logowania jest zabroniony
+- **THEN** właściciel może odczytać i aktualizować pasiekę, a inny użytkownik nie może jej odczytać ani zmienić
 
 #### Scenario: Błąd operacji NFC
 - **WHEN** operacja Web NFC zakończy się błędem

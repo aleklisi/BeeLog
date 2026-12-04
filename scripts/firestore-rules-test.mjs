@@ -38,16 +38,16 @@ try {
 
     const apiaryRef = doc(ownerDb, 'pasieczyska', 'owner-apiary');
     await setDoc(apiaryRef, { name: 'Owner apiary', adminId: ownerUid });
-    await updateDoc(apiaryRef, { nfcLink: 'https://example.test/apiary' });
-    assert((await getDoc(apiaryRef)).data().nfcLink === 'https://example.test/apiary', 'Apiary owner could not write an NFC link');
+    await updateDoc(apiaryRef, { name: 'Updated owner apiary' });
+    assert((await getDoc(apiaryRef)).data().name === 'Updated owner apiary', 'Apiary owner could not update their apiary');
     assert((await getDoc(apiaryRef)).exists(), 'Apiary owner could not read their apiary');
     await denied(
         () => getDoc(doc(otherDb, 'pasieczyska', 'owner-apiary')),
         'Another user read an apiary they do not own'
     );
     await denied(
-        () => updateDoc(doc(otherDb, 'pasieczyska', 'owner-apiary'), { nfcLink: 'https://example.test/forged' }),
-        'Another user wrote an NFC link to an apiary they do not own'
+        () => updateDoc(doc(otherDb, 'pasieczyska', 'owner-apiary'), { name: 'Forged apiary name' }),
+        'Another user updated an apiary they do not own'
     );
     await denied(
         () => setDoc(doc(otherDb, 'pasieczyska', 'forged-apiary'), { adminId: ownerUid }),

@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026-12-04] Synchronizacja i archiwizacja linku NFC pasieczyska
+
+- Dodano główną specyfikację `apiary-nfc-link` i zarchiwizowano ukończoną zmianę OpenSpec.
+
+## [2026-12-04] Ustawienie stałego linku NFC pasieki
+
+- Link jest generowany z ID pasieki i tylko do odczytu; usunięto czyszczenie, odczyt tagu i zapis własnego linku.
+- Zaktualizowano testy E2E i reguł Firestore oraz wymagania OpenSpec.
+
 ## [2026-12-04] Naprawa testu reguł Firestore dla brakujących serii
 
 - Zmieniono asercję przegranej rezerwacji, aby sprawdzała listę dokumentów właściciela bez bezpośredniego odczytu nieistniejącego rekordu.

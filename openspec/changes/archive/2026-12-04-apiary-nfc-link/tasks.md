@@ -16,3 +16,8 @@
 
 - [x] 3.1 Confirm NFC links are excluded from public profile/directory payloads and existing deep links remain unchanged; verify with `make e2e_test`.
 - [x] 3.2 Run `make test_openspec` and `make rules_test` to verify requirements and access control.
+
+## 4. Keep apiary links immutable
+
+- [x] 4.1 Generate the apiary NFC link from its id, expose it read-only, remove link edits and NFC reads, and update Elm/E2E/Firestore rule tests.
+- [x] 4.2 Run `make elm_test`, `make e2e_test`, `make rules_test`, and `make test_openspec`.
