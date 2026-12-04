@@ -90,6 +90,11 @@ Aplikacja SHALL przycinać wartość linku przed zapisem, blokować duplikat wś
 - **THEN** zapis jest blokowany
 - **AND** przy polu pojawia się błąd „Ten link NFC jest już przypisany do innego pasieczyska.”
 
+#### Scenario: Zapis bez zmiany własnego linku
+- **WHEN** użytkownik edytuje pasieczysko i zapisuje ten sam link, który jest już przypisany do tego pasieczyska
+- **THEN** zapis jest dozwolony
+- **AND** aplikacja nie traktuje własnego linku jako duplikatu
+
 #### Scenario: Kolizja z linkiem ula, ulika lub ramki hodowlanej
 - **WHEN** użytkownik zapisuje link, który jest już używany przez ul, ulik lub ramkę hodowlaną
 - **THEN** zapis jest dozwolony

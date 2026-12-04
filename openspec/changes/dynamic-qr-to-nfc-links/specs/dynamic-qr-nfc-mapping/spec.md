@@ -118,6 +118,7 @@ Aplikacja SHALL publicznie odczytywać wyłącznie aktywne mapowanie po nieprzez
 - **WHEN** dokument istnieje, ale `active == false`
 - **THEN** publiczny odczyt jest odmawiany przez reguły Firestore
 - **AND** aplikacja pokazuje „Kod QR jest nieaktywny” bez ujawniania celu
+- **AND** nie następuje przekierowanie, nawet jeśli użytkownik jest właścicielem mapowania
 
 #### Scenario: Nieznany kod
 - **WHEN** dokument `qrMappings/{code}` nie istnieje

@@ -44,5 +44,6 @@
 - Generowanie kodu: `crypto.getRandomValues(new Uint8Array(7))` i mapowanie modulo na 30-znakowy alfabet. Aby uniknąć modulo bias, odrzucać wartości >= 240 (30 × 8) i losować ponownie; przy 7 znakach daje to ok. 34 bity entropii.
 - UI: sprawdzić istniejące wzorce sekcji ustawień w `frontend/src/Views/HiveDetail.elm`, `UlikDetail.elm`, `QueenRearingResources.elm`, `ApiaryList.elm`; użyć `Ui.actionButton Ui.Secondary` dla akcji QR i `Ui.Nfc` tylko dla akcji NFC.
 - Nie logować kodów w analityce; jeśli potrzebne zdarzenie, logować tylko fakt „qr_generated” bez kodu i celu.
+- Rozwiązywanie powinno mieć limit czasu (np. 8 s) na `getDoc`; po przekroczeniu pokazać błąd sieci i „Spróbuj ponownie”, zamiast trzymać użytkownika na pustym ekranie.
 - Testy E2E: bez aparatu — wejście na `/q/{code}`; dla zmiany celu wygenerować kod, zmienić cel w UI, ponownie wejść na ten sam `/q/{code}`.
 - Testy reguł: dodać `qrMappings` do `scripts/firestore-rules-test.mjs`; pamiętać, że test publicznego `get` nie może używać `list`.
