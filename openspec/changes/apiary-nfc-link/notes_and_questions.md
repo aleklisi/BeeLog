@@ -13,12 +13,14 @@
 - Akcje NFC używają `Ui.Nfc` / `ui-btn-nfc`, zgodnie z `openspec/specs/nfc-and-data/spec.md`.
 - Brak nowych zależności npm; Web NFC przez `NDEFReader` i porty Elm ↔ JS.
 
-## Pytania otwarte
+## Rozstrzygnięte pytania
 
 1. **Czy „otwórz link” ma być osobnym przyciskiem?** Wymagania dopuszczają kopiowanie i otwarcie w nowej karcie, ale nie przesądzają, czy UI potrzebuje przycisku „Otwórz”. Rekomendacja: pominąć go w MVP i zostawić kopiowanie + skanowanie NFC; dodać później, jeśli pojawi się potrzeba.
 2. **Czy skan NFC ma akceptować wyłącznie rekordy URL/text?** Rekomendacja: tak — odczytywać pierwszy rekord `text` lub `url`; inne typy ignorować z komunikatem „Tag nie zawiera linku tekstowego”. Do potwierdzenia przy implementacji.
 3. **Czy link NFC pasieczyska ma domyślnie wskazywać publiczną stronę pasieki, gdy jest opublikowana?** Obecna decyzja: nie — domyślnie `#apiary/{id}`. Publiczna strona jest osobną funkcją (`apiary-public-page-and-directory`) i może być wybrana ręcznie.
 4. **Czy unikalność ma ignorować wielkość liter?** Rekomendacja: porównywać dokładnie po `trim`, bez normalizacji wielkości liter, ponieważ adresy URL mogą być wrażliwe na wielkość liter w ścieżce. Do potwierdzenia, jeśli pojawią się fałszywe duplikaty.
+
+Rozstrzygnięcia: w MVP pomijamy osobny przycisk „Otwórz”; skaner przyjmuje pierwszy rekord URL lub text, a inne typy zgłasza jako nieobsługiwane. Link domyślny pozostaje `#apiary/{id}`, niezależnie od publikacji profilu. Unikalność porównuje wartości po `trim`, z rozróżnianiem wielkości liter.
 
 ## Notatki implementacyjne
 

@@ -5,15 +5,15 @@
 - Sekcja „Eksport” w widoku Hodowli matek, z dwoma przyciskami i opisem zakresu.
 - CSV: UTF-8 z BOM, separator `;`, cytowanie RFC 4180, CRLF, nagłówki w aktywnym języku, stała kolejność kolumn.
 - Serie: 16 kolumn (numer, status, rasa/linia, ul reproduktorki, ramka, starter, finisher, przełożenie, transfer, izolacja, wygryzienie, graftCount, acceptedCount, emergedCount, listwa, Trello).
-- Zasoby: 15 kolumn (typ, id, ul, nazwa, rasa, linia, kolor/numer opalitka, dostępność, ukończone serie, aktywna seria, numer ramki, larwy, kod NFC, link NFC).
+- Zasoby: 16 kolumn (typ, id, ul, nazwa, rasa, linia, kolor/numer opalitka, status aktywności matki reproduktorki, dostępność, ukończone serie, aktywna seria, numer ramki, larwy, kod NFC, link NFC).
 - Nazwy plików: `beelog-hodowla-matek-serie-YYYY-MM-DD.csv` i `beelog-hodowla-matek-zasoby-YYYY-MM-DD.csv`, data lokalna.
 - Pusty zbiór: przycisk nieaktywny z podpowiedzią; brak pliku z samym nagłówkiem.
 - Pobieranie wyłącznie po stronie klienta (`Blob` + link `download`), bez serwera.
 - Eksport zbiorczy ZIP jest poza zakresem.
 
-## Otwarte pytania
+## Rozstrzygnięte pytania
 - Czy w eksporcie serii kolumna „rasa/linia” ma być jedną połączoną wartością, czy dwiema osobnymi kolumnami? Przyjęto jedną połączoną etykietę spójną z widokiem, ale Excel może preferować rozdzielenie.
-- Czy eksport zasobów powinien zawierać także nieaktywne matki reproduktorki? Przyjęto, że tak — eksport ma charakter archiwalny, a kolumna aktywności/typ pozwala je odfiltrować.
+- Czy eksport zasobów powinien zawierać także nieaktywne matki reproduktorki? Tak — eksport archiwalny zawiera osobną przetłumaczoną kolumnę statusu aktywności.
 - Czy potrzebny jest eksport uwzględniający bieżące filtry listy serii (wyszukiwanie/status), czy zawsze pełny zestaw? Przyjęto pełny zestaw, aby uniknąć nieporozumień; można dodać później osobny wariant.
 
 ## Notatki implementacyjne

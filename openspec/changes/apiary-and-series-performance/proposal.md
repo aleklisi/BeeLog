@@ -1,4 +1,4 @@
-# Change: Analiza wydajności pasieczysk i serii hodowlanych
+# Proposal: Analiza wydajności pasieczysk i serii hodowlanych
 
 ## Why
 Pszczelarze prowadzący wiele pasieczysk oraz serii hodowlanych potrzebują zbiorczego podglądu wydajności i skuteczności, aby porównywać lokalizacje oraz serie między sobą i podejmować lepsze decyzje hodowlane i gospodarcze. Obecne dane są rozproszone po widokach pasieczysk, uli i hodowli matek; brakuje jednego miejsca z metrykami, filtrem okresu i eksportem podsumowania.
@@ -106,9 +106,29 @@ Dla wybranego okresu (po `graftedAt`) i wszystkich serii, jeśli filtr to „ca�
 - Testy nie wymagają nowych danych w Firestore; korzystają z istniejącego mechanizmu `__E2E__` i fixture'ów.
 - Brak testów reguł Firestore, ponieważ zmiana nie dodaje kolekcji ani zapisów.
 
+## Capabilities
+
+### New Capabilities
+- `apiary-and-series-performance`: cached performance metrics and summaries for apiaries and queen-rearing batches.
+
+### Modified Capabilities
+- None.
+
 ## Impact
 - Affected specs: `apiary-and-series-performance` (nowa zdolność), `main-navigation` (pozycja „Wydajność” zawsze widoczna), `queen-rearing` (wejście z nagłówka), `apiary-views` (wejście z nagłówka pasieczyska).
 - Affected code: `frontend/src/Types/Core.elm` (`PerformanceView`, `PerformanceTab`), `frontend/src/Main.elm` (nawigacja, filtr, memoizacja), nowy `frontend/src/Performance.elm` (czyste metryki), nowy `frontend/src/Views/Performance.elm`, `frontend/src/I18n.elm`, `frontend/src/Ui/Components.elm`, `frontend/tests/PerformanceTest.elm`, `e2e/performance.spec.js`.
 - Brak nowych zależności npm i brak zmian w `firestore.rules`.
 - Ryzyko: metryki notatek są częściowe przez brak globalnego wczytania notatek — mitygowane oznaczeniem „dane częściowe” i osobną przyszłą zmianą.
 - Ryzyko: rozbieżność definicji „sezonu” — mitygowane jawną decyzją o roku kalendarzowym i etykietą z rokiem.
+
+## Pytania i odpowiedzi
+
+1. **Czy „bieżący sezon” ma być rokiem kalendarzowym, czy sezonem biologicznym (np. marzec–październik)?** Decyzja MVP: rok kalendarzowy — prosty, testowalny i zrozumiały. Jeśli pszczelarze oczekują sezonu biologicznego, można dodać drugą opcję bez zmiany reszty metryk.
+2. **Czy mianownik skuteczności unasiennienia powinien wykluczać P (puste uliki)?** Zgodnie z decyzją: `UNC / wszystkie uliki`, łącznie z P. Ma to tę wadę, że puste uliki obniżają wskaźnik. Alternatywa: `UNC / (B+M+N+UNC)`. Do potwierdzenia z użytkownikami; zmiana jest lokalna w funkcji metryki.
+3. **Czy „zaległy przegląd” ma być liczony tylko dla uli z wczytanymi notatkami, czy wymaga przyszłego globalnego odczytu notatek?** MVP: tylko wczytane, oznaczone „dane częściowe”. Docelowo osobna zmiana może dodać zbiorczy odczyt notatek lub pole `lastInspectionAt` w ulu.
+4. **Czy widok ma być adresowalny URL-em (np. `#performance/series`)?** MVP: nie, stan w pamięci. To upraszcza implementację, ale uniemożliwia linkowanie do konkretnej zakładki. Do potwierdzenia, jeśli potrzebne są deep linki.
+5. **Czy eksport CSV ma obejmować obie zakładki naraz, czy tylko aktualną?** Decyzja MVP: tylko aktualna zakładka i filtr. Eksport „wszystko” można dodać później.
+6. **Czy metryki towarowe mają korzystać z `hive.queen` (opalitek/numer) czy z `korpusy[].hasQueen`?** Decyzja MVP: `korpusy[].hasQueen`, bo to bezpośredni znacznik obecności matki w korpusie. `hive.queen` opisuje oznaczenie matki, nie jej obecność.
+
+7. **Timestampy notatek:** zachować timestamp liczbowy przy dekodowaniu zamiast parsować zlokalizowany tekst; bez dodatkowych odczytów.
+8. **Zakres notatek:** w MVP liczyć tylko już wczytane notatki i oznaczać metryki jako częściowe; nie dodawać osobnego indeksu `notesByHive` ani nowych odczytów.

@@ -72,24 +72,30 @@ Eksport serii SHALL zawierać w stałej kolejności: numer serii, status, rasę/
 - **THEN** daty są eksportowane jako lokalne stringi `YYYY-MM-DD` bez przesunięcia UTC
 
 ### Requirement: Zawartość eksportu zasobów hodowlanych
-Eksport zasobów SHALL zawierać w stałej kolejności: typ zasobu, identyfikator, numer ula, nazwę, rasę, linię, kolor opalitka, numer opalitka, dostępność, liczbę ukończonych serii, aktywną serię, numer ramki, liczbę larw, kod NFC oraz link NFC.
+Eksport zasobów SHALL zawierać w stałej kolejności: typ zasobu, identyfikator, numer ula, nazwę, rasę, linię, kolor opalitka, numer opalitka, status aktywności, dostępność, liczbę ukończonych serii, aktywną serię, numer ramki, liczbę larw, kod NFC oraz link NFC.
 
 #### Scenario: Wiersz matki reproduktorki
 - **WHEN** eksportowane są matki reproduktorki
-- **THEN** każda matka ma wypełnione pola typu, identyfikatora, numeru ula, rasy, linii, koloru i numeru opalitka oraz stanu aktywności w dostępnych kolumnach
+- **THEN** każda matka ma wypełnione pola typu, identyfikatora, numeru ula, rasy, linii, koloru, numeru opalitka i statusu aktywności, także gdy jest nieaktywna
 
 #### Scenario: Wiersz startera lub finishera
 - **WHEN** eksportowane są startery lub finishery
 - **THEN** każdy zasób ma wypełnione pola typu, nazwy, numeru ula, dostępności, liczby ukończonych serii i aktywnej serii
+- **AND** kolumna statusu aktywności pozostaje pusta dla zasobów bez tego stanu
 
 #### Scenario: Wiersz ramki hodowlanej
 - **WHEN** eksportowane są ramki hodowlane
 - **THEN** każda ramka ma wypełnione pola typu, identyfikatora, numeru ramki, liczby larw, kodu NFC i linku NFC
+- **AND** kolumna statusu aktywności pozostaje pusta dla ramki
 - **AND** kolumny nieistotne dla ramki pozostają puste
 
 #### Scenario: Dostępność zasobu w aktywnym języku
 - **WHEN** zasób ma dostępność `PUSTY` lub `ZAJETY`
 - **THEN** w CSV znajduje się czytelna etykieta dostępności w aktywnym języku
+
+#### Scenario: Status aktywności matki reproduktorki
+- **WHEN** eksportowana jest aktywna lub nieaktywna matka reproduktorka
+- **THEN** kolumna statusu aktywności zawiera przetłumaczoną wartość
 
 ### Requirement: Nazwy plików i pobieranie po stronie klienta
 Aplikacja SHALL nazywać pliki `beelog-hodowla-matek-serie-YYYY-MM-DD.csv` oraz `beelog-hodowla-matek-zasoby-YYYY-MM-DD.csv`, gdzie data jest lokalną datą wygenerowania. Pobieranie SHALL odbywać się po stronie klienta przez `Blob` i link `download`, bez udziału serwera.

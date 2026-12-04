@@ -1,4 +1,4 @@
-# Change: Eksport danych do CSV o hodowli matek pszczelich
+# Proposal
 
 ## Why
 Pszczelarze korzystający z modułu hodowli matek potrzebują wyeksportować dane do pliku CSV, aby analizować je w arkuszu kalkulacyjnym, archiwizować sezon lub przekazać dane współpracownikom. Obecnie dane są dostępne wyłącznie w aplikacji, a ręczne przepisywanie serii i zasobów jest czasochłonne i podatne na błędy.
@@ -59,13 +59,14 @@ Stała kolejność kolumn:
 6. linia,
 7. kolor opalitka,
 8. numer opalitka,
-9. dostępność,
-10. liczba ukończonych serii,
-11. aktywna seria,
-12. numer ramki,
-13. liczba larw,
-14. kod NFC,
-15. link NFC.
+9. status aktywności matki reproduktorki (puste dla pozostałych typów),
+10. dostępność,
+11. liczba ukończonych serii,
+12. aktywna seria,
+13. numer ramki,
+14. liczba larw,
+15. kod NFC,
+16. link NFC.
 
 - Kolumny nieistotne dla danego typu zasobu pozostają puste (np. ramka hodowlana nie ma dostępności).
 - Wartość dostępności jest tłumaczona (`PUSTY`/`ZAJETY`) na aktywny język.
@@ -93,6 +94,22 @@ Stała kolejność kolumn:
 - Testy jednostkowe zawartości: mapowanie serii i zasobów na wiersze, tłumaczenie statusów/dostępności, puste wartości.
 - Test E2E: kliknięcie eksportu, przechwycenie pobrania, odczyt pliku i weryfikacja nagłówków oraz wybranych wierszy; test nieaktywnego przycisku przy braku danych.
 
+## Capabilities
+
+### New Capabilities
+
+- `queen-rearing-csv-export`: Client-side CSV exports for queen-rearing series and breeding resources.
+
+### Modified Capabilities
+
+None.
+
 ## Impact
 - Affected specs: `queen-rearing-csv-export`; pośrednio `queen-rearing` (sekcja eksportu) i `ui-component-standards` (spójność akcji).
 - Affected code: nowy moduł generatora CSV (czysty Elm), `Views/QueenRearing.elm` (sekcja „Eksport”), `Main.elm` (obsługa komunikatu pobrania/portu lub `Blob`), `I18n.elm`, style Tailwind `dark:`, testy `make elm_test` i `make e2e_test`.
+
+## Pytania i odpowiedzi
+
+- Czy w eksporcie serii kolumna „rasa/linia” ma być jedną połączoną wartością, czy dwiema osobnymi kolumnami? Przyjęto jedną połączoną etykietę spójną z widokiem, ale Excel może preferować rozdzielenie.
+- Czy eksport zasobów powinien zawierać także nieaktywne matki reproduktorki? Tak — eksport archiwalny zawiera osobną przetłumaczoną kolumnę statusu aktywności.
+- Czy potrzebny jest eksport uwzględniający bieżące filtry listy serii (wyszukiwanie/status), czy zawsze pełny zestaw? Przyjęto pełny zestaw, aby uniknąć nieporozumień; można dodać później osobny wariant.

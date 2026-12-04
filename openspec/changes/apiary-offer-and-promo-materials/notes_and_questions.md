@@ -3,25 +3,26 @@
 ## Potwierdzone decyzje
 
 - Oferta jest **sekcją** istniejącej publicznej strony pasieki `/{slug}`, nie osobną stroną. Zmiana zależy od `apiary-public-page-and-directory` i nie powiela renderowania profilu.
-- Pola oferty trafiają do tego samego dokumentu profilu publicznego co treść Markdown, zdjęcie, adres i telefon (rekomendacja: `publicProfiles/{uid}`). Nie tworzymy nowej kolekcji.
+- Pola oferty trafiają do tego samego dokumentu profilu publicznego co treść Markdown, zdjęcie, adres i telefon (`publicProfiles/{uid}`).
 - Model: `offerItems` (maks. 20) z polami `id`, `name`, `description`, `priceText`, `available` oraz `offerNoteMarkdown` (maks. 2000 znaków).
-- `priceText` jest dowolnym tekstem (np. „45 zł/kg”, „na zapytanie”); nie ma pola liczbowego ani walidacji walutowej.
+- `priceText` jest dowolnym tekstem (np. „45 zł/kg”, „na zapytanie”); brak pola liczbowego ani walidacji walutowej.
 - Brak koszyka, zamówień, płatności i stanów magazynowych.
 - Kolejność tablicy `offerItems` jest kolejnością prezentacji; reorder zapisuje nową kolejność.
 - Publicznie: dostępne pozycje przed niedostępnymi, niedostępne oznaczone i wyciszone, sekcja ukryta przy pustej ofercie, e-mail nigdy nie jest renderowany.
-- QR koduje dokładnie `origin + '/' + slug` (bez `#`, parametrów i końcowego ukośnika), generowany lokalnie przez npm `qrcode` i port JS. Zakaz zewnętrznych serwisów QR.
+- QR koduje dokładnie `origin + '/' + slug` (bez `#`, parametrów i końcowego ukośnika), generowany lokalnie przez npm `qrcode` i port JS.
 - Pobieranie PNG (min. 512×512 px, quiet zone) i SVG; nazwy `qr-{slug}.png` / `qr-{slug}.svg`.
 - Etykieta A4: nazwa pasieki, QR, pełny URL, opcjonalny telefon; druk przez `window.print()` i `@media print`; bez PDF i bez biblioteki wydruku.
 - Zapis URL na NFC reuses `apiary-nfc-link` (porty + `ui-btn-nfc`); opcjonalny, ukryty bez Web NFC.
 - Odpublikowanie profilu ukrywa ofertę, QR i etykietę.
+- **Kontrakt profilu publicznego:** Potwierdzono użycie `publicProfiles/{uid}` z polami `slug`, `published`, `markdown`, `photoUrl`, `address`, `phone`, `offerItems`, `offerNoteMarkdown`, `updatedAt`.
+- **Sezonowość oferty:** Poza zakresem MVP; dostępność sterowana ręcznym przełącznikiem.
+- **Adres na etykiecie:** Wykluczony w MVP ze względów prywatności (tylko nazwa, QR, URL i telefon).
+- **Podgląd oferty:** Dokładny render współdzielonego komponentu publicznego.
+- **Web Share API:** Poza zakresem MVP; kopiowanie linku do schowka jest wystarczające.
 
-## Pytania otwarte
+## Rozstrzygnięcie pytań
 
-1. **Dokładny kontrakt dokumentu profilu publicznego.** Rekomendacja to `publicProfiles/{uid}` z polami `slug`, `published`, `markdown`, `photoUrl`, `address`, `phone`, `offerItems`, `offerNoteMarkdown`, `updatedAt`. Jeśli `apiary-public-page-and-directory` wybierze inny dokument lub nazwy pól, oferta musi trafić do tego samego kontraktu — do potwierdzenia przy implementacji równoległej.
-2. **Czy oferta ma mieć datę ważności lub sezonowość?** Poza zakresem MVP; obecnie dostępność to ręczny przełącznik. Jeśli pszczelarze będą potrzebować „miód od lipca”, można dodać później bez zmiany modelu publicznego.
-3. **Czy etykieta ma zawierać adres pasieki (nie tylko telefon)?** Decyzja MVP: nie, aby nie ujawniać lokalizacji na materiale promocyjnym bez świadomej decyzji. Do potwierdzenia z właścicielami.
-4. **Czy podgląd oferty ma być dokładnym renderem publicznym, czy uproszczonym?** Rekomendacja: dokładny render komponentu publicznego (bez duplikacji), aby uniknąć rozjazdu. Wymaga, by komponent publiczny był współdzielony między widokiem publicznym a podglądem.
-5. **Czy potrzebny jest osobny przycisk „Udostępnij” (Web Share API)?** Poza zakresem; kopiowanie linku wystarcza. Można dodać później.
+Brak otwartych pytań; decyzje są zapisane w sekcji „Potwierdzone decyzje”.
 
 ## Notatki implementacyjne
 

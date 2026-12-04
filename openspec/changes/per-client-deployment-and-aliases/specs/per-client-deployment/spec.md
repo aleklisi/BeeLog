@@ -47,21 +47,31 @@ Frontend SHALL pobierać konfigurację Firebase ze zmiennych środowiskowych Vit
 ---
 
 ### Requirement: Aliasy projektów Firebase
-Repozytorium SHALL definiować w `.firebaserc` aliasy `default`, `dev`, `prod` oraz `client-<name>`. Wdrożenie SHALL wskazywać alias przez `firebase use <alias>` lub równoważny parametr celu Make. Alias `client-example` SHALL występować wyłącznie w dokumentacji jako przykład i SHALL NOT zawierać realnych identyfikatorów projektów ani danych klientów.
+Repozytorium SHALL definiować alias `default` w `.firebaserc`. Inne aliasy SHALL wskazywać wyłącznie istniejące projekty Firebase. Wdrożenie SHALL wskazywać skonfigurowany alias przez Firebase CLI lub równoważny parametr celu Make.
 
 #### Scenario: Lista aliasów
 - **WHEN** developer sprawdza konfigurację Firebase
-- **THEN** widzi aliasy `default`, `dev`, `prod` oraz zdefiniowane aliasy `client-<name>`
+- **THEN** widzi `default` oraz aliasy tylko dla środowisk/klientów, których projekty istnieją
 
-#### Scenario: Wdrożenie na alias
+#### Scenario: Wdrożenie na skonfigurowany alias
 - **WHEN** developer uruchamia wdrożenie z `TARGET=prod`
 - **THEN** Firebase używa projektu przypisanego do aliasu `prod`
 - **AND** nie modyfikuje projektu `default`
+
+#### Scenario: Alias dla nieutworzonego projektu
+- **WHEN** środowisko `dev`, `prod` lub klient nie ma jeszcze utworzonego projektu Firebase
+- **THEN** repozytorium nie dodaje do `.firebaserc` aliasu z fikcyjnym project ID
+- **AND** dokumentacja opisuje wymagane mapowanie jako placeholder
 
 #### Scenario: Przykład w dokumentacji
 - **WHEN** developer czyta dokumentację wdrożeniową
 - **THEN** widzi kompletny przykład `client-example`
 - **AND** przykład nie zawiera prawdziwych identyfikatorów ani danych klienta
+
+#### Scenario: Przykładowy alias
+- **WHEN** dokumentacja opisuje alias `client-example`
+- **THEN** wyraźnie oznacza go jako fikcyjny placeholder
+- **AND** `.firebaserc` nie przypisuje mu nieistniejącego project ID
 
 ---
 
@@ -101,6 +111,11 @@ Projekt SHALL udostępniać cel `make build MODE=<tryb>` oraz `make deploy TARGE
 #### Scenario: Deploy na wskazany alias
 - **WHEN** developer uruchamia `make deploy TARGET=client-example`
 - **THEN** wykonywane są testy i build, a następnie deploy do projektu wskazanego przez alias
+
+#### Scenario: Jawne awaryjne pominięcie testów
+- **WHEN** operator uruchamia `make deploy TARGET=<alias> SKIP_TESTS=1`
+- **THEN** testy są pomijane wyłącznie na jawne żądanie operatora
+- **AND** domyślne `make deploy TARGET=<alias>` nadal uruchamia wymagany zestaw testów przed buildem i wdrożeniem
 - **AND** wdrożenie nie trafia do projektu `default`
 
 #### Scenario: Zachowanie domyślne

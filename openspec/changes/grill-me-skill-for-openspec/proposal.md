@@ -1,4 +1,4 @@
-# Change: Wprowadzenie obowiązkowej zasady „Grill me” dla każdego kolejnego OpenSpeca
+# Proposal
 
 ## Why
 Przy tworzeniu kolejnych specyfikacji OpenSpec dla aplikacji BeeLog ogólny opis pomysłu często kryje niejednoznaczności dotyczące zachowania w terenie (PWA, NFC, tryb ciemny `dark:`), modelu danych w Elm i Cloud Firestore, reguł bezpieczeństwa, przypadków brzegowych oraz kosztu odczytów/zapisów. Brak wymuszonego procesu przepytywania prowadzi do specyfikacji, które formalnie przechodzą `openspec validate`, ale w praktyce wymagają wielu poprawek podczas implementacji.
@@ -38,8 +38,33 @@ Zastosowanie stałego, obowiązkowego podejścia „Grill me” — dociekliwego
 10. **Warunek zdjęcia `#TO_REVIEW`:** specyfikacja ma wszystkie wymagania w formacie `### Requirement:` z co najmniej jednym scenariuszem `#### Scenario:` (**WHEN**/**THEN**/**AND**), brak sprzeczności z istniejącymi specyfikacjami, rozstrzygnięte lub jawnie oznaczone pytania, komplet decyzji w proposal/spec/notes oraz zielone `make test_openspec`.
 11. **Zakres plików:** zmiana dotyczy `AGENTS.md`, `openspec/templates/grill-me.md`, dokumentacji procesu i plików zmiany OpenSpec. Nie zmienia kodu Elm, reguł Firestore, konfiguracji Firebase ani testów aplikacji.
 12. **Testy:** jedynym wymaganym testem jest `make test_openspec`; proces „Grill me” nie dodaje nowych testów automatycznych, ponieważ dotyczy dokumentacji i sposobu pracy.
+13. **Egzekwowanie:** reguła obowiązuje jako procedura pracy, ale nie jest blokadą CI; walidator `make test_openspec` nie próbuje wykrywać, czy odbyła się rozmowa.
+14. **CLI:** użycie szablonu jest ręczne; zmiana nie rozszerza CLI OpenSpec.
+15. **Dziennik sesji:** wpisy z datami są opcjonalne i służą wyłącznie długim sesjom lub przeglądom z wieloma decyzjami.
+
+## Capabilities
+
+### New Capabilities
+
+- `grill-me-skill-for-openspec`: A repeatable requirements-review procedure for OpenSpec changes.
+
+### Modified Capabilities
+
+None.
 
 ## Impact
 - Affected specs: `grill-me-skill-for-openspec`
 - Affected code: `AGENTS.md` (nowa sekcja reguły „Grill me”), `openspec/templates/grill-me.md` (nowy szablon), pliki zmian OpenSpec (`proposal.md`, `spec.md`, `notes_and_questions.md`), walidacja `make test_openspec`.
 - Poza zakresem: kod aplikacji Elm, `firestore.rules`, konfiguracja Firebase/Vite, testy `make elm_test` i `make e2e_test`, `CHANGELOG.md` w ramach samej zmiany dokumentacyjnej (wpis zgodnie z regułą repozytorium przy implementacji).
+
+## Pytania i odpowiedzi
+
+- **Czy reguła ma być twardym blokerem w CI?** Obecnie nie — `make test_openspec` waliduje strukturę, ale nie sprawdza, czy sesja „Grill me” się odbyła. Właściciel: zespół. Wpływ: brak automatyzacji egzekwowania procesu; zależy od dobrowolnego stosowania reguły. Status: nieblokujące.
+- **Czy szablon ma być generowany przez CLI OpenSpec?** Poza zakresem tej zmiany — nie modyfikujemy CLI. Właściciel: zespół. Wpływ: szablon kopiowany ręcznie lub przez agenta. Status: nieblokujące.
+- **Czy prowadzić dziennik sesji z datami w `notes_and_questions.md`?** Rekomendacja: tak, opcjonalnie, gdy sesja jest długa lub decyzje są liczne. Właściciel: autor zmiany. Wpływ: większa trasowalność, nieco dłuższe notatki. Status: nieblokujące.
+
+## Przyjęte rozstrzygnięcia
+
+- Reguła nie jest blokadą CI w tej zmianie; obowiązuje jako procedura pracy, a `make test_openspec` waliduje artefakty.
+- Szablon jest używany ręcznie; CLI OpenSpec nie jest modyfikowane.
+- Dziennik z datami jest opcjonalny dla długich sesji lub wielu decyzji.

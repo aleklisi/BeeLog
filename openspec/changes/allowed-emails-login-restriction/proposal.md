@@ -1,4 +1,4 @@
-# Change: Ograniczenie logowania tylko do dozwolonych adresów e-mail (allowlist)
+# Proposal: Ograniczenie logowania tylko do dozwolonych adresów e-mail (allowlist)
 
 ## Why
 Podczas testów, zamkniętych wdrożeń lub kontrolowanego udostępniania aplikacji BeeLog (PWA w Elm MVU + Firebase Auth + Cloud Firestore) konieczne jest ograniczenie dostępu do części wymagającej logowania wyłącznie do użytkowników z listy dozwolonych adresów e-mail (*allowlist*), przy jednoczesnym zachowaniu publicznego dostępu do widoków niewymagających logowania (np. `/nazwa_pasieki` oraz „Nasze pasieki”).
@@ -26,7 +26,19 @@ Podczas testów, zamkniętych wdrożeń lub kontrolowanego udostępniania aplika
 11. **Detekcja w UI:** klient odczytuje `config/accessControl` oraz wyłącznie własny dokument `allowedEmails`, dzięki czemu nie widzi całej listy.
 12. **Brak konfiguracji:** brak dokumentu `config/accessControl` lub niepoprawne `enabled` to jawny błąd konfiguracji — reguły blokują dostęp, a UI pokazuje osobny ekran błędu (nie mylić z ekranem „Brak dostępu”).
 
+## Capabilities
+
+### New Capabilities
+- `allowed-emails-login-restriction`: access control for authenticated users through a Firestore email allowlist.
+
+### Modified Capabilities
+- None.
+
 ## Impact
 - Affected specs: `allowed-emails-login-restriction`
 - Affected code: przepływ autoryzacji w Elm i warstwie Firebase Auth (JS/ports), ekran „Brak dostępu” (`dark:`), reguły bezpieczeństwa `firestore.rules`, konfiguracja kolekcji `allowedEmails` i `config/accessControl`, testy `make test_openspec`, `make elm_test`, `make e2e_test`.
 - Wymagana migracja operacyjna: przed włączeniem `enabled` należy ręcznie dodać do `allowedEmails` wszystkie adresy, które mają zachować dostęp.
+
+## Pytania i odpowiedzi
+
+Brak otwartych pytań. Decyzje potrzebne do wdrożenia są już zapisane w sekcji „Decisions” tej propozycji.

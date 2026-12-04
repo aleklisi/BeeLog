@@ -79,3 +79,7 @@ Pszczelarze promujący swoją pasiekę potrzebują prostego sposobu prezentacji 
 - Nowa zależność npm: `qrcode` (runtime). Brak zależności do map, PDF i zewnętrznych usług QR.
 - Ryzyko: jakość generowanego QR na małych etykietach — mitygowane minimalnym rozmiarem, quiet zone i podglądem wydruku.
 - Ryzyko: rozjazd z kontraktem `apiary-public-page-and-directory` — mitygowane zasadą „jedna sekcja w istniejącym profilu, bez duplikowania renderowania”.
+
+## Pytania i odpowiedzi
+
+Brak otwartych pytań; decyzje są zapisane w sekcji „Potwierdzone decyzje”.

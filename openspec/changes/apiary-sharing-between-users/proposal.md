@@ -1,4 +1,4 @@
-# Change: Udostępnianie pasieczysk między użytkownikami
+# Proposal: Udostępnianie pasieczysk między użytkownikami
 
 ## Why
 Pszczelarze współpracujący przy prowadzeniu pasieki (np. rodzina, pomocnicy lub wspólnicy) potrzebują możliwości udostępniania wybranych pasieczysk innym użytkownikom BeeLog, tak aby każda upoważniona osoba mogła pracować na tych samych danych bez dzielenia jednego konta Google. Obecnie dostęp jest ograniczony wyłącznie do `adminId` pasieczyska, a reguły Firestore nie przewidują współpracy.
@@ -29,8 +29,28 @@ Pszczelarze współpracujący przy prowadzeniu pasieki (np. rodzina, pomocnicy l
 12. **Usuwanie konta:** przy usuwaniu konta aplikacja podejmuje best-effort usunięcie dokumentów współpracy, w których e-mail użytkownika jest identyfikatorem. Udostępnione pasieczysko pozostaje własnością właściciela i nie jest usuwane.
 13. **Testy:** testy reguł dla właściciela, edytora, podglądającego i osoby postronnej; testy odkrywania przez collection group; test E2E przepływu zaproszenia, zmiany roli i odebrania dostępu.
 
+## Capabilities
+
+### New Capabilities
+- `apiary-sharing`: collaboration roles, access rules, and discovery of shared apiaries.
+
+### Modified Capabilities
+- None.
+
 ## Impact
 - Affected specs: `apiary-sharing`
 - Affected code: model i widoki ustawień pasieczyska w Elm, `frontend/src/index.js` (ładowanie pasieczysk właściciela i udostępnionych, zapytanie collection group, operacje na współpracownikach), `src/firebase.js`, `firestore.rules`, `firestore.indexes.json`, `firestore-rules-test.mjs`, style `dark:`, i18n, testy `make test_openspec`, `make elm_test`, `make e2e_test`, `make rules_test`.
 - Zależność: współdziała z allowlistą (`allowed-emails-login-restriction`) oraz ze zmianą schematu (`database-schema-optimization-and-load-testing`) w zakresie denormalizacji pól dostępu.
 - Poza zakresem: wysyłka e-maili, panel administracyjny, udostępnianie pojedynczych uli, przenoszenie własności pasieczyska.
+
+## Pytania i odpowiedzi
+
+1. **Czy edytor może zmieniać nazwę i typ pasieczyska?** Decyzja: edytor może edytować treść pasieczyska, ale nie jego usunięcie ani współpracowników. Zakres „treści" (nazwa, typ, kolejność) warto doprecyzować w implementacji; rekomendacja: nazwa i kolejność tak, zmiana typu i usunięcie nie.
+2. **Czy współpracownik może zapraszać kolejne osoby?** Nie — zarządzanie współpracownikami jest wyłącznie dla właściciela.
+3. **Czy pokazywać status „aktywny/oczekujący”?** Brak pola status; UI może pokazać „dostęp przy następnym logowaniu". Nie wiadomo, czy dana osoba ma konto, bez odczytu `users` innych osób (niedozwolone). Zostawiamy informację tekstową.
+4. **Czy dodać powiadomienie w aplikacji dla zaproszonego?** Poza zakresem; wymagałoby kolekcji powiadomień i reguł. Do rozważenia później.
+5. **Czy właściciel może przekazać własność pasieczyska?** Poza zakresem tej zmiany.
+6. **Czy limit 10 dotyczy też przyszłych ról?** Tak, limit dotyczy wszystkich dokumentów współpracy.
+7. **Czy e-mail w tokenie może się zmienić?** Tak; po zmianie adresu w Google stary dokument współpracy przestaje działać. Właściciel musi zaprosić nowy adres. Opcjonalne mapowanie po `uid` odkładamy.
+
+Rozstrzygnięcia: edytor może zmienić nazwę i kolejność, ale nie typ pasieczyska, jego własność ani współpracowników. Właściciel jako jedyny zaprasza i zarządza rolami. UI informuje, że dostęp zacznie działać przy następnym logowaniu; nie pokazuje statusu konta i nie wysyła powiadomień. Limit 10 jest walidowany w UI/JS w MVP; równoległe zaproszenia mogą wymagać osobnej zmiany modelu z licznikiem transakcyjnym. Zmiana adresu wymaga ponownego zaproszenia.

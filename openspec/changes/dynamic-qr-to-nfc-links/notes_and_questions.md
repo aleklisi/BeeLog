@@ -17,14 +17,14 @@
 - Wspólne narzędzie QR pochodzi z `apiary-offer-and-promo-materials`; jeśli go brak, wydzielamy je w tej zmianie zamiast duplikować.
 - Brak backendu, Cloud Functions i zewnętrznych serwisów QR. Brak klienckiego rate limitingu — świadome ograniczenie MVP.
 
-## Pytania otwarte
+## Rozstrzygnięte pytania
 
-1. **Czy domyślny kod ma mieć 7 czy 8 znaków?** Decyzja MVP: 7 (ok. 35 bitów entropii). 8 znaków zwiększa bezpieczeństwo, ale wydłuża adres i kod QR. Do potwierdzenia, jeśli pojawią się wymagania compliance.
-2. **Czy „usuń mapowanie” ma być dostępne w MVP?** Rekomendacja: nie — tylko dezaktywacja, aby nie mylić użytkowników i zachować możliwość reaktywacji. Trwałe usunięcie można dodać później z wyraźnym ostrzeżeniem.
-3. **Czy zmiana celu ma pozwalać na dowolny typ zasobu, czy tylko ten sam typ?** Rekomendacja: dowolny zasób właściciela (np. z ula na pasieczysko), bo to główna wartość dynamicznego QR. Do potwierdzenia UX.
-4. **Czy publiczne mapowanie powinno ujawniać `targetType`?** Obecnie tak — jest potrzebne do nawigacji i nie zawiera danych osobowych. Ujawnia jednak rodzaj zasobu. Jeśli to problem, można zastąpić `targetPath` jedną nieprzezroczystą ścieżką i rozwiązywać typ po stronie klienta.
-5. **Czy mapa ma działać w deploymentach z subpath (np. GitHub Pages)?** Obecnie zakładamy origin + `/q/`. Jeśli aplikacja będzie hostowana pod prefiksem, trzeba uwzględnić `import.meta.env.BASE_URL` w budowie adresu i w routingu. Do potwierdzenia dla `per-client-deployment-and-aliases`.
-6. **Czy potrzebny jest licznik skanów?** Poza zakresem; wymagałby zapisu przy każdym odczycie i budziłby wątpliwości prywatnościowe. Nie dodajemy.
+1. Domyślny kod ma 7 znaków Crockford Base32; zwiększenie długości wymaga osobnego uzasadnienia bezpieczeństwa lub zgodności.
+2. W MVP można dezaktywować i reaktywować mapowanie, ale nie usuwać go trwale.
+3. Właściciel może zmienić cel na dowolny obsługiwany zasób, w tym inny typ, po walidacji własności.
+4. Publiczne mapowanie ujawnia `targetType` wyłącznie jako kategorię potrzebną do routingu; nie ujawnia właściciela ani prywatnych danych.
+5. Linki działają pod root domeny Firebase (`origin + '/q/' + code`); hosting pod dodatkowym prefiksem ścieżki pozostaje poza zakresem. Zmiana deploymentowa przewiduje osobną domenę per klient, nie subpath.
+6. Licznika skanów nie dodajemy; unikamy zapisu przy każdym publicznym odczycie.
 
 ## Notatki implementacyjne
 

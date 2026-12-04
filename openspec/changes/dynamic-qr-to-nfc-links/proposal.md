@@ -1,4 +1,4 @@
-# Change: Dynamiczne kody QR mapowane do linków NFC dla zasobów z NFC
+# Proposal
 
 ## Why
 Zasoby BeeLog (ule, uliki, ramki hodowlane, pasieczyska, publiczny profil pasieki) mają linki NFC, ale wydrukowany kod QR jest statyczny: zmiana celu wymaga ponownego druku. Pszczelarz potrzebuje jednego, trwałego kodu QR na etykiecie, który można później przekierować na inny zasób bez wymiany naklejki. Rozwiązaniem jest stabilny krótki adres `/q/{code}` i mapowanie w Firestore, które można zmienić po wydrukowaniu.
@@ -40,7 +40,7 @@ Zasoby BeeLog (ule, uliki, ramki hodowlane, pasieczyska, publiczny profil pasiek
   - `createdAt`, `updatedAt` — znaczniki czasu serwera (`serverTimestamp`).
 - Mapowanie nie zawiera nazw zasobów, adresów, telefonów, e-maili ani innych danych osobowych. Kod jest nieprzezroczysty i sam nie ujawnia celu.
 - Jeden zasób może mieć wiele mapowań (np. kilka wydrukowanych etykiet), ale interfejs domyślnie pokazuje jedno aktywne mapowanie na zasób. Zmiana celu aktualizuje istniejące mapowanie zamiast tworzyć nowe.
-- Dezaktywacja ustawia `active = false`; nie usuwa dokumentu, aby zachować historię i możliwość reaktywacji. Trwałe usunięcie jest dostępne wyłącznie jako osobna, potwierdzana akcja właściciela (opcjonalnie w MVP).
+- Dezaktywacja ustawia `active = false`; nie usuwa dokumentu, aby zachować historię i możliwość reaktywacji. Trwałe usunięcie pozostaje poza zakresem MVP.
 
 ### Generowanie kodu
 - Kod ma domyślnie **7** znaków z 30-znakowego alfabetu Crockford base32 bez znaków dwuznacznych: `23456789ABCDEFGHJKMNPQRSTVWXYZ` (bez `0`, `O`, `1`, `I`, `L`, `U`). Dopuszczalny zakres 6–8 znaków, ale UI generuje 7 (ok. 34 bity entropii).
@@ -86,9 +86,28 @@ Zasoby BeeLog (ule, uliki, ramki hodowlane, pasieczyska, publiczny profil pasiek
 - Testy E2E nie wymagają prawdziwego aparatu; skan QR jest symulowany przez bezpośrednie wejście na `/q/{code}`.
 - Testy wizualne/komponentowe: `dark:`, PL/EN, układ mobilny.
 
+## Capabilities
+
+### New Capabilities
+
+- `dynamic-qr-nfc-mapping`: Owner-managed reusable QR mappings to supported BeeLog resource destinations.
+
+### Modified Capabilities
+
+None. Existing NFC, public-page, and QR-renderer behavior is integrated with but not redefined by this capability.
+
 ## Impact
 - Affected specs: `dynamic-qr-nfc-mapping` (nowa zdolność), `nfc-and-data` (spójność linków NFC), `apiary-public-page-and-directory` (cel publiczny), `apiary-offer-and-promo-materials` (wspólne narzędzie QR i sekcja promocji).
 - Affected code: `frontend/src/index.js` (routing `/q/`, rozwiązywanie, porty QR), `frontend/src/Main.elm` (sekcja „Kod QR”, akcje, komunikaty), `frontend/src/Views/*` (ustawienia zasobów), `frontend/src/Types/*`, `frontend/src/I18n.elm`, `firestore.rules`, testy `frontend/tests/*`, `e2e/*`, `scripts/firestore-rules-test.mjs`.
 - Nowa zależność npm: `qrcode` (jeśli nie zostanie dodana przez `apiary-offer-and-promo-materials`). Brak backendu, Cloud Functions i zewnętrznych serwisów QR.
 - Ryzyko: publiczny odczyt mapowania ujawnia identyfikatory zasobów; mitygacja: brak danych osobowych, nieodgadywalne kody, reguły chroniące zasoby.
 - Ryzyko: brak rate limitingu; mitygacja: świadoma decyzja MVP, możliwość dodania App Check/funkcji w przyszłości.
+
+## Pytania i odpowiedzi
+
+1. Domyślny kod ma 7 znaków Crockford Base32; zwiększenie długości wymaga osobnego uzasadnienia bezpieczeństwa lub zgodności.
+2. W MVP można dezaktywować i reaktywować mapowanie, ale nie usuwać go trwale.
+3. Właściciel może zmienić cel na dowolny obsługiwany zasób, w tym inny typ, po walidacji własności.
+4. Publiczne mapowanie ujawnia `targetType` wyłącznie jako kategorię potrzebną do routingu; nie ujawnia właściciela ani prywatnych danych.
+5. Linki działają pod root domeny Firebase (`origin + '/q/' + code`); hosting pod dodatkowym prefiksem ścieżki pozostaje poza zakresem. Zmiana deploymentowa przewiduje osobną domenę per klient, nie subpath.
+6. Licznika skanów nie dodajemy; unikamy zapisu przy każdym publicznym odczycie.

@@ -1,4 +1,4 @@
-# Change: Dodanie linku NFC dla danego pasieczyska
+# Proposal: Dodanie linku NFC dla danego pasieczyska
 
 ## Why
 W aplikacji BeeLog obsługa tagów/linków NFC działa dla uli i ulików, a w notatkach pojawia się też pomysł na publiczną stronę pasieki (`/nazwa_pasieki`) oraz dynamiczne kody QR mapowane do linków NFC. Dodanie możliwości przypisania lub zapisania linku NFC bezpośrednio dla danego pasieczyska pozwala szybko identyfikować całe pasieczysko tagiem NFC w terenie, skrócić nawigację do jego uli oraz spiąć pasieczysko z pozostałymi funkcjami NFC/QR.
@@ -54,8 +54,25 @@ W aplikacji BeeLog obsługa tagów/linków NFC działa dla uli i ulików, a w no
 - Testy reguł Firestore: właściciel może zapisać `nfcLink`, inny użytkownik nie może; odczyt bez logowania jest zabroniony.
 - Testy wizualne/komponentowe: niebieska stylizacja NFC, tryb ciemny, i18n PL/EN, układ mobilny.
 
+## Capabilities
+
+### New Capabilities
+- `apiary-nfc-link`: NFC link assignment and deep-link navigation for apiaries.
+
+### Modified Capabilities
+- None.
+
 ## Impact
 - Affected specs: `apiary-nfc-link` (nowa zdolność), `nfc-and-data` (spójność stylizacji i modelu linków), `main-navigation` (wejście z deep linku bez zmian w menu).
 - Affected code: `frontend/src/Types/Core.elm`, `frontend/src/Types/Decoders.elm`, `frontend/src/Main.elm`, `frontend/src/index.js`, `frontend/src/Views/ApiaryList.elm`, `frontend/src/Views/Settings.elm` (jeśli edycja pasieczyska jest tam dostępna), `frontend/src/I18n.elm`, `frontend/src/Ui/Components.elm`, `firestore.rules` (bez zmian, jeśli istniejące reguły wystarczają), testy `frontend/tests/*`, `e2e/*`, `scripts/firestore-rules-test.mjs`.
 - Brak nowych zależności npm. Wymagane jest jedynie rozszerzenie istniejących portów NFC/JS.
 - Ryzyko: różnice w wsparciu Web NFC (Chrome Android vs iOS/Safari/desktop) — mitygowane fallbackiem ręcznym i komunikatem.
+
+## Pytania i odpowiedzi
+
+1. **Czy „otwórz link” ma być osobnym przyciskiem?** Wymagania dopuszczają kopiowanie i otwarcie w nowej karcie, ale nie przesądzają, czy UI potrzebuje przycisku „Otwórz”. Rekomendacja: pominąć go w MVP i zostawić kopiowanie + skanowanie NFC; dodać później, jeśli pojawi się potrzeba.
+2. **Czy skan NFC ma akceptować wyłącznie rekordy URL/text?** Rekomendacja: tak — odczytywać pierwszy rekord `text` lub `url`; inne typy ignorować z komunikatem „Tag nie zawiera linku tekstowego”. Do potwierdzenia przy implementacji.
+3. **Czy link NFC pasieczyska ma domyślnie wskazywać publiczną stronę pasieki, gdy jest opublikowana?** Obecna decyzja: nie — domyślnie `#apiary/{id}`. Publiczna strona jest osobną funkcją (`apiary-public-page-and-directory`) i może być wybrana ręcznie.
+4. **Czy unikalność ma ignorować wielkość liter?** Rekomendacja: porównywać dokładnie po `trim`, bez normalizacji wielkości liter, ponieważ adresy URL mogą być wrażliwe na wielkość liter w ścieżce. Do potwierdzenia, jeśli pojawią się fałszywe duplikaty.
+
+Rozstrzygnięcia: w MVP pomijamy osobny przycisk „Otwórz”; skaner przyjmuje pierwszy rekord URL lub text, a inne typy zgłasza jako nieobsługiwane. Link domyślny pozostaje `#apiary/{id}`, niezależnie od publikacji profilu. Unikalność porównuje wartości po `trim`, z rozróżnianiem wielkości liter.

@@ -1,4 +1,4 @@
-# Change: Publiczny profil pszczelarza (`/{slug}`) oraz katalog „Nasze pasieki”
+# Proposal: Publiczny profil pszczelarza (`/{slug}`) oraz katalog „Nasze pasieki”
 
 ## Why
 Pszczelarze korzystający z BeeLog chcą mieć prostą publiczną wizytówkę swojej pasieki pod stałym, czytelnym adresem (do podpięcia pod tag NFC i kod QR) oraz możliwość dobrowolnej prezentacji swojej pasieki na publicznej liście i mapie „Nasze pasieki” — bez konieczności logowania przez odwiedzających. Wizytówka ma prezentować pszczelarza/gospodarstwo i jego pasiekę, a nie pojedyncze pasieczysko, ponieważ jeden użytkownik może prowadzić wiele pasieczysk.
@@ -29,7 +29,26 @@ Pszczelarze korzystający z BeeLog chcą mieć prostą publiczną wizytówkę sw
 13. **Prywatność:** publiczny profil nie zawiera e-maila, identyfikatora użytkownika w treści ani danych innych pasieczysk. `ownerUid` służy wyłącznie regułom i nie jest renderowany.
 14. **Testy:** testy jednostkowe walidacji sluga i sanityzacji Markdown, testy reguł Firestore dla odczytu publicznego/nieopublikowanego/zapisu obcego użytkownika oraz testy E2E publicznego profilu, katalogu, mapy i cofnięcia publikacji.
 
+## Capabilities
+
+### New Capabilities
+- `apiary-public-page-and-directory`: public beekeeper profiles and the directory of published profiles.
+
+### Modified Capabilities
+- None.
+
 ## Impact
 - Affected specs: `apiary-public-page-and-directory`
 - Affected code: `frontend/src/index.js` (router ścieżek, porty, renderer Markdown, kompresja zdjęcia), `frontend/src/Main.elm` (flagi, model i widoki publiczne), nowe widoki publiczne w `frontend/src/Views/`, `src/firebase.js` (odczyt/zapis `publicProfiles`), `firestore.rules`, `firestore.indexes.json` (indeks `published` + `updatedAt`), `package.json` (Leaflet, renderer Markdown/sanityzator), style `dark:`, testy `make test_openspec`, `make elm_test`, `make e2e_test`.
 - Poza zakresem: Cloud Storage, Cloud Functions, geokodowanie adresów, wiele zdjęć, galerie, edytor WYSIWYG, osobny profil per pasieczysko.
+
+## Pytania i odpowiedzi
+
+1. **Czy profil ma pokazywać liczbę pasieczysk lub linki do publicznych pasieczysk?** Na razie nie — profil jest wizytówką pszczelarza. Jeśli w przyszłości ma linkować do pasieczysk, potrzebny będzie publiczny identyfikator pasieczyska i osobna decyzja o ujawnianiu lokalizacji.
+2. **Czy dopuścić wiele zdjęć lub galerię?** Poza zakresem tej zmiany; model przewiduje jedno zdjęcie.
+3. **Czy dodać przycisk „Zgłoś profil” w katalogu?** Nie w tej zmianie; brak backendu moderacji. Ewentualnie później przez link `mailto:` do administratora.
+4. **Czy mapa ma klastrować markery przy >100 profilach?** Limit 100 czyni to niekrytycznym; do rozważenia, jeśli limit wzrośnie.
+5. **Czy telefon ma być klikalny (`tel:`)?** Decyzja UI: tak, ale tylko gdy podany; wymaga uwzględnienia w sanityzacji i i18n.
+6. **Czy profil ma być indeksowany przez wyszukiwarki?** Domyślnie tak dla opublikowanych; trzeba potwierdzić, czy dodać `robots`/`sitemap`. To decyzja operacyjna, nie blokuje implementacji.
+
+Rozstrzygnięcia: profil nie pokazuje liczby ani listy pasieczysk; pozostaje przy jednym zdjęciu i bez zgłoszeń moderacyjnych. Klastrowanie nie jest potrzebne przy limicie 100. Telefon jest klikalny (`tel:`) tylko wtedy, gdy podano numer. Opublikowane profile są publicznie indeksowalne; dedykowane `robots` i `sitemap` nie wchodzą do MVP.

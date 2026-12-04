@@ -15,12 +15,21 @@
 - **Zdjęcie `#TO_REVIEW`:** dopiero po spełnieniu definition of done i zielonym `make test_openspec`.
 - **Zakres plików:** `AGENTS.md`, `openspec/templates/grill-me.md`, pliki zmiany OpenSpec. Bez kodu Elm, `firestore.rules`, konfiguracji Firebase/Vite i testów aplikacji.
 - **Testy:** wyłącznie `make test_openspec`; bez nowych testów automatycznych dla procesu dokumentacyjnego.
+- **Egzekwowanie:** reguła jest obowiązkową procedurą pracy, ale nie blokadą CI; `make test_openspec` waliduje strukturę artefaktów.
+- **Użycie szablonu:** ręczne, bez modyfikacji CLI OpenSpec.
+- **Dziennik sesji:** opcjonalny dla długich sesji lub wielu decyzji.
 
-## Pytania otwarte
+## Pytania rozstrzygnięte
 
 - **Czy reguła ma być twardym blokerem w CI?** Obecnie nie — `make test_openspec` waliduje strukturę, ale nie sprawdza, czy sesja „Grill me” się odbyła. Właściciel: zespół. Wpływ: brak automatyzacji egzekwowania procesu; zależy od dobrowolnego stosowania reguły. Status: nieblokujące.
 - **Czy szablon ma być generowany przez CLI OpenSpec?** Poza zakresem tej zmiany — nie modyfikujemy CLI. Właściciel: zespół. Wpływ: szablon kopiowany ręcznie lub przez agenta. Status: nieblokujące.
 - **Czy prowadzić dziennik sesji z datami w `notes_and_questions.md`?** Rekomendacja: tak, opcjonalnie, gdy sesja jest długa lub decyzje są liczne. Właściciel: autor zmiany. Wpływ: większa trasowalność, nieco dłuższe notatki. Status: nieblokujące.
+
+## Przyjęte rozstrzygnięcia
+
+- Reguła nie jest blokadą CI w tej zmianie; obowiązuje jako procedura pracy, a `make test_openspec` waliduje artefakty.
+- Szablon jest używany ręcznie; CLI OpenSpec nie jest modyfikowane.
+- Dziennik z datami jest opcjonalny dla długich sesji lub wielu decyzji.
 
 ## Uwagi implementacyjne
 

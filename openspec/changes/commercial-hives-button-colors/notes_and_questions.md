@@ -11,10 +11,10 @@
 - Zakres: lista pasieczysk, lista uli, szczegóły ula, szczegóły ulika oraz modale z nimi powiązane.
 - Duża część wymagań jest już opisana w specyfikacjach głównych; ta zmiana weryfikuje luki i porządkuje implementację, a nie tworzy nowego systemu kolorów.
 
-## Otwarte pytania
-- Czy w widoku ulika weselnego mają obowiązywać dokładnie te same role co w ulu towarowym, czy ulik potrzebuje wyjątku dla akcji specyficznych (np. przeniesienie między pasieczyskami)? Przyjęto spójność ról, a akcje specyficzne korzystają z `Primary`/`Secondary`.
-- Czy uchwyt przeciągania ma być dostępny z klawiatury jako osobny element, czy wystarczy widoczny focus i alternatywne przyciski kolejności? W obecnym widoku dostępne są strzałki kolejności; przy przeciąganiu warto zachować oba mechanizmy.
-- Czy stan ładowania ma zmieniać etykietę przycisku, czy tylko pokazywać spinner? Przyjęto zmianę etykiety (np. „Zapisywanie…”), aby stan był czytelny także bez animacji.
+## Rozstrzygnięte pytania
+- **Role dla ulika weselnego:** stosujemy te same role co w ulu towarowym; akcje specyficzne używają `Primary`/`Secondary`.
+- **Dostępność zmiany kolejności:** pozostawiamy istniejące strzałki jako alternatywę klawiaturową i zapewniamy widoczny focus na uchwycie przeciągania.
+- **Stan ładowania:** zmieniamy etykietę (np. „Zapisywanie…”), aby informacja była czytelna także bez animacji; blokujemy ponowne kliknięcie.
 
 ## Notatki implementacyjne
 - Najpierw sprawdzić, które przyciski w `Views/ApiaryList.elm`, `Views/PasieczyskoTowarowe.elm`, `Views/HiveDetail.elm` i `Views/UlikDetail.elm` nie korzystają z `Ui.actionButton`/`Ui.compactButton` i zastąpić lokalne klasy rolami.

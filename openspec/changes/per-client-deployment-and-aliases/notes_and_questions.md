@@ -5,7 +5,7 @@
 - **Domyślnie multi-tenant:** jedno wspólne wdrożenie (`beelog-4ec14`); single-tenant tylko jako opcja z uzasadnieniem.
 - **Konfiguracja:** `VITE_FIREBASE_*` w `src/firebase.js`; fallbacki dla `beelog-4ec14` zostają dla wdrożenia domyślnego; build klienta wymaga jawnych wartości i fail-fast przy brakach.
 - **Sekrety:** `.env`, `.env.*` w `.gitignore`; commitowany tylko `.env.example` z placeholderami. Konfiguracja web Firebase jest publiczna, ale nie commitujemy danych klientów.
-- **Aliasy:** `.firebaserc` z `default`, `dev`, `prod`, `client-<name>`; wdrożenie przez `firebase use <alias>` / `TARGET=...`. `client-example` jest fikcyjnym przykładem w dokumentacji i nie musi istnieć w `.firebaserc`; do testów builda wystarczy tryb `client-example` z przykładowym env.
+- **Aliasy:** `.firebaserc` wymaga `default`; `dev`, `prod` i `client-<name>` są dodawane dopiero po utworzeniu odpowiednich projektów. Wdrożenie wskazuje istniejący alias przez `firebase use <alias>` / `TARGET=...`. `client-example` jest fikcyjnym przykładem w dokumentacji i nie musi istnieć w `.firebaserc`; do testów builda wystarczy tryb `client-example` z przykładowym env.
 - **Env files:** `.env.development`, `.env.production`, `.env.client-<name>`; branding przez `VITE_DEPLOYMENT_NAME` i `VITE_APP_NAME`; bez forków kodu. Dla testów `client-example` użyć commitowanego `.env.client-example.example` (placeholdery) kopiowanego do `.env.client-example`; rzeczywiste pliki klienckie pozostają lokalne.
 - **Make:** `make build MODE=...`, `make deploy TARGET=...`; bez parametrów działa jak dotychczas.
 - **Hosting:** domena per klient, rewrite `** -> /index.html`, opcjonalne kanały preview.
@@ -14,7 +14,16 @@
 - **Dokumentacja:** przykład `client-example` tylko fikcyjny; brak realnych identyfikatorów i danych.
 - **Poza zakresem:** automatyczne provisionowanie, rozliczanie, panel admina, migracja danych między projektami.
 
-## Pytania otwarte (nierozstrzygnięte)
+## Pytania rozstrzygnięte
+
+## Przyjęte rozstrzygnięcia
+
+- Aliasów `dev`/`prod` nie dodajemy przed utworzeniem projektów; dokumentacja wskazuje przyszłe miejsce mapowania.
+- `make deploy` zachowuje dotychczasowe testy jako domyślne; `SKIP_TESTS=1` jest jawnym awaryjnym obejściem.
+- `VITE_APP_NAME` zmienia nagłówek, tytuł strony i PWA; etykiety funkcji i wspólna dokumentacja zachowują nazwy BeeLog.
+- Dokumentacja jest wspólna dla klientów. Preview channel jest domyślną ścieżką weryfikacji; stały staging jest wymaganiem konkretnego klienta.
+- Nie narzucamy globalnej retencji backupów; klient/administrator określa bucket i okres przechowywania.
+- Domyślnym hostingiem pozostaje Firebase Hosting; zewnętrzny CDN/proxy wymaga osobnego zakresu.
 
 1. **Czy aliasy `dev` i `prod` mają wskazywać na istniejące projekty, czy pozostają placeholderami do czasu utworzenia?** Obecnie `.firebaserc` ma tylko `default`. Rekomendacja: dodać `dev`/`prod` dopiero po utworzeniu projektów; w dokumentacji opisać placeholder.
 2. **Czy `make deploy` ma zawsze uruchamiać pełne `all_test`, czy tylko szybki zestaw?** Obecny `deploy` zależy od `all_test build`. Decyzja: zachować testy, ale umożliwić `SKIP_TESTS=1` dla awaryjnego wdrożenia — do potwierdzenia.

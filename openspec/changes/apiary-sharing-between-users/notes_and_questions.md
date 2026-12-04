@@ -16,7 +16,7 @@
 - **Odbieranie dostępu:** natychmiast po usunięciu dokumentu; właściciel nie usuwa siebie; współpracownik może opuścić pasieczysko (usunąć własny dokument).
 - **Usuwanie konta:** best-effort usunięcie dokumentów współpracy; pasieczysko zostaje u właściciela.
 
-## Pytania otwarte (nierozstrzygnięte)
+## Rozstrzygnięte pytania
 
 1. **Czy edytor może zmieniać nazwę i typ pasieczyska?** Decyzja: edytor może edytować treść pasieczyska, ale nie jego usunięcie ani współpracowników. Zakres „treści" (nazwa, typ, kolejność) warto doprecyzować w implementacji; rekomendacja: nazwa i kolejność tak, zmiana typu i usunięcie nie.
 2. **Czy współpracownik może zapraszać kolejne osoby?** Nie — zarządzanie współpracownikami jest wyłącznie dla właściciela.
@@ -25,6 +25,8 @@
 5. **Czy właściciel może przekazać własność pasieczyska?** Poza zakresem tej zmiany.
 6. **Czy limit 10 dotyczy też przyszłych ról?** Tak, limit dotyczy wszystkich dokumentów współpracy.
 7. **Czy e-mail w tokenie może się zmienić?** Tak; po zmianie adresu w Google stary dokument współpracy przestaje działać. Właściciel musi zaprosić nowy adres. Opcjonalne mapowanie po `uid` odkładamy.
+
+Rozstrzygnięcia: edytor może zmienić nazwę i kolejność, ale nie typ pasieczyska, jego własność ani współpracowników. Właściciel jako jedyny zaprasza i zarządza rolami. UI informuje, że dostęp zacznie działać przy następnym logowaniu; nie pokazuje statusu konta i nie wysyła powiadomień. Limit 10 jest walidowany w UI/JS w MVP; równoległe zaproszenia mogą wymagać osobnej zmiany modelu z licznikiem transakcyjnym. Zmiana adresu wymaga ponownego zaproszenia.
 
 ## Uwagi implementacyjne
 

@@ -1,4 +1,4 @@
-# Change: Zwijane sekcje ustawień ula w widoku ula
+# Proposal: Zwijane sekcje ustawień ula w widoku ula
 
 ## Why
 Widok pojedynczego ula zawiera dużo pól konfiguracyjnych — typ ula, ramki, dane matki, NFC i ustawienia zaawansowane — które zajmują miejsce nad bieżącą pracą z ulem i notatkami. Na telefonie w terenie powoduje to długie przewijanie i utrudnia szybki dostęp do najważniejszych informacji. Zwijane sekcje, analogiczne do panelu Ustawień, poprawiają czytelność bez zmiany danych.
@@ -54,6 +54,22 @@ Widok pojedynczego ula zawiera dużo pól konfiguracyjnych — typ ula, ramki, d
 - Test jednostkowy w Elm: przełączanie `expandedHiveSections` dla każdej sekcji, niezależność sekcji, reset przy wejściu do szczegółów.
 - Test E2E: zwinięcie i rozwinięcie sekcji, zachowanie wpisanej wartości po zwinięciu, brak zapisu przy zwijaniu, widoczność paska akcji.
 
+## Capabilities
+
+### New Capabilities
+- `collapsible-hive-settings`: independently collapsible configuration sections in hive and mating-hive detail views.
+
+### Modified Capabilities
+- None.
+
 ## Impact
 - Affected specs: `collapsible-hive-settings`; pośrednio `settings-and-user` (wzorzec zwijania) i `ui-component-standards` (spójność i dostępność).
 - Affected code: `Types.Core` (`Model`, nowy komunikat), `Main.elm` (obsługa przełączania i resetu), `Views/HiveDetail.elm`, `Views/UlikDetail.elm`, `Ui/Components.elm` (wspólny nagłówek sekcji, jeśli trzeba), `I18n.elm`, style Tailwind `dark:`, testy `make elm_test` i `make e2e_test`.
+
+## Pytania i odpowiedzi
+
+- Czy sekcja „Ustawienia zaawansowane” ma zawierać także kolejność (`order`) widoczną tylko wtedy, gdy reordering jest dostępny, czy zawsze? Przyjęto zawsze, jeśli pole istnieje w widoku.
+- Czy w widoku ulika sekcja „Dane ulika” ma obejmować również historię stanów, czy historia pozostaje poza sekcjami? Przyjęto, że historia pozostaje poza zwijanymi sekcjami jako bieżąca praca.
+- Czy domyślne zwinięcie wszystkich sekcji jest wygodne dla nowych użytkowników, którzy mogą nie zauważyć pól? Można rozważyć jednorazową podpowiedź, ale nie jest częścią tej zmiany.
+
+Rozstrzygnięcia: kolejność (`order`) trafia do ustawień zaawansowanych zawsze, gdy pole istnieje; historia stanów ulika pozostaje poza sekcjami. Wszystkie sekcje domyślnie zwinięte; jednorazowa podpowiedź nie wchodzi do tej zmiany.

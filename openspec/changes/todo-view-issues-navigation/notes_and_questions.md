@@ -11,11 +11,12 @@
 - Nawigacja: `HiveDetailView`, `UlikDetailView`, `QueenRearingBatchView`; powrót przez zapamiętany `TodoView`.
 - Reguły ulików korzystają z `ulikAttentionReasons`, a serii z `Domain.nextAction`; bez zmiany progów.
 
-## Otwarte pytania
-- Czy „zaległa inspekcja” ma docelowo opierać się na nowym, jawnym polu `lastInspectionAt` w ulu, czy pozostać wyliczana z najnowszej notatki? Obecny model nie ma dedykowanego znacznika inspekcji, więc reguła jest tymczasowo zależna od notatek i może być pomijana.
-- Czy pozycje informacyjne (np. UNC gotowa do przeniesienia) mają być domyślnie zwinięte, czy widoczne od razu? Przyjęto widoczne, ale można dodać filtr wag w kolejnej iteracji.
-- Czy limit 200 powinien być konfigurowalny, czy stały? Przyjęto stały limit bezpieczeństwa wydajności.
-- Czy `QueenRearingBatchView` przyjmuje `id` serii, czy numer serii? W kodzie wariant przechowuje `String`; przy implementacji trzeba potwierdzić, którą wartość przekazuje istniejąca nawigacja, i użyć tej samej.
+## Rozstrzygnięte pytania
+
+- **Znacznik inspekcji:** wersja 1 opiera się wyłącznie na najnowszym znaczniku notatki; nie dodajemy `lastInspectionAt`. Gdy notatek nie ma albo znacznika nie da się tanio pobrać, pomijamy tylko tę regułę.
+- **Pozycje informacyjne:** są widoczne od razu; filtr lub zwijanie to ewentualna późniejsza iteracja.
+- **Limit:** stały limit 200 pozycji, a nie ustawienie użytkownika.
+- **Identyfikator serii:** przekazujemy dokładnie tę wartość stringową, której używa istniejąca trasa do `QueenRearingBatchView`; potwierdzamy ją w kodzie przed podłączeniem nawigacji.
 
 ## Notatki implementacyjne
 - Nowy moduł domenowy (np. `Types.Todo` lub `Todo/Rules.elm`) powinien zawierać czyste funkcje `todoItems : ... -> List TodoItem`, aby testować reguły bez HTML.

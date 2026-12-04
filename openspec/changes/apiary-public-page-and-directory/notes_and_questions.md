@@ -18,7 +18,7 @@
 - **Prywatność:** brak e-maila i danych innych pasieczysk w profilu; `ownerUid` tylko dla reguł.
 - **i18n/motyw:** PL/EN, `dark:`, stany ładowania/błędu/pustki, duże cele dotykowe.
 
-## Pytania otwarte (nierozstrzygnięte)
+## Rozstrzygnięte pytania
 
 1. **Czy profil ma pokazywać liczbę pasieczysk lub linki do publicznych pasieczysk?** Na razie nie — profil jest wizytówką pszczelarza. Jeśli w przyszłości ma linkować do pasieczysk, potrzebny będzie publiczny identyfikator pasieczyska i osobna decyzja o ujawnianiu lokalizacji.
 2. **Czy dopuścić wiele zdjęć lub galerię?** Poza zakresem tej zmiany; model przewiduje jedno zdjęcie.
@@ -26,6 +26,8 @@
 4. **Czy mapa ma klastrować markery przy >100 profilach?** Limit 100 czyni to niekrytycznym; do rozważenia, jeśli limit wzrośnie.
 5. **Czy telefon ma być klikalny (`tel:`)?** Decyzja UI: tak, ale tylko gdy podany; wymaga uwzględnienia w sanityzacji i i18n.
 6. **Czy profil ma być indeksowany przez wyszukiwarki?** Domyślnie tak dla opublikowanych; trzeba potwierdzić, czy dodać `robots`/`sitemap`. To decyzja operacyjna, nie blokuje implementacji.
+
+Rozstrzygnięcia: profil nie pokazuje liczby ani listy pasieczysk; pozostaje przy jednym zdjęciu i bez zgłoszeń moderacyjnych. Klastrowanie nie jest potrzebne przy limicie 100. Telefon jest klikalny (`tel:`) tylko wtedy, gdy podano numer. Opublikowane profile są publicznie indeksowalne; dedykowane `robots` i `sitemap` nie wchodzą do MVP.
 
 ## Uwagi implementacyjne
 

@@ -19,12 +19,19 @@
 - **Zakres:** tylko `docs/`, `scripts/check-docs-links.mjs`, `Makefile`, link w `README.md`. Bez kodu Elm/JS, reguł Firestore, konfiguracji Firebase/Vite i testów aplikacji.
 - **Testy:** `make test_openspec` + `make docs_check`; bez `elm_test` i `e2e_test`.
 
-## Pytania otwarte
+## Pytania rozstrzygnięte
 
 - **Czy `docs_check` ma docelowo wejść do `test_all`?** Decyzja odroczona do momentu ustabilizowania dokumentacji. Właściciel: zespół. Wpływ: dodatkowy krok w CI; ryzyko rozjazdu linków. Status: nieblokujące.
 - **Czy dokumentacja ma zawierać zrzuty ekranu?** Rekomendacja: nie w pierwszej wersji — szybciej się starzeją i wymagają binariów. Właściciel: zespół. Wpływ: mniejsza liczba rozjazdów, ale mniejsza poglądowość. Status: nieblokujące.
 - **Czy `docs/` ma być publikowane poza repozytorium (np. GitHub Pages)?** Poza zakresem; na razie dokumentacja żyje w repo i na GitHubie. Właściciel: zespół. Wpływ: brak wpływu na implementację. Status: nieblokujące.
 - **Czy walidować kotwice `#sekcja` w linkach?** Świadomie nie w pierwszej wersji — generowanie slugów dla polskich znaków jest kruche. Właściciel: zespół. Wpływ: literówka w kotwicy nie zostanie wykryta. Status: nieblokujące.
+
+## Przyjęte rozstrzygnięcia
+
+- `docs_check` pozostaje poza `test_all`/`all_test` do czasu ustabilizowania dokumentacji.
+- Pierwsza wersja dokumentacji nie zawiera zrzutów ekranu.
+- Dokumentacja pozostaje w repozytorium; nie jest publikowana jako osobna witryna.
+- Walidator sprawdza cele plikowe, ale nie kotwice nagłówków.
 
 ## Uwagi implementacyjne
 

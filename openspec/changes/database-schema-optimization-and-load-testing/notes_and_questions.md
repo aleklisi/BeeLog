@@ -17,15 +17,15 @@
 - **`make load_test`** + dokumentacja.
 - **Brak migracji produkcji w tej zmianie.**
 
-## Pytania otwarte (nierozstrzygnięte)
+## Rozstrzygnięte pytania
 
-1. **Podkolekcja czy ograniczony bufor dla historii ulików?** Decyzja zależy od typowego wolumenu. Rekomendacja: bufor ostatnich 20–40 wpisów w dokumencie + pełna historia w podkolekcji, ale ostateczny wybór po pomiarze fazy 1.
-2. **Czy notatki przenosimy do podkolekcji `hives/{id}/notes`?** Obecnie są w podkolekcji; trzeba potwierdzić, czy zostają, czy część trafia do dokumentu ula jako ostatnie N.
-3. **Czy `hiveCount`/`ulikCount` mają być widoczne w UI?** Mogą być używane wewnętrznie do szybkiego renderowania; decyzja o prezentacji należy do UI.
-4. **Jaki dokładnie sprzęt i przeglądarka definiują „klasę średnią”?** Progi są robocze; należy udokumentować referencyjne środowisko (np. Chromium, 4× CPU slowdown, 4G). Bez tego wyniki nie są porównywalne.
-5. **Czy mierzyć również koszt w $ na podstawie cennika Firestore?** Na razie raportujemy odczyty/zapisy; przelicznik kosztu można dodać później.
-6. **Czy denormalizować `adminId` także na kolekcjach hodowli matek?** One mają `userId`; pozostawiamy `userId` jako właściciela i nie mieszamy z pasieczyskiem. Do potwierdzenia, jeśli współpraca ma objąć hodowlę matek.
-7. **Czy potrzebny jest staging do pomiarów?** Emulator nie odzwierciedla w pełni produkcji; rekomendacja: osobny projekt staging z próbką danych, ale to decyzja operacyjna poza zakresem.
+1. Historię ulików przechowujemy jako ograniczony bufor ostatnich 20–40 wpisów oraz pełną historię w podkolekcji; dokładną wielkość bufora wybieramy po baseline na podstawie rozmiaru dokumentu i wzorca odczytów.
+2. Notatki pozostają w istniejącej podkolekcji; nie dublujemy ich w dokumencie ula.
+3. `hiveCount`/`ulikCount` pozostają licznikami wewnętrznymi i nie dodają nowej prezentacji w UI.
+4. Środowisko porównawcze to Chromium z 4× CPU slowdown i ograniczeniem 4G; dokładną konfigurację zapisujemy w raporcie.
+5. Raportujemy odczyty i zapisy, nie koszt w dolarach, ponieważ koszt zależy od cennika i środowiska wdrożeniowego.
+6. Kolekcje hodowli matek zachowują `userId`; nie dodajemy im `adminId` ani relacji do pasieczyska.
+7. Pomiary tej zmiany działają wyłącznie na emulatorze; staging i próbki produkcyjne pozostają poza zakresem.
 
 ## Uwagi implementacyjne
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026-12-04] Uzupełnienie planów zmian OpenSpec
+
+- Rozstrzygnięto pytania z aktywnych zmian OpenSpec oraz uzupełniono ich propozycje, projekty techniczne i listy zadań zgodnie ze schematem.
+
+## [2026-12-04] Uzupełnienie planu synchronizacji README
+
+- Rozstrzygnięto pytania dotyczące języka, badge'a, linków planowanych funkcji i docelowej długości README oraz uzupełniono proposal, design i tasks w OpenSpec.
+
 ## [2026-12-04] Rozszerzenie testów formularzy i jednostkowych
 
 - Dodano test E2E `e2e/form-validation.spec.js` oraz rozszerzono testy jednostkowe dekoderów, dat i historii w `frontend/tests/ApiaryTest.elm`.
@@ -867,3 +875,7 @@
 
 - Dopisano decyzje projektowe, wymagania i scenariusze do 16 pozostałych propozycji OpenSpec oraz uzupełniono ich pliki `notes_and_questions.md`.
 - Zdjęto znacznik `#TO_REVIEW` ze wszystkich doprecyzowanych specyfikacji i naprawiono ostrzeżenia `openspec validate --strict` (zbyt długie wymagania).
+
+## [2026-12-04] Dodanie odpowiedzi do propozycji OpenSpec
+
+- Dodano sekcje pytań i odpowiedzi do 17 aktywnych propozycji na podstawie ich `notes_and_questions.md`, zapisując przyjęte decyzje bez otwartych rekomendacji.

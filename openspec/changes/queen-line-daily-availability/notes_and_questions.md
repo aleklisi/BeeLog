@@ -13,10 +13,16 @@
 - Eksport CSV jest opcjonalny i korzysta ze współdzielonego modułu CSV z `queen-rearing-csv-export`.
 - Stan widoku (zakres, filtr, rozwinięcia) jest tylko sesyjny.
 
-## Otwarte pytania
+## Pytania rozstrzygnięte
 - Czy „linia” ma być identyfikowana wyłącznie przez `breed ++ " " ++ line`, czy docelowo potrzebny jest stabilny identyfikator linii słownikowej? Na teraz etykieta tekstowa jest wystarczająca, ale zmiana nazwy linii w ustawieniach zmieni grupowanie.
 - Czy serie `ZAPLANOWANA` bez przypisanej ramki/reproduktorki powinny być widoczne w tabeli jako „(brak linii)”, czy całkowicie pomijane? Przyjęto wiersz „(brak linii)”, aby nie tracić danych, ale warto potwierdzić z użytkownikiem.
 - Czy eksport CSV ma być widoczny od razu, czy dopiero po wdrożeniu `queen-rearing-csv-export`? W specyfikacji jest opcjonalny, więc może zostać ukryty do czasu udostępnienia współdzielonego modułu.
+
+## Przyjęte rozstrzygnięcia
+
+- Grupowanie używa tekstowego klucza `breed ++ " " ++ line`; stabilny identyfikator linii nie jest potrzebny dla tego podglądu.
+- Serie `ZAPLANOWANA` bez przypisanej linii są widoczne w grupie `(brak linii)`.
+- Eksport CSV jest ukryty do czasu wdrożenia i udostępnienia wspólnego modułu z `queen-rearing-csv-export`.
 
 ## Notatki implementacyjne
 - `Types.Core.ViewState` wymaga nowego wariantu `QueenAvailabilityView`; stan filtrów najlepiej trzymać w `Model` obok `queenRearingAnalyticsStartDate`/`EndDate`.

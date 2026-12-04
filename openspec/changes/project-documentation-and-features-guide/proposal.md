@@ -1,4 +1,4 @@
-# Change: Dodanie kompleksowej dokumentacji projektu oraz opisu działania poszczególnych funkcji
+# Proposal
 
 ## Why
 Aplikacja BeeLog (PWA w Elm MVU + Vite + Firebase) rozwija się o kolejne moduły i funkcje: pasieczyska i ule, trutowiska i uliki weselne, hodowlę matek, tagi NFC, dyktowanie głosowe, drag-and-drop, ustawienia, analitykę, a także planowane funkcje, takie jak dynamiczne kody QR, publiczna strona pasieki `/nazwa_pasieki`, katalog „Nasze pasieki”, udostępnianie pasieczysk, eksport CSV czy raporty. Wiedza o tym, jak aplikacja działa, jest dziś rozproszona między `README.md`, `AGENTS.md`, `CHANGELOG.md`, kod Elm/JS, reguły Firestore i specyfikacje OpenSpec.
@@ -39,7 +39,31 @@ Brak jednego, aktualnego miejsca z dokumentacją architektury, modelu danych, pr
 15. **Zakres:** wyłącznie `docs/`, `scripts/check-docs-links.mjs`, `Makefile` (cel `docs_check`) i minimalny link w `README.md`. Bez zmian w kodzie Elm, regułach Firestore, konfiguracji Firebase/Vite i testach aplikacji.
 16. **Testy:** `make test_openspec` oraz `make docs_check`. Nie uruchamiamy `make elm_test` ani `make e2e_test`, ponieważ zmiana nie dotyka kodu aplikacji.
 
+## Capabilities
+
+### New Capabilities
+
+- `project-documentation-and-features-guide`: Repository documentation that describes current behavior and supports link validation.
+
+### Modified Capabilities
+
+None.
+
 ## Impact
 - Affected specs: `project-documentation-and-features-guide`
 - Affected code: nowy katalog `docs/` (indeks, architektura, development, model danych, deployment, dokumenty funkcji), `scripts/check-docs-links.mjs`, `Makefile` (cel `docs_check`), sekcja „Dokumentacja” w `README.md`.
 - Poza zakresem: kod Elm i JS, `firestore.rules`, `firebase.json`, `vite.config.mjs`, testy `make elm_test` i `make e2e_test`, pełna przebudowa README (należy do `sync-readme-and-ai-readme-rule`), wpis w `CHANGELOG.md` (dodawany przy implementacji zgodnie z regułą repozytorium).
+
+## Pytania i odpowiedzi
+
+- **Czy `docs_check` ma docelowo wejść do `test_all`?** Decyzja odroczona do momentu ustabilizowania dokumentacji. Właściciel: zespół. Wpływ: dodatkowy krok w CI; ryzyko rozjazdu linków. Status: nieblokujące.
+- **Czy dokumentacja ma zawierać zrzuty ekranu?** Rekomendacja: nie w pierwszej wersji — szybciej się starzeją i wymagają binariów. Właściciel: zespół. Wpływ: mniejsza liczba rozjazdów, ale mniejsza poglądowość. Status: nieblokujące.
+- **Czy `docs/` ma być publikowane poza repozytorium (np. GitHub Pages)?** Poza zakresem; na razie dokumentacja żyje w repo i na GitHubie. Właściciel: zespół. Wpływ: brak wpływu na implementację. Status: nieblokujące.
+- **Czy walidować kotwice `#sekcja` w linkach?** Świadomie nie w pierwszej wersji — generowanie slugów dla polskich znaków jest kruche. Właściciel: zespół. Wpływ: literówka w kotwicy nie zostanie wykryta. Status: nieblokujące.
+
+## Przyjęte rozstrzygnięcia
+
+- `docs_check` pozostaje poza `test_all`/`all_test` do czasu ustabilizowania dokumentacji.
+- Pierwsza wersja dokumentacji nie zawiera zrzutów ekranu.
+- Dokumentacja pozostaje w repozytorium; nie jest publikowana jako osobna witryna.
+- Walidator sprawdza cele plikowe, ale nie kotwice nagłówków.

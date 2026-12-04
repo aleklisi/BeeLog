@@ -18,18 +18,18 @@
 - **Zakres:** `README.md`, `AGENTS.md`, pliki zmiany OpenSpec; bez kodu aplikacji, reguł Firestore i konfiguracji.
 - **Walidacja:** `make test_openspec`; dodatkowo `make docs_check`, jeśli istnieje.
 
-## Pytania otwarte
+## Rozstrzygnięte pytania
 
-- **Czy README ma mieć wersję angielską?** Rekomendacja: nie teraz — aplikacja ma i18n, ale dokumentacja repozytorium pozostaje polska. Właściciel: zespół. Wpływ: brak wpływu na implementację. Status: nieblokujące.
-- **Czy dodać badge CI obok badge’a pokrycia?** Rekomendacja: opcjonalnie, jeden badge pokrycia wystarcza. Właściciel: zespół. Wpływ: kosmetyczny. Status: nieblokujące.
-- **Czy „Planowane funkcje” mają linkować do zmian OpenSpec, czy do `docs/features/planned-features.md`?** Rekomendacja: do obu — krótki opis + link do zmiany, a szczegóły w docs. Właściciel: autor zmiany. Wpływ: nawigacja. Status: nieblokujące.
-- **Docelowy limit długości README?** Rekomendacja: około 150–200 linii; powyżej przenosić szczegóły do `docs/`. Właściciel: zespół. Wpływ: czytelność. Status: nieblokujące.
+- **Wersja angielska:** nie dodajemy jej w tej zmianie; README i dokumentacja repozytorium pozostają po polsku.
+- **Badge CI:** nie dodajemy kolejnego badge'a; pozostaje istniejący badge pokrycia.
+- **Linki planowanych funkcji:** krótki opis będzie linkował do odpowiedniej zmiany OpenSpec, a do `docs/features/planned-features.md` tylko wtedy, gdy taki plik istnieje i zawiera szczegóły.
+- **Długość README:** około 150–200 linii to cel, nie twardy limit; szczegóły ponad tę potrzebę trafiają do `docs/`.
 
 ## Uwagi implementacyjne
 
 ### Szkic struktury README
 
-**Etap:** to jest specyfikacja zmiany — przebudowa `README.md` i reguła w `AGENTS.md` powstają dopiero podczas implementacji.
+**Etap:** to jest specyfikacja zmiany — przebudowa `README.md` i reguła w `AGENTS.md` powstają dopiero podczas implementacji. Rozstrzygnięcia pytań powyżej zapisano również w `design.md`.
 
 1. `# BeeLog (PszczeliGłos / BeeTap)` + jedno zdanie opisu + badge pokrycia.
 2. `## Przegląd` — PWA do zarządzania pasieką, praca w terenie, NFC, dyktowanie.

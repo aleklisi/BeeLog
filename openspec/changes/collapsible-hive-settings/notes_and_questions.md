@@ -11,10 +11,12 @@
 - Zwijanie nie może czyścić pól ani wywoływać zapisu.
 - Wzorzec wizualny i dostępnościowy jak w Ustawieniach: jasnozielony nagłówek, `aria-expanded`, chevron, klawiatura, min. 44 px.
 
-## Otwarte pytania
+## Rozstrzygnięte pytania
 - Czy sekcja „Ustawienia zaawansowane” ma zawierać także kolejność (`order`) widoczną tylko wtedy, gdy reordering jest dostępny, czy zawsze? Przyjęto zawsze, jeśli pole istnieje w widoku.
 - Czy w widoku ulika sekcja „Dane ulika” ma obejmować również historię stanów, czy historia pozostaje poza sekcjami? Przyjęto, że historia pozostaje poza zwijanymi sekcjami jako bieżąca praca.
 - Czy domyślne zwinięcie wszystkich sekcji jest wygodne dla nowych użytkowników, którzy mogą nie zauważyć pól? Można rozważyć jednorazową podpowiedź, ale nie jest częścią tej zmiany.
+
+Rozstrzygnięcia: kolejność (`order`) trafia do ustawień zaawansowanych zawsze, gdy pole istnieje; historia stanów ulika pozostaje poza sekcjami. Wszystkie sekcje domyślnie zwinięte; jednorazowa podpowiedź nie wchodzi do tej zmiany.
 
 ## Notatki implementacyjne
 - Najprościej dodać komunikat `ToggleHiveSection String` i obsłużyć go w `Main.elm` analogicznie do `ToggleSettingsSection`.

@@ -1,4 +1,4 @@
-# Change: Dostępność matek poszczególnych linii do sprzedaży w konkretnych dniach
+# Proposal
 
 ## Why
 Hodowcy matek pszczelich w aplikacji BeeLog potrzebują szybkiego wglądu w to, ile matek z poszczególnych linii hodowlanych będzie dostępnych w konkretnych dniach sezonu. Dziś terminy trzeba sumować ręcznie na podstawie serii hodowlanych, ustawień i ulików weselnych, co jest podatne na błędy i utrudnia planowanie sprzedaży, wysyłek oraz odbioru przez klientów.
@@ -46,7 +46,7 @@ Hodowcy matek pszczelich w aplikacji BeeLog potrzebują szybkiego wglądu w to, 
 - Strefa czasowa aplikacji jest strefą użytkownika; zapisana `timeZone` serii służy wyłącznie do prezentacji istniejących terminów, a nie do przeliczania dni kalendarzowych.
 
 ### Eksport i spójność
-- Eksport CSV jest opcjonalny i korzysta z tego samego współdzielonego modułu co `queen-rearing-csv-export` (UTF-8 z BOM, separator `;`, cytowanie RFC 4180, CRLF).
+- Eksport CSV jest opcjonalny, widoczny dopiero po wdrożeniu i udostępnieniu modułu z `queen-rearing-csv-export`; korzysta z jego formatu (UTF-8 z BOM, separator `;`, cytowanie RFC 4180, CRLF).
 - Eksport obejmuje wyłącznie widoczne, przyszłe wiersze po zastosowaniu filtra linii i zakresu dat.
 - Interfejs działa w trybie jasnym i ciemnym (`dark:`), jest w pełni przetłumaczony (PL/EN), obsługuje klawiaturę i ekrany dotykowe.
 
@@ -54,6 +54,28 @@ Hodowcy matek pszczelich w aplikacji BeeLog potrzebują szybkiego wglądu w to, 
 - Testy jednostkowe obejmują: domyślny zakres 30 dni, limit 120 dni, wyliczanie `(N)`/`(UNC)`, fallback liczników, pomijanie serii zakończonych, brak dryfu UTC oraz filtrowanie po wielu liniach.
 - Test E2E obejmuje otwarcie widoku z Hodowli matek, zmianę zakresu, filtr linii, rozwinięcie szczegółów serii i powrót do listy serii.
 
+## Capabilities
+
+### New Capabilities
+
+- `queen-line-daily-availability`: A read-only view of estimated queen-line availability by date.
+
+### Modified Capabilities
+
+None.
+
 ## Impact
 - Affected specs: `queen-line-daily-availability`; pośrednio `queen-rearing` (nowy podwidok) i `main-navigation` (bez nowej pozycji menu).
 - Affected code: `Types.Core` (`ViewState`, pola stanu widoku), `Main.elm` (nawigacja i komunikaty), `Views/QueenRearing.elm` (przycisk wejścia), nowy widok dostępności, `QueenRearing/Domain.elm` (helpery wyliczeń), `I18n.elm`, style Tailwind `dark:`, testy `make elm_test` i `make e2e_test`.
+
+## Pytania i odpowiedzi
+
+- Czy „linia” ma być identyfikowana wyłącznie przez `breed ++ " " ++ line`, czy docelowo potrzebny jest stabilny identyfikator linii słownikowej? Na teraz etykieta tekstowa jest wystarczająca, ale zmiana nazwy linii w ustawieniach zmieni grupowanie.
+- Czy serie `ZAPLANOWANA` bez przypisanej ramki/reproduktorki powinny być widoczne w tabeli jako „(brak linii)”, czy całkowicie pomijane? Przyjęto wiersz „(brak linii)”, aby nie tracić danych, ale warto potwierdzić z użytkownikiem.
+- Czy eksport CSV ma być widoczny od razu, czy dopiero po wdrożeniu `queen-rearing-csv-export`? W specyfikacji jest opcjonalny, więc może zostać ukryty do czasu udostępnienia współdzielonego modułu.
+
+## Przyjęte rozstrzygnięcia
+
+- Grupowanie używa tekstowego klucza `breed ++ " " ++ line`; stabilny identyfikator linii nie jest potrzebny dla tego podglądu.
+- Serie `ZAPLANOWANA` bez przypisanej linii są widoczne w grupie `(brak linii)`.
+- Eksport CSV jest ukryty do czasu wdrożenia i udostępnienia wspólnego modułu z `queen-rearing-csv-export`.
