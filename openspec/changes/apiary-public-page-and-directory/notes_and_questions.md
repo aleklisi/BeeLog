@@ -1,0 +1,44 @@
+# Notatki i pytania — publiczny profil pszczelarza i katalog „Nasze pasieki”
+
+## Decyzje (potwierdzone)
+
+- **Jeden profil na użytkownika, nie na pasieczysko.** Kolekcja `publicProfiles/{slug}`; id dokumentu = slug; pole `slug` musi być równe id.
+- **Pola:** `ownerUid`, `slug`, `displayName`, `descriptionMarkdown`, `photoDataUrl`, `addressText`, `phone`, `location {lat, lng}`, `published`, `updatedAt`. Bez adresu e-mail.
+- **Slug:** 3–40 znaków, `a-z0-9-`, bez myślnika na brzegach i bez `--`; unikalność przez id dokumentu; lista zarezerwowana: `nasze-pasieki`, `q`, `settings`, `api`, `login`, `assets`, `static`, `index` + znane ścieżki aplikacji.
+- **Zmiana sluga:** nowy dokument + usunięcie starego, bez przekierowania, z ostrzeżeniem o NFC/QR.
+- **Routing:** path-based `/{slug}` i `/nasze-pasieki`; mały router JS czyta `pathname` przy starcie i nasłuchuje `popstate`; istniejące trasy hash pozostają bez zmian.
+- **Hosting:** obecny rewrite `** -> /index.html` wystarcza; nie dodajemy przekierowań po stronie hostingu.
+- **Reguły:** publiczny odczyt tylko `published == true`; właściciel czyta/zapisuje własny dokument także nieopublikowany; `ownerUid` niezmienny przy zapisie; brak publicznego listowania nieopublikowanych.
+- **Katalog:** zapytanie `published == true`, sortowanie `updatedAt` malejąco, limit 100; lista + mapa.
+- **Mapa:** Leaflet + OpenStreetMap, dynamiczny import tylko na `/nasze-pasieki`, bez klucza API; markery tylko dla profili z `location`; bez geokodowania.
+- **Markdown:** whitelistowany podzbiór, sanityzacja przez port JS (np. `marked` + `DOMPurify`), bez surowego HTML, linki `target="_blank"` + `rel="noopener noreferrer"`.
+- **Zdjęcie:** canvas, max 1200 px, JPEG/WebP ~0,8, wynik ≤ ~400 KB jako data URL; brak Cloud Storage.
+- **Publikacja:** domyślnie `false`; wymaga nazwy i poprawnego sluga; podgląd przed publikacją; cofnięcie ukrywa natychmiast.
+- **Usuwanie konta:** profil usuwany razem z kontem (zależność od `self-service-account-deletion`); do tego czasu ręczne usunięcie/cofnięcie publikacji w Ustawieniach.
+- **Prywatność:** brak e-maila i danych innych pasieczysk w profilu; `ownerUid` tylko dla reguł.
+- **i18n/motyw:** PL/EN, `dark:`, stany ładowania/błędu/pustki, duże cele dotykowe.
+
+## Pytania otwarte (nierozstrzygnięte)
+
+1. **Czy profil ma pokazywać liczbę pasieczysk lub linki do publicznych pasieczysk?** Na razie nie — profil jest wizytówką pszczelarza. Jeśli w przyszłości ma linkować do pasieczysk, potrzebny będzie publiczny identyfikator pasieczyska i osobna decyzja o ujawnianiu lokalizacji.
+2. **Czy dopuścić wiele zdjęć lub galerię?** Poza zakresem tej zmiany; model przewiduje jedno zdjęcie.
+3. **Czy dodać przycisk „Zgłoś profil” w katalogu?** Nie w tej zmianie; brak backendu moderacji. Ewentualnie później przez link `mailto:` do administratora.
+4. **Czy mapa ma klastrować markery przy >100 profilach?** Limit 100 czyni to niekrytycznym; do rozważenia, jeśli limit wzrośnie.
+5. **Czy telefon ma być klikalny (`tel:`)?** Decyzja UI: tak, ale tylko gdy podany; wymaga uwzględnienia w sanityzacji i i18n.
+6. **Czy profil ma być indeksowany przez wyszukiwarki?** Domyślnie tak dla opublikowanych; trzeba potwierdzić, czy dodać `robots`/`sitemap`. To decyzja operacyjna, nie blokuje implementacji.
+
+## Uwagi implementacyjne
+
+- **Porty Elm:** dodać flagę `initialPath` (obok `initialHash`) oraz port `pathChanged : (String -> msg) -> Sub msg`. W JS: `window.location.pathname` przy `Elm.Main.init` i listener `popstate`. Nie usuwać istniejącego `hashChanged`.
+- **Rozpoznawanie ścieżki:** znormalizować końcowy `/`; pierwszy segment traktować jako slug tylko jeśli nie jest znaną trasą aplikacji ani slugiem zarezerwowanym. `/nasze-pasieki` ma pierwszeństwo przed slugiem.
+- **Firestore:** odczyt publiczny przez `getDoc(doc(db, 'publicProfiles', slug))`; katalog przez `query(collection(db, 'publicProfiles'), where('published', '==', true), orderBy('updatedAt', 'desc'), limit(100))`. Wymagany indeks złożony `published ASC + updatedAt DESC` w `firestore.indexes.json`.
+- **Wskaźnik profilu:** przy tworzeniu/zmianie sluga aktualizować `users/{uid}.publicProfileSlug` w tej samej transakcji co `publicProfiles/{slug}`. Reguły nie potrafią wymusić globalnej unikalności `ownerUid` przez zapytanie, więc wskaźnik jest źródłem prawdy dla „jeden profil na użytkownika”; przy starcie Ustawień sprawdzić, czy wskazany dokument istnieje, i wyczyścić osierocony wskaźnik.
+- **Zmiana sluga:** wykonać jako sekwencję `setDoc(new)` → `deleteDoc(old)` z obsługą błędu; jeśli nowy slug zajęty, przerwać przed usunięciem starego. Docelowo rozważyć transakcję/batch, ale operacje na dwóch dokumentach i tak wymagają ostrożności.
+- **Walidacja:** wspólna funkcja JS/Elm dla sluga; te same reguły w UI i w testach jednostkowych. Reguły Firestore mogą dodatkowo sprawdzać format i `slug == id`, ale nie zastąpią walidacji UI.
+- **Markdown:** renderować w JS przez port `renderMarkdown : String -> Cmd msg` i odbierać `markdownRendered : (String -> msg) -> Sub msg`; nie wstrzykiwać HTML bez sanityzacji. Pamiętać o `rel`/`target` po sanityzacji.
+- **Zdjęcie:** użyć `FileReader` + `Image` + `canvas.toDataURL('image/jpeg', 0.8)`; iterować jakość lub wymiary, jeśli wynik > 400 KB; pokazywać rozmiar po kompresji. Nie zapisywać oryginału.
+- **Lokalizacja:** `navigator.geolocation` tylko po akcji użytkownika; ręczne współrzędne przez kliknięcie na mapie w Ustawieniach. Obsłużyć odmowę zgody i brak wsparcia.
+- **Reguły:** helper `isOwner(slug)` lub warunek `resource.data.ownerUid == request.auth.uid`; dla `create` sprawdzić `request.resource.data.ownerUid == request.auth.uid`; dla `update` zablokować zmianę `ownerUid`.
+- **E2E:** rozszerzyć `window.__E2E__` o `publicProfiles` i ewentualnie flagę `path`, aby testować routing bez prawdziwego backendu.
+- **Zależność:** usuwanie konta jest opisane w `self-service-account-deletion`; jeśli ta zmiana zostanie wdrożona wcześniej, profil trzeba czyścić ręcznie lub dodać tymczasowy przycisk usunięcia.
+- **Testy:** `make elm_test` dla walidacji/dekoderów, `make rules_test` dla reguł, `make e2e_test` dla widoków publicznych. Nie uruchamiać runnerów bezpośrednio.

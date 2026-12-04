@@ -1,0 +1,39 @@
+# Change: Optymalizacja schematu bazy danych pod kątem szybkości i kosztu zapytań oraz testy wydajnościowe dla skali produkcyjnej
+
+## Why
+Wraz ze wzrostem liczby pasieczysk, uli towarowych, ulików weselnych oraz serii hodowli matek schemat Cloud Firestore i sposób pobierania danych w BeeLog muszą zapewniać krótki czas ładowania widoków oraz niskie zużycie odczytów i zapisów. Obecny model wczytuje wszystkie ule pasieczyska przy każdym odświeżeniu listy i używa `get()` w regułach, co nie skaluje się do setek uli i tysięcy dokumentów. Potrzebny jest też powtarzalny zestaw testów wydajnościowych na realistycznych wolumenach.
+
+## What Changes
+- Podział zmiany na dwie fazy: **(1) pomiar bazowy** obecnego zachowania, **(2) optymalizacja** schematu i warstwy zapytań.
+- Zachowanie wielokorzeniowego schematu (osobne kolekcje najwyższego poziomu), ale rozdzielenie danych podsumowania od szczegółów i historii.
+- Denormalizacja pól właściciela/dostępu na dokumenty dzieci, aby ograniczyć `get()` w regułach.
+- Paginacja lub wirtualizacja list powyżej 100 elementów; brak pobierania wszystkich uli/notatek naraz.
+- Ograniczenie liczby i czasu życia listenerów czasu rzeczywistego.
+- Dodanie indeksów złożonych i collection group.
+- Transakcyjne liczniki `hiveCount`/`ulikCount` z możliwością przeliczenia.
+- Zachowanie kompatybilności dekoderów i skrypt migracyjny, jeśli schemat ulegnie zmianie.
+- Deterministyczny generator danych i scenariusze obciążeniowe dla dwóch profili: 10 użytkowników × 200 ulików Mini Plus + 3 serie oraz 30 użytkowników × 100 uli towarowych.
+- Cel `make load_test` oraz dokumentacja pomiarów i progów.
+- Zachowanie spójności z architekturą BeeLog (Elm MVU, Vite, Cloud Firestore, `dark:`, testy `make test_openspec`, `make elm_test`, `make e2e_test`, `make rules_test`).
+
+## Decisions
+1. **Dwie fazy.** Faza 1 mierzy stan obecny (czasy, liczbę odczytów/zapisów, rozmiary dokumentów) i zapisuje wyniki jako baseline. Faza 2 wprowadza optymalizacje i porównuje wyniki z baseline. Nie optymalizujemy „na wyczucie” bez pomiaru.
+2. **Schemat pozostaje wielokorzeniowy.** Nie przenosimy wszystkiego do podkolekcji pasieczyska; utrzymujemy kolekcje `pasieczyska`, `hives` oraz kolekcje hodowli matek, aby nie przepisywać całej aplikacji. Zmieniamy zawartość dokumentów i sposób zapytań.
+3. **Rozdział podsumowania i szczegółów.** Dokument pasieczyska przechowuje pola podsumowania: `name`, `apiaryType`, `adminId`, `order`, `hiveCount`, `ulikCount`, `updatedAt`. Dokumenty uli/ulików przechowują pola potrzebne do listy (nazwa, typ, stan, kolejność, podstawowe parametry). Historia ulików i notatki są ładowane na żądanie: w podkolekcjach (`history`, `notes`) albo jako ograniczony bufor ostatnich N wpisów w dokumencie — decyzja per kolekcja, z zachowaniem limitu.
+4. **Denormalizacja dostępu.** Na dokumentach dzieci zapisujemy `adminId`/`ownerUid` oraz `apiaryId`, aby reguły mogły sprawdzać dostęp bez `get()` po dokumencie pasieczyska. Pola są walidowane przy zapisie (muszą być zgodne z pasieczyskiem) i aktualizowane, jeśli właściciel się zmieni. Reguły nadal weryfikują spójność, ale unikają kosztownych odczytów tam, gdzie to możliwe.
+5. **Paginacja i wirtualizacja.** Listy powyżej 100 elementów korzystają z `limit` + `startAfter` (kursor) lub wirtualizacji renderowania. Nie pobieramy wszystkich uli ani notatek jednego pasieczyska przy wejściu w widok. Domyślny rozmiar strony to 50–100 elementów, konfigurowalny.
+6. **Listenery czasu rzeczywistego.** `onSnapshot` jest aktywny tylko dla aktualnie widocznego widoku i tylko dla potrzebnego zakresu danych. Przy zmianie widoku, wylogowaniu i usunięciu konta listenery są odsubskrybowane. Aplikacja nie tworzy zduplikowanych listenerów dla tego samego zapytania.
+7. **Indeksy.** Dodajemy indeksy złożone: `apiaryId ASC + order ASC` dla uli, `userId ASC + status ASC` dla kolekcji hodowlanych (pole właściciela w tych kolekcjach to obecnie `userId`; równoważne `ownerUid` w nowszych modelach) oraz collection group `email ASC` dla współpracowników (zgodnie ze zmianą udostępniania). Indeksy są wersjonowane w `firestore.indexes.json`.
+8. **Liczniki.** `hiveCount` i `ulikCount` są aktualizowane transakcyjnie przy tworzeniu/usuwaniu elementów. Przewidujemy funkcję przeliczenia (recompute) naprawiającą rozbieżności oraz okresową weryfikację w testach. Liczniki służą do szybkiego renderowania listy pasieczysk bez pobierania dzieci.
+9. **Kompatybilność.** Dekodery Elm pozostają wstecznie kompatybilne: brakujące pola otrzymują bezpieczne wartości domyślne, a stare dokumenty nadal się renderują. Jeśli schemat wymaga migracji, dostarczamy skrypt migracyjny z trybem `--dry-run`; w tej zmianie nie uruchamiamy go na produkcji.
+10. **Generator danych.** `scripts/load-test/` zawiera deterministyczny generator (stały seed, idempotentne zasiewanie) działający wyłącznie na emulatorze Firebase. Generator odmawia pracy, jeśli wykryje projekt produkcyjny.
+11. **Profile obciążeniowe.** Dokładnie dwa profile: (a) 10 użytkowników × 200 ulików Mini Plus + 3 serie hodowli matek na użytkownika (2 000 ulików, 30 serii), (b) 30 użytkowników × 100 uli towarowych (3 000 uli). Dane zawierają realistyczne notatki, historię i pola podsumowania.
+12. **Metryki i progi.** Mierzymy First Contentful Paint (FCP), czas renderowania listy, czas przełączania widoków, opóźnienie zapisu oraz liczbę odczytów/zapisów Firestore raportowaną przez emulator. Progi na sprzęcie klasy średniej: FCP < 2,5 s, render listy < 2 s, mniej niż 50 odczytów na jedno wejście w listę, brak pełnego skanowania kolekcji. Przekroczenie progu jest błędem testu lub wymaga udokumentowanego wyjątku.
+13. **Brak migracji produkcji.** Zmiana nie modyfikuje danych produkcyjnych. Wdrożenie optymalizacji wymaga osobnego planu i zgody; skrypt migracyjny jest tylko artefaktem.
+14. **Ryzyka.** Głównym ryzykiem jest niespójność danych denormalizowanych oraz różnica między emulatorem a produkcją (wydajność, indeksy, limity). Mitygacja: walidacja przy zapisie, testy spójności, pomiar na środowisku staging/próbce danych.
+15. **Testy.** Testy jednostkowe dekoderów i logiki liczników, testy reguł dla nowych pól dostępu oraz testy E2E na danych z generatora.
+
+## Impact
+- Affected specs: `database-schema-optimization`
+- Affected code: `frontend/src/index.js` (zapytania, paginacja, listenery, liczniki), `frontend/src/Main.elm` i `frontend/src/Types/` (dekodery, model podsumowań), `src/firebase.js`, `firestore.rules`, `firestore.indexes.json`, `scripts/load-test/`, `scripts/firestore-rules-test.mjs`, `Makefile`, dokumentacja schematu i wydajności, testy `make test_openspec`, `make elm_test`, `make e2e_test`, `make rules_test`, `make load_test`.
+- Poza zakresem: migracja danych produkcyjnych, zmiana dostawcy bazy, Cloud Functions, cache poza Firestore, przepisanie całej architektury na model zagnieżdżony.
