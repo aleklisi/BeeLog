@@ -12,6 +12,7 @@ defaultFlags decided analytics =
     { darkMode = False
     , language = "pl"
     , initialHash = ""
+    , baseUrl = "https://example.test/"
     , consentDecided = decided
     , consentAnalytics = analytics
     }

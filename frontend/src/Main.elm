@@ -51,6 +51,7 @@ type alias Flags =
     { darkMode : Bool
     , language : String
     , initialHash : String
+    , baseUrl : String
     , consentDecided : Bool
     , consentAnalytics : Bool
     }
@@ -90,6 +91,15 @@ init flags =
 
                     _ ->
                         ( Nothing, Cmd.none )
+
+            else if String.startsWith "#apiary/" hash then
+                let
+                    apiaryId = String.dropLeft (String.length "#apiary/") hash
+                in
+                if String.trim apiaryId /= "" && not (String.contains "/" apiaryId) then
+                    ( Just (PendingApiary apiaryId), Cmd.none )
+                else
+                    ( Nothing, Cmd.none )
 
             else if String.startsWith "#breeding-frame/" hash then
                 let
@@ -178,6 +188,10 @@ init flags =
       , newApiaryType = "towarowe"
       , showEditApiaryModal = Nothing
       , editApiaryNameInput = ""
+      , editApiaryNfcLinkInput = ""
+      , webNfcSupported = False
+      , baseUrl = flags.baseUrl
+      , nfcOperation = ""
       , showDeleteApiaryModal = Nothing
       , showNewHiveModal = False
       , newHiveName = ""
@@ -273,6 +287,22 @@ syncApiaryContents model =
 -- PORTS (OUT)
 
 
+openApiaryDeepLink : String -> Model -> ( Model, Cmd Msg )
+openApiaryDeepLink apiaryId model =
+    case List.filter (\apiary -> apiary.id == apiaryId) model.apiaries |> List.head of
+        Just apiary ->
+            ( { model
+                | pendingDeepLink = Nothing
+                , viewState = if apiary.apiaryType == "trutowisko" then UlikListView { apiaryId = apiary.id, apiaryName = apiary.name } else HiveListView { apiaryId = apiary.id, apiaryName = apiary.name }
+                , errorMessage = Nothing
+              }
+            , if apiary.apiaryType == "trutowisko" then jsLoadUliki { apiaryId = apiary.id, deepLinkId = "" } else jsLoadHives { apiaryId = apiary.id, deepLinkId = "" }
+            )
+
+        Nothing ->
+            ( { model | pendingDeepLink = Nothing, errorMessage = Just (if model.language == EN then "Apiary not found." else "Nie znaleziono pasieczyska.") }, Cmd.none )
+
+
 port jsLogout : () -> Cmd msg
 
 
@@ -292,6 +322,15 @@ port jsCreateApiary : { name : String, apiaryType : String, uid : String } -> Cm
 
 
 port jsUpdateApiary : { apiaryId : String, name : String } -> Cmd msg
+
+
+port jsUpdateApiaryNfcLink : { apiaryId : String, nfcLink : String } -> Cmd msg
+
+
+port jsReadNfc : () -> Cmd msg
+
+
+port jsWriteNfc : String -> Cmd msg
 
 
 port jsDeleteApiary : { apiaryId : String } -> Cmd msg
@@ -403,6 +442,15 @@ port jsAssignRearingBatchResources : { uid : String, batchId : String, starterId
 
 
 port hashChanged : (String -> msg) -> Sub msg
+
+
+port nfcLinkRead : (String -> msg) -> Sub msg
+
+
+port webNfcSupportReceived : (Bool -> msg) -> Sub msg
+
+
+port nfcOperationReceived : (String -> msg) -> Sub msg
 
 
 port jsTransitionRearingBatch : { uid : String, batchId : String, action : String, colonyId : String, count : Int, incubatorBar : String } -> Cmd msg
@@ -1183,7 +1231,24 @@ updateModel msg model =
                     ( { model | errorMessage = Just ("Queen-rearing data could not be read: " ++ error) }, Cmd.none )
 
         HashChanged hash ->
-            if String.startsWith "#breeding-frame/" hash then
+            if String.startsWith "#apiary/" hash then
+                let
+                    apiaryId = String.dropLeft (String.length "#apiary/") hash
+                in
+                if String.trim apiaryId == "" || String.contains "/" apiaryId then
+                    ( model, Cmd.none )
+                else
+                    case model.authState of
+                        LoggedIn _ ->
+                            if model.apiariesLoaded then
+                                openApiaryDeepLink apiaryId model
+                            else
+                                ( { model | pendingDeepLink = Just (PendingApiary apiaryId) }, Cmd.none )
+
+                        LoggedOut ->
+                            ( { model | pendingDeepLink = Just (PendingApiary apiaryId) }, Cmd.none )
+
+            else if String.startsWith "#breeding-frame/" hash then
                 let
                     frameKey =
                         String.dropLeft (String.length "#breeding-frame/") hash
@@ -1792,7 +1857,16 @@ updateModel msg model =
         ApiariesDecoded result ->
             case result of
                 Ok list ->
-                    ( { model | apiaries = list, apiariesLoaded = True }, Cmd.none )
+                    let
+                        loadedModel =
+                            { model | apiaries = list, apiariesLoaded = True }
+                    in
+                    case model.pendingDeepLink of
+                        Just (PendingApiary apiaryId) ->
+                            openApiaryDeepLink apiaryId loadedModel
+
+                        _ ->
+                            ( loadedModel, Cmd.none )
 
                 Err err ->
                     ( { model | apiariesLoaded = True, errorMessage = Just ("Błąd dekodowania pasieczysk: " ++ err) }, Cmd.none )
@@ -2104,7 +2178,7 @@ updateModel msg model =
                     ( model, Cmd.none )
 
         OpenEditApiaryModal apiary ->
-            ( { model | showEditApiaryModal = Just apiary, editApiaryNameInput = apiary.name }, Cmd.none )
+            ( { model | showEditApiaryModal = Just apiary, editApiaryNameInput = apiary.name, editApiaryNfcLinkInput = if apiary.nfcLink == "" then model.baseUrl ++ "#apiary/" ++ apiary.id else apiary.nfcLink }, Cmd.none )
 
         CloseEditApiaryModal ->
             ( { model | showEditApiaryModal = Nothing }, Cmd.none )
@@ -2112,11 +2186,55 @@ updateModel msg model =
         UpdateEditApiaryNameInput name ->
             ( { model | editApiaryNameInput = name }, Cmd.none )
 
+        UpdateEditApiaryNfcLinkInput link ->
+            ( { model | editApiaryNfcLinkInput = link }, Cmd.none )
+
+        WebNfcSupportChanged supported ->
+            ( { model | webNfcSupported = supported }, Cmd.none )
+
+        NfcOperationChanged operation ->
+            ( { model | nfcOperation = operation }, Cmd.none )
+
+        ApiaryNfcLinkRead link ->
+            ( { model | editApiaryNfcLinkInput = String.trim link, nfcOperation = "", successMessage = Just (if model.language == EN then "NFC link read. Save to keep it." else "Odczytano link NFC. Zapisz, aby go zachować.") }, Cmd.none )
+
+        CopyApiaryNfcLink ->
+            ( model, jsCopyText (String.trim model.editApiaryNfcLinkInput) )
+
+        ReadApiaryNfcLink ->
+            ( { model | nfcOperation = "reading" }, jsReadNfc () )
+
+        WriteApiaryNfcLink ->
+            if String.trim model.editApiaryNfcLinkInput == "" then
+                ( { model | errorMessage = Just (if model.language == EN then "Enter a link before writing the tag." else "Wpisz link przed zapisaniem tagu.") }, Cmd.none )
+            else
+                ( { model | nfcOperation = "writing" }, jsWriteNfc (String.trim model.editApiaryNfcLinkInput) )
+
         SubmitUpdateApiary ->
             case model.showEditApiaryModal of
                 Just apiary ->
-                    ( { model | showEditApiaryModal = Nothing }
-                    , jsUpdateApiary { apiaryId = apiary.id, name = model.editApiaryNameInput }
+                    let
+                        normalizedLink = String.trim model.editApiaryNfcLinkInput
+                        duplicate = normalizedLink /= "" && List.any (\a -> a.id /= apiary.id && String.trim a.nfcLink == normalizedLink) model.apiaries
+                        collidesWithResource =
+                            normalizedLink /= ""
+                                && ((List.concatMap .hives model.apiaries |> List.any (\hive -> String.trim hive.nfcLink == normalizedLink))
+                                        || (List.concatMap .uliki model.apiaries |> List.any (\ulik -> String.trim ulik.nfcLink == normalizedLink))
+                                        || (List.any (\frame -> String.trim frame.nfcLink == normalizedLink || String.trim frame.nfcTagId == normalizedLink) model.queenRearingData.breedingFrames)
+                                   )
+                    in
+                    if duplicate then
+                        ( { model | errorMessage = Just (if model.language == EN then "This NFC link is already assigned to another apiary." else "Ten link NFC jest już przypisany do innego pasieczyska.") }, Cmd.none )
+                    else
+                    ( { model
+                        | showEditApiaryModal = Nothing
+                        , errorMessage = Nothing
+                        , successMessage = if collidesWithResource then Just (if model.language == EN then "This link is already used by another resource; scans may be ambiguous." else "Ten link jest już używany przez inny zasób. Skanowanie może być niejednoznaczne.") else Nothing
+                      }
+                    , Cmd.batch
+                        [ jsUpdateApiary { apiaryId = apiary.id, name = model.editApiaryNameInput }
+                        , jsUpdateApiaryNfcLink { apiaryId = apiary.id, nfcLink = normalizedLink }
+                        ]
                     )
 
                 Nothing ->
@@ -3137,7 +3255,8 @@ updateModel msg model =
 
         HandleError err ->
             ( { model
-                | errorMessage = Just
+                | nfcOperation = ""
+                , errorMessage = Just
                     (if err == "Enter a valid graft date." && model.language == PL then
                         "Wprowadź prawidłową datę przekładania larw."
 
@@ -3449,6 +3568,9 @@ subscriptions _ =
                         AccountDeletionFinished (Decode.decodeValue (Decode.field "error" Decode.string) value |> Result.mapError Decode.errorToString |> Result.andThen Err)
             )
         , successMessageReceived SuccessMessageReceived
+        , nfcLinkRead ApiaryNfcLinkRead
+        , webNfcSupportReceived (\supported -> WebNfcSupportChanged supported)
+        , nfcOperationReceived NfcOperationChanged
         , todayReceived CurrentDateReceived
         , currentEpochReceived CurrentEpochReceived
         , userSettingsReceived (\val -> UserSettingsReceived (Result.mapError Decode.errorToString (Decode.decodeValue decodeUserSettings val)))
@@ -4038,6 +4160,21 @@ modalsView t model =
                 Ui.modalView []
                     [ h3 [ style "color" headingColor ] [ text (t.localize "Edytuj Nazwę Pasieczyska") ]
                     , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, style "margin-bottom" "15px" ] []
+                    , label [ style "display" "block", style "margin-bottom" "6px" ] [ text (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska") ]
+                    , input [ class Ui.inputClass, type_ "text", value model.editApiaryNfcLinkInput, placeholder ("#apiary/" ++ apiary.id), onInput UpdateEditApiaryNfcLinkInput, attribute "aria-label" (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska"), style "margin-bottom" "10px" ] []
+                    , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "margin-bottom" "12px" ]
+                        ([ Ui.actionButton Ui.Secondary [ onClick CopyApiaryNfcLink ] [ text (if t.isEnglish then "📋 Copy NFC link" else "📋 Kopiuj link do NFC") ]
+                         , Ui.actionButton Ui.Secondary [ onClick (UpdateEditApiaryNfcLinkInput "") ] [ text (if t.isEnglish then "Clear" else "Wyczyść") ]
+                         ]
+                            ++ (if model.webNfcSupported then
+                                    [ Ui.actionButton Ui.Nfc [ onClick ReadApiaryNfcLink, disabled (model.nfcOperation /= "") ] [ text (if model.nfcOperation == "reading" then (if t.isEnglish then "Reading…" else "Odczytuję…") else if t.isEnglish then "📖 Read NFC tag" else "📖 Odczytaj tag NFC") ]
+                                    , Ui.actionButton Ui.Nfc [ onClick WriteApiaryNfcLink, disabled (model.nfcOperation /= "") ] [ text (if model.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
+                                    ]
+                                else
+                                    []
+                               )
+                        )
+                    , if model.webNfcSupported then text "" else p [ style "font-size" "13px" ] [ text (if t.isEnglish then "This browser does not support Web NFC. Enter or copy the link manually." else "Ta przeglądarka nie obsługuje Web NFC. Wpisz lub skopiuj link ręcznie.") ]
                     , Ui.formActions
                         [ Ui.actionButton Ui.Secondary [ onClick CloseEditApiaryModal ] [ text (t.localize "Anuluj") ]
                         , Ui.actionButton Ui.Save [ onClick SubmitUpdateApiary ] [ text (t.localize "Zapisz") ]

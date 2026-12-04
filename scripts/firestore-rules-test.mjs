@@ -1,6 +1,6 @@
 import { deleteApp, initializeApp } from 'firebase/app';
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signOut } from 'firebase/auth';
-import { addDoc, collection, connectFirestoreEmulator, doc, getDoc, getFirestore, runTransaction, setDoc } from 'firebase/firestore';
+import { addDoc, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, query, runTransaction, setDoc, updateDoc, where } from 'firebase/firestore';
 
 const projectId = 'demo-beelog';
 const config = { apiKey: 'demo-api-key', authDomain: `${projectId}.firebaseapp.com`, projectId };
@@ -38,10 +38,16 @@ try {
 
     const apiaryRef = doc(ownerDb, 'pasieczyska', 'owner-apiary');
     await setDoc(apiaryRef, { name: 'Owner apiary', adminId: ownerUid });
+    await updateDoc(apiaryRef, { nfcLink: 'https://example.test/apiary' });
+    assert((await getDoc(apiaryRef)).data().nfcLink === 'https://example.test/apiary', 'Apiary owner could not write an NFC link');
     assert((await getDoc(apiaryRef)).exists(), 'Apiary owner could not read their apiary');
     await denied(
         () => getDoc(doc(otherDb, 'pasieczyska', 'owner-apiary')),
         'Another user read an apiary they do not own'
+    );
+    await denied(
+        () => updateDoc(doc(otherDb, 'pasieczyska', 'owner-apiary'), { nfcLink: 'https://example.test/forged' }),
+        'Another user wrote an NFC link to an apiary they do not own'
     );
     await denied(
         () => setDoc(doc(otherDb, 'pasieczyska', 'forged-apiary'), { adminId: ownerUid }),
@@ -107,7 +113,8 @@ try {
     const winnerId = (await getDoc(starterRef)).data().activeBatchId;
     assert((await getDoc(doc(ownerDb, 'rearingBatches', winnerId))).exists(), 'Starter reservation committed without its batch record');
     const loserId = winnerId === 'reservation-a' ? 'reservation-b' : 'reservation-a';
-    assert(!(await getDoc(doc(ownerDb, 'rearingBatches', loserId))).exists(), 'Losing reservation left a partial batch record');
+    const ownerBatches = await getDocs(query(collection(ownerDb, 'rearingBatches'), where('userId', '==', ownerUid)));
+    assert(!ownerBatches.docs.some((batch) => batch.id === loserId), 'Losing reservation left a partial batch record');
 
     await signOut(ownerAuth);
     await denied(

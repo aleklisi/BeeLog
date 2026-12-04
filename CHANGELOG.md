@@ -1,5 +1,18 @@
 # Changelog
 
+## [2026-12-04] Naprawa testu reguł Firestore dla brakujących serii
+
+- Zmieniono asercję przegranej rezerwacji, aby sprawdzała listę dokumentów właściciela bez bezpośredniego odczytu nieistniejącego rekordu.
+
+## [2026-12-04] Dodanie linków NFC dla pasieczysk
+
+- Dodano edycję i zapis linku NFC, kopiowanie oraz odczyt i zapis tagów Web NFC z ręcznym fallbackiem.
+- Dodano nawigację `#apiary/{id}`, walidację duplikatów i ostrzeżenia o kolizjach oraz testy Elm i E2E.
+
+## [2026-12-04] Add mandatory Grill me review for OpenSpec
+
+- Added the reusable review template and repository guidance for substantive OpenSpec changes.
+
 ## [2026-12-04] Uzupełnienie planów zmian OpenSpec
 
 - Rozstrzygnięto pytania z aktywnych zmian OpenSpec oraz uzupełniono ich propozycje, projekty techniczne i listy zadań zgodnie ze schematem.
@@ -879,3 +892,7 @@
 ## [2026-12-04] Dodanie odpowiedzi do propozycji OpenSpec
 
 - Dodano sekcje pytań i odpowiedzi do 17 aktywnych propozycji na podstawie ich `notes_and_questions.md`, zapisując przyjęte decyzje bez otwartych rekomendacji.
+
+## [2026-12-04] Synchronizacja README i reguła dla agentów AI
+
+- Uaktualniono README do bieżących funkcji i komend oraz dodano do AGENTS.md wymóg jego weryfikacji przy każdym zadaniu.

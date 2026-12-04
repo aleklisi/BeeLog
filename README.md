@@ -1,114 +1,81 @@
-# BeeLog (PszczeliGłos / BeeTap)
+# BeeLog
+
+BeeLog to polsko- i anglojęzyczna aplikacja webowa do prowadzenia ewidencji pasiek, uli i hodowli matek.
 
 [![Pokrycie testami Elm](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/aleklisi/BeeLog/main/coverage/coverage-badge.json)](https://github.com/aleklisi/BeeLog/actions/workflows/ci.yml)
 
-BeeLog to nowoczesna, progresywna aplikacja internetowa (PWA) przeznaczona do kompleksowego zarządzania gospodarką pasieczną, pasieczyskami, ulami produkcyjnymi, trutowiskami oraz hodowlą matek pszczelich w terenie. Aplikacja została zaprojektowana z myślą o szybkiej pracy przy ulu, wspierając fizyczne tagi NFC oraz dyktowanie głosowe notatek (Speech-to-Text).
+## Przegląd
 
----
+BeeLog pomaga rejestrować przeglądy, zarządzać pasiekami towarowymi i weselnymi oraz prowadzić serie hodowlane matek. Aplikacja działa w przeglądarce i zapisuje dane w Firebase.
 
-## 🛠️ Stos Technologiczny
+## Stos technologiczny
 
-* **Frontend:** Elm (architektura Model-View-Update, gwarantująca pełne bezpieczeństwo typów i brak błędów runtime typu `null`/`undefined`).
-* **Narzędzia budowania i HMR:** Vite + `vite-plugin-elm` + Tailwind CSS.
-* **Backend i Baza Danych:** Firebase (Cloud Firestore z regułami autoryzacji per właściciel, Firebase Authentication z Google Sign-In, Hosting).
-* **Testy i Jakość:** Elm Test (`elm-test`), Playwright (testy E2E), walidacja specyfikacji OpenSpec.
-* **Interfejs PWA:** Pełne wsparcie dla urządzeń mobilnych (Android / iOS) oraz przeglądarek stacjonarnych, obsługa trybu ciemnego (Dark Mode).
+- **Interfejs:** Elm 0.19.1, JavaScript, Tailwind CSS.
+- **Budowanie:** Vite 8 i `vite-plugin-elm`.
+- **Dane i logowanie:** Firebase Authentication, Cloud Firestore i Firebase Analytics.
+- **Weryfikacja:** testy Elm, testy E2E Playwright i walidacja OpenSpec.
 
----
+## Szybki start
 
-## ✨ Dostępna Funkcjonalność (OpenSpec)
-
-Całość dotychczasowej funkcjonalności została sformalizowana w specyfikacji **OpenSpec**:
-
-### 1. 🧭 Nawigacja i Architektura Modułowa (`main-navigation`, `apiary-views`)
-* **Menu główne (hamburger):** Wygodna nawigacja dotykowa i klawiaturowa ze statusem dostępności dla czytników ekranu (a11y).
-* **Niezależne moduły:** Możliwość niezależnego włączania i wyłączania widoków: *Pasieki towarowe*, *Pasieki weselne* oraz *Wychów matek*. Ukrycie modułu nie powoduje usunięcia powiązanych z nim danych.
-* **Inteligentne przekierowania:** W przypadku wyłączenia w ustawieniach modułu, w którym użytkownik aktualnie przebywa, aplikacja automatycznie przekierowuje do innego aktywnego widoku lub Ustawień.
-* **Rozdzielone widoki pasiek:** Dedykowane ekrany dla pasiek towarowych i trutowisk, co zapobiega pomyłkom i jednoznacznie przypisuje właściwy typ przy tworzeniu nowej pasieki.
-* **Stały dostęp:** Sekcje Ustawienia oraz Wylogowanie są zawsze dostępne w menu głównym.
-
-### 2. 🍯 Pasieki Towarowe i Ule Produkcyjne (`hives`, `commercial-hive-ordering`, `apiary-ordering`)
-* **Konfiguracja struktury ula:** Elastyczny model pionowy ula (korpusy, półnadstawki, dennice, powałki, daszki) z przejrzystą reprezentacją graficzną.
-* **Edycja korpusów i ramek:** Wybór typu korpusu, liczby i rodzaju ramek (zgodnie ze spersonalizowaną konfiguracją użytkownika).
-* **Śledzenie matki i kraty odgrodowej:** Ewidencja obecności matki, koloru/roku opalitka, numeru matki oraz umiejscowienia kraty odgrodowej w ulu.
-* **Historia przeglądów:** Rejestracja inspekcji i zdarzeń przy ulu z konfigurowalnym limitem historii.
-* **Notatki głosowe (Speech-to-Text):** Szybkie dyktowanie notatek do ula w terenie przy użyciu Web Speech API.
-* **Przeciąganie kafelków (Drag & Drop):** Intuicyjne przestawianie kolejności pasieczysk oraz uli w ramach danego pasieczyska z trwałym zapisem kolejności.
-
-### 3. 🐝 Pasieki Weselne i Trutowiska (`mating-apiaries`, `mating-hive-ordering`)
-* **Cykl życiowy matki w uliku weselnym:** Obsługa kluczowych stanów biologicznych:
-  * `(B)` – **Bezmatek** (rodzina bez matki)
-  * `(M)` – **Matecznik** (podany matecznik na wygryzieniu)
-  * `(N)` – **Matka nieunasienniona** (wygryziona, w trakcie lotów godowych)
-  * `(UNC)` – **Matka unasienniona** (unasienniona i czerwiąca)
-* **Kalkulator terminów i oś czasu:** Automatyczne wyznaczanie spodziewanej daty wygryzienia oraz unasiennienia (+10 dni, konfigurowalne od 1 do 30 dni). Monitorowanie granicznego 30-dniowego terminu od wygryzienia na unasiennienie matki.
-* **System alertów i podsumowań (Attention Alerts):**
-  * Oznaczenie czerwonym wykrzyknikiem ulików wymagających natychmiastowej reakcji (zaległy termin wygryzienia lub unasiennienia, bezmatek, przekroczenie 30 dni).
-  * Zagregowane ostrzeżenie na karcie trutowiska prezentujące listę wszystkich ulików wymagających uwagi w dymku (tooltip) oraz dla czytników ekranu.
-* **Filtrowanie ulików:** Filtrowanie według stanów `(B)`, `(M)`, `(N)`, `(UNC)` oraz filtr `Tylko wymagające akcji` (pokazujący uliki z zaległymi/dzisiejszymi terminami oraz bezmatki).
-* **Drag & Drop:** Zmiana kolejności ulików weselnych na trutowisku z pełnym zachowaniem spójności przy aktywnym filtrowaniu.
-
-### 4. 👑 Moduł Wychowu Matek Pszczelich (`queen-rearing`)
-* **Zarządzanie zasobami hodowlanymi:** Ewidencja matek reprodukcyjnych (rasa, linia, kolor, numer), rodzin starterowych (`PUSTY` / `ZAJETY`, licznik zrealizowanych serii), rodzin wychowujących (finisherów) oraz cieplarek (inkubatorów).
-* **Unikalne numerowanie serii:** Atomowe nadawanie unikalnych rocznych numerów serii hodowlanych w formacie `YYYY/NN`.
-* **Cykl serii hodowlanej:** Pełna obsługa etapów: `ZAPLANOWANA` ➔ `W_STARTERZE` ➔ `W_FINISHERZE` ➔ `W_CIEPLARCE` (lub bezpośrednie zakończenie z finishera) ➔ `ZAKONCZONA`.
-* **Wyłączna rezerwacja zasobów:** Blokada jednoczesnego przypisania tego samego startera/finishera do wielu aktywnych serii i automatyczne zwalnianie z inkrementacją licznika po zakończeniu etapu.
-* **Obsługa serii bez przyjęć:** Możliwość zakończenia serii bez przyjętych mateczników bezpośrednio z poziomu startera.
-* **Priorytetyzacja według pilności:** Automatyczne sortowanie serii według najbliższego wymaganego działania z oznaczeniem kolorystycznym (czerwony – przeterminowane, żółty – wymagane w ciągu 24h, zielony – w terminie).
-* **Harmonogram w strefie czasowej użytkownika:** Domyślna liczba przekładanych larw, czas w starterze, dzień izolacji i dzień spodziewanego wygryzienia.
-
-### 5. 🏷️ Tagi NFC i Narzędzia Terenowe (`nfc-and-data`)
-* **Integracja Web NFC API:** Bezpośredni odczyt i przypisywanie fizycznych tagów NFC zamontowanych na ulach towarowych oraz ulikach weselnych.
-* **Linki NFC:** Generowanie i kopiowanie linków umożliwiających błyskawiczne otwarcie karty ula w terenie po zbliżeniu telefonu do tagu.
-
-### 6. ⚙️ Ustawienia, Bezpieczeństwo i Samodzielne Usuwanie Konta (`settings-and-user`, `account-deletion`, `firestore-access-control`)
-* **Niezależnie zwijane sekcje ustawień:** Przejrzysta konfiguracja podzielona na 4 sekcje (*Ogólne*, *Pasieki towarowe*, *Pasieki weselne*, *Wychów matek*) z dymkami pomocy.
-* **Wielojęzyczność (i18n):** Pełne wsparcie dla języka polskiego i angielskiego (interfejs, etykiety, komunikaty i podpowiedzi).
-* **Kontrola dostępu Firestore:** Ścisła ochrona prywatności danych – reguły bazy Firestore zezwalają na operacje wyłącznie uwierzytelnionemu właścicielowi (`adminId == request.auth.uid`), z blokadą współdzielenia danych i dziedziczeniem uprawnień przez podkolekcje uli.
-* **Samodzielne usuwanie konta (Self-Service Account Deletion):** Bezpieczne usunięcie konta z poziomu Ustawień po podaniu dokładnej frazy potwierdzającej `Tak, usuwam konto!`. Całkowite czyszczenie danych (Firebase Auth, profil, ustawienia, serie wychowu, pasieki, ule, notatki) bezpośrednio przez Firebase Client SDK.
-
----
-
-## 🔮 Planowana Funkcjonalność (OpenSpec Roadmap)
-
-Funkcjonalności aktualnie projektowane i specyfikowane w OpenSpec:
-
-### 1. 🛡️ Polityka Prywatności, Zgody Cookies i RODO (`privacy-and-consent`)
-* **Informacje o ochronie danych osobowych:** Dedykowane okno dialogowe polityki prywatności dostępne z poziomu ekranu logowania oraz z Ustawień w języku polskim i angielskim.
-* **Klauzula informacyjna RODO/GDPR:** Przejrzysty opis przetwarzania danych, okresów retencji oraz praw użytkownika (w tym prawa do bycia zapomnianym i skargi do PUODO).
-* **Baner zgód dla nowych użytkowników:** Informacja o niezbędnej pamięci lokalnej przeglądarki (essential storage) oraz opcjonalnej analityce lub diagnostyce.
-* **Panel zarządzania prywatnością w Ustawieniach:** Możliwość weryfikacji i zmiany zapisanych preferencji w dowolnym momencie (zapis w `localStorage`).
-
-### 2. 🧪 Zaawansowane Scenariusze Testowe i Raportowanie (`add-comprehensive-tests`, `comprehensive-test-scenarios`)
-* **Rozszerzenie testów E2E w Playwright:** Dalsza automatyzacja weryfikacji ścieżek użytkownika (w tym zaawansowane przemieszczanie ulików, walidacja formularzy, testy motywu ciemnego i responsywności mobilnej).
-* **Zagregowane raportowanie pokrycia testami:** Automatyczne zbieranie metryk pokrycia kodu testami jednostkowymi i integracyjnymi.
-
-### 3. 🌐 Izolacja Środowisk Firebase (`firebase_environments`)
-* Rozdzielenie konfiguracji i baz Firestore pomiędzy środowiskiem deweloperskim / stagingowym a produkcją.
-
----
-
-## 🚀 Uruchomienie Lokalne
-
-1. Zainstaluj zależności:
-   ```bash
-   npm install
-   ```
-2. Uruchom serwer deweloperski z HMR:
-   ```bash
-   npm run dev
-   ```
-3. Otwórz w przeglądarce: `http://localhost:3000`
-
----
-
-## 🧪 Uruchomienie Testów
-
-Wszystkie testy w projekcie uruchamiane są za pośrednictwem narzędzia `make`:
+Wymagane: Node.js 24, npm, Elm 0.19.1 i `make`.
 
 ```bash
-make elm_test       # Testy jednostkowe Elm
-make e2e_test       # Testy end-to-end Playwright
-make test_openspec  # Ścisła walidacja specyfikacji OpenSpec
-make all_test       # Pełny zestaw testów (Elm + Playwright + OpenSpec)
+npm ci
+npm run dev
 ```
+
+Otwórz `http://localhost:3000`. Deweloperski port 3000 jest ustawiony w `vite.config.mjs`.
+
+## Konfiguracja środowiska
+
+Konfiguracja Firebase może być podana przez zmienne Vite:
+
+`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID` i `VITE_FIREBASE_MEASUREMENT_ID`.
+
+Utwórz lokalny plik `.env` w katalogu głównym i wpisz potrzebne wartości. Aplikacja ma domyślną konfigurację projektu Firebase, więc zmienne nie są wymagane do lokalnego uruchomienia. Nie umieszczaj w repozytorium prywatnych tokenów ani haseł.
+
+## Skrypty i testy
+
+Testy uruchamiaj przez cele `make`:
+
+```bash
+make elm_test       # testy jednostkowe Elm
+make e2e_test       # testy E2E Playwright
+make rules_test     # reguły Firestore w emulatorach
+make test_openspec  # walidacja OpenSpec
+make all_test       # testy Elm, E2E i OpenSpec
+```
+
+Pozostałe cele: `make build` buduje aplikację, a `make deploy` uruchamia testy, budowanie i wdrożenie Firebase. Skrypty npm i konfigurację testów opisują `package.json` oraz `Makefile`.
+
+## Wdrożenie
+
+Wdrożenie hostingu Firebase wykonuje `make deploy`. Cel buduje aplikację do `dist/`, a następnie uruchamia `firebase deploy`; wymaga skonfigurowanego Firebase CLI i uwierzytelnienia do właściwego projektu. Hosting serwuje `dist` i kieruje pozostałe ścieżki do `index.html`.
+
+CI w GitHub Actions sprawdza specyfikacje, testy Elm, budowanie, testy E2E i pokrycie testami. Szczegóły znajdują się w [workflow CI](.github/workflows/ci.yml).
+
+## Funkcje
+
+### Dostępne
+
+- **Pasieki i ule towarowe:** ewidencja uli, ich konfiguracji i przeglądów oraz sortowanie — [specyfikacja uli](openspec/specs/hives/spec.md), [widoki pasiek](openspec/specs/apiary-views/spec.md).
+- **Pasieki weselne:** śledzenie etapów ulików, terminów, alertów i filtrowanie — [specyfikacja](openspec/specs/mating-apiaries/spec.md).
+- **Hodowla matek:** zasoby, serie, harmonogram, kalendarz i eksport do Trello — [specyfikacja](openspec/specs/queen-rearing/spec.md).
+- **Praca w terenie:** linki i tagi NFC oraz dyktowanie notatek w przeglądarkach obsługujących te funkcje — [specyfikacja NFC](openspec/specs/nfc-and-data/spec.md).
+- **Ustawienia i konto:** język polski lub angielski, moduły, zgody prywatności i usuwanie konta — [ustawienia](openspec/specs/settings-and-user/spec.md), [prywatność](openspec/specs/privacy-and-consent/spec.md), [usuwanie konta](openspec/specs/account-deletion/spec.md).
+
+### Planowane funkcje
+
+Poniższe zmiany są w toku planowania lub implementacji i nie są deklarowane jako dostępne:
+
+- **Eksport serii hodowlanych do CSV:** [zmiana OpenSpec](openspec/changes/queen-rearing-csv-export/).
+- **Eksport kalendarza hodowli do Google Calendar:** [zmiana OpenSpec](openspec/changes/queen-rearing-google-calendar-export/).
+- **Publiczny katalog i strona pasieki:** [zmiana OpenSpec](openspec/changes/apiary-public-page-and-directory/).
+
+## Dokumentacja
+
+Szczegóły wymagań i scenariusze znajdują się w [specyfikacjach OpenSpec](openspec/specs/). Katalog `docs/` nie jest obecnie częścią repozytorium; [historia zmian](CHANGELOG.md) jest prowadzona osobno.
+
+## Licencja
+
+BeeLog jest objęty licencją niekomercyjną. Zobacz plik [LICENSE](LICENSE), aby poznać warunki użycia.

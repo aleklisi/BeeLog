@@ -133,6 +133,7 @@ type alias Apiary =
     , name : String
     , apiaryType : String
     , adminId : String
+    , nfcLink : String
     , order : Int
     , uliki : List UlikWeselny
     , hives : List Hive
@@ -208,6 +209,7 @@ type UlikModalType
 type PendingDeepLink
     = PendingHive { apiaryId : String, hiveId : String }
     | PendingUlik { apiaryId : String, ulikId : String }
+    | PendingApiary String
     | PendingBreedingFrame String
 
 
@@ -247,6 +249,10 @@ type alias Model =
     , newApiaryType : String
     , showEditApiaryModal : Maybe Apiary
     , editApiaryNameInput : String
+    , editApiaryNfcLinkInput : String
+    , webNfcSupported : Bool
+    , baseUrl : String
+    , nfcOperation : String
     , showDeleteApiaryModal : Maybe Apiary
     , showNewHiveModal : Bool
     , newHiveName : String
@@ -391,6 +397,13 @@ type Msg
     | OpenEditApiaryModal Apiary
     | CloseEditApiaryModal
     | UpdateEditApiaryNameInput String
+    | UpdateEditApiaryNfcLinkInput String
+    | ApiaryNfcLinkRead String
+    | CopyApiaryNfcLink
+    | ReadApiaryNfcLink
+    | WriteApiaryNfcLink
+    | WebNfcSupportChanged Bool
+    | NfcOperationChanged String
     | SubmitUpdateApiary
     | OpenDeleteApiaryModal Apiary
     | CloseDeleteApiaryModal

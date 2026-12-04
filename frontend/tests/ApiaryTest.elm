@@ -140,6 +140,7 @@ suite =
                                 Just apiary ->
                                     Expect.all
                                         [ \a -> Expect.equal "Pasieka" a.name
+                                        , \a -> Expect.equal "" a.nfcLink
                                         , \a -> Expect.equal "towarowe" a.apiaryType
                                         , \a -> Expect.equal 0 a.order
                                         , \a -> Expect.equal [] a.hives
@@ -152,6 +153,14 @@ suite =
 
                         Err err ->
                             Expect.fail ("Failed to decode apiaries: " ++ Decode.errorToString err)
+            , test "decodes a stored apiary NFC link" <|
+                \() ->
+                    case Decode.decodeString decodeApiaries "[{\"id\":\"a1\",\"name\":\"Pasieka\",\"adminId\":\"u1\",\"nfcLink\":\"https://example.test/tag\"}]" of
+                        Ok apiaries ->
+                            Expect.equal (Just "https://example.test/tag") (List.head apiaries |> Maybe.map .nfcLink)
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
             ]
         , describe "Date Addition"
             [ test "adds 10 days correctly" <|
@@ -447,6 +456,7 @@ emptyModel =
             { darkMode = False
             , language = "pl"
             , initialHash = ""
+            , baseUrl = "https://example.test/"
             , consentDecided = True
             , consentAnalytics = False
             }
