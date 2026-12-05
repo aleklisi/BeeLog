@@ -100,14 +100,14 @@ test.describe('Firebase Usage Analytics (consent-gated, PII-free)', () => {
 
     // Mating Hives Management: navigate to Trutowiska & create mating apiary
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Trutowiska' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '🐝 Trutowiska' }).click();
     await page.getByRole('button', { name: '+ Dodaj Pasieczysko' }).click();
     await page.fill('input[placeholder="Nazwa pasieczyska"]', 'Trutowisko Północ');
     await page.getByRole('button', { name: 'Zapisz' }).click();
 
     // Queen Rearing: navigate & create planned batch + view analytics
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
     await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
     await page.getByTestId('qr-view-analytics').click();
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## [2026-12-05] Emotki w menu głównym (hamburger)
+
+- Dodano emotkę na początku każdej pozycji w menu z 3 kresek (`frontend/src/Main.elm`).
+- Zaktualizowano selektory `button` w testach e2e (`e2e/apiary-lists.spec.js`, `e2e/responsive-layout.spec.js`, `e2e/queen-rearing.spec.js`, `e2e/login-and-settings.spec.js`, `e2e/firebase-usage-analytics.spec.js`) do nowych etykiet z emotkami.
+
+## [2026-12-05] Usunięto przycisk wydajności z hodowli matek
+
+- Usunięto przycisk „Wydajność” z nagłówka widoku Hodowli matek (`frontend/src/Views/QueenRearing.elm`).
+
+## [2026-12-05] Nowy OpenSpec: mapa pasiek z adresu w „Nasze pasieki”
+
+- Dodano change `apiary-map-from-address` (szkielet) z mapą katalogu geokodowaną z `addressText`; status `#TO_REVIEW`.
+
 ## [2026-12-05] Publiczna strona startowa przed logowaniem
 
 - Dodano publiczny landing pod `/` z zakładkami „O projekcie” i „Nasze pasieki” oraz przyciskiem logowania do `/login`.
@@ -1008,3 +1021,7 @@
 ## [2026-12-05] Document missing Firebase IAM role for CI deploy
 
 - Added Service Usage Consumer role to the required service account roles in README.md to resolve Firebase project lookup failure in GitHub Actions.
+
+## [2026-12-05] Move CSV export to "Export" subview in queen rearing
+
+- Moved the queen rearing CSV export section into a new fourth "Export" subview reachable from the subview switcher.

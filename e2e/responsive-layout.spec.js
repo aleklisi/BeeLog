@@ -72,7 +72,7 @@ for (const vp of VIEWPORTS) {
 
       // 3. Navigate to Queen Rearing
       await menuToggle.click();
-      await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+      await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
       await expect(page.getByRole('heading', { name: 'Hodowla matek' })).toBeVisible();
       await assertNoHorizontalOverflow(page, vp.width);
 

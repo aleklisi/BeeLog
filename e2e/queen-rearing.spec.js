@@ -44,7 +44,7 @@ test('queen rearing completes a batch directly and completes a zero-acceptance b
     await page.getByTestId('queen-rearing-toggle').check();
     await page.getByTestId('main-menu-toggle').click();
     await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).toContainText('Hodowla matek');
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
     await expect(page.getByTestId('queen-rearing-view')).toBeVisible();
 
     await page.getByRole('button', { name: 'Zasoby' }).click();
@@ -200,7 +200,7 @@ test('queen-rearing batches sort by series number and show urgency', async ({ pa
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-alert-user', email: 'alerts@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
     const rows = page.locator('[data-testid^="qr-batch-"]');
     await expect(rows).toHaveCount(5);
@@ -265,7 +265,7 @@ test('queen-rearing displays red action alert for overdue and today batches with
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-alert-user', email: 'alerts@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
     // Verify overdue batch alert
     const overdueAlert = page.getByTestId('qr-action-alert-overdue');
@@ -334,7 +334,7 @@ test('queen-rearing resources edit safely, protect active assignments, and delet
     await page.getByTestId('settings-section-toggle-queen-rearing').click();
     await page.getByTestId('queen-rearing-toggle').check();
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
     await page.getByRole('button', { name: 'Zasoby' }).click();
     await page.getByTestId('qr-resource-toggle-breederQueens').click();
@@ -355,7 +355,7 @@ test('queen-rearing resources edit safely, protect active assignments, and delet
     await page.waitForFunction(() => window.app && window.app.ports && window.app.ports.authStateChanged);
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-resource-user', email: 'resources@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
     await page.getByRole('button', { name: 'Zasoby' }).click();
     await page.getByTestId('qr-resource-toggle-breederQueens').click();
     queenRow = page.locator(`[data-testid="qr-resource-${queenId}"]`);
@@ -549,7 +549,7 @@ test('queen rearing work calendar displays weekly events, visual distinction, na
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-calendar-user', email: 'calendar@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
     // Verify subview switcher buttons exist
     await expect(page.getByTestId('qr-view-list')).toBeVisible();
@@ -679,7 +679,7 @@ test('queen-rearing batch filters: search by series number and breeder queen hiv
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-filter-user', email: 'filter@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
     const searchInput = page.getByTestId('qr-batches-search-input');
     const statusSelect = page.getByTestId('qr-batches-status-filter');
@@ -773,7 +773,7 @@ test('queen-rearing batch filters distinguishes empty list from empty search res
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-empty-user', email: 'empty@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
     // Should show empty state without filter bar
     await expect(page.getByTestId('qr-batches-empty')).toBeVisible();
@@ -821,7 +821,7 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     await page.getByTestId('settings-section-toggle-queen-rearing').click();
     await page.getByTestId('queen-rearing-toggle').check();
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
     // Setup resources
     await page.getByRole('button', { name: 'Zasoby' }).click();
@@ -1032,7 +1032,7 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-analytics-user', email: 'analytics@beelog.test' }));
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
     await expect(page.getByTestId('queen-rearing-view')).toBeVisible();
 
     await page.getByTestId('qr-view-analytics').click();
@@ -1085,7 +1085,7 @@ test('queen-rearing starter and finisher calendar availability: conflict rejecti
     await page.getByTestId('settings-section-toggle-queen-rearing').click();
     await page.getByTestId('queen-rearing-toggle').check();
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
     // Setup resources: starter 21, starter 22, finisher 31
     await page.getByRole('button', { name: 'Zasoby' }).click();
@@ -1174,7 +1174,7 @@ test('breeding frames manage NFC links, block active deletion, require batch ass
     await page.getByTestId('settings-section-toggle-queen-rearing').click();
     await page.getByTestId('queen-rearing-toggle').check();
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
     // Create breeder, starter, and breeding frames
     await page.getByRole('button', { name: 'Zasoby' }).click();
@@ -1408,7 +1408,7 @@ test('breeding frames manage NFC links, block active deletion, require batch ass
 
     // Navigate to Queen Rearing and create resources
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
     await page.getByRole('button', { name: 'Zasoby' }).click();
 
     await page.getByTestId('qr-resource-toggle-breederQueens').click();
@@ -1499,7 +1499,8 @@ test('breeding frames manage NFC links, block active deletion, require batch ass
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'csv-user', email: 'csv@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
+    await page.getByTestId('qr-view-export').click();
     await expect(page.getByTestId('qr-export-series')).toBeEnabled();
     await page.evaluate(() => {
       window.__csvRevokedUrls = [];
@@ -1543,7 +1544,8 @@ test('breeding frames manage NFC links, block active deletion, require batch ass
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'csv-empty-user', email: 'csv-empty@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
+    await page.getByTestId('qr-view-export').click();
     const downloads = [];
     page.on('download', download => downloads.push(download));
     await expect(page.getByTestId('qr-export-series')).toBeDisabled();

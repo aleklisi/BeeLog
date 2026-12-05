@@ -215,6 +215,7 @@ type QueenRearingSubView
     = QRSubViewList
     | QRSubViewCalendar
     | QRSubViewAnalytics
+    | QRSubViewExport
 
 
 type UlikModalType

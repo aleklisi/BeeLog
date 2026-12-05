@@ -87,7 +87,7 @@ test('main navigation is keyboard accessible and keeps Settings and Logout avail
     await page.getByTestId('settings-section-toggle-queen-rearing').click();
     await page.getByTestId('queen-rearing-toggle').check();
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Hodowla matek' }).click();
+    await page.getByRole('button', { name: '👑 Hodowla matek' }).click();
     await expect(page.getByRole('heading', { name: 'Hodowla matek' })).toBeVisible();
   });
 

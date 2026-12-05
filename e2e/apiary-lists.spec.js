@@ -37,13 +37,13 @@ test('menu opens separate apiary lists in English', async ({ page }) => {
     await page.getByRole('button', { name: 'Save' }).click();
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Mating Apiaries' }).click();
+    await page.getByRole('button', { name: '🐝 Mating Apiaries' }).click();
     await expect(page.getByRole('heading', { name: 'Mating Apiaries' })).toBeVisible();
     await expect(page.getByText('Mating sample')).toBeVisible();
     await expect(page.getByText('Commercial sample')).not.toBeVisible();
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Commercial Apiaries' }).click();
+    await page.getByRole('button', { name: '🏢 Commercial Apiaries' }).click();
     await expect(page.getByRole('heading', { name: 'Commercial Apiaries' })).toBeVisible();
     await expect(page.getByText('Commercial sample')).toBeVisible();
     await expect(page.getByText('Mating sample')).not.toBeVisible();
@@ -63,7 +63,7 @@ test('disabling one apiary module hides its list and preserves both sets of data
     }
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Trutowiska' }).click();
+    await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
     await page.getByTestId('settings-section-toggle-trutowiska').click();
@@ -90,7 +90,7 @@ test('disabling one apiary module hides its list and preserves both sets of data
     await matingToggle.evaluate(element => element.click());
     await expect(matingToggle).toBeChecked();
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Trutowiska', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '🐝 Trutowiska', exact: true }).click();
     await expect(page.getByText('Preserved mating')).toBeVisible();
   });
 
@@ -100,7 +100,7 @@ test('feature toggles persist independently and disabling the current view falls
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'settings-test-user', email: 'settings@beelog.test' }));
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Trutowiska' }).click();
+    await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
     await expect(page.getByRole('heading', { name: 'Trutowiska' })).toBeVisible();
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
@@ -126,7 +126,7 @@ test('feature toggles persist independently and disabling the current view falls
     await page.getByTestId('main-menu-toggle').click();
     await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).not.toContainText('Trutowiska');
     await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).toContainText('Hodowla matek');
-    await page.getByRole('button', { name: 'Wyloguj się' }).click();
+    await page.getByRole('button', { name: '🚪 Wyloguj się' }).click();
     await expect(page.getByTestId('google-signin-button')).toBeVisible();
   });
 
@@ -320,12 +320,12 @@ test('8. Type-specific apiary views', async ({ page }) => {
     await expect(page.locator('text=Trutowisko Filtr')).toBeVisible();
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Pasieczyska towarowe' }).click();
+    await page.getByRole('button', { name: '🏢 Pasieczyska towarowe' }).click();
     await expect(page.locator('text=Pasieka Towarowa')).toBeVisible();
     await expect(page.locator('text=Trutowisko Filtr')).not.toBeVisible();
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Trutowiska' }).click();
+    await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
     await expect(page.locator('text=Trutowisko Filtr')).toBeVisible();
     await expect(page.locator('text=Pasieka Towarowa')).not.toBeVisible();
   });
@@ -389,7 +389,7 @@ test('type-scoped creation assigns the view type and preserves detail navigation
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'scoped-create-user', email: 'create@beelog.test' }));
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Trutowiska' }).click();
+    await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
     await expect(page.getByTestId('apiary-empty-state')).toContainText('Brak trutowisk');
     await page.getByText('+ Dodaj Pasieczysko').click();
     await expect(page.locator('div[style*="position: fixed"] select')).toHaveCount(0);
@@ -401,7 +401,7 @@ test('type-scoped creation assigns the view type and preserves detail navigation
     await expect(page.getByText('Scoped mating apiary')).toBeVisible();
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Pasieczyska towarowe' }).click();
+    await page.getByRole('button', { name: '🏢 Pasieczyska towarowe' }).click();
     await expect(page.getByTestId('apiary-empty-state')).toContainText('Brak pasieczysk towarowych');
     await page.getByText('+ Dodaj Pasieczysko').click();
     await expect(page.locator('div[style*="position: fixed"] select')).toHaveCount(0);
@@ -429,13 +429,13 @@ test('menu opens separate mating and commercial apiary lists', async ({ page }) 
     await page.getByRole('button', { name: 'Zapisz' }).click();
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Trutowiska' }).click();
+    await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
     await expect(page.getByRole('heading', { name: 'Trutowiska' })).toBeVisible();
     await expect(page.getByText('Mating sample')).toBeVisible();
     await expect(page.getByText('Commercial sample')).not.toBeVisible();
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Pasieczyska towarowe' }).click();
+    await page.getByRole('button', { name: '🏢 Pasieczyska towarowe' }).click();
     await expect(page.getByRole('heading', { name: 'Pasieczyska towarowe' })).toBeVisible();
     await expect(page.getByText('Commercial sample')).toBeVisible();
     await expect(page.getByText('Mating sample')).not.toBeVisible();
@@ -481,7 +481,7 @@ test('drag and drop reorders apiaries, commercial hives, and filtered mating hiv
     const idsIn = async (selector, attr) => page.locator(selector).evaluateAll((nodes, attribute) => nodes.map(node => node.getAttribute(attribute)), attr);
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Trutowiska' }).click();
+    await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
     const matingOrder = () => idsIn('[data-testid="apiary-card"]', 'data-apiary-id');
     await expect.poll(matingOrder).toEqual(['mating-a', 'mating-b']);
     await expect(page.locator('[data-testid="apiary-card"] button[title*="lewo"], [data-testid="apiary-card"] button[title*="prawo"]')).toHaveCount(0);
@@ -491,11 +491,11 @@ test('drag and drop reorders apiaries, commercial hives, and filtered mating hiv
     page.on('console', msg => console.log('PAGE:', msg.text()));
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'order-user', email: 'order@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Trutowiska' }).click();
+    await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
     await expect.poll(matingOrder).toEqual(['mating-b', 'mating-a']);
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Pasieczyska towarowe' }).click();
+    await page.getByRole('button', { name: '🏢 Pasieczyska towarowe' }).click();
     await page.getByText('Commercial A').click();
     const hiveOrder = () => idsIn('[data-testid="commercial-hive-card"]', 'data-hive-id');
     await expect.poll(hiveOrder).toEqual(['hive-a', 'hive-b', 'hive-c']);
@@ -510,13 +510,13 @@ test('drag and drop reorders apiaries, commercial hives, and filtered mating hiv
     page.on('console', msg => console.log('PAGE:', msg.text()));
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'order-user', email: 'order@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Pasieczyska towarowe' }).click();
+    await page.getByRole('button', { name: '🏢 Pasieczyska towarowe' }).click();
     await page.getByText('Commercial A').click();
     await expect.poll(hiveOrder).toEqual(['hive-b', 'hive-c', 'hive-a']);
 
     await page.getByRole('button', { name: '← Powrót' }).click();
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Trutowiska' }).click();
+    await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
     await page.getByText('Mating A').click();
     await page.locator('select').selectOption('bezmatek');
     const visibleUlikOrder = () => idsIn('[data-testid="mating-hive-card"]', 'data-ulik-id');
@@ -530,7 +530,7 @@ test('drag and drop reorders apiaries, commercial hives, and filtered mating hiv
     page.on('console', msg => console.log('PAGE:', msg.text()));
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'order-user', email: 'order@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: 'Trutowiska' }).click();
+    await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
     await page.getByText('Mating A').click();
     await expect.poll(() => idsIn('[data-testid="mating-hive-card"]', 'data-ulik-id')).toEqual(['ulik-b', 'ulik-hidden', 'ulik-a']);
     await expect(page.locator('[data-testid="mating-hive-card"][data-ulik-id="ulik-hidden"]')).toContainText('Ulik Hidden');

@@ -46,11 +46,6 @@ test('menu entry is always available, filters work, and apiary header preselects
   await expect(page.locator('[data-apiary-id="mating-performance"]')).toBeVisible();
   await expect(page.locator('[data-apiary-id="commercial-performance"]')).toHaveCount(0);
   await page.getByRole('button', { name: 'Powrót' }).click();
-  await page.getByTestId('main-menu-toggle').click();
-  await page.getByRole('button', { name: 'Hodowla matek' }).click();
-  await expect(page.getByTestId('queen-rearing-view')).toBeVisible();
-  await page.getByTestId('queen-rearing-performance').click();
-  await expect(page.getByTestId('performance-tab-series')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('performance tables and empty states support English, dark mode and narrow screens', async ({ page }) => {

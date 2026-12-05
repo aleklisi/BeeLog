@@ -6,11 +6,12 @@ Manages application settings grouped into sections, user profile data, and optio
 ## Requirements
 
 ### Requirement: Sectioned Settings and Feature Toggles
-Settings SHALL be organized into four sections (General, Commercial Apiaries, Mating Apiaries, and Queen Rearing) with information tooltips, user email display, existing configuration options, independent optional feature toggles, and queen-rearing defaults for graft count and schedule durations. All section headings, labels, button text, and tooltips SHALL be rendered in the currently selected language.
+Settings SHALL be organized into five sections (General, Commercial Apiaries, Mating Apiaries, Queen Rearing, and Public Beekeeper Profile) with information tooltips, user email display, existing configuration options, independent optional feature toggles, and queen-rearing defaults for graft count and schedule durations. All section headings, labels, button text, and tooltips SHALL be rendered in the currently selected language.
 
 #### Scenario: Configuration and Sections
 - **WHEN** a user accesses settings
-- **THEN** options MUST be grouped into four sections (General, Commercial Apiaries, Mating Apiaries, Queen Rearing) with information tooltips, independent optional feature toggles, user email display, the existing parameters for hatching-to-mating days (1-30) and max history events (10-60), and queen-rearing defaults for graft count, starter duration (1-10 days), isolation day, and emergence day.
+- **THEN** options MUST be grouped into five sections (General, Commercial Apiaries, Mating Apiaries, Queen Rearing, and Public Beekeeper Profile) with information tooltips, independent optional feature toggles, user email display, the existing parameters for hatching-to-mating days (1-30) and max history events (10-60), and queen-rearing defaults for graft count, starter duration (1-10 days), isolation day, and emergence day.
+- **AND** the Public Beekeeper Profile section MUST expose its own collapse/expand control before the General section.
 
 #### Scenario: Persist queen-rearing visibility
 - **GIVEN** queen rearing is available
@@ -42,7 +43,7 @@ Each settings section SHALL be independently collapsible and expandable by the u
 
 #### Scenario: Default State — All Sections Expanded
 - **WHEN** a user opens the Settings screen
-- **THEN** all four sections MUST be expanded and their content MUST be visible.
+- **THEN** all five sections MUST be expanded and their content MUST be visible.
 
 #### Scenario: Collapsing a Section
 - **WHEN** a user clicks the toggle button (∧) of an expanded section

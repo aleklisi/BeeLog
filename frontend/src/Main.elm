@@ -2125,6 +2125,9 @@ updateModel msg model =
 
                         QRSubViewList ->
                             Cmd.none
+
+                        QRSubViewExport ->
+                            trackFeatureUsedCmd "queen_rearing" "view_export"
             in
             ( { model | queenRearingSubView = subView }, subViewCmd )
 
@@ -4343,12 +4346,12 @@ publicHeaderView t model =
 headerView : Translations -> Model -> Html Msg
 headerView t model =
     let
-        menuItem label action =
+        menuItem emoji label action =
             button
                 [ class "ui-btn-menu-item"
                 , onClick action
                 ]
-                [ text label ]
+                [ text (emoji ++ label) ]
 
         topRow attrs children =
             div ([ style "display" "flex", style "align-items" "center", style "gap" "12px" ] ++ attrs) children
@@ -4394,23 +4397,23 @@ headerView t model =
                                 , style "border-radius" "6px"
                                 ]
                                 [ if model.enableQueenRearing then
-                                    menuItem t.queenRearing (NavigateTo QueenRearingView)
+                                    menuItem "👑 " t.queenRearing (NavigateTo QueenRearingView)
 
                                   else
                                     text (t.localize "")
                                 , if model.enableTrutowiska then
-                                    menuItem t.matingApiaries (NavigateTo MatingApiariesView)
+                                    menuItem "🐝 " t.matingApiaries (NavigateTo MatingApiariesView)
 
                                   else
                                     text (t.localize "")
                                 , if model.enablePasieczyskaTowarowe then
-                                    menuItem t.commercialApiaries (NavigateTo CommercialApiariesView)
+                                    menuItem "🏢 " t.commercialApiaries (NavigateTo CommercialApiariesView)
 
                                   else
                                     text (t.localize "")
-                                , menuItem (if model.language == EN then "Performance" else "Wydajność") (OpenPerformance "apiaries" Nothing)
-                                , menuItem t.settings (NavigateTo SettingsView)
-                                , menuItem t.logout ClickLogout
+                                , menuItem "📊 " (if model.language == EN then "Performance" else "Wydajność") (OpenPerformance "apiaries" Nothing)
+                                , menuItem "" t.settings (NavigateTo SettingsView)
+                                , menuItem "🚪 " t.logout ClickLogout
                                 ]
 
                           else

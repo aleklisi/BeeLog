@@ -1,0 +1,56 @@
+# Agent Task Assignments
+# Add this file to your OpenSpec change directory: openspec/changes/<feature-name>/.agent-assignments.yaml
+# Each agent updates ONLY their assigned tasks
+
+tasks:
+  - id: "T1"
+    title: "Task 1 title from tasks.md"
+    assignee: "codex"          # codex | agy | kilo | claude | opencode
+    branch: "feature/codex-T1-short-title"
+    status: "pending"          # pending | in_progress | review | done
+    pr: null                   # PR URL when status=review
+    started_at: null           # ISO timestamp when moved to in_progress
+    completed_at: null         # ISO timestamp when moved to done
+
+  - id: "T2"
+    title: "Task 2 title from tasks.md"
+    assignee: "agy"
+    branch: "feature/agy-T2-short-title"
+    status: "pending"
+    pr: null
+    started_at: null
+    completed_at: null
+
+  - id: "T3"
+    title: "Task 3 title from tasks.md"
+    assignee: "kilo"
+    branch: "feature/kilo-T3-short-title"
+    status: "pending"
+    pr: null
+    started_at: null
+    completed_at: null
+
+  - id: "T4"
+    title: "Task 4 title from tasks.md"
+    assignee: "claude"
+    branch: "feature/claude-T4-short-title"
+    status: "pending"
+    pr: null
+    started_at: null
+    completed_at: null
+
+  - id: "T5"
+    title: "Task 5 title from tasks.md"
+    assignee: "opencode"
+    branch: "feature/opencode-T5-short-title"
+    status: "pending"
+    pr: null
+    started_at: null
+    completed_at: null
+
+# Update rules:
+# 1. Only the assignee modifies their task entry
+# 2. When starting: status=in_progress, started_at=<now>
+# 3. When PR created: status=review, pr=<url>
+# 4. When merged: status=done, completed_at=<now>
+# 5. Commit changes to this file with: git commit -m "chore: update task assignments"
