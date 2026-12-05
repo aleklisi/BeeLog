@@ -456,6 +456,7 @@ emptyModel =
             { darkMode = False
             , language = "pl"
             , initialHash = ""
+            , initialPath = "/"
             , baseUrl = "https://example.test/"
             , consentDecided = True
             , consentAnalytics = False

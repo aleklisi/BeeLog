@@ -2,6 +2,14 @@ module Types.Helpers exposing (..)
 
 import Types.Core exposing (UlikState(..), UlikWeselny)
 
+
+toggleHiveSection : String -> List String -> List String
+toggleHiveSection section expandedSections =
+    if List.member section expandedSections then
+        List.filter ((/=) section) expandedSections
+    else
+        section :: expandedSections
+
 ulikStateToString : UlikState -> String
 ulikStateToString state =
     case state of

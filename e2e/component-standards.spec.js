@@ -105,6 +105,7 @@ test.describe('Unified component and button standards', () => {
     await page.fill('input[placeholder="np. Ul #04"]', 'Ul Kolorowy');
     await page.getByRole('button', { name: 'Zapisz' }).click();
     await page.locator('text=Ul Kolorowy').click();
+    await page.getByTestId('hive-section-toggle-nfc').click();
 
     const nfcBtn = page.getByRole('button', { name: /Kopiuj link do NFC/ });
     const voiceBtn = page.getByRole('button', { name: /Dyktuj/ });

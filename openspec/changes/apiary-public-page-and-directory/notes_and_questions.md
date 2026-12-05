@@ -3,19 +3,20 @@
 ## Decyzje (potwierdzone)
 
 - **Jeden profil na użytkownika, nie na pasieczysko.** Kolekcja `publicProfiles/{slug}`; id dokumentu = slug; pole `slug` musi być równe id.
-- **Pola:** `ownerUid`, `slug`, `displayName`, `descriptionMarkdown`, `photoDataUrl`, `addressText`, `phone`, `location {lat, lng}`, `published`, `updatedAt`. Bez adresu e-mail.
+- **Pola publiczne:** `slug`, `displayName`, `descriptionMarkdown`, `photoDataUrl`, `addressText`, `phone`, `location {lat, lng}`, `published`, `updatedAt`. Bez `ownerUid` i adresu e-mail.
+- **Mapowanie prywatne (Grill me):** `users/{uid}.publicProfileSlug` jest jedynym wskaźnikiem własności; reguły Firestore używają go do autoryzacji. Użytkownik potwierdził rozdzielenie mapowania 2026-12-05, aby publiczny odczyt nie ujawniał UID.
 - **Slug:** 3–40 znaków, `a-z0-9-`, bez myślnika na brzegach i bez `--`; unikalność przez id dokumentu; lista zarezerwowana: `nasze-pasieki`, `q`, `settings`, `api`, `login`, `assets`, `static`, `index` + znane ścieżki aplikacji.
 - **Zmiana sluga:** nowy dokument + usunięcie starego, bez przekierowania, z ostrzeżeniem o NFC/QR.
 - **Routing:** path-based `/{slug}` i `/nasze-pasieki`; mały router JS czyta `pathname` przy starcie i nasłuchuje `popstate`; istniejące trasy hash pozostają bez zmian.
 - **Hosting:** obecny rewrite `** -> /index.html` wystarcza; nie dodajemy przekierowań po stronie hostingu.
-- **Reguły:** publiczny odczyt tylko `published == true`; właściciel czyta/zapisuje własny dokument także nieopublikowany; `ownerUid` niezmienny przy zapisie; brak publicznego listowania nieopublikowanych.
+- **Reguły:** publiczny odczyt tylko `published == true`; właściciel wskazany prywatnym wskaźnikiem czyta/zapisuje własny dokument także nieopublikowany; brak publicznego listowania nieopublikowanych.
 - **Katalog:** zapytanie `published == true`, sortowanie `updatedAt` malejąco, limit 100; lista + mapa.
 - **Mapa:** Leaflet + OpenStreetMap, dynamiczny import tylko na `/nasze-pasieki`, bez klucza API; markery tylko dla profili z `location`; bez geokodowania.
 - **Markdown:** whitelistowany podzbiór, sanityzacja przez port JS (np. `marked` + `DOMPurify`), bez surowego HTML, linki `target="_blank"` + `rel="noopener noreferrer"`.
 - **Zdjęcie:** canvas, max 1200 px, JPEG/WebP ~0,8, wynik ≤ ~400 KB jako data URL; brak Cloud Storage.
 - **Publikacja:** domyślnie `false`; wymaga nazwy i poprawnego sluga; podgląd przed publikacją; cofnięcie ukrywa natychmiast.
 - **Usuwanie konta:** profil usuwany razem z kontem (zależność od `self-service-account-deletion`); do tego czasu ręczne usunięcie/cofnięcie publikacji w Ustawieniach.
-- **Prywatność:** brak e-maila i danych innych pasieczysk w profilu; `ownerUid` tylko dla reguł.
+- **Prywatność:** brak e-maila, UID i danych innych pasieczysk w publicznym profilu.
 - **i18n/motyw:** PL/EN, `dark:`, stany ładowania/błędu/pustki, duże cele dotykowe.
 
 ## Rozstrzygnięte pytania
@@ -29,18 +30,29 @@
 
 Rozstrzygnięcia: profil nie pokazuje liczby ani listy pasieczysk; pozostaje przy jednym zdjęciu i bez zgłoszeń moderacyjnych. Klastrowanie nie jest potrzebne przy limicie 100. Telefon jest klikalny (`tel:`) tylko wtedy, gdy podano numer. Opublikowane profile są publicznie indeksowalne; dedykowane `robots` i `sitemap` nie wchodzą do MVP.
 
+## Grill me — przegląd wymagań (2026-12-05)
+
+- **Zachowanie i przepływ:** profil właściciela oraz katalog pozostają oddzielnymi ścieżkami; publikacja jest jawna, cofnięcie publikacji ukrywa profil. Zakres potwierdzony w scenariuszach specyfikacji.
+- **Model i Firestore:** publiczny dokument nie przechowuje UID; prywatny wskaźnik w `users/{uid}` jest źródłem własności. Zmiany wskaźnika i profilu muszą być atomowe. Źródła: obecne reguły `firestore.rules` pozwalają wyłącznie właścicielowi czytać `/users/{uid}`; scenariusze profilu w tej specyfikacji.
+- **Uprawnienia i bezpieczeństwo:** publiczny odczyt odsłania cały dokument, zatem rozdzielenie UID do prywatnego wskaźnika jest wymagane. Markdown wymaga sanitizacji i URL allowlist. Decyzja właściciela: osobne prywatne mapowanie.
+- **Przypadki brzegowe:** nieistniejący i nieopublikowany slug mają ten sam ekran; kolizja sluga nie może nadpisać profilu; błąd transakcji pozostawia poprzedni profil i wskaźnik bez zmian.
+- **Offline/PWA/mobile/dark:** publiczne odczyty wymagają sieci; widoki muszą prezentować stan błędu i ponowienia. Responsywność, dotyk i `dark:` są objęte wymaganiami i E2E.
+- **Wydajność/koszt:** katalog ma filtr publikacji, porządek `updatedAt` i limit 100; mapa ładuje się tylko na katalogu; bez geokodowania.
+- **Testy/akceptacja:** testy Elm, reguł i E2E oraz strict OpenSpec są wymagane. Przegląd nie pomija żadnego obszaru.
+- **Pozostałe ryzyko nieblokujące:** profile są indeksowalne, ale MVP nie dodaje sitemap ani niestandardowego robots policy (właściciel: produkt; wpływ: wolniejsze odkrywanie URL; status: nieblokujące).
+
 ## Uwagi implementacyjne
 
 - **Porty Elm:** dodać flagę `initialPath` (obok `initialHash`) oraz port `pathChanged : (String -> msg) -> Sub msg`. W JS: `window.location.pathname` przy `Elm.Main.init` i listener `popstate`. Nie usuwać istniejącego `hashChanged`.
 - **Rozpoznawanie ścieżki:** znormalizować końcowy `/`; pierwszy segment traktować jako slug tylko jeśli nie jest znaną trasą aplikacji ani slugiem zarezerwowanym. `/nasze-pasieki` ma pierwszeństwo przed slugiem.
 - **Firestore:** odczyt publiczny przez `getDoc(doc(db, 'publicProfiles', slug))`; katalog przez `query(collection(db, 'publicProfiles'), where('published', '==', true), orderBy('updatedAt', 'desc'), limit(100))`. Wymagany indeks złożony `published ASC + updatedAt DESC` w `firestore.indexes.json`.
-- **Wskaźnik profilu:** przy tworzeniu/zmianie sluga aktualizować `users/{uid}.publicProfileSlug` w tej samej transakcji co `publicProfiles/{slug}`. Reguły nie potrafią wymusić globalnej unikalności `ownerUid` przez zapytanie, więc wskaźnik jest źródłem prawdy dla „jeden profil na użytkownika”; przy starcie Ustawień sprawdzić, czy wskazany dokument istnieje, i wyczyścić osierocony wskaźnik.
+- **Wskaźnik profilu:** przy tworzeniu/zmianie sluga aktualizować `users/{uid}.publicProfileSlug` w tej samej transakcji co `publicProfiles/{slug}`. Wskaźnik jest źródłem prawdy dla „jeden profil na użytkownika”; przy starcie Ustawień sprawdzić, czy wskazany dokument istnieje, i wyczyścić osierocony wskaźnik.
 - **Zmiana sluga:** wykonać jako sekwencję `setDoc(new)` → `deleteDoc(old)` z obsługą błędu; jeśli nowy slug zajęty, przerwać przed usunięciem starego. Docelowo rozważyć transakcję/batch, ale operacje na dwóch dokumentach i tak wymagają ostrożności.
 - **Walidacja:** wspólna funkcja JS/Elm dla sluga; te same reguły w UI i w testach jednostkowych. Reguły Firestore mogą dodatkowo sprawdzać format i `slug == id`, ale nie zastąpią walidacji UI.
 - **Markdown:** renderować w JS przez port `renderMarkdown : String -> Cmd msg` i odbierać `markdownRendered : (String -> msg) -> Sub msg`; nie wstrzykiwać HTML bez sanityzacji. Pamiętać o `rel`/`target` po sanityzacji.
 - **Zdjęcie:** użyć `FileReader` + `Image` + `canvas.toDataURL('image/jpeg', 0.8)`; iterować jakość lub wymiary, jeśli wynik > 400 KB; pokazywać rozmiar po kompresji. Nie zapisywać oryginału.
 - **Lokalizacja:** `navigator.geolocation` tylko po akcji użytkownika; ręczne współrzędne przez kliknięcie na mapie w Ustawieniach. Obsłużyć odmowę zgody i brak wsparcia.
-- **Reguły:** helper `isOwner(slug)` lub warunek `resource.data.ownerUid == request.auth.uid`; dla `create` sprawdzić `request.resource.data.ownerUid == request.auth.uid`; dla `update` zablokować zmianę `ownerUid`.
+- **Reguły:** autoryzować odczyt/zapis przez `users/{uid}.publicProfileSlug`; tworzenie profilu sprawdza wskaźnik po atomowej operacji (`getAfter`), a zmiana/usunięcie sprawdza dotychczasowy wskaźnik.
 - **E2E:** rozszerzyć `window.__E2E__` o `publicProfiles` i ewentualnie flagę `path`, aby testować routing bez prawdziwego backendu.
 - **Zależność:** usuwanie konta jest opisane w `self-service-account-deletion`; jeśli ta zmiana zostanie wdrożona wcześniej, profil trzeba czyścić ręcznie lub dodać tymczasowy przycisk usunięcia.
 - **Testy:** `make elm_test` dla walidacji/dekoderów, `make rules_test` dla reguł, `make e2e_test` dla widoków publicznych. Nie uruchamiać runnerów bezpośrednio.

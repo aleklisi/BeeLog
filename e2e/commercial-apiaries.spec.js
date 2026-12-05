@@ -64,9 +64,37 @@ test('6. W pasieczysku: Dodanie, edycja, usunięcie ula oraz test kolejności 3 
     // Edytuj Ul 1 (kliknij w kafelek ula, aby wejść w kartę ula)
     await page.click('text=Ul 1');
     await expect(page.locator('text=Karta Ula: Ul 1')).toBeVisible();
+    const dataToggle = page.getByTestId('hive-section-toggle-data');
+    const dataContent = page.getByTestId('hive-section-content-data');
+    await expect(dataToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(dataToggle).toHaveAttribute('aria-controls', 'hive-section-content-data');
+    await expect(dataContent).toBeHidden();
+    expect(await dataToggle.evaluate(button => button.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    await dataToggle.click();
+    await expect(dataToggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(dataContent).toBeVisible();
+    await dataToggle.focus();
+    await dataToggle.press('Space');
+    await expect(dataToggle).toHaveAttribute('aria-expanded', 'false');
+    await dataToggle.press('Enter');
+    await expect(dataToggle).toHaveAttribute('aria-expanded', 'true');
+    await page.evaluate(() => {
+      window.__hiveUpdates = [];
+      window.app.ports.jsUpdateHive.subscribe(value => window.__hiveUpdates.push(value));
+    });
     await page.fill('div:has-text("Dane Techniczne") input[type="text"]', 'Ul 1 Edytowany');
+    await expect.poll(() => page.evaluate(() => window.__hiveUpdates.length)).toBeGreaterThan(0);
+    const updateCount = await page.evaluate(() => window.__hiveUpdates.length);
+    await dataToggle.click();
+    await dataToggle.click();
+    await expect(dataContent.locator('input[type="text"]').first()).toHaveValue('Ul 1 Edytowany');
+    expect(await page.evaluate(() => window.__hiveUpdates.length)).toBe(updateCount);
     await page.click('text=← Powrót');
     await expect(page.locator('text=Ul 1 Edytowany')).toBeVisible();
+    await page.click('text=Ul 2');
+    await expect(page.locator('text=Karta Ula: Ul 2')).toBeVisible();
+    await expect(page.getByTestId('hive-section-toggle-data')).toHaveAttribute('aria-expanded', 'false');
+    await page.click('text=← Powrót');
 
     // Usuń Ul 3
     await page.locator('h3', { hasText: 'Ul 3' }).evaluate(node => {
@@ -210,6 +238,7 @@ test('6.5. Tworzenie i konfiguracja uli typu leżak i kombinowany', async ({ pag
     // Wejdź w kartę ula leżaka i sprawdź konfigurację
     await page.click('text=Ul Leżak 1');
     await expect(page.locator('text=Karta Ula: Ul Leżak 1')).toBeVisible();
+    await page.getByTestId('hive-section-toggle-data').click();
     await expect(page.locator('text=Konfiguracja Gniazda i Nadstawek')).toBeVisible();
     await expect(page.locator('text=Maks. pojemność: 24 ramek')).toBeVisible();
     await expect(page.locator('text=10 / 24')).toBeVisible();

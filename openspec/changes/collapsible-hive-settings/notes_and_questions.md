@@ -27,3 +27,20 @@ Rozstrzygnięcia: kolejność (`order`) trafia do ustawień zaawansowanych zawsz
 - Pola w `HiveDetail` aktualizują model przez `UpdateHiveField`; zwijanie nie może ich resetować. Nie dodawaj efektu `Cmd` do komunikatu przełączania.
 - Test jednostkowy może sprawdzać czystą funkcję `toggleSection : String -> List String -> List String` bez HTML.
 - Test E2E powinien używać `data-testid` typu `hive-section-toggle-data` i `hive-section-content-data`.
+
+## Przegląd Grill me — 2026-12-05
+- **Zachowanie i przepływ:** wybór domyślnie zwiniętych sekcji oraz niezależnych przełączeń wynika z decyzji powyżej; pola widoków ula są aktualizowane natychmiast, a nie przez formularz zatwierdzany wspólnym przyciskiem (`Views/HiveDetail.elm`, `Main.elm`). W tych widokach nie ma paska zapisu/anulowania konfiguracji, więc wymóg sticky footer nie ma zastosowania; zapis notatki pozostaje poza sekcjami.
+- **Model danych i Firestore:** `expandedHiveSections` jest stanem UI; obsługa przełączenia zwraca `Cmd.none`, więc nie dodaje odczytów ani zapisów (`Main.elm`).
+- **Uprawnienia i bezpieczeństwo:** brak zmian uprawnień lub granic dostępu, ponieważ stan nie opuszcza modelu Elm.
+- **Przypadki brzegowe:** reset wykonuje się przy `NavigateTo`; brak pól NFC/zaawansowanych w widoku nie tworzy pustej sekcji.
+- **Offline/PWA, urządzenia mobilne i tryb ciemny:** bez zmian mechanizmu offline/PWA; przycisk ma natywne semantyki klawiatury, min. 44 px i odrębne kolory jasne/ciemne (`Ui.Components.collapsibleSection`).
+- **Wydajność i koszt:** przełączenie jest lokalne i nie wykonuje operacji sieciowych.
+- **Testy:** dodano jednostkowe testy niezależności przełączeń. Testy E2E istniejące wcześniej zakładają widoczne od razu pola konfiguracyjne i wymagają dostosowania do nowego zachowania; `make e2e_test` nie zakończyło się pomyślnie w tej sesji.
+- **Otwarte kwestie:** brak nowych pytań blokujących; decyzje produktu są zapisane wyżej. E2E pozostaje do weryfikacji po naprawie bieżącego błędu kompilacji w niepowiązanym, niezacommitowanym `Views/Performance.elm`.
+
+## Ponowna próba — 2026-12-05
+- `make elm_test` zaliczyło 121 testów po pierwszej poprawce inicjalizacji Modelu.
+- Dwa ukierunkowane testy E2E uli towarowych przeszły po dodaniu obsługi nowych sekcji; trzeci przebieg wykrył asynchroniczne dostarczenie portu, więc test oczekuje teraz na zakończenie aktualizacji przed sprawdzeniem, że samo zwijanie nie generuje kolejnego zapisu.
+- Po równoległych zmianach publicznego katalogu obecny `make elm_test` blokuje błąd kompilacji w `PublicProfile.elm`; `make test_openspec` waliduje tę zmianę, ale zatrzymuje się na zbyt długim wymaganiu w `apiary-public-page-and-directory`.
+- Aktualna walidacja E2E po ostatnich zmianach wymaga ponownego uruchomienia po naprawie tych niezależnych błędów kompilacji.
+- Ostatnia próba `make elm_test` wskazuje teraz błędne 5-elementowe krotki w niezacommitowanym `frontend/tests/PublicProfileTest.elm` oraz brak gałęzi dla `PublicProfileView` i `PublicDirectoryView` w dwóch `case` w `Main.elm`. To prace spoza tej zmiany; nie dopisano ich placeholderów.

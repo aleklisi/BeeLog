@@ -13,7 +13,7 @@ See `proposal.md` and `specs/apiary-and-series-performance/spec.md`. The perform
 ## Decisions
 
 - Implement pure metric functions in `Performance.elm`, receiving dates and typed data explicitly. Use an epoch timestamp retained by the note decoder rather than parsing the locale-formatted display string.
-- For MVP, calculate notes and overdue inspections only from notes already present in the model and mark them “dane częściowe”; do not fetch other hives' notes. This honors the no-new-read constraint and avoids implying complete coverage.
+- For MVP, calculate note counts and last-note dates only for mating apiaries and only from notes already present in the model; mark these metrics “dane częściowe” and do not fetch other hives' notes. Commercial-apiary note and overdue-inspection metrics are out of scope.
 - Use calendar year in the local timezone for “current season”; include the current day in 30/90-day ranges. Count empty mating hives in the insemination denominator, as defined in the spec.
 - Count queen presence from `korpusy[].hasQueen`. Calculate series metrics using known accepted/emerged values only; expose data gaps rather than treating missing values as zero.
 - Memoize against a deterministic data fingerprint plus tab, period, and language. Use CSS bars and tables so the view has no chart-library dependency. CSV is available only through the shared export utility, for the current tab and period.
@@ -21,6 +21,6 @@ See `proposal.md` and `specs/apiary-and-series-performance/spec.md`. The perform
 
 ## Risks / Trade-offs
 
-- **Partial notes may be mistaken for apiary-wide totals** → label partial metrics and omit missing values rather than showing zero.
+- **Partial notes may be mistaken for apiary-wide totals** → show them only for mating apiaries, label partial metrics, and omit missing values rather than showing zero.
 - **Locale timestamps are not safely comparable** → retain a numeric timestamp in the note model and test period boundaries with fixed dates.
 - **A global navigation item differs from current module gating** → update the main-navigation spec when syncing/archiving this change.

@@ -6,7 +6,7 @@ Określa zasady kolorystyki interfejsu BeeLog, w tym kontrast w motywach jasnym 
 ## Requirements
 
 ### Requirement: Zielona paleta interfejsu z wysokim kontrastem tekstu (Light i Dark)
-Elementy interfejsu oparte na Tailwind CSS MUST używać spójnej zielonej palety w trybie jasnym oraz ciemnym (`dark:`), z czytelnym kontrastem tła i tekstu. Główne akcje tworzenia, zapisu i zatwierdzania SHALL używać zielonej roli głównej, a akcje drugorzędne, nawigacyjne i anulujące — roli drugorzędnej lub neutralnej. Rola akcji MUST być czytelna także poza kolorem (etykieta, położenie, obramowanie).
+Interfejs BeeLog MUST stosować spójną zieloną paletę z czytelnym kontrastem w obu motywach. Akcje tworzenia, zapisu i zatwierdzania SHALL używać zielonej roli głównej; akcje drugorzędne i anulujące — drugorzędnej lub neutralnej. Nawigacja SHALL stosować rolę specyficzną dla widoku, a domyślnie drugorzędną lub neutralną; nawigacja w widokach pasieczysk i uli SHALL używać roli głównej zgodnie z `apiary-views` i `commercial-hives-button-colors`. Rola MUST być rozpoznawalna także poza kolorem.
 
 #### Scenario: Kontrast przycisków głównych i drugorzędnych w obu motywach
 - **WHEN** użytkownik ogląda przyciski główne lub drugorzędne w trybie jasnym lub ciemnym (`dark:`)
@@ -15,6 +15,11 @@ Elementy interfejsu oparte na Tailwind CSS MUST używać spójnej zielonej palet
 #### Scenario: Powierzchnie i pola formularzy w spójnej palecie
 - **WHEN** użytkownik korzysta z kart, paneli lub pól formularzy w trybie jasnym lub ciemnym
 - **THEN** powierzchnie zachowują spójny kontrast z tekstem i etykietami, a aktywne pole formularza (`focus`) wyróżnia się spójnym zielonym/limonkowym obramowaniem lub pierścieniem
+
+#### Scenario: Nawigacja z widoków pasiecznych i uli
+- **WHEN** użytkownik korzysta z akcji nawigacji z widoku pasieczyska, ula towarowego lub szczegółów uliku weselnego
+- **THEN** akcja używa ciemnozielonej roli głównej zgodnie z wymaganiami tych widoków
+- **AND** nawigacja w widokach bez bardziej szczegółowej reguły pozostaje drugorzędna lub neutralna
 
 ### Requirement: Czerwone przyciski akcji usuwania
 Przyciski oraz akcje powodujące usunięcie zasobu lub elementu MUST używać wspólnego czerwonego stylu destrukcyjnego, odróżnialnego od pozostałych ról akcji. Przyciski usuwania MUST zachować czytelny kontrast w obu motywach, a ich rola nie może być rozpoznawalna wyłącznie po kolorze.

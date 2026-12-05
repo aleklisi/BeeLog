@@ -8,7 +8,7 @@
 - Filtr wpływa na metryki czasowe (notatki, serie po `graftedAt`); liczby uli/korpusów/stanów są bieżącym stanem i nie są filtrowane.
 - Metryki pasieczysk: liczby uli/ulików, rozkład B/M/N/UNC + P osobno, `attentionCount` = B + M, skuteczność `UNC / wszystkie uliki` (łącznie z P). Tylko dla pasieczysk weselnych liczone są częściowe metryki notatek już wczytanych dla ich ulików. Dla towarowych: korpusy i obecność matki (dowolny korpus `hasQueen`); metryki notatek i zaległych przeglądów są pominięte.
 - Metryki serii: liczba serii, sumy grafted/accepted/emerged, skuteczność przyjęcia i wygryzienia (mianownik tylko serie z znaną wartością), rozkład statusów, średni czas trwania (zakończone z datami), terminowość (`emergenceAt <= graftedAt + emergenceDay`), wykorzystanie starterów/finiszerów, top 5 linii.
-- Źródło danych: wyłącznie `model.apiaries`, `model.notes`, `model.queenRearingData`. **Bez nowych odczytów Firestore, subskrypcji i zapisów.**
+- Źródło danych: wyłącznie `model.apiaries`, już wczytane notatki indeksowane w `model.notesByHive` oraz `model.queenRearingData`. **Bez nowych odczytów Firestore, subskrypcji i zapisów.**
 - Notatki są dostępne tylko dla aktualnie wczytanych uli; przechowujemy załadowane notatki z identyfikatorem pasieczyska i ula, ale nie pobieramy ich dodatkowo. Metryki notatek są pokazywane wyłącznie w pasieczyskach weselnych i oznaczone jako „dane częściowe”; brak danych to „—”, nie 0.
 - Memoizacja po wersji danych (fingerprint liczb/id/statusów) + filtr + zakładka + język.
 - Wizualizacje: słupki CSS i tabele, bez biblioteki wykresów.
@@ -38,7 +38,7 @@
   - `performanceDataVersion : Model -> Int` lub `String` — fingerprint do memoizacji.
 - Daty: użyć istniejącego `model.currentDate` / `currentEpoch` (sprawdzić format) albo przekazać `Date` jawnie, aby testy nie zależały od zegara. Unikać `Time.now` w funkcjach czystych.
 - `Note.timestamp` jest sformatowanym stringiem (`toLocaleString`), a `rawTimestamp` jest odrzucany w `NotesDecoded` (`Main.elm`). To utrudnia poprawne liczenie okresu. **Rekomendacja:** rozszerzyć model `Note` o `rawTimestamp : Int` (lub `timestampEpoch`) i zachować go w dekoderze; bez tego metryki notatek będą musiały parsować locale string, co jest kruche. To niewielka zmiana modelu, ale konieczna dla wiarygodnych testów. Jeśli nie chcemy jej wprowadzać, metryki notatek trzeba ograniczyć do porównań tekstowych — niezalecane.
-- `model.notes` zawiera notatki tylko ostatnio otwartego ula; nie ma mapy `hiveId -> notes`. Do metryk pasieczyska potrzeba albo mapy notatek per ul, albo świadomego ograniczenia „tylko bieżący ul”. Rekomendacja: dodać w modelu `notesByHive : Dict String (List Note)` aktualizowane przy `NotesDecoded` (zna `hiveId` z kontekstu) — nadal bez nowych odczytów. Jeśli to zbyt inwazyjne, metryki notatek pokazują tylko aktualnie otwarty ul i wyraźnie to komunikują.
+- `notesByHive : Dict String (List Note)` przechowuje tylko notatki już dostarczone przez istniejący przepływ `NotesDecoded`; metryki agregują je według ula i pasieczyska weselnego.
 - Memoizacja: trzymać w modelu `performanceCache : Maybe { version : String, tab : Tab, period : Period, language : Language, result : ... }`. Przy każdym renderze porównać fingerprint; przy różnicy przeliczyć. Nie używać `Html.Lazy` jako jedynego mechanizmu.
 - Nawigacja: dodać konstruktor do `ViewState`, obsługę w głównym `case` widoku w `Main.elm` oraz pozycję w menu. Sprawdzić, czy menu jest budowane z listy pozycji warunkowych — dodać „Wydajność” poza warunkami modułów.
 - Nagłówki: dodać akcję w widokach `PasieczyskoTowarowe.elm`, `Trutowisko.elm` i `QueenRearing.elm`; przekazać `OpenPerformance ApiariesTab (Just apiaryId)` / `OpenPerformance SeriesTab Nothing`.
@@ -51,6 +51,7 @@
 ## Grill me — wynik przeglądu przed implementacją
 
 - **Zachowanie i przepływ:** wejście dostępne z menu oraz nagłówków; stan filtrów w pamięci, bez utrwalania.
+- **Nawigacja:** nowy scenariusz w `openspec/specs/main-navigation/spec.md` rozszerza menu o zawsze widoczną pozycję Performance. Nie koliduje z wymaganiem warunkowego wyświetlania pozostałych modułów.
 - **Model danych i Firestore:** implementacja używa danych wczytanych już przez istniejące przepływy. Notatki mają identyfikatory ula/pasieczyska i są agregowane tylko dla pasieczysk weselnych; żadne nowe zapytania ani subskrypcje nie są dodawane.
 - **Uprawnienia i prywatność:** widok dostępny tylko po zalogowaniu; metryki pozostają lokalne i nie są wysyłane do analityki.
 - **Przypadki brzegowe:** brak danych, nieznane wartości, brak serii i brak powiązanej linii muszą być jawnie obsłużone; brak wartości nie jest zamieniany na zero.

@@ -6,7 +6,19 @@
 
 ## [2026-12-05] Automatyczne wdrożenie Firebase po zielonym CI
 
-- Dodano końcowy job deployujący wszystkie zasoby Firebase po sukcesie CI na `main` i usunięto niezależną ścieżkę deployu Hosting.
+- Dodano końcowy job deployujący wszystkie zasoby Firebase po sukcesie CI na `main` i usunięto niezależny workflow deployu Hosting.
+
+## [2026-12-05] Fix mating apiary move E2E setup
+
+- Open the collapsed NFC section before asserting the mating hive NFC link during the move test.
+
+## [2026-12-05] Zwijane sekcje ustawień uli
+
+- Dodano sesyjne, niezależne sekcje ustawień w szczegółach ula i uliku oraz dostępny przycisk przełączania.
+
+## [2026-12-05] Synchronizacja i archiwizacja specyfikacji kolorów przycisków
+
+- Dodano główną specyfikację ról akcji oraz doprecyzowano zasady nawigacji z widoków pasiecznych i zachowania kolorów stanów ulików.
 
 ## [2026-12-04] Eksport CSV hodowli matek
 
@@ -923,3 +935,12 @@
 ## [2026-12-04] Synchronizacja README i reguła dla agentów AI
 
 - Uaktualniono README do bieżących funkcji i komend oraz dodano do AGENTS.md wymóg jego weryfikacji przy każdym zadaniu.
+
+## [2026-12-05] Analiza wydajności pasieczysk i serii hodowlanych
+
+- Dodano widok wydajności z filtrami okresu, metrykami pasieczysk weselnych i serii hodowlanych oraz eksportem CSV.
+- Zachowano kontekst i czas notatek już wczytanych dla ulików weselnych; dodano testy metryk i przepływów E2E.
+
+## [2026-12-05] Publiczny profil pszczelarza i katalog
+
+- Dodano publiczne profile z edycją, bezpiecznym opisem Markdown, katalogiem z mapą oraz regułami prywatnego mapowania właściciela.

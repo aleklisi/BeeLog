@@ -42,6 +42,15 @@ The main menu SHALL always show Settings and Logout to a signed-in user, includi
 - **WHEN** the user selects Logout
 - **THEN** the application signs the user out
 
+### Requirement: Keep Performance available to signed-in users
+The main menu SHALL always show Performance to a signed-in user, independent of enabled optional modules.
+
+#### Scenario: Performance remains available without optional modules
+- **GIVEN** Queen Rearing, Mating Apiaries, and Commercial Apiaries are disabled
+- **WHEN** the user opens the main menu
+- **THEN** Performance remains visible alongside Settings and Logout
+- **AND** selecting Performance opens the apiary performance tab with the default 90-day period
+
 ### Requirement: Handle disabling the current view
 When a user disables the module for the currently open primary view, the application SHALL leave that view and open an enabled primary view or Settings.
 

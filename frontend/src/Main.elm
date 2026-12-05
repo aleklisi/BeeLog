@@ -10,6 +10,8 @@ import Json.Decode as Decode exposing (Value)
 import Json.Encode as Encode
 import QueenRearing.Domain as QueenDomain
 import QueenRearing.Csv as QueenCsv
+import Performance as Performance
+import PublicProfile as PublicProfile
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
@@ -17,6 +19,7 @@ import Types.QueenRearing as QR
 import Views.ApiaryList exposing (apiariesView)
 import Views.HiveDetail exposing (hiveDetailView)
 import Views.PasieczyskoTowarowe exposing (hiveListView)
+import Views.Performance exposing (performanceView)
 import Views.QueenRearing exposing (queenRearingView)
 import Views.QueenRearingResources exposing (queenRearingResourcesView)
 import Views.Settings exposing (settingsView)
@@ -52,6 +55,7 @@ type alias Flags =
     { darkMode : Bool
     , language : String
     , initialHash : String
+    , initialPath : String
     , baseUrl : String
     , consentDecided : Bool
     , consentAnalytics : Bool
@@ -63,6 +67,27 @@ init flags =
     let
         hash =
             flags.initialHash
+
+        path =
+            normalizePath flags.initialPath
+
+        initialPublicRoute =
+            if path == "/nasze-pasieki" then
+                Just PublicDirectoryView
+
+            else if String.startsWith "/" path && path /= "/" then
+                let
+                    slug =
+                        String.dropLeft 1 path
+                in
+                if not (String.contains "/" slug) && PublicProfile.validSlug slug then
+                    Just (PublicProfileView slug)
+
+                else
+                    Nothing
+
+            else
+                Nothing
 
         ( pending, cmd ) =
             if String.startsWith "#hive/" hash then
@@ -117,7 +142,7 @@ init flags =
                 ( Nothing, Cmd.none )
     in
     ( { authState = LoggedOut
-      , viewState = LoginView
+      , viewState = Maybe.withDefault LoginView initialPublicRoute
       , apiaries = []
       , apiariesLoaded = False
       , hives = []
@@ -127,10 +152,33 @@ init flags =
       , uliki = []
       , notes = []
       , notesByHive = Dict.empty
+      , performanceTab = "apiaries"
+      , performancePeriod = "last90"
+      , performanceApiaryId = Nothing
+      , performanceReturnView = Nothing
+      , performanceCacheKey = ""
       , errorMessage = Nothing
       , successMessage = Nothing
       , darkMode = flags.darkMode
       , language = languageFromString flags.language
+      , publicProfile = Nothing
+      , publicProfileSlugInput = ""
+      , publicProfileNameInput = ""
+      , publicProfileDescriptionInput = ""
+      , publicProfileAddressInput = ""
+      , publicProfilePhoneInput = ""
+      , publicProfileLatitudeInput = ""
+      , publicProfileLongitudeInput = ""
+      , publicProfilePublishedInput = False
+      , publicProfileLoading = False
+      , publicProfileError = Nothing
+      , publicDirectory = []
+      , publicDirectoryLoading = False
+      , publicDirectoryError = Nothing
+      , publicProfilePhotoInput = ""
+      , publicProfilePhotoChanged = False
+      , publicProfileMarkdownHtml = ""
+      , confirmPublicProfileSlugChange = False
       , showPrivacyPolicy = False
       , consentDecided = flags.consentDecided
       , consentAnalytics = flags.consentAnalytics
@@ -181,6 +229,7 @@ init flags =
       , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "breedingFrameId", "" ), ( "incubatorBar", "" ) ]
       , editingQueenResource = Nothing
       , expandedSettingsSections = []
+      , expandedHiveSections = []
       , showAccountDeletion = False
       , deletionPhrase = ""
       , deletionError = Nothing
@@ -229,8 +278,112 @@ init flags =
       , modalOpalitColor = "Biały"
       , modalOpalitNumber = ""
       }
-    , cmd
+    , Cmd.batch
+        [ cmd
+        , case initialPublicRoute of
+            Just (PublicProfileView slug) ->
+                jsLoadPublicProfile slug
+
+            Just PublicDirectoryView ->
+                jsLoadPublicDirectory ()
+
+            _ ->
+                Cmd.none
+        ]
     )
+
+
+normalizePath : String -> String
+normalizePath path =
+    let
+        trimmed =
+            if String.endsWith "/" path && path /= "/" then
+                String.dropRight 1 path
+
+            else
+                path
+    in
+    if trimmed == "" then "/" else trimmed
+
+
+isPublicView : ViewState -> Bool
+isPublicView viewState =
+    case viewState of
+        PublicDirectoryView ->
+            True
+
+        PublicProfileView _ ->
+            True
+
+        _ ->
+            False
+
+
+savePublicProfile : Model -> Bool -> ( Model, Cmd Msg )
+savePublicProfile model confirmedSlugChange =
+    let
+        oldSlug =
+            model.publicProfile |> Maybe.map .slug |> Maybe.withDefault ""
+
+        slug =
+            String.trim model.publicProfileSlugInput
+
+        latitude =
+            if String.trim model.publicProfileLatitudeInput == "" then Nothing else String.toFloat model.publicProfileLatitudeInput
+
+        longitude =
+            if String.trim model.publicProfileLongitudeInput == "" then Nothing else String.toFloat model.publicProfileLongitudeInput
+
+        validLocation =
+            (latitude == Nothing && longitude == Nothing)
+                || (latitude /= Nothing && longitude /= Nothing
+                    && (latitude |> Maybe.withDefault 1000) >= -90
+                    && (latitude |> Maybe.withDefault 1000) <= 90
+                    && (longitude |> Maybe.withDefault 1000) >= -180
+                    && (longitude |> Maybe.withDefault 1000) <= 180)
+
+        error text =
+            ( { model | publicProfileError = Just text, confirmPublicProfileSlugChange = False }, Cmd.none )
+
+        english =
+            model.language == EN
+    in
+    if oldSlug /= "" && oldSlug /= slug && not confirmedSlugChange then
+        ( { model | confirmPublicProfileSlugChange = True, publicProfileError = Nothing }, Cmd.none )
+
+    else if not (PublicProfile.validSlug slug) then
+        error (if english then "Use 3–40 lowercase letters, numbers, or single hyphens. This address is reserved or invalid." else "Użyj 3–40 małych liter, cyfr lub pojedynczych myślników. Ten adres jest zarezerwowany albo nieprawidłowy.")
+
+    else if model.publicProfilePublishedInput && String.trim model.publicProfileNameInput == "" then
+        error (if english then "A display name is required to publish." else "Nazwa wyświetlana jest wymagana do publikacji.")
+
+    else if String.length model.publicProfileDescriptionInput > 2000 then
+        error (if english then "The description may contain at most 2,000 characters." else "Opis może mieć maksymalnie 2000 znaków.")
+
+    else if not validLocation then
+        error (if english then "Enter both valid coordinates or leave both empty." else "Podaj obie poprawne współrzędne albo pozostaw oba pola puste.")
+
+    else
+        case model.authState of
+            LoggedIn user ->
+                ( { model | publicProfileLoading = True, publicProfileError = Nothing, confirmPublicProfileSlugChange = False }
+                , jsSavePublicProfile
+                    { uid = user.uid
+                    , oldSlug = oldSlug
+                    , slug = slug
+                    , displayName = String.trim model.publicProfileNameInput
+                    , descriptionMarkdown = model.publicProfileDescriptionInput
+                    , photoDataUrl = if model.publicProfilePhotoChanged then model.publicProfilePhotoInput else model.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""
+                    , addressText = String.trim model.publicProfileAddressInput
+                    , phone = String.trim model.publicProfilePhoneInput
+                    , latitude = Maybe.map String.fromFloat latitude |> Maybe.withDefault ""
+                    , longitude = Maybe.map String.fromFloat longitude |> Maybe.withDefault ""
+                    , published = model.publicProfilePublishedInput
+                    }
+                )
+
+            LoggedOut ->
+                error (if english then "Sign in to manage your public profile." else "Zaloguj się, aby zarządzać profilem publicznym.")
 
 
 syncApiaryContents : Model -> List Apiary
@@ -393,6 +546,9 @@ port jsDeleteHive : { apiaryId : String, hiveId : String } -> Cmd msg
 port jsCopyText : String -> Cmd msg
 
 
+port jsCopyPublicProfileLink : String -> Cmd msg
+
+
 port jsSaveApiaryOrders : List Apiary -> Cmd msg
 
 
@@ -403,6 +559,29 @@ port jsSaveUlikOrders : { apiaryId : String, uliki : List UlikWeselny } -> Cmd m
 
 
 port jsLoadUserSettings : { uid : String, email : String } -> Cmd msg
+
+
+port jsLoadOwnerPublicProfile : String -> Cmd msg
+
+
+port jsLoadPublicProfile : String -> Cmd msg
+
+
+port jsLoadPublicDirectory : () -> Cmd msg
+
+
+port jsSavePublicProfile : { uid : String, oldSlug : String, slug : String, displayName : String, descriptionMarkdown : String, photoDataUrl : String, addressText : String, phone : String, latitude : String, longitude : String, published : Bool } -> Cmd msg
+
+
+port jsDeletePublicProfile : { uid : String, slug : String } -> Cmd msg
+
+
+port jsNavigatePublicPath : String -> Cmd msg
+
+
+port jsRenderPublicMarkdown : String -> Cmd msg
+
+
 
 
 port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
@@ -442,6 +621,26 @@ port jsAssignRearingBatchResources : { uid : String, batchId : String, starterId
 
 
 port hashChanged : (String -> msg) -> Sub msg
+
+
+port pathChanged : (String -> msg) -> Sub msg
+
+
+port publicProfileReceived : (Value -> msg) -> Sub msg
+
+
+port ownerPublicProfileReceived : (Value -> msg) -> Sub msg
+
+
+port publicDirectoryReceived : (Value -> msg) -> Sub msg
+
+
+port publicProfilePhotoReceived : (Value -> msg) -> Sub msg
+
+
+port publicMarkdownRendered : (String -> msg) -> Sub msg
+
+
 
 
 port webNfcSupportReceived : (Bool -> msg) -> Sub msg
@@ -674,6 +873,17 @@ viewSectionInfo vs =
         SettingsView ->
             Just { section = "settings", screenName = "settings" }
 
+        PerformanceView ->
+            Nothing
+
+        PublicProfileView _ ->
+            Nothing
+
+        PublicDirectoryView ->
+            Nothing
+
+
+
         ApiariesView ->
             Just { section = "commercial_hives", screenName = "apiaries" }
 
@@ -789,8 +999,123 @@ update msg model =
 updateModel : Msg -> Model -> ( Model, Cmd Msg )
 updateModel msg model =
     case msg of
+        PathChanged rawPath ->
+            let
+                path = normalizePath rawPath
+            in
+            if path == "/nasze-pasieki" then
+                ( { model | viewState = PublicDirectoryView, publicDirectoryLoading = True, publicDirectoryError = Nothing }
+                , jsLoadPublicDirectory ()
+                )
+
+            else if String.startsWith "/" path && path /= "/" then
+                let
+                    slug = String.dropLeft 1 path
+                in
+                if String.contains "/" slug || not (PublicProfile.validSlug slug) then
+                    ( { model | viewState = LoginView }, Cmd.none )
+
+                else
+                    ( { model | viewState = PublicProfileView slug, publicProfileLoading = True, publicProfileError = Nothing }
+                    , jsLoadPublicProfile slug
+                    )
+
+            else
+                ( { model | viewState = LoginView }, Cmd.none )
+
+        NavigatePublicPath path ->
+            ( model, jsNavigatePublicPath path )
+
+        PublicProfileReceived result ->
+            case result of
+                Ok maybeProfile ->
+                    ( { model | publicProfile = maybeProfile, publicProfileLoading = False, publicProfileError = Nothing, publicProfileMarkdownHtml = "" }
+                    , maybeProfile |> Maybe.map (.descriptionMarkdown >> jsRenderPublicMarkdown) |> Maybe.withDefault Cmd.none
+                    )
+
+                Err error ->
+                    ( { model | publicProfileLoading = False, publicProfileError = Just error }, Cmd.none )
+
+        OwnerProfileReceived result ->
+            case result of
+                Ok maybeProfile ->
+                    ( { model
+                        | publicProfile = maybeProfile
+                        , publicProfileLoading = False
+                        , publicProfileError = Nothing
+                        , publicProfileSlugInput = maybeProfile |> Maybe.map .slug |> Maybe.withDefault ""
+                        , publicProfileNameInput = maybeProfile |> Maybe.map .displayName |> Maybe.withDefault ""
+                        , publicProfileDescriptionInput = maybeProfile |> Maybe.map .descriptionMarkdown |> Maybe.withDefault ""
+                        , publicProfileAddressInput = maybeProfile |> Maybe.map .addressText |> Maybe.withDefault ""
+                        , publicProfilePhoneInput = maybeProfile |> Maybe.map .phone |> Maybe.withDefault ""
+                        , publicProfileLatitudeInput = maybeProfile |> Maybe.andThen .latitude |> Maybe.map String.fromFloat |> Maybe.withDefault ""
+                        , publicProfileLongitudeInput = maybeProfile |> Maybe.andThen .longitude |> Maybe.map String.fromFloat |> Maybe.withDefault ""
+                        , publicProfilePublishedInput = maybeProfile |> Maybe.map .published |> Maybe.withDefault False
+                        , publicProfilePhotoInput = ""
+                        , publicProfilePhotoChanged = False
+                      }
+                    , maybeProfile |> Maybe.map (.descriptionMarkdown >> jsRenderPublicMarkdown) |> Maybe.withDefault Cmd.none
+                    )
+
+                Err error ->
+                    ( { model | publicProfileLoading = False, publicProfileError = Just error }, Cmd.none )
+
+        PublicDirectoryReceived result ->
+            case result of
+                Ok profiles ->
+                    ( { model | publicDirectory = profiles, publicDirectoryLoading = False, publicDirectoryError = Nothing }, Cmd.none )
+
+                Err error ->
+                    ( { model | publicDirectoryLoading = False, publicDirectoryError = Just error }, Cmd.none )
+
+        PublicProfileInput field value ->
+            let
+                updated =
+                    case field of
+                        "slug" -> { model | publicProfileSlugInput = value }
+                        "name" -> { model | publicProfileNameInput = value }
+                        "description" -> { model | publicProfileDescriptionInput = value }
+                        "address" -> { model | publicProfileAddressInput = value }
+                        "phone" -> { model | publicProfilePhoneInput = value }
+                        "latitude" -> { model | publicProfileLatitudeInput = value }
+                        "longitude" -> { model | publicProfileLongitudeInput = value }
+                        _ -> model
+            in
+            ( updated, if field == "description" then jsRenderPublicMarkdown value else Cmd.none )
+
+        PublicProfilePublishedChanged published ->
+            ( { model | publicProfilePublishedInput = published }, Cmd.none )
+
+        PublicProfileMarkdownRendered html ->
+            ( { model | publicProfileMarkdownHtml = html }, Cmd.none )
+
+        PublicProfilePhotoProcessed result ->
+            case result of
+                Ok dataUrl -> ( { model | publicProfilePhotoInput = dataUrl, publicProfilePhotoChanged = True, publicProfileError = Nothing }, Cmd.none )
+                Err error -> ( { model | publicProfileError = Just error }, Cmd.none )
+
+        SavePublicProfile ->
+            savePublicProfile model False
+
+        ConfirmPublicProfileSlugChange ->
+            savePublicProfile model True
+
+        CancelPublicProfileSlugChange ->
+            ( { model | confirmPublicProfileSlugChange = False }, Cmd.none )
+
+        CopyPublicProfileLink ->
+            ( model, jsCopyPublicProfileLink model.publicProfileSlugInput )
+
+        DeletePublicProfile ->
+            case ( model.authState, model.publicProfile ) of
+                ( LoggedIn user, Just profile ) ->
+                    ( { model | publicProfileLoading = True, publicProfileError = Nothing }, jsDeletePublicProfile { uid = user.uid, slug = profile.slug } )
+
+                _ ->
+                    ( { model | publicProfileError = Just (if model.language == EN then "Sign in to manage your public profile." else "Zaloguj się, aby zarządzać profilem publicznym.") }, Cmd.none )
+
         ClickLogout ->
-            ( { model | authState = LoggedOut, viewState = LoginView, apiaries = [] }
+            ( { model | authState = LoggedOut, viewState = LoginView, apiaries = [], notes = [], notesByHive = Dict.empty }
             , jsLogout ()
             )
 
@@ -1016,6 +1341,9 @@ updateModel msg model =
             in
             ( { model | expandedSettingsSections = newExpanded }, Cmd.none )
 
+        ToggleHiveSection section ->
+            ( { model | expandedHiveSections = toggleHiveSection section model.expandedHiveSections }, Cmd.none )
+
         OpenPrivacyPolicy ->
             ( { model | showPrivacyPolicy = True }, Cmd.none )
 
@@ -1129,15 +1457,22 @@ updateModel msg model =
 
         AuthStateUpdated { uid, email } ->
             if uid == "" then
-                ( { model | authState = LoggedOut, viewState = LoginView }, Cmd.none )
+                ( { model | authState = LoggedOut, viewState = if isPublicView model.viewState then model.viewState else LoginView, apiaries = [], notes = [], notesByHive = Dict.empty }, Cmd.none )
 
             else
                 let
                     user =
                         { uid = uid, email = email }
                 in
-                ( { model | authState = LoggedIn user, viewState = ApiariesView, apiaries = [], apiariesLoaded = False }
-                , Cmd.batch [ jsLoadApiaries uid, jsLoadUserSettings { uid = uid, email = email }, jsLoadQueenRearing uid ]
+                ( { model
+                    | authState = LoggedIn user
+                    , viewState = if isPublicView model.viewState then model.viewState else ApiariesView
+                    , apiaries = []
+                    , notes = []
+                    , notesByHive = Dict.empty
+                    , apiariesLoaded = False
+                  }
+                , Cmd.batch [ jsLoadApiaries uid, jsLoadUserSettings { uid = uid, email = email }, jsLoadQueenRearing uid, jsLoadOwnerPublicProfile uid ]
                 )
 
         LoadApiariesData uid ->
@@ -1923,6 +2258,7 @@ updateModel msg model =
             ( { model
                 | apiaries = syncApiaryContents model
                 , viewState = state
+                , expandedHiveSections = []
                 , apiaryFilter = nextFilter
                 , newApiaryType = nextFilter
                 , ulikFilter = "all"
@@ -1937,6 +2273,40 @@ updateModel msg model =
               }
             , cmds
             )
+
+        OpenPerformance tab selectedApiary ->
+            ( { model
+                | viewState = PerformanceView
+                , performanceTab = if tab == "series" then "series" else "apiaries"
+                , performancePeriod = "last90"
+                , performanceApiaryId = selectedApiary
+                , performanceReturnView = Just model.viewState
+                , performanceCacheKey = ""
+                , menuExpanded = False
+              }
+            , Cmd.none
+            )
+
+        SetPerformanceTab tab ->
+            ( { model | performanceTab = if tab == "series" then "series" else "apiaries", performanceCacheKey = "" }, Cmd.none )
+
+        SetPerformancePeriod period ->
+            ( { model | performancePeriod = period, performanceCacheKey = "" }, Cmd.none )
+
+        ExportPerformanceCsv ->
+            let
+                period = periodFromString model.performancePeriod
+                english = model.language == EN
+                csvData =
+                    if model.performanceTab == "series" then
+                        Performance.exportSeries english model.currentDate period model.queenRearingData
+                    else
+                        Performance.exportApiaries english model.currentDate period model.apiaries (Dict.toList model.notesByHive) model.performanceApiaryId
+            in
+            if String.isEmpty csvData || model.currentDate == "" then
+                ( model, Cmd.none )
+            else
+                ( model, jsDownloadCsv { fileName = "beelog-performance-" ++ model.performanceTab ++ "-" ++ model.currentDate ++ ".csv", content = csvData } )
 
         NavigateCard state ->
             if model.suppressCardClick then
@@ -3637,6 +4007,44 @@ subscriptions _ =
         , korpusDropReceived KorpusDropReceived
         , orderDropReceived OrderDropReceived
         , hashChanged HashChanged
+        , pathChanged PathChanged
+        , publicProfileReceived
+            (\value ->
+                let
+                    decoded =
+                        case Decode.decodeValue (Decode.field "error" Decode.string) value of
+                            Ok error -> Err error
+                            Err _ -> Decode.decodeValue (Decode.field "profile" (Decode.nullable PublicProfile.decodeProfile)) value |> Result.mapError Decode.errorToString
+                in
+                PublicProfileReceived decoded
+            )
+        , ownerPublicProfileReceived
+            (\value ->
+                let
+                    decoded =
+                        case Decode.decodeValue (Decode.field "error" Decode.string) value of
+                            Ok error -> Err error
+                            Err _ -> Decode.decodeValue (Decode.field "profile" (Decode.nullable PublicProfile.decodeProfile)) value |> Result.mapError Decode.errorToString
+                in
+                OwnerProfileReceived decoded
+            )
+        , publicDirectoryReceived
+            (\value ->
+                let
+                    decoded =
+                        case Decode.decodeValue (Decode.field "error" Decode.string) value of
+                            Ok error -> Err error
+                            Err _ -> Decode.decodeValue (Decode.field "profiles" (Decode.list PublicProfile.decodeProfile)) value |> Result.mapError Decode.errorToString
+                in
+                PublicDirectoryReceived decoded
+            )
+        , publicProfilePhotoReceived
+            (\value ->
+                case Decode.decodeValue (Decode.field "error" Decode.string) value of
+                    Ok error -> PublicProfilePhotoProcessed (Err error)
+                    Err _ -> PublicProfilePhotoProcessed (Decode.decodeValue (Decode.field "dataUrl" Decode.string) value |> Result.mapError Decode.errorToString)
+            )
+        , publicMarkdownRendered PublicProfileMarkdownRendered
         , trelloBoardsReceived
             (\val ->
                 let
@@ -3728,7 +4136,15 @@ view model =
         , notificationsView t model
         , case model.authState of
             LoggedOut ->
-                loginView t model
+                case model.viewState of
+                    PublicProfileView slug ->
+                        publicProfileView model slug
+
+                    PublicDirectoryView ->
+                        publicDirectoryView model
+
+                    _ ->
+                        loginView t model
 
             LoggedIn user ->
                 case model.viewState of
@@ -3770,9 +4186,134 @@ view model =
 
                     SettingsView ->
                         settingsView t user model
+
+                    PublicProfileView slug ->
+                        publicProfileView model slug
+
+                    PublicDirectoryView ->
+                        publicDirectoryView model
+
+                    PerformanceView ->
+                        performanceView t model
+
         , modalsView t model
         , privacyPolicyView t model
         , consentBannerView t model
+        ]
+
+
+publicProfileView : Model -> String -> Html Msg
+publicProfileView model slug =
+    let
+        english = model.language == EN
+
+        linkToDirectory =
+            a [ href "/nasze-pasieki", attribute "data-public-path" "/nasze-pasieki", class "text-blue-700 underline dark:text-blue-300" ]
+                [ text (if english then "Browse apiaries" else "Zobacz katalog pasiek") ]
+
+        missing =
+            div [ class "rounded-xl border border-slate-300 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900", attribute "data-testid" "public-profile-not-found" ]
+                [ h1 [ class "text-2xl font-bold" ] [ text (if english then "Profile not found" else "Nie znaleziono profilu") ]
+                , p [] [ text (if english then "This profile is unavailable or has not been published." else "Ten profil jest niedostępny lub nie został opublikowany.") ]
+                , linkToDirectory
+                ]
+    in
+    div [ class "mx-auto flex max-w-3xl flex-col gap-5 py-5", attribute "data-testid" "public-profile-page" ]
+        [ a [ href "/nasze-pasieki", attribute "data-public-path" "/nasze-pasieki", class "text-sm text-blue-700 underline dark:text-blue-300" ] [ text (if english then "Our apiaries" else "Nasze pasieki") ]
+        , if model.publicProfileLoading then
+            p [ attribute "role" "status", attribute "aria-live" "polite" ] [ text (if english then "Loading profile…" else "Ładowanie profilu…") ]
+          else
+            case model.publicProfileError of
+                Just error ->
+                    div [ attribute "role" "alert", class "rounded-lg bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200" ]
+                        [ p [] [ text error ]
+                        , button [ class "min-h-11 rounded-md border px-4 py-2", onClick (PathChanged ("/" ++ slug)) ] [ text (if english then "Retry" else "Ponów") ]
+                        ]
+
+                Nothing ->
+                    case model.publicProfile of
+                        Just profile ->
+                            article [ class "overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" ]
+                                [ if profile.photoDataUrl /= "" then
+                                    img [ src profile.photoDataUrl, alt (if english then "Photo of " ++ profile.displayName else "Zdjęcie: " ++ profile.displayName), class "max-h-96 w-full object-cover" ] []
+                                  else text ""
+                                , div [ class "flex flex-col gap-4 p-5 sm:p-8" ]
+                                    [ h1 [ class "text-3xl font-bold" ] [ text profile.displayName ]
+                                    , if profile.addressText /= "" then p [ class "m-0" ] [ text profile.addressText ] else text ""
+                                    , if profile.phone /= "" then p [ class "m-0" ] [ a [ href ("tel:" ++ profile.phone), class "min-h-11 inline-flex items-center text-blue-700 underline dark:text-blue-300" ] [ text profile.phone ] ] else text ""
+                                    , Html.node "div" [ class "public-profile-markdown leading-7", property "innerHTML" (Encode.string model.publicProfileMarkdownHtml) ] []
+                                    , linkToDirectory
+                                    ]
+                                ]
+
+                        Nothing ->
+                            missing
+        ]
+
+
+publicDirectoryView : Model -> Html Msg
+publicDirectoryView model =
+    let
+        english = model.language == EN
+
+        excerpt description =
+            let
+                plain = description |> String.replace "#" "" |> String.replace "*" "" |> String.replace "`" ""
+            in
+            if String.length plain > 180 then String.left 180 plain ++ "…" else plain
+
+        profileCard profile =
+            a [ href ("/" ++ profile.slug), attribute "data-public-path" ("/" ++ profile.slug), class "flex min-h-28 gap-4 rounded-lg border border-slate-200 bg-white p-4 text-inherit no-underline shadow-sm hover:border-blue-400 dark:border-slate-700 dark:bg-slate-900", attribute "data-testid" "public-directory-card" ]
+                [ if profile.photoDataUrl /= "" then img [ src profile.photoDataUrl, alt "", class "size-20 shrink-0 rounded-lg object-cover" ] [] else text ""
+                , div [ class "min-w-0" ]
+                    [ h2 [ class "mb-1 mt-0 text-lg font-semibold text-slate-900 dark:text-slate-100" ] [ text profile.displayName ]
+                    , p [ class "my-1 text-sm text-slate-700 dark:text-slate-300" ] [ text (excerpt profile.descriptionMarkdown) ]
+                    , if profile.addressText /= "" then p [ class "my-1 text-sm text-slate-600 dark:text-slate-400" ] [ text profile.addressText ] else text ""
+                    ]
+                ]
+
+        statusContent =
+            if model.publicDirectoryLoading then
+                p [ attribute "role" "status", attribute "aria-live" "polite" ] [ text (if english then "Loading apiaries…" else "Ładowanie pasiek…") ]
+
+            else
+                case model.publicDirectoryError of
+                    Just error ->
+                        div [ attribute "role" "alert" ] [ p [] [ text error ], button [ class "min-h-11 rounded-md border px-4 py-2", onClick (PathChanged "/nasze-pasieki") ] [ text (if english then "Retry" else "Ponów") ] ]
+
+                    Nothing ->
+                        if List.isEmpty model.publicDirectory then
+                            p [ class "rounded-lg bg-slate-100 p-6 text-center dark:bg-slate-800", attribute "data-testid" "public-directory-empty" ] [ text (if english then "No published apiary profiles yet. Please check back later." else "Nie ma jeszcze opublikowanych profili. Zajrzyj ponownie później.") ]
+
+                        else
+                            div [ class "grid gap-3 lg:grid-cols-2", attribute "data-testid" "public-directory-list" ] (List.map profileCard model.publicDirectory)
+    in
+    div [ class "mx-auto flex max-w-5xl flex-col gap-5 py-5", attribute "data-testid" "public-directory-page" ]
+        [ h1 [ class "text-3xl font-bold" ] [ text (if english then "Our apiaries" else "Nasze pasieki") ]
+        , p [ class "m-0" ] [ text (if english then "Discover published beekeeper profiles." else "Poznaj opublikowane profile pszczelarzy.") ]
+        , div
+            [ id "public-directory-map"
+            , class "h-72 w-full overflow-hidden rounded-xl border border-slate-300 bg-slate-100 dark:border-slate-700"
+            , attribute "aria-label" (if english then "Map of apiaries" else "Mapa pasiek")
+            , attribute "data-testid" "public-directory-map"
+            , attribute "data-profiles"
+                (Encode.encode 0
+                    (Encode.list
+                        (\profile ->
+                            Encode.object
+                                [ ( "slug", Encode.string profile.slug )
+                                , ( "displayName", Encode.string profile.displayName )
+                                , ( "lat", Encode.float (Maybe.withDefault 1000 profile.latitude) )
+                                , ( "lng", Encode.float (Maybe.withDefault 1000 profile.longitude) )
+                                ]
+                        )
+                        model.publicDirectory
+                    )
+                )
+            ]
+            []
+        , p [ class "m-0 text-sm" ] [ text (if english then "Showing up to 100 profiles, most recently updated first." else "Wyświetlamy maksymalnie 100 profili, od ostatnio zaktualizowanych.") ]
+        , statusContent
         ]
 
 
@@ -3844,6 +4385,7 @@ headerView t model =
 
                                   else
                                     text (t.localize "")
+                                , menuItem (if model.language == EN then "Performance" else "Wydajność") (OpenPerformance "apiaries" Nothing)
                                 , menuItem t.settings (NavigateTo SettingsView)
                                 , menuItem t.logout ClickLogout
                                 ]
@@ -4857,6 +5399,15 @@ findIndex predicate items =
         |> List.filter (\( _, item ) -> predicate item)
         |> List.head
         |> Maybe.map Tuple.first
+
+
+periodFromString : String -> Performance.Period
+periodFromString value =
+    case value of
+        "last30" -> Performance.Last30
+        "currentSeason" -> Performance.CurrentSeason
+        "allTime" -> Performance.AllTime
+        _ -> Performance.Last90
 
 
 moveById : (a -> String) -> String -> String -> Bool -> List a -> List a

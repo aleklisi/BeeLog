@@ -2,9 +2,9 @@
 
 ## 1. Add profile model and security
 
-- [ ] 1.1 Add profile model/decoder and shared slug validation for format, reserved paths, and length; verify valid/invalid cases and collisions with `make elm_test`.
-- [ ] 1.2 Add Firestore rules for published public reads and owner-only draft/write access, including immutable ownership; verify the rules matrix with `make rules_test`.
-- [ ] 1.3 Add and validate the `published` plus `updatedAt` directory index; verify the index is present and the query shape matches it.
+- [x] 1.1 Add profile model/decoder and shared slug validation for format, reserved paths, and length; verify valid/invalid cases and collisions with `make elm_test`.
+- [x] 1.2 Add Firestore rules for published public reads and owner-only draft/write access, including immutable ownership; verify the rules matrix with `make rules_test`.
+- [x] 1.3 Add and validate the `published` plus `updatedAt` directory index; verify the index is present and the query shape matches it.
 
 ## 2. Add profile management and public routes
 

@@ -6,7 +6,7 @@ Pszczelarze prowadzący wiele pasieczysk oraz serii hodowlanych potrzebują zbio
 ## What Changes
 - Dodanie widoku `PerformanceView` z dwiema zakładkami: „Pasieczyska” i „Serie hodowlane”.
 - Wejście do widoku z menu głównego (zawsze dla zalogowanych) oraz z nagłówków pasieczyska i hodowli matek.
-- Metryki pasieczysk: liczby uli/ulików, rozkład stanów hodowlanych, liczba wymagających uwagi, skuteczność unasiennienia; dla pasieczysk weselnych dodatkowo częściowe metryki notatek już wczytanych dla uli tego pasieczyska. Dla pasieczysk towarowych: liczba uli, korpusów i obecność matki.
+- Metryki pasieczysk: liczby uli/ulików, rozkład stanów hodowlanych, liczba wymagających uwagi, skuteczność unasiennienia; wyłącznie dla pasieczysk weselnych dodatkowo częściowe metryki notatek z już wczytanych ulików tego pasieczyska. Dla pasieczysk towarowych: liczba uli, korpusów i obecność matki.
 - Metryki serii hodowlanych: liczba serii, sumy larw/przyjętych/wygryzionych, skuteczność, rozkład statusów, średni czas trwania, terminowość, wykorzystanie starterów/finiszerów i najlepsze linie.
 - Filtr okresu: ostatnie 30 dni, ostatnie 90 dni, bieżący sezon, cały czas; domyślnie 90 dni.
 - Obliczenia wyłącznie na danych już wczytanych do pamięci; bez nowych odczytów Firestore, z memoizacją po wersji danych.
@@ -23,14 +23,14 @@ Pszczelarze prowadzący wiele pasieczysk oraz serii hodowlanych potrzebują zbio
 - W nagłówku widoku pasieczyska (towarowego i trutowiska) pojawia się akcja „Wydajność”, która otwiera `PerformanceView` na zakładce „Pasieczyska” z podświetlonym lub wstępnie wybranym tym pasieczyskiem.
 - W nagłówku hodowli matek pojawia się akcja „Wydajność”, która otwiera zakładkę „Serie hodowlane”.
 - Zmiana zakładki i filtra odbywa się w pamięci widoku; nie wymaga nowego route'a ani zapisu w Firestore. Opcjonalnie można odzwierciedlić stan w `#performance/...`, ale nie jest to wymagane w MVP.
-- `main-navigation` musi zostać zaktualizowane przy archiwizacji zmiany: pozycja „Wydajność” jest zawsze widoczna dla zalogowanych, obok Settings i Logout, i nie znika po wyłączeniu modułów.
+- Zaktualizowano `openspec/specs/main-navigation/spec.md`: pozycja „Wydajność” jest zawsze widoczna dla zalogowanych i nie znika po wyłączeniu modułów.
 
 ### Filtr okresu
 - Opcje: `last30`, `last90`, `currentSeason`, `allTime`; domyślnie `last90`.
 - „Bieżący sezon” oznacza bieżący rok kalendarzowy w lokalnej strefie czasowej użytkownika (1 stycznia–31 grudnia). Etykieta pokazuje rok, np. „Sezon 2026”. Decyzja jest prosta i testowalna; sezon biologiczny (np. marzec–październik) można dodać później.
 - Zakres dat liczony jest od początku dnia `currentDate` wstecz o 30/90 dni (włącznie z dniem dzisiejszym).
-- Filtr wpływa na metryki zależne od czasu: notatki/przeglądy, serie (po `graftedAt`). Metryki będące bieżącym stanem (liczba uli, korpusów, rozkład stanów) są zawsze aktualne i nie są filtrowane.
-- „Data ostatniego przeglądu” jest zawsze ostatnią znaną datą, niezależnie od filtra; interfejs oznacza ją jako zaległą, jeśli jest starsza niż 30 dni.
+- Filtr wpływa na metryki zależne od czasu: notatki już wczytane dla ulików weselnych i serie (po `graftedAt`). Metryki będące bieżącym stanem (liczba uli, korpusów, rozkład stanów) są zawsze aktualne i nie są filtrowane.
+- Data ostatniej notatki pasieczyska weselnego jest zawsze najpóźniejszą wczytaną datą, niezależnie od filtra.
 - Brak danych w wybranym okresie nie jest błędem: metryki pokazują „—”, „brak danych” lub 0 zgodnie z definicją metryki.
 
 ### Metryki pasieczysk
@@ -38,16 +38,17 @@ Dla każdego pasieczyska:
 - `hiveCount` — liczba uli towarowych (`apiary.hives`).
 - `ulikCount` — liczba ulików weselnych (`apiary.uliki`).
 - `matingStateDistribution` — liczby ulików w stanach: B (bezmatek), M (matecznik), N (matka nieunasienniona / wygryziona), UNC (matka unasienniona czerwiąca). Stan P (pusty ulik) jest liczony osobno i prezentowany jako dodatkowa wartość, aby nie zniekształcać rozkładu hodowlanego.
-- `attentionCount` — liczba ulików w stanach B lub M (wymagają interwencji). Dla pasieczyska towarowego analogicznie liczona jest liczba uli z zaległym przeglądem (patrz niżej).
+- `attentionCount` — liczba ulików w stanach B lub M (wymagają interwencji), wyłącznie dla pasieczysk weselnych.
 - `notesInPeriod` — liczba notatek w wybranym okresie, wyliczona z notatek już wczytanych dla ulików weselnych danego pasieczyska.
-- `lastInspectionDate` — najpóźniejszy znany timestamp notatki wśród wczytanych notatek ulików weselnych danego pasieczyska.
+- `lastNoteDate` — najpóźniejsza znana data notatki wśród wczytanych notatek ulików weselnych danego pasieczyska.
 - `matingSuccessRate` — `UNC / ulikCount` (wszystkie uliki, łącznie z P), prezentowany jako procent z jednym miejscem po przecinku; „—” gdy `ulikCount == 0`.
 - `averageNotesPerHive` — suma wczytanych notatek / liczba ulików weselnych, dla których notatki są wczytane; „—” gdy brak takich ulików.
 - Dla pasieczyska towarowego dodatkowo:
   - `korpusCount` — suma długości `korpusy` wszystkich uli;
   - `queenPresenceCount` — liczba uli, w których co najmniej jeden korpus ma `hasQueen == true`;
   - Pasieczyska towarowe nie prezentują metryk notatek ani zaległych przeglądów.
-- „Uwaga” w tabeli zbiera `attentionCount` (uliki B/M) oraz `overdueInspectionCount` (ule towarowe), z rozbiciem w tooltipie/legendzie.
+- Pasieczyska towarowe nie prezentują metryk notatek ani zaległych przeglądów.
+- „Uwaga” w tabeli pasieczysk weselnych oznacza uliki w stanach B/M; skróty są opisane w legendzie.
 - Brak modułu (np. brak trutowisk) nie ukrywa pasieczyska towarowego; pokazuje 0 ulików i „—” dla metryk niemających danych.
 
 ### Metryki serii hodowlanych
@@ -67,9 +68,9 @@ Dla wybranego okresu (po `graftedAt`) i wszystkich serii, jeśli filtr to „ca�
 - „Skuteczność” w tabeli jest zawsze opisana etykietą (przyjęte vs wygryzione), aby uniknąć niejednoznaczności.
 
 ### Źródło danych, memoizacja i wydajność
-- Źródłem są wyłącznie dane już obecne w modelu: `model.apiaries` (z `hives` i `uliki`), `model.notes` (notatki aktualnie wczytanego ula) oraz `model.queenRearingData` (breederQueens, starterColonies, finisherColonies, breedingFrames, rearingBatches).
+- Źródłem są wyłącznie dane już obecne w modelu: `model.apiaries` (z `hives` i `uliki`), `model.notesByHive` (już wczytane notatki przypisane do ula) oraz `model.queenRearingData` (breederQueens, starterColonies, finisherColonies, breedingFrames, rearingBatches).
 - Zmiana **nie** dodaje nowych odczytów Firestore, subskrypcji `onSnapshot`, kolekcji ani zapisów. Nie pobiera notatek wszystkich uli.
-- Konsekwencja: metryki oparte na notatkach są kompletne tylko dla uli, których notatki są w pamięci. Interfejs pokazuje „dane częściowe” i nie prezentuje 0 jako braku danych. Docelowo można dodać zbiorczy odczyt notatek w osobnej zmianie.
+- Konsekwencja: metryki oparte na notatkach są kompletne tylko dla ulików weselnych, których notatki są już w pamięci. Interfejs pokazuje „dane częściowe” i nie prezentuje 0 jako braku danych. Docelowo można dodać zbiorczy odczyt notatek w osobnej zmianie.
 - Obliczenia są czystymi funkcjami w module `Performance` (np. `frontend/src/Performance.elm`), oddzielonymi od widoku, aby testować je bez DOM.
 - Wynik jest memoizowany w modelu po „wersji danych”: skrócie/odcisku obejmującym liczbę i identyfikatory pasieczysk, uli, ulików, notatek oraz serii i ich statusów. Przeliczenie następuje tylko przy zmianie danych, filtra, zakładki lub języka (etykiety).
 - Obliczenia muszą być liniowe względem liczby zasobów; brak sortowania całych kolekcji poza `topLines` (do 5 pozycji).
@@ -86,6 +87,9 @@ Dla wybranego okresu (po `graftedAt`) i wszystkich serii, jeśli filtr to „ca�
   - pojedyncze pasieczysko/seria — metryki nadal widoczne, bez porównań i bez błędów.
 - Legenda wyjaśnia skróty B/M/N/UNC/P oraz sposób liczenia skuteczności i „danych częściowych”.
 
+### Decyzje doprecyzowane podczas implementacji
+1. **Zakres notatek:** na prośbę użytkownika metryki notatek obejmują tylko już wczytane notatki ulików weselnych, przypisane do właściwego pasieczyska. Zachowujemy identyfikator ula z istniejącego przepływu; nie dodajemy odczytów. Pasieczyska towarowe nie pokazują metryk notatek ani zaległych przeglądów.
+
 ### Eksport CSV
 - Jeżeli zmiana `queen-rearing-csv-export` dostarcza wspólne narzędzie CSV, widok wydajności udostępnia „Eksport CSV” dla aktualnie wybranej zakładki i filtra.
 - Eksport zawiera podsumowanie widoczne na ekranie (nagłówki kolumn, wiersze pasieczysk lub serii), w UTF-8 z BOM, z poprawnym escapowaniem przecinków, cudzysłowów i nowych linii.
@@ -95,8 +99,8 @@ Dla wybranego okresu (po `graftedAt`) i wszystkich serii, jeśli filtr to „ca�
 - Testy jednostkowe `frontend/tests/PerformanceTest.elm` na fixture'ach:
   - rozkład stanów B/M/N/UNC/P i `attentionCount`;
   - `matingSuccessRate` z różnymi mianownikami, w tym 0;
-  - częściowe notatki w okresie 30/90 dni, ostatni przegląd i średnia notatek na ulik weselny;
-  - korpusy, obecność matki, zaległe przeglądy;
+  - częściowe notatki w okresie 30/90 dni, ostatnią notatkę i średnią notatek na ulik weselny;
+  - korpusy i obecność matki;
   - sumy i skuteczność serii, pomijanie nieznanych wartości;
   - rozkład statusów, średni czas trwania, terminowość;
   - wykorzystanie starterów/finiszerów i `topLines`;

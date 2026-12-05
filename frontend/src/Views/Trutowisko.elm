@@ -126,7 +126,7 @@ ulikListView t user info model =
             [ Ui.actionButton Ui.Secondary [ onClick (NavigateTo ApiariesView) ] [ text t.back ]
             , h2 [ style "margin" "0", style "color" headingColor ] [ text (t.localize "Trutowisko: " ++ info.apiaryName) ]
             ]
-            []
+            [ Ui.actionButton Ui.Secondary [ onClick (OpenPerformance "apiaries" (Just info.apiaryId)) ] [ text (if model.language == EN then "Performance" else "Wydajność") ] ]
         , div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "20px", style "flex-wrap" "wrap", style "gap" "12px" ]
             [ Ui.actionGroup
                 [ Ui.actionButton Ui.Primary [ onClick OpenNewUlikModal ] [ text t.addMatingHive ]

@@ -6,6 +6,7 @@ module Ui.Components exposing
     , card
     , compactButton
     , compactButtonClass
+    , collapsibleSection
     , fieldLabel
     , formActions
     , inputClass
@@ -19,6 +20,65 @@ module Ui.Components exposing
 
 import Html exposing (..)
 import Html.Attributes exposing (..)
+import String
+import Html.Events exposing (onClick)
+
+
+collapsibleSection : Bool -> String -> String -> Bool -> msg -> List (Html msg) -> Html msg
+collapsibleSection darkMode sectionId titleText expanded toggleMsg content =
+    let
+        parts =
+            String.split "-section-" sectionId
+
+        prefix =
+            List.head parts |> Maybe.withDefault sectionId
+
+        key =
+            List.drop 1 parts |> List.head |> Maybe.withDefault "content"
+
+        contentId =
+            prefix ++ "-section-content-" ++ key
+
+        toggleTestId =
+            prefix ++ "-section-toggle-" ++ key
+
+        contentTestId =
+            prefix ++ "-section-content-" ++ key
+    in
+    div [ style "margin-bottom" "10px" ]
+        [ button
+            [ type_ "button"
+            , class "settings-secondary-action settings-section-toggle"
+            , onClick toggleMsg
+            , attribute "aria-expanded" (if expanded then "true" else "false")
+            , attribute "aria-controls" contentId
+            , attribute "data-testid" toggleTestId
+            , style "display" "flex"
+            , style "align-items" "center"
+            , style "justify-content" "space-between"
+            , style "width" "100%"
+            , style "min-height" "44px"
+            , style "padding" "8px 12px"
+            , style "text-align" "left"
+            , style "cursor" "pointer"
+            , style "background" (if darkMode then "#173b27" else "#dcfce7")
+            , style "color" (if darkMode then "#dcfce7" else "#14532d")
+            , style "border" ("1px solid " ++ if darkMode then "#3f7d54" else "#86efac")
+            , style "border-radius" "6px"
+            , style "outline-offset" "2px"
+            ]
+            [ span [] [ text titleText ]
+            , span [ attribute "aria-hidden" "true" ] [ text (if expanded then "∧" else "∨") ]
+            ]
+        , div
+            [ id contentId
+            , attribute "data-testid" contentTestId
+            , hidden (not expanded)
+            , style "padding" "12px"
+            , style "color" "inherit"
+            ]
+            content
+        ]
 
 
 {-| Semantic button roles defined by the BeeLog component standards.

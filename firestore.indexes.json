@@ -48,6 +48,14 @@
   // ]
   "indexes": [
     {
+      "collectionGroup": "publicProfiles",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "published", "mode": "ASCENDING" },
+        { "fieldPath": "updatedAt", "mode": "DESCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "rearingBatches",
       "queryScope": "COLLECTION",
       "fields": [

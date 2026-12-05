@@ -2,7 +2,7 @@
 import { initializeApp } from "firebase/app";
 import { getAnalytics, isSupported, logEvent, setAnalyticsCollectionEnabled, setUserProperties } from "firebase/analytics";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser } from "firebase/auth";
-import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, query, where, getDocs, onSnapshot, runTransaction, Timestamp } from "firebase/firestore";
+import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, limit, getDocs, onSnapshot, runTransaction, Timestamp } from "firebase/firestore";
 
 // Your web app's Firebase configuration using Vite environment variables
 const firebaseConfig = {
@@ -43,8 +43,11 @@ export {
   addDoc,
   updateDoc,
   deleteDoc,
+  deleteField,
   query,
   where,
+  orderBy,
+  limit,
   getDocs,
   onSnapshot,
   runTransaction,

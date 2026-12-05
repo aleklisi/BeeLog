@@ -1,14 +1,23 @@
 # Spec: Kolory przycisków w widoku pasieczysk i uli towarowych
 
+## Purpose
+
+Ujednolica role kolorystyczne i stany interakcji przycisków w widokach pasieczysk, uli towarowych i powiązanych szczegółach, aby akcje pozostały rozpoznawalne i dostępne w jasnym oraz ciemnym motywie.
+
 ## ADDED Requirements
 
 ### Requirement: Wykorzystanie istniejących ról zamiast nowej palety
-Widoki pasieczysk i uli towarowych SHALL stosować istniejące semantyczne role przycisków BeeLog (`Primary`, `Save`, `Secondary`, `Neutral`, `Destructive`, `Nfc`, `Voice`). Zmiana SHALL NOT wprowadzać nowych ról kolorystycznych ani nowych klas kolorów.
+Widoki pasieczysk i uli towarowych SHALL stosować istniejące semantyczne role przycisków BeeLog (`Primary`, `Save`, `Secondary`, `Neutral`, `Destructive`, `Nfc`, `Voice`). Przyciski zmiany stanów ulików weselnych SHALL zachować istniejącą rolę `MatingState`, aby ich kolory odpowiadały osi czasu. Zmiana SHALL NOT wprowadzać nowych ról kolorystycznych ani nowych klas kolorów.
 
 #### Scenario: Brak nowych kolorów semantycznych
 - **WHEN** użytkownik przegląda akcje w widokach pasieczysk i uli towarowych
-- **THEN** każda akcja korzysta z jednej z istniejących ról semantycznych
+- **THEN** każda zwykła akcja korzysta z jednej z istniejących ról semantycznych, a kontrolki zmiany stanu uliku używają istniejącej roli `MatingState`
 - **AND** żadna akcja nie używa lokalnego, jednorazowego koloru spoza systemu ról
+
+#### Scenario: Kolory akcji zmiany stanu uliku weselnego
+- **WHEN** użytkownik wyświetla kontrolki zmieniające stan uliku weselnego
+- **THEN** kontrolki zachowują role `MatingState` i kolory zgodne z osią czasu
+- **AND** pozostałe akcje w szczegółach uliku używają wspólnych ról określonych ich przeznaczeniem
 
 #### Scenario: Spójność z istniejącymi specyfikacjami
 - **WHEN** porównane zostaną role akcji z `apiary-views`, `hives`, `nfc-and-data`, `ui-theme-colors` i `commercial-hive-ordering`

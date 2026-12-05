@@ -11,6 +11,19 @@ type alias User =
     }
 
 
+type alias PublicProfile =
+    { slug : String
+    , displayName : String
+    , descriptionMarkdown : String
+    , photoDataUrl : String
+    , addressText : String
+    , phone : String
+    , latitude : Maybe Float
+    , longitude : Maybe Float
+    , published : Bool
+    }
+
+
 type Language
     = PL
     | EN
@@ -194,6 +207,9 @@ type ViewState
     | UlikListView { apiaryId : String, apiaryName : String }
     | UlikDetailView { apiaryId : String, ulikId : String, ulikName : String }
     | SettingsView
+    | PerformanceView
+    | PublicProfileView String
+    | PublicDirectoryView
 
 
 type QueenRearingSubView
@@ -239,10 +255,33 @@ type alias Model =
     , uliki : List UlikWeselny
     , notes : List Note
     , notesByHive : Dict String (List Note)
+    , performanceTab : String
+    , performancePeriod : String
+    , performanceApiaryId : Maybe String
+    , performanceReturnView : Maybe ViewState
+    , performanceCacheKey : String
     , errorMessage : Maybe String
     , successMessage : Maybe String
     , darkMode : Bool
     , language : Language
+    , publicProfile : Maybe PublicProfile
+    , publicProfileSlugInput : String
+    , publicProfileNameInput : String
+    , publicProfileDescriptionInput : String
+    , publicProfileAddressInput : String
+    , publicProfilePhoneInput : String
+    , publicProfileLatitudeInput : String
+    , publicProfileLongitudeInput : String
+    , publicProfilePublishedInput : Bool
+    , publicProfileLoading : Bool
+    , publicProfileError : Maybe String
+    , publicDirectory : List PublicProfile
+    , publicDirectoryLoading : Bool
+    , publicDirectoryError : Maybe String
+    , publicProfilePhotoInput : String
+    , publicProfilePhotoChanged : Bool
+    , publicProfileMarkdownHtml : String
+    , confirmPublicProfileSlugChange : Bool
     , showPrivacyPolicy : Bool
     , consentDecided : Bool
     , consentAnalytics : Bool
@@ -330,6 +369,7 @@ type alias Model =
     , queenRearingForm : Dict String String
     , editingQueenResource : Maybe { kind : String, id : String }
     , expandedSettingsSections : List SettingsSection
+    , expandedHiveSections : List String
     , showAccountDeletion : Bool
     , deletionPhrase : String
     , deletionError : Maybe String
@@ -345,6 +385,20 @@ type alias Model =
 
 type Msg
     = ClickLogout
+    | PathChanged String
+    | PublicProfileReceived (Result String (Maybe PublicProfile))
+    | PublicDirectoryReceived (Result String (List PublicProfile))
+    | OwnerProfileReceived (Result String (Maybe PublicProfile))
+    | PublicProfileInput String String
+    | PublicProfilePublishedChanged Bool
+    | SavePublicProfile
+    | DeletePublicProfile
+    | ConfirmPublicProfileSlugChange
+    | PublicProfilePhotoProcessed (Result String String)
+    | PublicProfileMarkdownRendered String
+    | NavigatePublicPath String
+    | CancelPublicProfileSlugChange
+    | CopyPublicProfileLink
     | ToggleDarkMode
     | ChangeLanguage Language
     | ToggleEnableTrutowiska
@@ -375,6 +429,7 @@ type Msg
     | SetQueenRearingAnalyticsBreederId String
     | ResetQueenRearingAnalyticsFilters
     | ToggleSettingsSection SettingsSection
+    | ToggleHiveSection String
     | OpenPrivacyPolicy
     | ClosePrivacyPolicy
     | SetConsent { necessary : Bool, analytics : Bool }
@@ -393,6 +448,10 @@ type Msg
     | LoadApiariesData String
     | ApiariesDecoded (Result String (List Apiary))
     | NavigateTo ViewState
+    | OpenPerformance String (Maybe String)
+    | SetPerformanceTab String
+    | SetPerformancePeriod String
+    | ExportPerformanceCsv
     | OpenNewApiaryModal
     | CloseNewApiaryModal
     | UpdateNewApiaryName String

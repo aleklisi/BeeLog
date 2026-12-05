@@ -20,8 +20,8 @@ See `proposal.md` for motivation and `specs/commercial-hives-button-colors/spec.
 ## Decisions
 
 1. **Map actions to existing roles.** Primary/save, destructive, secondary/neutral, NFC, and voice roles already express the needed intent; adding a new role would duplicate the current system.
-2. **Use consistent roles in mating-hive views.** Actions specific to mating hives use the existing primary or secondary role; there is no special color exception.
-3. **Keep keyboard reorder and expose the drag handle.** The current arrow controls provide a keyboard alternative, so retain them while making the drag handle focusable and clearly indicated. This supports both interaction modes without relying on color.
+2. **Use consistent roles in mating-hive views.** Ordinary actions specific to mating hives use the existing primary or secondary role. Controls that transition between mating-hive states retain the existing `MatingState` role because `ui-theme-colors` requires their colors to match the timeline.
+3. **Keep keyboard reorder and expose the drag handle.** Focusable drag handles support Up/Down keyboard reordering without showing arrow buttons, consistent with `commercial-hive-ordering`.
 4. **Use text for loading feedback.** A concise label such as “Zapisywanie…” communicates progress without requiring animation; the same state disables repeated activation and exposes `aria-disabled` as required.
 5. **Fix shared style conflicts centrally.** If global `button` styles override semantic classes, adjust the shared stylesheet with a narrow exception for `ui-btn-*` roles instead of adding local inline styles.
 

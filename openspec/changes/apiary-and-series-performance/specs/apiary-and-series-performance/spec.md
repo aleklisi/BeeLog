@@ -103,8 +103,8 @@ Zakładka „Pasieczyska” SHALL prezentować dla każdego pasieczyska liczby u
 
 #### Scenario: Data ostatniej notatki
 - **WHEN** pasieczysko weselne ma wczytane notatki
-- **THEN** `lastInspectionDate` pokazuje najpóźniejszy znany timestamp notatki
-- **AND** jeżeli nie ma żadnych wczytanych notatek, wartość wynosi „brak”, a nie data bieżąca
+- **THEN** `lastNoteDate` pokazuje najpóźniejszą znaną datę notatki
+- **AND** jeżeli nie ma wczytanej daty notatki, wartość wynosi „—”, a nie data bieżąca
 
 #### Scenario: Średnia notatek na ulik weselny
 - **WHEN** notatki są wczytane dla 4 ulików weselnych i łącznie zawierają 12 notatek
@@ -121,7 +121,7 @@ Zakładka „Pasieczyska” SHALL prezentować dla każdego pasieczyska liczby u
 ---
 
 ### Requirement: Metryki pasieczysk towarowych
-Dla pasieczysk towarowych zakładka „Pasieczyska” SHALL dodatkowo prezentować liczbę uli, liczbę korpusów, liczbę uli z obecną matką oraz liczbę zaległych przeglądów.
+Dla pasieczysk towarowych zakładka „Pasieczyska” SHALL dodatkowo prezentować liczbę uli, liczbę korpusów i liczbę uli z obecną matką. Metryki notatek i zaległych przeglądów są poza zakresem.
 
 #### Scenario: Liczba korpusów
 - **WHEN** pasieczysko ma 3 ule z odpowiednio 2, 3 i 1 korpusem
@@ -198,7 +198,7 @@ Widok wydajności SHALL obliczać metryki wyłącznie z danych już obecnych w p
 #### Scenario: Brak nowych odczytów Firestore
 - **WHEN** użytkownik otwiera widok wydajności i zmienia zakładki lub filtr
 - **THEN** aplikacja nie wykonuje nowych zapytań `getDocs`, `onSnapshot` ani zapisów
-- **AND** korzysta wyłącznie z `model.apiaries`, `model.notes` i `model.queenRearingData`
+- **AND** korzysta wyłącznie z `model.apiaries`, już wczytanych notatek indeksowanych w `model.notesByHive` i `model.queenRearingData`
 
 #### Scenario: Częściowe dane notatek pasieczyska weselnego
 - **WHEN** notatki są wczytane tylko dla jednego ulik weselnego
@@ -315,7 +315,7 @@ Zmiana SHALL być pokryta testami jednostkowymi czystych funkcji metryk oraz tes
 
 #### Scenario: Testy jednostkowe metryk pasieczysk
 - **WHEN** uruchomione zostaną testy Elm
-- **THEN** fixture'y obejmują rozkład B/M/N/UNC/P, `attentionCount`, skuteczność unasiennienia, notatki w okresie, ostatni przegląd, średnią notatek, korpusy, obecność matki i zaległe przeglądy
+- **THEN** fixture'y obejmują rozkład B/M/N/UNC/P, `attentionCount`, skuteczność unasiennienia, częściowe notatki weselne w okresie, ostatnią notatkę, średnią notatek, korpusy i obecność matki
 - **AND** testy obejmują przypadek zerowego mianownika i braku danych
 
 #### Scenario: Testy jednostkowe metryk serii

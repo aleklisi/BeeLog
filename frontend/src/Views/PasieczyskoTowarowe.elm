@@ -37,6 +37,7 @@ hiveListView t user info model =
             , h2 [ style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (t.localize "Pasieka: " ++ info.apiaryName) ]
             ]
             [ Ui.actionButton Ui.Primary [ onClick OpenNewHiveModal ] [ text t.addHive ]
+            , Ui.actionButton Ui.Secondary [ onClick (OpenPerformance "apiaries" (Just info.apiaryId)) ] [ text (if model.language == EN then "Performance" else "Wydajność") ]
             ]
         , div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
             (List.map (hiveCardView t info.apiaryId model) (List.filter (\hive -> hive.apiaryId == info.apiaryId) model.hives))

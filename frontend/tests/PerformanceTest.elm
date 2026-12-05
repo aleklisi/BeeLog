@@ -1,0 +1,196 @@
+module PerformanceTest exposing (suite)
+
+import Expect
+import Performance exposing (Period(..))
+import QueenRearing.Domain as Domain
+import Test exposing (..)
+import Types.Core exposing (..)
+import Types.QueenRearing as QR
+
+
+suite : Test
+suite =
+    describe "Performance date filtering and metrics"
+        [ describe "date ranges"
+            [ test "includes the first and last day of the selected range" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> Expect.equal True (Performance.dateInPeriod Last30 "2026-12-05" "2026-11-05")
+                        , \_ -> Expect.equal True (Performance.dateInPeriod Last30 "2026-12-05" "2026-12-05")
+                        , \_ -> Expect.equal False (Performance.dateInPeriod Last30 "2026-12-05" "2026-11-04")
+                        , \_ -> Expect.equal False (Performance.dateInPeriod Last30 "2026-12-05" "2026-12-06")
+                        ]
+                        ()
+            , test "calendar season begins on January 1 and all time includes old dates" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> Expect.equal "2026-01-01" (Performance.periodStart CurrentSeason "2026-12-05")
+                        , \_ -> Expect.equal False (Performance.dateInPeriod CurrentSeason "2026-12-05" "2025-12-31")
+                        , \_ -> Expect.equal True (Performance.dateInPeriod AllTime "2026-12-05" "2001-01-01")
+                        ]
+                        ()
+            ]
+        , test "apiary metric counts states and uses locale independent note dates" <|
+            \_ ->
+                let
+                    apiary = matingApiary [ ulik "b" "bezmatek", ulik "m" "z_matecznikiem", ulik "n" "matka_wygryziona", ulik "unc" "matka_czerwi", ulik "p" "pusty_ulik" ]
+                    notes =
+                        [ note "in" "5.12.2026 00:00" 1000 "2026-12-05"
+                        , note "out" "01.11.2026 00:00" 2000 "2026-11-04"
+                        ]
+                    metrics =
+                        Performance.apiaryMetrics "2026-12-05" Last30 [ apiary ] [ ( "unc", notes ) ]
+                            |> List.head
+                in
+                case metrics of
+                    Nothing -> Expect.fail "Expected apiary metrics"
+                    Just result ->
+                        Expect.all
+                            [ .ulikCount >> Expect.equal 5
+                            , .bezmatekCount >> Expect.equal 1
+                            , .matecznikCount >> Expect.equal 1
+                            , .unmatedCount >> Expect.equal 1
+                            , .matedCount >> Expect.equal 1
+                            , .emptyCount >> Expect.equal 1
+                            , .attentionCount >> Expect.equal 2
+                            , .matingSuccessRate >> Expect.equal (Just 20)
+                            , .notesInPeriod >> Expect.equal (Just 1)
+                            , .lastNoteDate >> Expect.equal (Just "2026-12-05")
+                            ]
+                            result
+        , test "commercial apiaries do not show note metrics" <|
+            \_ ->
+                let
+                    base = matingApiary []
+                    apiary = { base | apiaryType = "towarowe" }
+                    result = Performance.apiaryMetrics "2026-12-05" Last90 [ apiary ] [ ( "hive", [ note "one" "localized" 1 "2026-12-01" ] ) ] |> List.head
+                in
+                case result of
+                    Nothing -> Expect.fail "Expected apiary metrics"
+                    Just metrics ->
+                        Expect.all
+                            [ .notesInPeriod >> Expect.equal Nothing
+                            , .lastNoteDate >> Expect.equal Nothing
+                            , .averageNotesPerHive >> Expect.equal Nothing
+                            ]
+                            metrics
+        , test "mating apiary note totals use only loaded hives and remain visibly partial" <|
+            \_ ->
+                let
+                    apiary = matingApiary [ ulik "first" "matka_czerwi", ulik "second" "matka_wygryziona", ulik "not-loaded" "bezmatek" ]
+                    loadedNotes = [ note "one" "localized" 1 "2026-12-01", note "two" "localized" 2 "2026-12-02" ]
+                    rows = Performance.apiaryMetrics "2026-12-05" Last90 [ apiary ] [ ( "first", loadedNotes ), ( "second", [ note "three" "localized" 3 "2026-12-03" ] ) ]
+                in
+                case List.head rows of
+                    Nothing -> Expect.fail "Expected apiary metrics"
+                    Just metrics ->
+                        Expect.all
+                            [ .notesInPeriod >> Expect.equal (Just 3)
+                            , .averageNotesPerHive >> Expect.equal (Just 1.5)
+                            , .notesPartial >> Expect.equal True
+                            ]
+                            metrics
+        , test "series metrics respect known outcomes, durations, deadlines and resource use" <|
+            \_ ->
+                let
+                    queen = { id = "queen", breed = "carnica", line = "north", markingColor = "", markingCode = "", hiveNumber = 1, active = True }
+                    starter = colony "starter-1"
+                    finisher = colony "finisher-1"
+                    batchA = batch "a" 10 (Just 5) (Just 4) (Just "2026-10-13") "2026-10-01" Domain.Completed
+                    batchB = batch "b" 20 Nothing Nothing Nothing "2026-10-02" Domain.Completed
+                    data = { breederQueens = [ queen ], starterColonies = [ starter, colony "starter-2" ], finisherColonies = [ finisher ], breedingFrames = [], rearingBatches = [ batchA, batchB ] }
+                    metrics = Performance.seriesMetrics "2026-12-05" Last90 data
+                in
+                Expect.all
+                    [ .batchCount >> Expect.equal 2
+                    , .totalGrafted >> Expect.equal 30
+                    , .totalAccepted >> Expect.equal (Just 5)
+                    , .totalEmerged >> Expect.equal (Just 4)
+                    , .acceptanceRate >> Expect.equal (Just 50)
+                    , .emergenceRate >> Expect.equal (Just 40)
+                    , .completedCount >> Expect.equal 2
+                    , .averageDurationDays >> Expect.equal (Just 12)
+                    , .onTimeCompletionRate >> Expect.equal (Just 100)
+                    , .starterUtilization >> Expect.equal (Just 50)
+                    , .finisherUtilization >> Expect.equal (Just 100)
+                    , .starterSeriesPerUsed >> Expect.equal (Just 2)
+                    , .finisherSeriesPerUsed >> Expect.equal (Just 2)
+                    , .topLines >> Expect.equal [ ( "carnica north", 4, 2 ) ]
+                    ]
+                    metrics
+        , test "series aggregates keep missing result totals unknown" <|
+            \_ ->
+                let
+                    data = { breederQueens = [], starterColonies = [], finisherColonies = [], breedingFrames = [], rearingBatches = [ batch "unknown" 24 Nothing Nothing Nothing "2026-10-01" Domain.InStarter ] }
+                    metrics = Performance.seriesMetrics "2026-12-05" Last90 data
+                in
+                Expect.all
+                    [ .totalAccepted >> Expect.equal Nothing
+                    , .totalEmerged >> Expect.equal Nothing
+                    , .acceptanceRate >> Expect.equal Nothing
+                    , .emergenceRate >> Expect.equal Nothing
+                    ]
+                    metrics
+        , test "fingerprint changes when note timestamps change" <|
+            \_ ->
+                let
+                    apiary = matingApiary []
+                    qr = { breederQueens = [], starterColonies = [], finisherColonies = [], breedingFrames = [], rearingBatches = [] }
+                    before = Performance.dataFingerprint [ apiary ] [ ( "ulik", [ note "n" "x" 1 "2026-01-01" ] ) ] qr
+                    after = Performance.dataFingerprint [ apiary ] [ ( "ulik", [ note "n" "x" 2 "2026-01-01" ] ) ] qr
+                in
+                Expect.notEqual before after
+        , test "cache key includes the selected tab, period and language" <|
+            \_ ->
+                let
+                    base = Performance.cacheKey "data" Performance.ApiariesTab Last90 PL
+                in
+                Expect.all
+                    [ \_ -> Expect.notEqual base (Performance.cacheKey "data" Performance.SeriesTab Last90 PL)
+                    , \_ -> Expect.notEqual base (Performance.cacheKey "data" Performance.ApiariesTab Last30 PL)
+                    , \_ -> Expect.notEqual base (Performance.cacheKey "data" Performance.ApiariesTab Last90 EN)
+                    ]
+                    ()
+        ]
+
+
+matingApiary : List UlikWeselny -> Apiary
+matingApiary uliki =
+    { id = "mating"
+    , name = "Mating apiary"
+    , apiaryType = "trutowisko"
+    , adminId = "user"
+    , nfcLink = ""
+    , order = 0
+    , uliki = uliki
+    , hives = []
+    }
+
+
+ulik : String -> String -> UlikWeselny
+ulik id state =
+    { id = id, apiaryId = "mating", name = id, hiveType = "Mini", hasQueen = False
+    , queen = { breedLine = "", hasOpalit = False, color = "", number = "" }
+    , state = state, expectedHatchDate = "", expectedMatingDate = "", nfcLink = "", order = 0, history = []
+    }
+
+
+note : String -> String -> Int -> String -> Note
+note id localized epoch date =
+    { id = id, text = "", authorId = "", authorEmail = "", timestamp = localized, timestampEpoch = epoch, timestampDate = date }
+
+
+colony : String -> QR.Colony
+colony id =
+    { id = id, name = "", hiveNumber = 1, availability = Domain.Available, completedSeries = 0, activeBatchId = Nothing }
+
+
+batch : String -> Int -> Maybe Int -> Maybe Int -> Maybe String -> String -> Domain.BatchStatus -> QR.RepeatingBatch
+batch id graftCount accepted emerged emergenceAt graftedAt status =
+    { id = id, number = id, status = status, breederQueenId = "queen", breedingFrameId = Nothing
+    , starterColonyId = Just "starter-1", finisherColonyId = Just "finisher-1"
+    , graftCount = graftCount, acceptedCount = accepted, emergedCount = emerged, incubatorBar = Nothing
+    , graftedAt = graftedAt, timeZone = "UTC", starterDurationDays = 1, isolationDay = 10, emergenceDay = 12
+    , starterTransferAt = Nothing, isolationAt = Nothing, emergenceAt = emergenceAt, deadlineEpoch = Nothing
+    , trelloCardId = Nothing, trelloCardUrl = Nothing, trelloListId = Nothing
+    }

@@ -3,24 +3,25 @@
 ## ADDED Requirements
 
 ### Requirement: Model i przechowywanie publicznego profilu
-Aplikacja **BeeLog** SHALL przechowywać publiczny profil pszczelarza w kolekcji Cloud Firestore `publicProfiles`, w dokumencie o identyfikatorze równym publicznemu slugowi. Jeden użytkownik SHALL mieć co najwyżej jeden profil publiczny, niezależnie od liczby pasieczysk, a aktualny slug SHALL być przechowywany w `users/{uid}` jako `publicProfileSlug`. Dokument SHALL NOT zawierać adresu e-mail ani danych innych pasieczysk.
+Aplikacja **BeeLog** SHALL przechowywać publiczny profil pszczelarza w kolekcji Cloud Firestore `publicProfiles`, w dokumencie o identyfikatorze równym publicznemu slugowi. Jeden użytkownik SHALL mieć co najwyżej jeden profil publiczny, niezależnie od liczby pasieczysk, a aktualny slug SHALL być przechowywany w prywatnym `users/{uid}` jako `publicProfileSlug`. Publiczny dokument SHALL NOT zawierać adresu e-mail, `ownerUid` ani danych innych pasieczysk.
 #### Scenario: Struktura dokumentu profilu
 - **WHEN** właściciel zapisuje profil publiczny
-- **THEN** dokument zawiera pola `ownerUid`, `slug`, `displayName`, `descriptionMarkdown`, opcjonalne `photoDataUrl`, `addressText`, `phone`, `location` oraz `published` i `updatedAt`
+- **THEN** dokument zawiera pola `slug`, `displayName`, `descriptionMarkdown`, opcjonalne `photoDataUrl`, `addressText`, `phone`, `location` oraz `published` i `updatedAt`
 - **AND** identyfikator dokumentu jest równy polu `slug`
+- **AND** dokument nie zawiera `ownerUid`, adresu e-mail ani prywatnych danych pasieczysk
 
 #### Scenario: Utworzenie profilu przez zalogowanego użytkownika
 - **WHEN** zalogowany użytkownik po raz pierwszy zapisuje profil publiczny z poprawnym slugiem
 - **THEN** w kolekcji `publicProfiles` powstaje dokument o identyfikatorze równym slugowi
-- **AND** pole `ownerUid` jest równe identyfikatorowi zalogowanego użytkownika, a `published` ma wartość `false`, dopóki użytkownik jawnie nie opublikuje profilu
+- **AND** `users/{uid}.publicProfileSlug` wskazuje slug profilu, a `published` ma wartość `false`, dopóki użytkownik jawnie nie opublikuje profilu
 
 #### Scenario: Jeden profil na użytkownika
 - **WHEN** użytkownik mający już profil publiczny próbuje utworzyć drugi profil pod innym slugiem
-- **THEN** aplikacja aktualizuje istniejący profil (lub wymaga zmiany sluga istniejącego profilu) i nie tworzy drugiego dokumentu dla tego samego `ownerUid`
+- **THEN** aplikacja aktualizuje istniejący profil (lub wymaga zmiany sluga istniejącego profilu) i nie tworzy drugiego dokumentu dla tego samego właściciela wskazanego przez `users/{uid}.publicProfileSlug`
 
 #### Scenario: Brak ujawniania danych prywatnych
 - **WHEN** odwiedzający odczytuje opublikowany profil publiczny
-- **THEN** otrzymuje wyłącznie pola profilu publicznego
+- **THEN** otrzymuje wyłącznie pola profilu publicznego, bez identyfikatora właściciela
 - **AND** nie otrzymuje adresu e-mail, identyfikatora innych pasieczysk ani danych uli
 
 ---
@@ -183,8 +184,8 @@ Katalog SHALL prezentować mapę z markerami profili, które mają ustawione `lo
 
 ---
 
-### Requirement: Reguły bezpieczeństwa publicznego profilu
-Reguły Cloud Firestore SHALL zezwalać na publiczny odczyt dokumentu `publicProfiles/{slug}` wyłącznie gdy `published == true`. Właściciel SHALL mieć prawo odczytu i zapisu własnego dokumentu także gdy jest nieopublikowany. Zapis SHALL być dozwolony wyłącznie gdy `ownerUid == request.auth.uid` i SHALL uniemożliwiać zmianę `ownerUid` na inny. Osoby postronne SHALL NOT mieć możliwości odczytu profili nieopublikowanych ani zapisu jakiegokolwiek profilu.
+### Requirement: Publiczny odczyt profilu
+Reguły Cloud Firestore SHALL zezwalać na publiczny odczyt dokumentu profilu wyłącznie gdy `published == true`.
 
 #### Scenario: Publiczny odczyt opublikowanego profilu
 - **WHEN** niezalogowany klient odczytuje `publicProfiles/{slug}` z `published == true`
@@ -195,11 +196,29 @@ Reguły Cloud Firestore SHALL zezwalać na publiczny odczyt dokumentu `publicPro
 - **THEN** reguły odmawiają dostępu
 
 #### Scenario: Zapis przez właściciela
-- **WHEN** zalogowany właściciel aktualizuje własny profil
-- **THEN** reguły zezwalają na zapis, o ile `ownerUid` pozostaje równy jego identyfikatorowi
+- **WHEN** zalogowany użytkownik, którego prywatny wskaźnik `users/{uid}.publicProfileSlug` wskazuje slug, aktualizuje profil
+- **THEN** reguły zezwalają na zapis, jeśli `users/{uid}.publicProfileSlug` wskazuje ten profil
+
+### Requirement: Dostęp właściciela do profilu
+Właściciel SHALL mieć prawo odczytu i zapisu profilu, gdy prywatny dokument `users/{uid}.publicProfileSlug` wskazuje jego slug.
+
+#### Scenario: Dostęp właściciela do szkicu
+- **WHEN** właściciel odczytuje lub aktualizuje własny nieopublikowany profil
+- **THEN** reguły zezwalają na operację
+
+#### Scenario: Odmowa dostępu osobie postronnej
+- **WHEN** inny zalogowany użytkownik próbuje odczytać lub zapisać profil
+- **THEN** reguły odmawiają operacji
+
+### Requirement: Prywatne mapowanie i atomowe przypisanie profilu
+Publiczny dokument SHALL NOT zawierać `ownerUid`. Prywatny wskaźnik `users/{uid}.publicProfileSlug` SHALL być zmieniany atomowo z dokumentem profilu.
+
+#### Scenario: Utworzenie profilu przez właściciela
+- **WHEN** zalogowany użytkownik tworzy profil i ustawia wskaźnik w tej samej atomowej operacji
+- **THEN** reguły zezwalają na utworzenie
 
 #### Scenario: Próba przejęcia cudzego profilu
-- **WHEN** zalogowany użytkownik próbuje zapisać lub nadpisać profil, którego `ownerUid` należy do innej osoby
+- **WHEN** użytkownik zapisuje profil bez zgodnego prywatnego wskaźnika
 - **THEN** reguły odmawiają operacji
 
 ---
@@ -253,7 +272,7 @@ Publiczny profil i katalog SHALL być dostępne w językach polskim i angielskim
 ---
 
 ### Requirement: Usuwanie konta i profilu publicznego
-Usunięcie konta użytkownika SHALL usuwać także jego publiczny profil. Do czasu wdrożenia pełnego przepływu usuwania konta użytkownik SHALL mieć możliwość ręcznego usunięcia lub cofnięcia publikacji profilu w Ustawieniach. Operacja usunięcia profilu SHALL być bezpieczna dla pozostałych danych użytkownika i SHALL NOT usuwać pasieczysk ani uli.
+Usunięcie konta użytkownika SHALL usuwać także jego publiczny profil wskazany w prywatnym `users/{uid}.publicProfileSlug`. Do czasu wdrożenia pełnego przepływu usuwania konta użytkownik SHALL mieć możliwość ręcznego usunięcia lub cofnięcia publikacji profilu w Ustawieniach. Operacja usunięcia profilu SHALL być bezpieczna dla pozostałych danych użytkownika i SHALL NOT usuwać pasieczysk ani uli.
 
 #### Scenario: Usunięcie konta usuwa profil
 - **WHEN** użytkownik usuwa konto, a ma profil publiczny

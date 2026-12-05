@@ -42,6 +42,11 @@ test('14. Poddanie matki nieunasiennionej z opcjonalnym opalitkiem', async ({ pa
     // Wejdź do szczegółów uliku
     await page.click('text=Ulik Opalitkowy');
     await expect(page.locator('text=Aktualny stan: (B) Bezmatek')).toBeVisible();
+    const queenToggle = page.getByTestId('ulik-section-toggle-queen');
+    await expect(queenToggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('ulik-section-content-queen')).toBeHidden();
+    await queenToggle.click();
+    await expect(queenToggle).toHaveAttribute('aria-expanded', 'true');
 
     // Poddaj matkę nieunasiennioną z opalitkiem = Tak
     await page.click('text=➕ Poddano matkę nieunasiennioną (N)');
@@ -76,6 +81,7 @@ test('15. Generowanie linku NFC, pole readonly oraz kopiowanie', async ({ page }
     await page.fill('input[placeholder="np. Ul #04"]', 'Ul NFC');
     await page.click('button:has-text("Zapisz")');
     await page.click('text=Ul NFC');
+    await page.getByTestId('hive-section-toggle-nfc').click();
 
     // Sprawdź, czy pole linku NFC jest widoczne i ma wygenerowany link zawierający #hive/
     const nfcInput = page.locator('label:has-text("Link do NFC:") + div input[readonly]');
@@ -118,6 +124,7 @@ test('7. Trutowisko i Uliki Weselne', async ({ page }) => {
     // Wejdź do szczegółów uliku
     await page.click('text=Ulik 1');
     await expect(page.locator('text=Ulik Weselny: Ulik 1')).toBeVisible();
+    await page.getByTestId('ulik-section-toggle-data').click();
 
     // Test dat spodziewanego wygryzienia i unasiennienia (+12 dni)
     await page.fill('input[type="date"]', '2026-11-01');
@@ -509,6 +516,7 @@ test('11. Edytowalna lista ras i linii matek oraz wybór w uliku weselnym', asyn
 
     // Wejdź w ulik, zaznacz że jest matka i wybierz dodaną rasę
     await page.click('text=Ulik Wybór Rasy');
+    await page.getByTestId('ulik-section-toggle-queen').click();
     await page.selectOption('select:has-text("Tak")', { value: 'true' });
     await page.selectOption('select:has-text("car. Galicja")', { value: 'car. Testowa Linia' });
     await expect(page.locator('select:has-text("car. Testowa Linia")')).toHaveValue('car. Testowa Linia');
@@ -548,6 +556,7 @@ test('12. Przenoszenie ulika weselnego między trutowiskami', async ({ page }) =
 
     // Wejdź w szczegóły uliku żeby pobrać NFC link
     await page.click('text=Ulik do Przeniesienia');
+    await page.getByTestId('ulik-section-toggle-nfc').click();
     const nfcInput = page.locator('label:has-text("Link do NFC:") + div input[readonly]');
     await expect(nfcInput).toBeVisible();
     const originalNfcLink = await nfcInput.inputValue();

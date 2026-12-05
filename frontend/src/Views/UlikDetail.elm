@@ -134,6 +134,7 @@ ulikDetailView t user info model =
                     [ Ui.actionButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", onClick (OpenMoveUlikModal actualApiaryId ulik) ] [ text ("🚚 " ++ t.moveMatingHive) ]
                     ]
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", style "margin-bottom" "20px" ]
+                    [ Ui.collapsibleSection model.darkMode "ulik-section-data" (t.localize "Dane ulika") (List.member "data" model.expandedHiveSections) (ToggleHiveSection "data")
                     [ div []
                         [ h3 [ style "color" headingColor ] [ text (t.localize "Dane Uliku Weselnego") ]
                         , label [] [ text (t.localize "Nazwa / Numer uliku:") ]
@@ -141,12 +142,10 @@ ulikDetailView t user info model =
                         , label [] [ text (t.localize "Typ ula:") ]
                         , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hiveType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
                             (List.map (\ut -> option [ value ut, selected (ulik.hiveType == ut) ] [ text ut ]) model.ulikTypes)
-                        , Ui.fieldLabel (t.localize "Link do NFC:")
-                        , div [ class "ui-action-group", style "margin-bottom" "10px" ]
-                            [ input [ class Ui.inputClass, type_ "text", value ulik.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
-                            , Ui.actionButton Ui.Nfc [ onClick (CopyText ulik.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
-                            ]
-                        , label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
+                        ]
+                    ]
+                    , div []
+                        [ label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
                         , input [ type_ "date", value ulik.expectedHatchDate, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "expectedHatchDate" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
                         , label [] [ text (t.localize "Spodziewany termin unasiennienia (+10 dni):") ]
                         , div [ style "display" "flex", style "align-items" "center", style "gap" "10px", style "margin-bottom" "10px", style "flex-wrap" "wrap" ]
@@ -175,6 +174,55 @@ ulikDetailView t user info model =
                                 text (t.localize "")
                             ]
                         , ulikTimelineView t model ulik
+                        ]
+                    , Ui.collapsibleSection model.darkMode "ulik-section-queen" (t.localize "Matka") (List.member "queen" model.expandedHiveSections) (ToggleHiveSection "queen")
+                        [ label [] [ text (t.localize "Czy jest tam matka:") ]
+                        , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hasQueen" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                            [ option [ value "true", selected ulik.hasQueen ] [ text (t.localize "Tak") ]
+                            , option [ value "false", selected (not ulik.hasQueen) ] [ text (t.localize "Nie") ]
+                            ]
+                        , if ulik.hasQueen then
+                            div []
+                                [ label [] [ text (t.localize "Rasa i linia matki:") ]
+                                , let
+                                    allBreedLines =
+                                        if List.member ulik.queen.breedLine model.breedLines || ulik.queen.breedLine == "" then
+                                            model.breedLines
+                                        else
+                                            model.breedLines ++ [ ulik.queen.breedLine ]
+                                  in
+                                  select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.breedLine" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                                    (List.map (\bl -> option [ value bl, selected (ulik.queen.breedLine == bl) ] [ text bl ]) allBreedLines)
+                                , label [] [ text (t.localize "Obecność Opalitka:") ]
+                                , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.hasOpalit" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                                    [ option [ value "true", selected ulik.queen.hasOpalit ] [ text (t.localize "Tak (Opalitka)") ]
+                                    , option [ value "false", selected (not ulik.queen.hasOpalit) ] [ text (t.localize "Nie") ]
+                                    ]
+                                , if ulik.queen.hasOpalit then
+                                    div []
+                                        [ label [] [ text (t.localize "Kolor Opalitka:") ]
+                                        , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.color" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                                            [ option [ value "Biały", selected (ulik.queen.color == "Biały") ] [ text (t.localize "Biały") ]
+                                            , option [ value "Żółty", selected (ulik.queen.color == "Żółty") ] [ text (t.localize "Żółty") ]
+                                            , option [ value "Czerwony", selected (ulik.queen.color == "Czerwony") ] [ text (t.localize "Czerwony") ]
+                                            , option [ value "Zielony", selected (ulik.queen.color == "Zielony") ] [ text (t.localize "Zielony") ]
+                                            , option [ value "Niebieski", selected (ulik.queen.color == "Niebieski") ] [ text (t.localize "Niebieski") ]
+                                            ]
+                                        , label [] [ text (t.localize "Numer Opalitka:") ]
+                                        , input [ type_ "text", value ulik.queen.number, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.number" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
+                                        ]
+                                  else
+                                    text (t.localize "")
+                                ]
+                          else
+                            text (t.localize "")
+                        ]
+                    , Ui.collapsibleSection model.darkMode "ulik-section-nfc" (t.localize "NFC") (List.member "nfc" model.expandedHiveSections) (ToggleHiveSection "nfc")
+                        [ Ui.fieldLabel (t.localize "Link do NFC:")
+                        , div [ class "ui-action-group", style "margin-bottom" "10px" ]
+                            [ input [ class Ui.inputClass, type_ "text", value ulik.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
+                            , Ui.actionButton Ui.Nfc [ onClick (CopyText ulik.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
+                            ]
                         ]
                     , div []
                         [ h3 [ style "color" headingColor ] [ text (t.localize "Stan i Matka Pszczela") ]
@@ -217,46 +265,6 @@ ulikDetailView t user info model =
                                     , Ui.actionButton (Ui.MatingState "n") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatkeNieunasiennioną) ] [ text (t.localize "➕ Poddano matkę nieunasiennioną (N)") ]
                                     ]
                             )
-                        , label [] [ text (t.localize "Czy jest tam matka:") ]
-                        , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hasQueen" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                            [ option [ value "true", selected ulik.hasQueen ] [ text (t.localize "Tak") ]
-                            , option [ value "false", selected (not ulik.hasQueen) ] [ text (t.localize "Nie") ]
-                            ]
-                        , if ulik.hasQueen then
-                            div []
-                                [ label [] [ text (t.localize "Rasa i linia matki:") ]
-                                , let
-                                    allBreedLines =
-                                        if List.member ulik.queen.breedLine model.breedLines || ulik.queen.breedLine == "" then
-                                            model.breedLines
-                                        else
-                                            model.breedLines ++ [ ulik.queen.breedLine ]
-                                  in
-                                  select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.breedLine" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                    (List.map (\bl -> option [ value bl, selected (ulik.queen.breedLine == bl) ] [ text bl ]) allBreedLines)
-                                , label [] [ text (t.localize "Obecność Opalitka:") ]
-                                , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.hasOpalit" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                    [ option [ value "true", selected ulik.queen.hasOpalit ] [ text (t.localize "Tak (Opalitka)") ]
-                                    , option [ value "false", selected (not ulik.queen.hasOpalit) ] [ text (t.localize "Nie") ]
-                                    ]
-                                , if ulik.queen.hasOpalit then
-                                    div []
-                                        [ label [] [ text (t.localize "Kolor Opalitka:") ]
-                                        , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.color" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                            [ option [ value "Biały", selected (ulik.queen.color == "Biały") ] [ text (t.localize "Biały") ]
-                                            , option [ value "Żółty", selected (ulik.queen.color == "Żółty") ] [ text (t.localize "Żółty") ]
-                                            , option [ value "Czerwony", selected (ulik.queen.color == "Czerwony") ] [ text (t.localize "Czerwony") ]
-                                            , option [ value "Zielony", selected (ulik.queen.color == "Zielony") ] [ text (t.localize "Zielony") ]
-                                            , option [ value "Niebieski", selected (ulik.queen.color == "Niebieski") ] [ text (t.localize "Niebieski") ]
-                                            ]
-                                        , label [] [ text (t.localize "Numer Opalitka:") ]
-                                        , input [ type_ "text", value ulik.queen.number, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.number" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
-                                        ]
-                                  else
-                                    text (t.localize "")
-                                ]
-                          else
-                            text (t.localize "")
                         ]
                     ]
                 , div [ style "margin-top" "20px", style "border-top" ("1px solid " ++ (if model.darkMode then "#333" else "#eee")), style "padding-top" "15px" ]

@@ -38,6 +38,7 @@ hiveDetailView t user info model =
                     ]
                     []
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", style "margin-bottom" "20px" ]
+                    [ Ui.collapsibleSection model.darkMode "hive-section-data" (t.localize "Dane ula") (List.member "data" model.expandedHiveSections) (ToggleHiveSection "data")
                     [ div []
                         [ h3 [ style "color" headingColor ] [ text (if t.hive == "Hive" then "Technical data" else "Dane Techniczne") ]
                         , label [] [ text (t.localize "Nazwa Ula:") ]
@@ -87,19 +88,10 @@ hiveDetailView t user info model =
                                 , select [ onInput (\val -> UpdateHiveField actualApiaryId hive.id "superFrameType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
                                     (List.map (\ft -> option [ value ft, selected (hive.superFrameType == ft) ] [ text ft ]) model.frameTypes)
                                 ]
-                        , label [] [ text (t.localize "Poławiacz pyłku:") ]
-                        , select [ onInput (\val -> UpdatePollenTrap actualApiaryId hive.id val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                            [ option [ value "brak", selected (hive.pollenTrap == "brak") ] [ text (t.localize "Brak") ]
-                            , option [ value "powałkowy", selected (hive.pollenTrap == "powałkowy") ] [ text (t.localize "Powałkowy") ]
-                            , option [ value "dennicowy", selected (hive.pollenTrap == "dennicowy") ] [ text (t.localize "Dennicowy") ]
-                            ]
-                        , Ui.fieldLabel (t.localize "Link do NFC:")
-                        , div [ class "ui-action-group", style "margin-bottom" "10px" ]
-                            [ input [ class Ui.inputClass, type_ "text", value hive.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
-                            , Ui.actionButton Ui.Nfc [ onClick (CopyText hive.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
-                            ]
                         ]
-                    , div []
+                    ]
+                    , Ui.collapsibleSection model.darkMode "hive-section-queen" (t.localize "Matka") (List.member "queen" model.expandedHiveSections) (ToggleHiveSection "queen")
+                    [ div []
                         [ h3 [ style "color" headingColor ] [ text (t.localize "Matka Pszczela") ]
                         , label [] [ text (t.localize "Obecność Opalitka:") ]
                         , select [ onInput (\val -> UpdateHiveField actualApiaryId hive.id "queen.hasOpalit" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
@@ -121,6 +113,22 @@ hiveDetailView t user info model =
                                 ]
                           else
                             text (t.localize "")
+                        ]
+                    ]
+                    , Ui.collapsibleSection model.darkMode "hive-section-nfc" (t.localize "NFC") (List.member "nfc" model.expandedHiveSections) (ToggleHiveSection "nfc")
+                        [ Ui.fieldLabel (t.localize "Link do NFC:")
+                        , div [ class "ui-action-group", style "margin-bottom" "10px" ]
+                            [ input [ class Ui.inputClass, type_ "text", value hive.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
+                            , Ui.actionButton Ui.Nfc [ onClick (CopyText hive.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
+                            ]
+                        ]
+                    , Ui.collapsibleSection model.darkMode "hive-section-advanced" (t.localize "Ustawienia zaawansowane") (List.member "advanced" model.expandedHiveSections) (ToggleHiveSection "advanced")
+                        [ label [] [ text (t.localize "Poławiacz pyłku:") ]
+                        , select [ onInput (\val -> UpdatePollenTrap actualApiaryId hive.id val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                            [ option [ value "brak", selected (hive.pollenTrap == "brak") ] [ text (t.localize "Brak") ]
+                            , option [ value "powałkowy", selected (hive.pollenTrap == "powałkowy") ] [ text (t.localize "Powałkowy") ]
+                            , option [ value "dennicowy", selected (hive.pollenTrap == "dennicowy") ] [ text (t.localize "Dennicowy") ]
+                            ]
                         ]
                     ]
                 , hr [] []

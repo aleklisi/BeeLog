@@ -1,6 +1,6 @@
 import { deleteApp, initializeApp } from 'firebase/app';
-import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signOut } from 'firebase/auth';
-import { addDoc, collection, connectFirestoreEmulator, doc, getDoc, getDocs, getFirestore, query, runTransaction, setDoc, updateDoc, where } from 'firebase/firestore';
+import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { addDoc, collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, orderBy, query, runTransaction, setDoc, updateDoc, where } from 'firebase/firestore';
 
 const projectId = 'demo-beelog';
 const config = { apiKey: 'demo-api-key', authDomain: `${projectId}.firebaseapp.com`, projectId };
@@ -116,13 +116,57 @@ try {
     const ownerBatches = await getDocs(query(collection(ownerDb, 'rearingBatches'), where('userId', '==', ownerUid)));
     assert(!ownerBatches.docs.some((batch) => batch.id === loserId), 'Losing reservation left a partial batch record');
 
+    const ownerRef = doc(ownerDb, 'users', ownerUid);
+    const publicRef = doc(ownerDb, 'publicProfiles', 'owner-apiary-profile');
+    await runTransaction(ownerDb, async (transaction) => {
+        transaction.set(ownerRef, { publicProfileSlug: 'owner-apiary-profile' });
+        transaction.set(publicRef, {
+            slug: 'owner-apiary-profile', displayName: 'Owner apiary',
+            descriptionMarkdown: '', published: true, updatedAt: new Date()
+        });
+    });
+    await signOut(otherAuth);
+    const publicRead = await getDoc(doc(otherDb, 'publicProfiles', 'owner-apiary-profile'));
+    assert(publicRead.exists(), 'Another user could not read a published profile');
+    assert(!('ownerUid' in publicRead.data()), 'Public profile exposed its owner UID');
+    const directory = await getDocs(query(collection(otherDb, 'publicProfiles'), where('published', '==', true), orderBy('updatedAt', 'desc'), limit(100)));
+    assert(directory.docs.some(profile => profile.id === 'owner-apiary-profile'), 'Published profile was missing from the indexed directory query');
+    await denied(() => getDoc(doc(otherDb, 'users', ownerUid)), 'Another user read the private profile ownership pointer');
+    await signInWithEmailAndPassword(otherAuth, 'other@beelog.test', 'test-password-123');
+    await denied(
+        () => setDoc(doc(otherDb, 'users', otherUid), { publicProfileSlug: 'owner-apiary-profile' }),
+        'Another user claimed an existing public profile'
+    );
+
+    await updateDoc(publicRef, { published: false });
+    assert((await getDoc(publicRef)).exists(), 'Owner could not read their own draft');
+    await denied(
+        () => getDoc(doc(otherDb, 'publicProfiles', 'owner-apiary-profile')),
+        'Another user read an unpublished profile'
+    );
+
+    await runTransaction(ownerDb, async (transaction) => {
+        const newRef = doc(ownerDb, 'publicProfiles', 'owner-renamed-profile');
+        transaction.set(newRef, {
+            slug: 'owner-renamed-profile', displayName: 'Owner apiary',
+            descriptionMarkdown: '', published: true, updatedAt: new Date()
+        });
+        transaction.update(ownerRef, { publicProfileSlug: 'owner-renamed-profile' });
+        transaction.delete(publicRef);
+    });
+    assert(!(await getDoc(publicRef)).exists(), 'Slug migration did not remove the previous profile');
+    assert((await getDoc(doc(ownerDb, 'publicProfiles', 'owner-renamed-profile'))).exists(), 'Slug migration did not create the new profile');
+    await deleteDoc(doc(ownerDb, 'publicProfiles', 'owner-renamed-profile'));
+    await updateDoc(ownerRef, { publicProfileSlug: null });
+    assert((await getDoc(apiaryRef)).exists(), 'Deleting a public profile also deleted the owner apiary');
+
     await signOut(ownerAuth);
     await denied(
         () => getDoc(doc(ownerDb, 'breederQueens', 'authorized-record')),
         'Unauthenticated user read a queen-rearing document'
     );
     await signOut(otherAuth);
-    console.log('Firestore owner-only apiary, hive, note, and queen-rearing rules passed.');
+    console.log('Firestore apiary, hive, note, queen-rearing, and public profile rules passed.');
 } finally {
     await deleteApp(ownerApp);
     await deleteApp(otherApp);

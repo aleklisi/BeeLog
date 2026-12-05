@@ -10,7 +10,7 @@ export default defineConfig({
       name: 'html-transform',
       configureServer(server) {
         server.middlewares.use((req, res, next) => {
-          if (req.url === '/' || req.url === '/index.html') {
+          if (req.headers.accept?.includes('text/html') && req.url?.startsWith('/')) {
             req.url = '/frontend/index.html';
           }
           next();

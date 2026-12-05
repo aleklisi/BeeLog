@@ -1064,6 +1064,7 @@ queenRearingView t _ model =
     div [ attribute "data-testid" "queen-rearing-view" ]
         [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center" ]
             [ h2 [] [ text (if english then "Queen Rearing" else "Hodowla matek") ]
+            , button [ onClick (OpenPerformance "series" Nothing), attribute "data-testid" "queen-rearing-performance", attribute "aria-label" (tr "Performance" "Wydajność"), class "min-h-11 rounded border border-slate-300 px-3 py-2 text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:text-white dark:hover:bg-slate-800" ] [ text (tr "Performance" "Wydajność") ]
             , actionButton (tr "Resources" "Zasoby") (NavigateTo QueenRearingResourcesView)
             ]
         , section (tr "Export" "Eksport")
