@@ -60,8 +60,8 @@ CI w GitHub Actions sprawdza specyfikacje, testy Elm, budowanie, testy E2E i pok
 
 ### Dostępne
 
-- **Pasieki i ule towarowe:** ewidencja uli, ich konfiguracji i przeglądów, zwijane sekcje ustawień w szczegółach ula, sortowanie uli towarowych myszą lub klawiaturą oraz spójne role akcji — [specyfikacja uli](openspec/specs/hives/spec.md), [widoki pasiek](openspec/specs/apiary-views/spec.md), [zwijane ustawienia](openspec/changes/collapsible-hive-settings/specs/collapsible-hive-settings/spec.md).
-- **Pasieki weselne:** śledzenie etapów ulików, terminów, alertów i filtrowanie — [specyfikacja](openspec/specs/mating-apiaries/spec.md).
+- **Pasieki i ule towarowe:** ewidencja uli, ich konfiguracji i przeglądów oraz jedna zwijana sekcja wszystkich ustawień w szczegółach ula, sortowanie uli towarowych myszą lub klawiaturą i spójne role akcji — [specyfikacja uli](openspec/specs/hives/spec.md), [widoki pasiek](openspec/specs/apiary-views/spec.md), [zwijane ustawienia](openspec/specs/collapsible-hive-settings/spec.md).
+- **Pasieki weselne:** śledzenie etapów ulików, terminów, alertów i filtrowanie oraz jedna zwijana sekcja ustawień ulika — [specyfikacja](openspec/specs/mating-apiaries/spec.md).
 - **Hodowla matek:** zasoby, serie, harmonogram, kalendarz, eksport do Trello oraz pobieranie serii i zasobów do CSV — [specyfikacja](openspec/specs/queen-rearing/spec.md).
 - **Analiza wydajności:** porównanie pasieczysk weselnych i serii hodowlanych z filtrami okresu, częściowymi metrykami notatek oraz eksportem CSV — [specyfikacja](openspec/changes/apiary-and-series-performance/specs/apiary-and-series-performance/spec.md).
 - **Profil publiczny pszczelarza:** edytowalna strona pod własnym slugiem, katalog opublikowanych profili z mapą oraz bezpieczne renderowanie opisu Markdown — [specyfikacja](openspec/changes/apiary-public-page-and-directory/specs/apiary-public-page-and-directory/spec.md).

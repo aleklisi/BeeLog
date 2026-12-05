@@ -64,10 +64,11 @@ test('6. W pasieczysku: Dodanie, edycja, usunięcie ula oraz test kolejności 3 
     // Edytuj Ul 1 (kliknij w kafelek ula, aby wejść w kartę ula)
     await page.click('text=Ul 1');
     await expect(page.locator('text=Karta Ula: Ul 1')).toBeVisible();
-    const dataToggle = page.getByTestId('hive-section-toggle-data');
-    const dataContent = page.getByTestId('hive-section-content-data');
+    const dataToggle = page.getByTestId('hive-section-toggle-settings');
+    const dataContent = page.getByTestId('hive-section-content-settings');
+    await expect(page.locator('[data-testid^="hive-section-toggle-"]')).toHaveCount(1);
     await expect(dataToggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(dataToggle).toHaveAttribute('aria-controls', 'hive-section-content-data');
+    await expect(dataToggle).toHaveAttribute('aria-controls', 'hive-section-content-settings');
     await expect(dataContent).toBeHidden();
     expect(await dataToggle.evaluate(button => button.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     await dataToggle.click();
@@ -93,7 +94,7 @@ test('6. W pasieczysku: Dodanie, edycja, usunięcie ula oraz test kolejności 3 
     await expect(page.locator('text=Ul 1 Edytowany')).toBeVisible();
     await page.click('text=Ul 2');
     await expect(page.locator('text=Karta Ula: Ul 2')).toBeVisible();
-    await expect(page.getByTestId('hive-section-toggle-data')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('hive-section-toggle-settings')).toHaveAttribute('aria-expanded', 'false');
     await page.click('text=← Powrót');
 
     // Usuń Ul 3
@@ -238,7 +239,7 @@ test('6.5. Tworzenie i konfiguracja uli typu leżak i kombinowany', async ({ pag
     // Wejdź w kartę ula leżaka i sprawdź konfigurację
     await page.click('text=Ul Leżak 1');
     await expect(page.locator('text=Karta Ula: Ul Leżak 1')).toBeVisible();
-    await page.getByTestId('hive-section-toggle-data').click();
+    await page.getByTestId('hive-section-toggle-settings').click();
     await expect(page.locator('text=Konfiguracja Gniazda i Nadstawek')).toBeVisible();
     await expect(page.locator('text=Maks. pojemność: 24 ramek')).toBeVisible();
     await expect(page.locator('text=10 / 24')).toBeVisible();

@@ -8,10 +8,10 @@ import Types.Helpers exposing (toggleHiveSection)
 suite : Test
 suite =
     describe "hive section state"
-        [ test "expands a section without changing other sections" <|
+        [ test "opens the single settings section" <|
             \_ ->
-                Expect.equal [ "queen", "data" ] (toggleHiveSection "queen" [ "data" ])
-        , test "collapses only the selected section" <|
+                Expect.equal [ "settings" ] (toggleHiveSection "settings" [])
+        , test "closes the single settings section" <|
             \_ ->
-                Expect.equal [ "nfc" ] (toggleHiveSection "data" [ "data", "nfc" ])
+                Expect.equal [] (toggleHiveSection "settings" [ "settings" ])
         ]

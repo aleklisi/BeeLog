@@ -134,8 +134,9 @@ ulikDetailView t user info model =
                     [ Ui.actionButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", onClick (OpenMoveUlikModal actualApiaryId ulik) ] [ text ("🚚 " ++ t.moveMatingHive) ]
                     ]
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", style "margin-bottom" "20px" ]
-                    [ Ui.collapsibleSection model.darkMode "ulik-section-data" (t.localize "Dane ulika") (List.member "data" model.expandedHiveSections) (ToggleHiveSection "data")
-                    [ div []
+                    [ Ui.collapsibleSection model.darkMode "ulik-section-settings" (t.localize "Ustawienia") (List.member "settings" model.expandedHiveSections) (ToggleHiveSection "settings")
+                        (List.concat
+                        [ [ div []
                         [ h3 [ style "color" headingColor ] [ text (t.localize "Dane Uliku Weselnego") ]
                         , label [] [ text (t.localize "Nazwa / Numer uliku:") ]
                         , input [ type_ "text", value ulik.name, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "name" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
@@ -144,8 +145,7 @@ ulikDetailView t user info model =
                             (List.map (\ut -> option [ value ut, selected (ulik.hiveType == ut) ] [ text ut ]) model.ulikTypes)
                         ]
                     ]
-                    , div []
-                        [ label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
+                        , [ label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
                         , input [ type_ "date", value ulik.expectedHatchDate, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "expectedHatchDate" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
                         , label [] [ text (t.localize "Spodziewany termin unasiennienia (+10 dni):") ]
                         , div [ style "display" "flex", style "align-items" "center", style "gap" "10px", style "margin-bottom" "10px", style "flex-wrap" "wrap" ]
@@ -175,8 +175,7 @@ ulikDetailView t user info model =
                             ]
                         , ulikTimelineView t model ulik
                         ]
-                    , Ui.collapsibleSection model.darkMode "ulik-section-queen" (t.localize "Matka") (List.member "queen" model.expandedHiveSections) (ToggleHiveSection "queen")
-                        [ label [] [ text (t.localize "Czy jest tam matka:") ]
+                        , [ label [] [ text (t.localize "Czy jest tam matka:") ]
                         , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hasQueen" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
                             [ option [ value "true", selected ulik.hasQueen ] [ text (t.localize "Tak") ]
                             , option [ value "false", selected (not ulik.hasQueen) ] [ text (t.localize "Nie") ]
@@ -217,13 +216,13 @@ ulikDetailView t user info model =
                           else
                             text (t.localize "")
                         ]
-                    , Ui.collapsibleSection model.darkMode "ulik-section-nfc" (t.localize "NFC") (List.member "nfc" model.expandedHiveSections) (ToggleHiveSection "nfc")
-                        [ Ui.fieldLabel (t.localize "Link do NFC:")
+                        , [ Ui.fieldLabel (t.localize "Link do NFC:")
                         , div [ class "ui-action-group", style "margin-bottom" "10px" ]
                             [ input [ class Ui.inputClass, type_ "text", value ulik.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
                             , Ui.actionButton Ui.Nfc [ onClick (CopyText ulik.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
                             ]
                         ]
+                        ])
                     , div []
                         [ h3 [ style "color" headingColor ] [ text (t.localize "Stan i Matka Pszczela") ]
                         , p [ style "font-weight" "bold" ]
