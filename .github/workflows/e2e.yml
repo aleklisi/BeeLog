@@ -5,15 +5,15 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
       - uses: jorelali/setup-elm@v6
         with:
           elm-version: 0.19.1
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ~/.elm
           key: ${{ runner.os }}-elm-${{ hashFiles('frontend/elm.json') }}

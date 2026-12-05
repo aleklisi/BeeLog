@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-05] Aktualizacja GitHub Actions do Node.js 24
+
+- Zaktualizowano akcje workflowów do wydań obsługujących Node.js 24 oraz ustawiono Node.js 24 w workflowach Gemini.
+
 ## [2026-12-05] Naprawa testów E2E i profilu publicznego
 
 - Poprawiono nawigację klawiaturą i test przenoszenia NFC oraz walidację markerów mapy i renderowania Markdown.

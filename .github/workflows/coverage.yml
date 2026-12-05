@@ -5,15 +5,15 @@ jobs:
   coverage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
         with:
           node-version: '24'
           cache: npm
       - uses: jorelali/setup-elm@v6
         with:
           elm-version: 0.19.1
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: ~/.elm
           key: ${{ runner.os }}-elm-${{ hashFiles('frontend/elm.json') }}
@@ -34,14 +34,14 @@ jobs:
         working-directory: frontend
       - name: Upload raw coverage output for diagnosis
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: elm-coverage-raw-output
           path: coverage-report.json
           if-no-files-found: ignore
       - name: Summarize coverage
         run: node scripts/summarize-coverage.cjs coverage-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: coverage-badge
           path: coverage/coverage-badge.json
