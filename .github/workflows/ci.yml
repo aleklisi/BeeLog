@@ -9,7 +9,7 @@ on:
   workflow_call:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   openspec:
@@ -28,6 +28,8 @@ jobs:
   publish-coverage-badge:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: coverage
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -47,3 +49,21 @@ jobs:
             git commit -m "Update test coverage badge"
             git push
           fi
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [openspec, elm-tests, build, e2e, coverage, publish-coverage-badge]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: google-github-actions/auth@v2
+        with:
+          credentials_json: '${{ secrets.FIREBASE_SERVICE_ACCOUNT }}'
+      - run: npm ci
+      - name: Build production app
+        run: npm run build
+      - name: Deploy all Firebase resources
+        run: npx --yes firebase-tools@15.38.1 deploy --non-interactive --project beelog-4ec14

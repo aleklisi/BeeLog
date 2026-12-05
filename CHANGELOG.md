@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026-12-05] Plan automatycznego wdrażania Firebase po CI
+
+- Dodano OpenSpec dla wdrożenia Hosting, reguł i indeksów Firestore po zielonym pipeline na `main`, z wymaganiami dotyczącymi sekretu konta serwisowego.
+
+## [2026-12-05] Automatyczne wdrożenie Firebase po zielonym CI
+
+- Dodano końcowy job deployujący wszystkie zasoby Firebase po sukcesie CI na `main` i usunięto niezależną ścieżkę deployu Hosting.
+
 ## [2026-12-04] Eksport CSV hodowli matek
 
 - Dodano lokalne pobieranie CSV dla serii i zasobów hodowlanych z polskimi i angielskimi nagłówkami.

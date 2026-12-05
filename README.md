@@ -52,6 +52,8 @@ Pozostałe cele: `make build` buduje aplikację, a `make deploy` uruchamia testy
 
 Wdrożenie hostingu Firebase wykonuje `make deploy`. Cel buduje aplikację do `dist/`, a następnie uruchamia `firebase deploy`; wymaga skonfigurowanego Firebase CLI i uwierzytelnienia do właściwego projektu. Hosting serwuje `dist` i kieruje pozostałe ścieżki do `index.html`.
 
+Po pushu na `main` GitHub Actions wdraża Hosting, reguły Firestore i indeksy z `firebase.json`, jeśli cały pipeline CI zakończy się powodzeniem. Wymaga sekretu repozytorium `FIREBASE_SERVICE_ACCOUNT` z poświadczeniami konta serwisowego projektu `beelog-4ec14`. Dodaj go w **Settings → Secrets and variables → Actions → New repository secret**. Konto serwisowe musi mieć role Firebase Hosting Admin, Firebase Rules Admin oraz Cloud Datastore Index Admin. Nie zapisuj klucza JSON w repozytorium.
+
 CI w GitHub Actions sprawdza specyfikacje, testy Elm, budowanie, testy E2E i pokrycie testami. Szczegóły znajdują się w [workflow CI](.github/workflows/ci.yml).
 
 ## Funkcje
