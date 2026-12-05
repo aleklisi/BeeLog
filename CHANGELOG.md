@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-05] Naprawa testów E2E i profilu publicznego
+
+- Poprawiono nawigację klawiaturą i test przenoszenia NFC oraz walidację markerów mapy i renderowania Markdown.
+
 ## [2026-12-05] Plan automatycznego wdrażania Firebase po CI
 
 - Dodano OpenSpec dla wdrożenia Hosting, reguł i indeksów Firestore po zielonym pipeline na `main`, z wymaganiami dotyczącymi sekretu konta serwisowego.

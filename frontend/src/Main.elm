@@ -638,11 +638,6 @@ port publicDirectoryReceived : (Value -> msg) -> Sub msg
 port publicProfilePhotoReceived : (Value -> msg) -> Sub msg
 
 
-port publicMarkdownRendered : (String -> msg) -> Sub msg
-
-
-
-
 port webNfcSupportReceived : (Bool -> msg) -> Sub msg
 
 
@@ -1085,9 +1080,6 @@ updateModel msg model =
 
         PublicProfilePublishedChanged published ->
             ( { model | publicProfilePublishedInput = published }, Cmd.none )
-
-        PublicProfileMarkdownRendered html ->
-            ( { model | publicProfileMarkdownHtml = html }, Cmd.none )
 
         PublicProfilePhotoProcessed result ->
             case result of
@@ -4044,7 +4036,6 @@ subscriptions _ =
                     Ok error -> PublicProfilePhotoProcessed (Err error)
                     Err _ -> PublicProfilePhotoProcessed (Decode.decodeValue (Decode.field "dataUrl" Decode.string) value |> Result.mapError Decode.errorToString)
             )
-        , publicMarkdownRendered PublicProfileMarkdownRendered
         , trelloBoardsReceived
             (\val ->
                 let

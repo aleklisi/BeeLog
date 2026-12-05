@@ -24,6 +24,7 @@ test('direct profile route renders safe Markdown and hides unpublished profiles'
   page.on('request', request => { if (request.url().includes('leaflet')) leafletRequests.push(request.url()); });
   await page.goto('/public-apiary');
   await expect(page.getByRole('heading', { name: 'Pasieka Testowa' })).toBeVisible();
+  await expect(page.locator('.public-profile-markdown')).toContainText('Pszczoły');
   await expect(page.locator('.public-profile-markdown strong')).toHaveText('Pszczoły');
   await expect(page.locator('.public-profile-markdown img, .public-profile-markdown script')).toHaveCount(0);
   await expect(page.locator('.public-profile-markdown a')).toHaveAttribute('rel', 'noopener noreferrer');
@@ -66,7 +67,7 @@ test('directory filters published profiles, shows map markers, and follows brows
 });
 
 test('settings validate, publish, rename with confirmation, and delete only the public profile', async ({ page }) => {
-  await page.evaluate(() => localStorage.setItem('__E2E_STATE__', JSON.stringify({ apiaries: [{ id: 'keep-apiary', name: 'Keep apiary' }] })));
+  await page.evaluate(() => localStorage.setItem('__E2E_STATE__', JSON.stringify({ apiaries: [{ id: 'keep-apiary', name: 'Keep apiary', adminId: 'profile-owner' }] })));
   await page.reload();
   await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'profile-owner', email: 'owner@example.test' }));
   await page.getByTestId('main-menu-toggle').click();
@@ -75,7 +76,7 @@ test('settings validate, publish, rename with confirmation, and delete only the 
   await page.getByTestId('public-profile-slug').fill('bad--slug');
   await page.getByTestId('public-profile-name').fill('Apiary Owner');
   await page.getByTestId('save-public-profile').click();
-  await expect(page.getByRole('alert')).toContainText('nieprawidłowy');
+  await expect(page.getByRole('alert').filter({ hasText: 'nieprawidłowy' })).toBeVisible();
 
   await page.getByTestId('public-profile-slug').fill('owner-apiary');
   await page.getByTestId('public-profile-description').fill('## Local honey\n\n**Carefully made**');

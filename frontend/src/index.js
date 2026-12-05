@@ -171,6 +171,17 @@ const sendProfileResult = (port, profile, error = null) => {
 
 const profileFromSnapshot = snapshot => snapshot.exists() ? { slug: snapshot.id, ...snapshot.data() } : null;
 
+const applyPublicMarkdown = html => {
+    window.__publicProfileMarkdownHtml = html;
+    requestAnimationFrame(() => {
+        document.querySelectorAll('.public-profile-markdown, .public-profile-preview-markdown').forEach(node => {
+            if (node.innerHTML !== html) node.innerHTML = html;
+        });
+    });
+};
+
+const clearPublicMarkdown = () => applyPublicMarkdown('');
+
 app.ports.jsRenderPublicMarkdown?.subscribe(markdown => {
     const rawHtml = marked.parse(String(markdown || ''), { async: false, gfm: true, breaks: false, pedantic: false });
     const cleanHtml = DOMPurify.sanitize(rawHtml, {
@@ -190,10 +201,22 @@ app.ports.jsRenderPublicMarkdown?.subscribe(markdown => {
         anchor.setAttribute('target', '_blank');
         anchor.setAttribute('rel', 'noopener noreferrer');
     });
-    app.ports.publicMarkdownRendered.send(template.innerHTML);
+    applyPublicMarkdown(template.innerHTML);
 });
 
+const publicMarkdownRoot = document.getElementById('app');
+if (publicMarkdownRoot) {
+    new MutationObserver(() => {
+        const html = window.__publicProfileMarkdownHtml;
+        if (typeof html !== 'string') return;
+        document.querySelectorAll('.public-profile-markdown, .public-profile-preview-markdown').forEach(node => {
+            if (node.innerHTML !== html) node.innerHTML = html;
+        });
+    }).observe(publicMarkdownRoot, { childList: true, subtree: true });
+}
+
 app.ports.jsLoadPublicProfile?.subscribe(async slug => {
+    clearPublicMarkdown();
     try {
         if (window.__E2E__) {
             const profile = (getE2EState().publicProfiles || []).find(item => item.slug === slug && item.published) || null;
@@ -208,6 +231,7 @@ app.ports.jsLoadPublicProfile?.subscribe(async slug => {
 });
 
 app.ports.jsLoadOwnerPublicProfile?.subscribe(async uid => {
+    clearPublicMarkdown();
     try {
         if (window.__E2E__) {
             const state = getE2EState();
@@ -413,7 +437,7 @@ const updatePublicMap = async () => {
     publicMapLayer.clearLayers();
     let profiles = [];
     try { profiles = JSON.parse(node.dataset.profiles || '[]'); } catch (_) {}
-    profiles.filter(profile => Number.isFinite(profile.lat) && Number.isFinite(profile.lng)).forEach(profile => {
+    profiles.filter(profile => Number.isFinite(profile.lat) && profile.lat >= -90 && profile.lat <= 90 && Number.isFinite(profile.lng) && profile.lng >= -180 && profile.lng <= 180).forEach(profile => {
         const marker = L.marker([profile.lat, profile.lng]).addTo(publicMapLayer);
         const popup = document.createElement('a');
         popup.href = `/${encodeURIComponent(profile.slug)}`;

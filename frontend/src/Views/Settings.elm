@@ -155,7 +155,7 @@ settingsView t user model =
                 , div [ attribute "data-testid" "public-profile-preview" ]
                     [ strong [] [ text (if t.isEnglish then "Preview" else "Podgląd") ]
                     , h4 [] [ text model.publicProfileNameInput ]
-                    , Html.node "div" [ property "innerHTML" (Encode.string model.publicProfileMarkdownHtml) ] []
+                    , Html.node "div" [ class "public-profile-preview-markdown", property "innerHTML" (Encode.string model.publicProfileMarkdownHtml) ] []
                     ]
                 , case model.publicProfileError of
                     Just error -> p [ style "color" "#dc2626", attribute "role" "alert" ] [ text error ]

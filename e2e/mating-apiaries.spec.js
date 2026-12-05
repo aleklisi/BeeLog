@@ -584,6 +584,7 @@ test('12. Przenoszenie ulika weselnego między trutowiskami', async ({ page }) =
 
     // Wejdź w szczegóły ulika w nowym trutowisku i zweryfikuj, że link NFC nie uległ zmianie
     await page.click('text=Ulik do Przeniesienia');
+    await page.getByTestId('ulik-section-toggle-nfc').click();
     await expect(nfcInput).toBeVisible();
     const movedNfcLink = await nfcInput.inputValue();
     expect(movedNfcLink).toEqual(originalNfcLink);

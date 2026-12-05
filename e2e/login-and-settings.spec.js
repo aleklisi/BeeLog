@@ -81,7 +81,8 @@ test('settings actions keep semantic colors and keyboard focus in both themes', 
     const lightBg = await generalToggle.evaluate(el => getComputedStyle(el).backgroundColor);
     expect(lightBg).not.toBe('rgba(0, 0, 0, 0)');
     expect(lightBg).not.toBe('transparent');
-    await backButton.focus();
+    // The public-profile form precedes the collapsible sections in tab order.
+    await page.getByRole('button', { name: 'Kopiuj link publiczny' }).focus();
     await page.keyboard.press('Tab');
     await expect(generalToggle).toBeFocused();
     expect(await generalToggle.evaluate(element => getComputedStyle(element).outlineStyle)).toBe('solid');

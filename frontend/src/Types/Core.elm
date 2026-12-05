@@ -395,7 +395,6 @@ type Msg
     | DeletePublicProfile
     | ConfirmPublicProfileSlugChange
     | PublicProfilePhotoProcessed (Result String String)
-    | PublicProfileMarkdownRendered String
     | NavigatePublicPath String
     | CancelPublicProfileSlugChange
     | CopyPublicProfileLink
