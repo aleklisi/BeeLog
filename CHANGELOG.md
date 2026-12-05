@@ -964,3 +964,11 @@
 ## [2026-12-05] Synchronizacja specyfikacji zwijanych ustawień
 
 - Zsynchronizowano wymagania zwijanych sekcji ula i ulika do głównej specyfikacji OpenSpec.
+
+## [2026-12-05] Połączenie ustawień ula w jedną sekcję
+
+- Zastąpiono osobne zwijane grupy jednym przełącznikiem „Ustawienia” w widokach ula i ulika; zaktualizowano specyfikację oraz selektory testów.
+
+## [2026-12-05] Naprawa kompilacji w jobie deploy
+
+- Dodano instalację Elm 0.19.1 w jobie deploy przed budowaniem aplikacji.
