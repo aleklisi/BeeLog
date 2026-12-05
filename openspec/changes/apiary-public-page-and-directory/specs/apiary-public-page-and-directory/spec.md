@@ -3,12 +3,12 @@
 ## ADDED Requirements
 
 ### Requirement: Model i przechowywanie publicznego profilu
-Aplikacja **BeeLog** SHALL przechowywać publiczny profil pszczelarza w kolekcji Cloud Firestore `publicProfiles`, w dokumencie o identyfikatorze równym publicznemu slugowi. Jeden użytkownik SHALL mieć co najwyżej jeden profil publiczny, niezależnie od liczby pasieczysk, a aktualny slug SHALL być przechowywany w prywatnym `users/{uid}` jako `publicProfileSlug`. Publiczny dokument SHALL NOT zawierać adresu e-mail, `ownerUid` ani danych innych pasieczysk.
+BeeLog SHALL przechowywać publiczny profil pszczelarza w kolekcji Cloud Firestore `publicProfiles/{slug}`. Jeden użytkownik SHALL mieć co najwyżej jeden profil publiczny, niezależnie od liczby pasieczysk, a aktualny slug SHALL być przechowywany w prywatnym `users/{uid}` jako `publicProfileSlug`. Publiczny dokument SHALL NOT zawierać adresu e-mail, `ownerUid`, `location` ani danych innych pasieczysk.
 #### Scenario: Struktura dokumentu profilu
 - **WHEN** właściciel zapisuje profil publiczny
-- **THEN** dokument zawiera pola `slug`, `displayName`, `descriptionMarkdown`, opcjonalne `photoDataUrl`, `addressText`, `phone`, `location` oraz `published` i `updatedAt`
+- **THEN** dokument zawiera pola `slug`, `displayName`, `descriptionMarkdown`, opcjonalne `photoDataUrl`, `addressText`, `phone` oraz `published` i `updatedAt`
 - **AND** identyfikator dokumentu jest równy polu `slug`
-- **AND** dokument nie zawiera `ownerUid`, adresu e-mail ani prywatnych danych pasieczysk
+- **AND** dokument nie zawiera `ownerUid`, adresu e-mail, współrzędnych geograficznych ani prywatnych danych pasieczysk
 
 #### Scenario: Utworzenie profilu przez zalogowanego użytkownika
 - **WHEN** zalogowany użytkownik po raz pierwszy zapisuje profil publiczny z poprawnym slugiem
@@ -163,27 +163,6 @@ Aplikacja SHALL udostępniać publiczny katalog pod `/nasze-pasieki` bez logowan
 
 ---
 
-### Requirement: Mapa profili w katalogu
-Katalog SHALL prezentować mapę z markerami profili, które mają ustawione `location`. Mapa SHALL korzystać z Leaflet i kafelków OpenStreetMap, SHALL być ładowana leniwie wyłącznie na trasie `/nasze-pasieki` i SHALL NOT wymagać klucza API. Profile bez `location` SHALL być widoczne wyłącznie na liście, z adresem tekstowym, jeśli został podany. Aplikacja SHALL NOT korzystać z zewnętrznej usługi geokodowania adresów.
-
-#### Scenario: Marker dla profilu z lokalizacją
-- **WHEN** opublikowany profil ma poprawne `location {lat, lng}`
-- **THEN** na mapie pojawia się marker prowadzący do `/{slug}`
-
-#### Scenario: Profil bez lokalizacji
-- **WHEN** opublikowany profil nie ma `location`, ale ma `addressText`
-- **THEN** profil jest widoczny na liście z adresem tekstowym, a na mapie nie ma markera
-
-#### Scenario: Leniwe ładowanie mapy
-- **WHEN** odwiedzający otwiera stronę inną niż `/nasze-pasieki`
-- **THEN** biblioteka mapy i kafelki OpenStreetMap nie są ładowane
-
-#### Scenario: Brak geokodowania
-- **WHEN** użytkownik podaje adres tekstowy bez współrzędnych
-- **THEN** aplikacja nie wywołuje usługi geokodowania i nie tworzy markera na podstawie adresu
-
----
-
 ### Requirement: Publiczny odczyt profilu
 Reguły Cloud Firestore SHALL zezwalać na publiczny odczyt dokumentu profilu wyłącznie gdy `published == true`.
 
@@ -223,12 +202,28 @@ Publiczny dokument SHALL NOT zawierać `ownerUid`. Prywatny wskaźnik `users/{ui
 
 ---
 
-### Requirement: Ustawienia profilu publicznego w interfejsie
-Ustawienia SHALL zawierać sekcję profilu publicznego dostępną wyłącznie dla zalogowanego użytkownika i pozwalającą zarządzać wyłącznie jego własnym profilem. Sekcja SHALL NIE zawierać pola adresu e-mail i SHALL walidować pola inline.
+### Requirement: Zwijana sekcja profilu publicznego w Ustawieniach
+Ustawienia SHALL zawierać piątą sekcję „Publiczny profil pszczelarza”, dostępną wyłącznie dla zalogowanego użytkownika i pozwalającą zarządzać wyłącznie jego własnym profilem. Sekcja SHALL być niezależnie zwijana i domyślnie rozwinięta, SHALL być renderowana przed sekcją Ogólne i SHALL NIE zawierać pól adresu e-mail, szerokości geograficznej ani długości geograficznej. Sekcja SHALL walidować pola inline i SHALL zawierać krótkie wyjaśnienie sluga.
 #### Scenario: Pola formularza profilu
-- **WHEN** właściciel otwiera ustawienia profilu publicznego
-- **THEN** widzi pola slug, nazwa wyświetlana, opis Markdown, zdjęcie, adres tekstowy, opcjonalny telefon, opcjonalną lokalizację, checkbox publikacji, podgląd i przycisk kopiowania publicznego linku
+- **WHEN** właściciel otwiera sekcję profilu publicznego
+- **THEN** widzi pola slug, nazwa wyświetlana, opis Markdown, zdjęcie, adres tekstowy, opcjonalny telefon, checkbox publikacji, podgląd i przycisk kopiowania publicznego linku
 - **AND** interfejs informuje, że telefon jest opcjonalny i publiczny
+- **AND** formularz nie zawiera pól szerokości i długości geograficznej
+
+#### Scenario: Zwijanie i rozwijanie sekcji
+- **WHEN** właściciel klika nagłówek sekcji profilu publicznego
+- **THEN** treść sekcji ukrywa się lub pokazuje niezależnie od pozostałych sekcji Ustawień
+- **AND** nagłówek ma `aria-expanded="true"` przy rozwiniętej sekcji i `"false"` przy zwiniętej
+
+#### Scenario: Domyślnie rozwinięta sekcja
+- **WHEN** właściciel otwiera Ustawienia
+- **THEN** sekcja profilu publicznego jest rozwinięta i widoczna przed sekcją Ogólne
+- **AND** pozostałe sekcje zachowują swój dotychczasowy stan
+
+#### Scenario: Wyjaśnienie sluga
+- **WHEN** właściciel widzi pole slug
+- **THEN** pod polem wyświetla się krótki tekst wyjaśniający, że slug to końcowa część publicznego adresu, np. `pasieka-lisiecka` w `https://<host>/pasieka-lisiecka`
+- **AND** tekst informuje o dozwolonych małych literach, cyfrach, myślnikach i długości 3–40 znaków
 
 #### Scenario: Brak dostępu do cudzego profilu
 - **WHEN** użytkownik próbuje zarządzać profilem publicznym innego użytkownika
@@ -236,8 +231,9 @@ Ustawienia SHALL zawierać sekcję profilu publicznego dostępną wyłącznie dl
 
 #### Scenario: Zapis ustawień profilu
 - **WHEN** właściciel uzupełnia pola i zapisuje zmiany
-- **THEN** aplikacja waliduje slug, nazwę, długość opisu, telefon i lokalizację, a następnie zapisuje poprawne dane
+- **THEN** aplikacja waliduje slug, nazwę, długość opisu i telefon, a następnie zapisuje poprawne dane
 - **AND** po zapisie aktualizuje `updatedAt`
+- **AND** dokument nie zawiera współrzędnych geograficznych
 
 #### Scenario: Brak pola e-mail
 - **WHEN** właściciel konfiguruje profil publiczny
@@ -290,7 +286,7 @@ Usunięcie konta użytkownika SHALL usuwać także jego publiczny profil wskazan
 ---
 
 ### Requirement: Testy i weryfikacja zmiany
-Zmiana SHALL być weryfikowana testami jednostkowymi walidacji sluga i sanityzacji Markdown, testami reguł Firestore oraz testami E2E publicznego profilu, katalogu i cofnięcia publikacji. Testy SHALL być uruchamiane przez cele `make`, a nie przez bezpośrednie wywołanie runnerów.
+Zmiana SHALL być weryfikowana testami jednostkowymi walidacji sluga i sanityzacji Markdown, testami reguł Firestore oraz testami E2E publicznego profilu, katalogu, zwijanej sekcji ustawień i cofnięcia publikacji. Testy SHALL być uruchamiane przez cele `make`, a nie przez bezpośrednie wywołanie runnerów.
 
 #### Scenario: Testy walidacji sluga
 - **WHEN** uruchamiane są testy jednostkowe
@@ -302,4 +298,5 @@ Zmiana SHALL być weryfikowana testami jednostkowymi walidacji sluga i sanityzac
 
 #### Scenario: Test E2E publicznego widoku
 - **WHEN** uruchamiany jest test E2E
-- **THEN** obejmuje wejście na `/{slug}`, wejście na `/nasze-pasieki`, widoczność markera dla profilu z lokalizacją oraz zniknięcie profilu po cofnięciu publikacji
+- **THEN** obejmuje wejście na `/{slug}`, wejście na `/nasze-pasieki`, zwijanie sekcji profilu publicznego, widoczność wyjaśnienia sluga oraz zniknięcie profilu po cofnięciu publikacji
+- **AND** nie sprawdza mapy ani markerów, ponieważ katalog ich nie zawiera

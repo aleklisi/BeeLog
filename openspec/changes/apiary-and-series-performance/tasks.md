@@ -16,3 +16,10 @@
 
 - [x] 3.1 Confirm no Firestore reads, subscriptions, persistence, or analytics were added; inspect the implementation and verify the E2E fixtures run with `make e2e_test`.
 - [x] 3.2 Run `make test_openspec` and update the main-navigation specification to include the always-visible authenticated performance entry before archiving; verify both capability specs pass `make test_openspec`.
+
+## 4. Ogranicz podgląd wydajności do trutowisk
+
+- [ ] 4.1 Usunąć akcję wydajności z `frontend/src/Views/PasieczyskoTowarowe.elm`; w `frontend/src/Views/Trutowisko.elm` zmienić etykietę na „Wydajność unasienniania” (EN „Mating performance”) i zweryfikować brak akcji w pasiece towarowej.
+- [ ] 4.2 Ograniczyć metryki, tabelę i eksport CSV w `frontend/src/Performance.elm` oraz `frontend/src/Views/Performance.elm` do pasiek typu `trutowisko`; usunąć kolumny „Korpusy” i „Ule z matką” oraz zmienić pusty stan na „Brak trutowisk do analizy”.
+- [ ] 4.3 Zaktualizować testy jednostkowe i E2E: brak wierszy i kolumn pasiek towarowych w tabeli oraz CSV, brak akcji w nagłówku pasieki towarowej, nowa etykieta i pusty stan; zweryfikować `make elm_test` i `make e2e_test`.
+- [ ] 4.4 Zaktualizować dokumentację i specyfikacje dotknięte zakresem oraz potwierdzić zielone `make test_openspec` przed archiwizacją.

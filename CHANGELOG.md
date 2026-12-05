@@ -1,5 +1,20 @@
 # Changelog
 
+## [2026-12-05] Propozycja OpenSpec: podwidok „Eksport” w hodowli matek
+
+- Dodano zmianę `queen-rearing-export-subview` z deltami `queen-rearing-csv-export` i `firebase-usage-analytics`: sekcja eksportu CSV jako czwarty podwidok oraz zdarzenie `view_export`.
+- Przeprowadzono przegląd Grill me; decyzje i brak pytań blokujących zapisano w `proposal.md` oraz `notes_and_questions.md`.
+
+## [2026-12-05] Korekta OpenSpec: wydajność unasienniania tylko dla trutowisk
+
+- Rozszerzono zmianę `apiary-and-series-performance`: akcja „Wydajność unasienniania” tylko w nagłówku trutowiska, bez akcji w pasiece towarowej.
+- Zakładka „Pasieczyska” i eksport CSV obejmują wyłącznie trutowiska; usunięto metryki i kolumny właściwe pasiekom towarowym.
+
+## [2026-12-05] Propozycja OpenSpec: stałe podsumowanie w szczegółach ulika weselnego
+
+- Dodano zmianę `mating-hive-detail-summary` z deltą specyfikacji `collapsible-hive-settings`: oś czasu nad ustawieniami, podsumowanie terminów i opalitka pod ustawieniami, usunięcie nagłówków grup i wyrównany odstęp akcji stanu.
+- Przeprowadzono przegląd Grill me; decyzje i brak pytań blokujących zapisano w `proposal.md` oraz `notes_and_questions.md`.
+
 ## [2026-12-05] Stabilizacja testu przenoszenia ulika
 
 - Test potwierdza powrót do właściwego trutowiska i klika widoczny przycisk przenoszenia.
@@ -976,3 +991,7 @@
 ## [2026-12-05] Archiwizacja zwijanych ustawień ula
 
 - Zsynchronizowano pojedynczą sekcję ustawień z główną specyfikacją i zarchiwizowano change OpenSpec.
+
+## [2026-12-05] Publiczna strona startowa (OpenSpec)
+
+- Dodano change `public-landing-page` z propozycją, designem i specyfikacją landingu przed logowaniem.

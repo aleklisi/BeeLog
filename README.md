@@ -64,7 +64,7 @@ CI w GitHub Actions sprawdza specyfikacje, testy Elm, budowanie, testy E2E i pok
 - **Pasieki weselne:** śledzenie etapów ulików, terminów, alertów i filtrowanie oraz jedna zwijana sekcja ustawień ulika — [specyfikacja](openspec/specs/mating-apiaries/spec.md).
 - **Hodowla matek:** zasoby, serie, harmonogram, kalendarz, eksport do Trello oraz pobieranie serii i zasobów do CSV — [specyfikacja](openspec/specs/queen-rearing/spec.md).
 - **Analiza wydajności:** porównanie pasieczysk weselnych i serii hodowlanych z filtrami okresu, częściowymi metrykami notatek oraz eksportem CSV — [specyfikacja](openspec/changes/apiary-and-series-performance/specs/apiary-and-series-performance/spec.md).
-- **Profil publiczny pszczelarza:** edytowalna strona pod własnym slugiem, katalog opublikowanych profili z mapą oraz bezpieczne renderowanie opisu Markdown — [specyfikacja](openspec/changes/apiary-public-page-and-directory/specs/apiary-public-page-and-directory/spec.md).
+- **Profil publiczny pszczelarza:** edytowalna strona pod własnym slugiem oraz katalog opublikowanych profili — [specyfikacja](openspec/changes/apiary-public-page-and-directory/specs/apiary-public-page-and-directory/spec.md).
 - **Praca w terenie:** stałe linki pasiek zapisywane na tagach NFC oraz dyktowanie notatek w przeglądarkach obsługujących te funkcje — [specyfikacja NFC](openspec/specs/nfc-and-data/spec.md), [specyfikacja linku NFC pasieki](openspec/specs/apiary-nfc-link/spec.md).
 - **Ustawienia i konto:** język polski lub angielski, moduły, zgody prywatności i usuwanie konta — [ustawienia](openspec/specs/settings-and-user/spec.md), [prywatność](openspec/specs/privacy-and-consent/spec.md), [usuwanie konta](openspec/specs/account-deletion/spec.md).
 

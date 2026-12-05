@@ -1,9 +1,9 @@
-# Spec: Analiza wydajności pasieczysk i serii hodowlanych
+# Spec: Analiza wydajności trutowisk i serii hodowlanych
 
 ## ADDED Requirements
 
 ### Requirement: Widok wydajności i nawigacja
-Aplikacja SHALL udostępniać widok `PerformanceView` z zakładkami „Pasieczyska” i „Serie hodowlane”, dostępny z menu głównego dla każdego zalogowanego użytkownika oraz z nagłówków pasieczyska i hodowli matek.
+Aplikacja SHALL udostępniać widok `PerformanceView` z zakładkami „Pasieczyska” i „Serie hodowlane”, dostępny z menu głównego dla każdego zalogowanego użytkownika, z nagłówka trutowiska oraz z nagłówka hodowli matek. Pasieki towarowe SHALL NOT udostępniać akcji wydajności w nagłówku.
 
 #### Scenario: Wejście z menu głównego
 - **WHEN** zalogowany użytkownik otworzy menu główne
@@ -11,10 +11,15 @@ Aplikacja SHALL udostępniać widok `PerformanceView` z zakładkami „Pasieczys
 - **AND** pozycja jest widoczna niezależnie od tego, czy moduły pasieczysk towarowych, trutowisk i hodowli matek są włączone
 - **AND** wybór pozycji otwiera `PerformanceView` na zakładce „Pasieczyska” z domyślnym filtrem 90 dni
 
-#### Scenario: Wejście z nagłówka pasieczyska
-- **WHEN** użytkownik otworzy widok pasieczyska towarowego lub trutowiska i wybierze akcję „Wydajność”
+#### Scenario: Wejście z nagłówka trutowiska
+- **WHEN** użytkownik otworzy widok trutowiska i wybierze akcję „Wydajność unasienniania” (EN: „Mating performance”)
 - **THEN** aplikacja otwiera `PerformanceView` na zakładce „Pasieczyska”
-- **AND** pasieczysko, z którego nastąpiło wejście, jest wskazane lub wyróżnione w tabeli
+- **AND** tabela zawiera wyłącznie to trutowisko, z którego nastąpiło wejście
+
+#### Scenario: Brak akcji w nagłówku pasieki towarowej
+- **WHEN** użytkownik otworzy widok pasieki towarowej
+- **THEN** nagłówek nie zawiera akcji „Wydajność” ani „Wydajność unasienniania”
+- **AND** widok wydajności pozostaje dostępny z menu głównego
 
 #### Scenario: Wejście z nagłówka hodowli matek
 - **WHEN** użytkownik otworzy widok hodowli matek i wybierze akcję „Wydajność”
@@ -50,7 +55,7 @@ Widok wydajności SHALL udostępniać filtr okresu z opcjami ostatnie 30 dni, os
 #### Scenario: Zmiana na 30 dni
 - **WHEN** użytkownik wybierze „Ostatnie 30 dni”
 - **THEN** metryki czasowe obejmują okres od początku dnia 30 dni wstecz do dnia dzisiejszego włącznie
-- **AND** metryki bieżącego stanu (liczby uli, korpusów, rozkład stanów) pozostają aktualne i nie są filtrowane
+- **AND** metryki bieżącego stanu (liczby uli i ulików, rozkład stanów) pozostają aktualne i nie są filtrowane
 
 #### Scenario: Bieżący sezon
 - **WHEN** użytkownik wybierze „Bieżący sezon”
@@ -74,69 +79,58 @@ Widok wydajności SHALL udostępniać filtr okresu z opcjami ostatnie 30 dni, os
 
 ---
 
-### Requirement: Metryki pasieczysk hodowlanych
-Zakładka „Pasieczyska” SHALL prezentować dla każdego pasieczyska liczby uli i ulików, rozkład stanów B/M/N/UNC/P, liczbę wymagających uwagi i skuteczność unasiennienia. Wyłącznie dla pasieczysk weselnych SHALL prezentować częściowe metryki notatek już wczytanych dla ich ulików: notatki w okresie, datę ostatniej notatki i średnią notatek na ulik. Pasieczyska towarowe nie prezentują metryk notatek ani zaległych przeglądów.
+### Requirement: Metryki trutowisk
+Zakładka „Pasieczyska” SHALL prezentować wyłącznie trutowiska. Dla każdego trutowiska SHALL pokazywać liczby uli i ulików, rozkład stanów B/M/N/UNC/P, liczbę wymagających uwagi, skuteczność unasiennienia oraz częściowe metryki notatek już wczytanych dla jego ulików.
 
 #### Scenario: Rozkład stanów ulików
-- **WHEN** pasieczysko zawiera uliki w stanach B, M, N, UNC i P
+- **WHEN** trutowisko zawiera uliki w stanach B, M, N, UNC i P
 - **THEN** tabela pokazuje liczbę ulików w każdym stanie
 - **AND** skróty B/M/N/UNC/P są wyjaśnione w legendzie
-- **AND** suma rozkładu jest równa liczbie ulików pasieczyska
+- **AND** suma rozkładu jest równa liczbie ulików trutowiska
 
 #### Scenario: Liczba wymagających uwagi
-- **WHEN** pasieczysko ma 3 uliki w stanie B i 2 w stanie M
+- **WHEN** trutowisko ma 3 uliki w stanie B i 2 w stanie M
 - **THEN** `attentionCount` wynosi 5
 - **AND** uliki w stanach N, UNC i P nie są wliczane do tej liczby
 
 #### Scenario: Skuteczność unasiennienia
-- **WHEN** pasieczysko ma 10 ulików, w tym 4 w stanie UNC
+- **WHEN** trutowisko ma 10 ulików, w tym 4 w stanie UNC
 - **THEN** `matingSuccessRate` wynosi 40,0%
 - **AND** mianownikiem jest łączna liczba ulików, łącznie z P
-- **AND** dla pasieczyska bez ulików wartość wynosi „—”, a nie 0%
+- **AND** dla trutowiska bez ulików wartość wynosi „—”, a nie 0%
 
-#### Scenario: Notatki w okresie pasieczyska weselnego
-- **WHEN** w pamięci znajdują się notatki z różnych dni dla ulików weselnych pasieczyska
+#### Scenario: Notatki w okresie trutowiska
+- **WHEN** w pamięci znajdują się notatki z różnych dni dla ulików trutowiska
 - **THEN** `notesInPeriod` liczy wyłącznie notatki w wybranym okresie
 - **AND** notatki poza okresem nie są wliczane
 - **AND** jeżeli notatki nie są wczytane dla części ulików, tabela oznacza metrykę jako „dane częściowe”
-- **AND** notatki z pasieczysk towarowych nie są wliczane
+- **AND** pasieki towarowe nie są prezentowane ani wliczane
 
 #### Scenario: Data ostatniej notatki
-- **WHEN** pasieczysko weselne ma wczytane notatki
+- **WHEN** trutowisko ma wczytane notatki
 - **THEN** `lastNoteDate` pokazuje najpóźniejszą znaną datę notatki
 - **AND** jeżeli nie ma wczytanej daty notatki, wartość wynosi „—”, a nie data bieżąca
 
-#### Scenario: Średnia notatek na ulik weselny
-- **WHEN** notatki są wczytane dla 4 ulików weselnych i łącznie zawierają 12 notatek
+#### Scenario: Średnia notatek na ulik trutowiska
+- **WHEN** notatki są wczytane dla 4 ulików trutowiska i łącznie zawierają 12 notatek
 - **THEN** `averageNotesPerHive` wynosi 3,0
 - **AND** uliki bez wczytanych notatek nie są wliczane do mianownika
 - **AND** przy braku ulików z wczytanymi notatkami wartość wynosi „—”
 
-#### Scenario: Pasieczysko bez danych
-- **WHEN** pasieczysko nie ma uli, ulików ani wczytanych notatek
+#### Scenario: Trutowisko bez danych
+- **WHEN** trutowisko nie ma uli, ulików ani wczytanych notatek
 - **THEN** liczniki pokazują 0
 - **AND** metryki procentowe i średnie pokazują „—”
 - **AND** widok nie zgłasza błędu
 
----
+### Requirement: Zakres raportu trutowisk
+Tabela i eksport CSV SHALL zawierać wyłącznie trutowiska. Tabela SHALL NOT zawierać kolumn „Korpusy” oraz „Ule z matką”.
 
-### Requirement: Metryki pasieczysk towarowych
-Dla pasieczysk towarowych zakładka „Pasieczyska” SHALL dodatkowo prezentować liczbę uli, liczbę korpusów i liczbę uli z obecną matką. Metryki notatek i zaległych przeglądów są poza zakresem.
-
-#### Scenario: Liczba korpusów
-- **WHEN** pasieczysko ma 3 ule z odpowiednio 2, 3 i 1 korpusem
-- **THEN** `korpusCount` wynosi 6
-- **AND** korpusy są sumowane po wszystkich ulach pasieczyska
-
-#### Scenario: Obecność matki
-- **WHEN** w 2 z 5 uli co najmniej jeden korpus ma `hasQueen == true`
-- **THEN** `queenPresenceCount` wynosi 2
-- **AND** ule bez korpusu z matką nie są wliczane
-
-#### Scenario: Pasieczysko bez ulików weselnych
-- **WHEN** pasieczysko jest trutowiskiem i nie ma uli towarowych
-- **THEN** widok pokazuje metryki ulików, a metryki notatek jako „—” lub „brak danych”
-- **AND** metryki notatek pasieczyska towarowego pozostają ukryte
+#### Scenario: Pasieki towarowe poza raportem
+- **WHEN** użytkownik ma zarówno trutowiska, jak i pasieki towarowe, i otworzy zakładkę „Pasieczyska”
+- **THEN** tabela zawiera wyłącznie trutowiska
+- **AND** pasieki towarowe nie pojawiają się w tabeli ani w eksporcie CSV
+- **AND** tabela nie zawiera kolumn „Korpusy” i „Ule z matką”
 
 ---
 
@@ -200,12 +194,12 @@ Widok wydajności SHALL obliczać metryki wyłącznie z danych już obecnych w p
 - **THEN** aplikacja nie wykonuje nowych zapytań `getDocs`, `onSnapshot` ani zapisów
 - **AND** korzysta wyłącznie z `model.apiaries`, już wczytanych notatek indeksowanych w `model.notesByHive` i `model.queenRearingData`
 
-#### Scenario: Częściowe dane notatek pasieczyska weselnego
-- **WHEN** notatki są wczytane tylko dla jednego ulik weselnego
+#### Scenario: Częściowe dane notatek trutowiska
+- **WHEN** notatki są wczytane tylko dla jednego ulika trutowiska
 - **THEN** metryki notatek obejmują wyłącznie ten ulik
 - **AND** interfejs oznacza je jako „dane częściowe”
-- **AND** brak notatek nie jest prezentowany jako 0 dla całego pasieczyska
-- **AND** notatki nie są przypisywane do pasieczysk towarowych
+- **AND** brak notatek nie jest prezentowany jako 0 dla całego trutowiska
+- **AND** pasieki towarowe nie są prezentowane ani wliczane
 
 #### Scenario: Memoizacja wyniku
 - **WHEN** dane, filtr i zakładka nie zmieniły się między dwoma renderami
@@ -227,10 +221,15 @@ Widok wydajności SHALL obliczać metryki wyłącznie z danych już obecnych w p
 ### Requirement: Stany puste i mała liczba danych
 Widok wydajności SHALL bezpiecznie prezentować brak danych, pojedyncze rekordy i niepełne wartości bez błędów oraz bez mylącego zera.
 
-#### Scenario: Brak pasieczysk
-- **WHEN** użytkownik otworzy zakładkę „Pasieczyska”, a lista pasieczysk jest pusta
-- **THEN** widok pokazuje „Brak pasieczysk do analizy”
+#### Scenario: Brak trutowisk
+- **WHEN** użytkownik otworzy zakładkę „Pasieczyska”, a lista trutowisk jest pusta
+- **THEN** widok pokazuje „Brak trutowisk do analizy”
 - **AND** nie renderuje pustej tabeli ani błędów
+
+#### Scenario: Same pasieki towarowe
+- **WHEN** użytkownik ma wyłącznie pasieki towarowe
+- **THEN** zakładka „Pasieczyska” pokazuje „Brak trutowisk do analizy”
+- **AND** pasieki towarowe nie są prezentowane jako wiersze ani metryki
 
 #### Scenario: Brak serii
 - **WHEN** użytkownik otworzy zakładkę „Serie hodowlane”, a lista serii jest pusta
@@ -243,8 +242,8 @@ Widok wydajności SHALL bezpiecznie prezentować brak danych, pojedyncze rekordy
 - **AND** sugeruje zmianę filtra na szerszy
 - **AND** metryki bieżącego stanu nadal są widoczne
 
-#### Scenario: Pojedyncze pasieczysko
-- **WHEN** użytkownik ma tylko jedno pasieczysko
+#### Scenario: Pojedyncze trutowisko
+- **WHEN** użytkownik ma tylko jedno trutowisko
 - **THEN** metryki są widoczne
 - **AND** widok nie próbuje tworzyć porównania ani rankingu z jednym elementem
 
@@ -289,13 +288,18 @@ Widok wydajności SHALL używać prostych wizualizacji CSS bez biblioteki wykres
 ---
 
 ### Requirement: Opcjonalny eksport CSV podsumowania
-Widok wydajności SHALL udostępniać eksport CSV aktualnej zakładki i filtra wyłącznie przez wspólne narzędzie CSV, bez duplikowania implementacji.
+Widok wydajności SHALL udostępniać eksport CSV aktualnej zakładki i filtra wyłącznie przez wspólne narzędzie CSV, bez duplikowania implementacji. W zakładce „Pasieczyska” eksport SHALL obejmować wyłącznie trutowiska.
 
 #### Scenario: Eksport dostępny
 - **WHEN** wspólne narzędzie CSV z `queen-rearing-csv-export` jest dostępne
 - **THEN** widok pokazuje akcję „Eksport CSV”
 - **AND** eksport zawiera podsumowanie aktualnie wybranej zakładki i filtra
 - **AND** plik jest kodowany w UTF-8 z BOM i poprawnie escapuje przecinki, cudzysłowy oraz nowe linie
+
+#### Scenario: Eksport bez pasiek towarowych
+- **WHEN** użytkownik ma trutowiska i pasieki towarowe i wyeksportuje zakładkę „Pasieczyska”
+- **THEN** plik CSV zawiera wyłącznie wiersze trutowisk
+- **AND** nie zawiera wierszy ani kolumn właściwych pasiekom towarowym
 
 #### Scenario: Eksport niedostępny
 - **WHEN** wspólne narzędzie CSV nie jest jeszcze wdrożone
@@ -313,10 +317,11 @@ Widok wydajności SHALL udostępniać eksport CSV aktualnej zakładki i filtra w
 ### Requirement: Testy metryk i widoku wydajności
 Zmiana SHALL być pokryta testami jednostkowymi czystych funkcji metryk oraz testami E2E widoku, filtra i nawigacji.
 
-#### Scenario: Testy jednostkowe metryk pasieczysk
+#### Scenario: Testy jednostkowe metryk trutowisk
 - **WHEN** uruchomione zostaną testy Elm
-- **THEN** fixture'y obejmują rozkład B/M/N/UNC/P, `attentionCount`, skuteczność unasiennienia, częściowe notatki weselne w okresie, ostatnią notatkę, średnią notatek, korpusy i obecność matki
+- **THEN** fixture'y obejmują rozkład B/M/N/UNC/P, `attentionCount`, skuteczność unasiennienia, częściowe notatki trutowiska w okresie, ostatnią notatkę i średnią notatek
 - **AND** testy obejmują przypadek zerowego mianownika i braku danych
+- **AND** testy potwierdzają, że metryki i CSV pomijają pasieki towarowe
 
 #### Scenario: Testy jednostkowe metryk serii
 - **WHEN** uruchomione zostaną testy Elm
@@ -330,10 +335,11 @@ Zmiana SHALL być pokryta testami jednostkowymi czystych funkcji metryk oraz tes
 
 #### Scenario: Test E2E nawigacji i filtra
 - **WHEN** uruchomiony zostanie scenariusz E2E
-- **THEN** obejmuje wejście z menu, przejście między zakładkami, zmianę filtra, wejście z nagłówka pasieczyska i hodowli matek oraz powrót
+- **THEN** obejmuje wejście z menu, przejście między zakładkami, zmianę filtra, wejście z nagłówka trutowiska i hodowli matek, brak akcji w nagłówku pasieki towarowej oraz powrót
+- **AND** weryfikuje, że tabela i CSV nie zawierają pasiek towarowych
 - **AND** weryfikuje, że widok nie wykonuje nowych odczytów Firestore
 
 #### Scenario: Test E2E stanów pustych i motywów
 - **WHEN** uruchomiony zostanie scenariusz E2E
-- **THEN** obejmuje brak pasieczysk, brak serii, brak danych w okresie, tryb ciemny, język angielski i układ mobilny
+- **THEN** obejmuje brak trutowisk, wyłącznie pasieki towarowe, brak serii, brak danych w okresie, tryb ciemny, język angielski i układ mobilny
 - **AND** każdy stan pokazuje czytelny komunikat bez błędów w konsoli
