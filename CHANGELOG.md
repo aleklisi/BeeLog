@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-05] Stabilizacja testu przenoszenia ulika
+
+- Test potwierdza powrót do właściwego trutowiska i klika widoczny przycisk przenoszenia.
+
 ## [2026-12-05] Aktualizacja GitHub Actions do Node.js 24
 
 - Zaktualizowano akcje workflowów do wydań obsługujących Node.js 24 oraz ustawiono Node.js 24 w workflowach Gemini.
@@ -956,3 +960,7 @@
 ## [2026-12-05] Zwijane ustawienia uli
 
 - Dodano niezależnie rozwijane, dostępne sekcje konfiguracji ula towarowego i ulika weselnego.
+
+## [2026-12-05] Synchronizacja specyfikacji zwijanych ustawień
+
+- Zsynchronizowano wymagania zwijanych sekcji ula i ulika do głównej specyfikacji OpenSpec.

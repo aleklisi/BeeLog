@@ -15,4 +15,4 @@
 ## 3. Verify accessibility and consistency
 
 - [x] 3.1 Verify light/dark styling, focus visibility, labels, and touch sizing in both views with `make e2e_test`.
-- [ ] 3.2 Run `make elm_test`, `make e2e_test`, and `make test_openspec`; resolve all failures before marking the change complete.
+- [x] 3.2 Run `make elm_test`, `make e2e_test`, and `make test_openspec`; resolve all failures before marking the change complete.

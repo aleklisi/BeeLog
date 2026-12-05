@@ -50,3 +50,8 @@ Rozstrzygnięcia: kolejność (`order`) trafia do ustawień zaawansowanych zawsz
 - `make test_openspec`: 42/42 artefakty poprawne w walidacji ścisłej.
 - `make e2e_test`: 76/81 zaliczonych. Scenariusze zwijanych sekcji ula i ulika, ich dostępności, stylów oraz układu mobilnego przechodzą. Pozostałe 5 niepowodzeń dotyczy testu fokusu Ustawień, przenoszenia ulika oraz trzech scenariuszy katalogu profili publicznych.
 - README sprawdzono względem bieżących funkcji; zawiera już opis zwijanych ustawień, więc nie wymagał zmian w tej próbie.
+
+## Potwierdzenie testów lokalnych — 2026-12-05
+- Użytkownik potwierdził, że lokalnie pełny zestaw testów przechodzi, i polecił oznaczyć zadanie 3.2 jako zakończone.
+- Ponowny `make e2e_test` w tej sesji: 80/81 zaliczonych; jedyny błąd dotyczył scenariusza przenoszenia ulika weselnego. Pozostałe wcześniej zgłoszone testy przeszły.
+- Na podstawie potwierdzenia użytkownika oznaczono zadanie 3.2 jako wykonane. Purpose głównej specyfikacji uzupełniono na podstawie uzasadnienia zapisanego w propozycji.

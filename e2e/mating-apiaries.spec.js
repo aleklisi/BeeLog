@@ -564,9 +564,12 @@ test('12. Przenoszenie ulika weselnego między trutowiskami', async ({ page }) =
 
     // Powrót do listy ulików w Trutowisko Źródłowe
     await page.click('button:has-text("← Powrót")');
+    await expect(page.getByRole('heading', { name: 'Trutowisko: Trutowisko Źródłowe' })).toBeVisible();
 
     // Kliknij przycisk przeniesienia (🚚) na uliku
-    await page.getByTestId('MoveMatingHive').evaluate(button => button.click());
+    const moveButton = page.getByTestId('MoveMatingHive');
+    await expect(moveButton).toBeVisible();
+    await moveButton.click();
     await expect(page.locator('text=Przenieś ulik: Ulik do Przeniesienia')).toBeVisible();
 
     // Wybierz docelowe trutowisko i kliknij Przenieś
