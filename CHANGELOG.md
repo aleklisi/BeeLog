@@ -944,3 +944,7 @@
 ## [2026-12-05] Publiczny profil pszczelarza i katalog
 
 - Dodano publiczne profile z edycją, bezpiecznym opisem Markdown, katalogiem z mapą oraz regułami prywatnego mapowania właściciela.
+
+## [2026-12-05] Zwijane ustawienia uli
+
+- Dodano niezależnie rozwijane, dostępne sekcje konfiguracji ula towarowego i ulika weselnego.

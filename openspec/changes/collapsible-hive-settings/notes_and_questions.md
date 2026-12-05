@@ -44,3 +44,9 @@ Rozstrzygnięcia: kolejność (`order`) trafia do ustawień zaawansowanych zawsz
 - Po równoległych zmianach publicznego katalogu obecny `make elm_test` blokuje błąd kompilacji w `PublicProfile.elm`; `make test_openspec` waliduje tę zmianę, ale zatrzymuje się na zbyt długim wymaganiu w `apiary-public-page-and-directory`.
 - Aktualna walidacja E2E po ostatnich zmianach wymaga ponownego uruchomienia po naprawie tych niezależnych błędów kompilacji.
 - Ostatnia próba `make elm_test` wskazuje teraz błędne 5-elementowe krotki w niezacommitowanym `frontend/tests/PublicProfileTest.elm` oraz brak gałęzi dla `PublicProfileView` i `PublicDirectoryView` w dwóch `case` w `Main.elm`. To prace spoza tej zmiany; nie dopisano ich placeholderów.
+
+## Weryfikacja ponownej próby — 2026-12-05
+- `make elm_test`: 123/123 testów zaliczonych.
+- `make test_openspec`: 42/42 artefakty poprawne w walidacji ścisłej.
+- `make e2e_test`: 76/81 zaliczonych. Scenariusze zwijanych sekcji ula i ulika, ich dostępności, stylów oraz układu mobilnego przechodzą. Pozostałe 5 niepowodzeń dotyczy testu fokusu Ustawień, przenoszenia ulika oraz trzech scenariuszy katalogu profili publicznych.
+- README sprawdzono względem bieżących funkcji; zawiera już opis zwijanych ustawień, więc nie wymagał zmian w tej próbie.
