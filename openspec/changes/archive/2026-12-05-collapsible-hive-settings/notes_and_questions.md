@@ -1,5 +1,7 @@
 # Notatki i pytania — zwijane sekcje ustawień ula
 
+> Aktualny zakres jest zebrany w „Aktualizacji decyzji” na końcu. Wcześniejsze punkty dokumentują poprzedni podział na sekcje i zostały zastąpione decyzją użytkownika z 2026-12-05.
+
 ## Potwierdzone decyzje
 - Zakres: `HiveDetailView` (ul towarowy) i `UlikDetailView` (ulik weselny).
 - Nowe pole `expandedHiveSections : List String` w `Model`; klucze `"data"`, `"queen"`, `"nfc"`, `"advanced"`.
@@ -55,3 +57,10 @@ Rozstrzygnięcia: kolejność (`order`) trafia do ustawień zaawansowanych zawsz
 - Użytkownik potwierdził, że lokalnie pełny zestaw testów przechodzi, i polecił oznaczyć zadanie 3.2 jako zakończone.
 - Ponowny `make e2e_test` w tej sesji: 80/81 zaliczonych; jedyny błąd dotyczył scenariusza przenoszenia ulika weselnego. Pozostałe wcześniej zgłoszone testy przeszły.
 - Na podstawie potwierdzenia użytkownika oznaczono zadanie 3.2 jako wykonane. Purpose głównej specyfikacji uzupełniono na podstawie uzasadnienia zapisanego w propozycji.
+
+## Aktualizacja decyzji — 2026-12-05
+- Na polecenie użytkownika wcześniejszy podział na kilka niezależnych sekcji zastąpiono jednym przełącznikiem „Ustawienia” w każdym widoku.
+- Jeden klucz sesyjny `settings` steruje całą treścią; daty uliku są częścią ustawień, a oś czasu, historia i akcje stanów pozostają poza nimi.
+- Grill me: zachowanie UI jest rozstrzygnięte przez użytkownika. Nie zmienia się model danych, Firestore, uprawnienia, offline/PWA ani koszt sieciowy. Ryzyko UX: po rozwinięciu naraz widocznych jest wiele pól; pozostawienie wszystkich nagłówków poza treścią ogranicza ryzyko, że użytkownik nie znajdzie ustawień. Tryb ciemny, klawiatura i obszar dotykowy korzystają z istniejącego wspólnego komponentu.
+- Weryfikacja implementacji: widoki mają dokładnie jeden wspólny przełącznik; testy E2E i jednostkowe wymagają uruchomienia po zmianie selektorów.
+- Brak otwartych pytań blokujących.

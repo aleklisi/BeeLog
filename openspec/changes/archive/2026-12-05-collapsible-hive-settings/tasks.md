@@ -16,3 +16,7 @@
 
 - [x] 3.1 Verify light/dark styling, focus visibility, labels, and touch sizing in both views with `make e2e_test`.
 - [x] 3.2 Run `make elm_test`, `make e2e_test`, and `make test_openspec`; resolve all failures before marking the change complete.
+
+## 4. Consolidate settings into one disclosure
+
+- [x] 4.1 Replace the multiple settings toggles in both detail views with one “Ustawienia” toggle containing every configuration field, including mating-hive dates; keep operational controls outside and update unit/E2E coverage.

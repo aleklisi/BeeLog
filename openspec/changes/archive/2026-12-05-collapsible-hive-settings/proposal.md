@@ -1,12 +1,12 @@
-# Proposal: Zwijane sekcje ustawień ula w widoku ula
+# Proposal: Jedna zwijana sekcja ustawień ula w widoku ula
 
 ## Why
 Widok pojedynczego ula zawiera dużo pól konfiguracyjnych — typ ula, ramki, dane matki, NFC i ustawienia zaawansowane — które zajmują miejsce nad bieżącą pracą z ulem i notatkami. Na telefonie w terenie powoduje to długie przewijanie i utrudnia szybki dostęp do najważniejszych informacji. Zwijane sekcje, analogiczne do panelu Ustawień, poprawiają czytelność bez zmiany danych.
 
 ## What Changes
-- Dodanie zwijanych sekcji w widoku szczegółów ula towarowego i ulika weselnego.
-- Nowy stan sesyjny `expandedHiveSections : List String`; domyślnie wszystkie sekcje zwinięte.
-- Podział pól na sekcje: „Dane ula”/„Dane ulika”, „Matka”, „NFC” oraz „Ustawienia zaawansowane”.
+- Dodanie jednej zwijanej sekcji „Ustawienia” w widoku szczegółów ula towarowego i ulika weselnego.
+- Jedno przełączenie pokazuje lub ukrywa wszystkie ustawienia w danym widoku jednocześnie.
+- Wszystkie pola konfiguracyjne, w tym dane ula/ulika, matki, NFC i ustawienia zaawansowane, należą do tej sekcji.
 - Zachowanie akcji zapisu/anulowania poza zwijaną treścią (sticky footer), aby nie znikały po zwinięciu sekcji.
 - Zwijanie nie może tracić niezapisanych danych ani wywoływać zapisu.
 - Spójny wygląd z sekcjami Ustawień: jasnozielony przełącznik, `aria-expanded`, chevron, obsługa klawiatury i dotyku.
@@ -14,21 +14,24 @@ Widok pojedynczego ula zawiera dużo pól konfiguracyjnych — typ ula, ramki, d
 
 ## Decisions
 
-### Zakres widoków
-- Zmiana obejmuje `HiveDetailView` (ul towarowy) oraz `UlikDetailView` (ulik weselny). W obu widokach sekcje działają niezależnie.
-- Edytor korpusów, lista notatek i pozostała bieżąca praca z ulem pozostają poza zwijanymi sekcjami, aby nie ukrywać najczęściej używanych elementów.
-- Sekcje są prezentowane w kolejności: dane podstawowe, matka, NFC, ustawienia zaawansowane.
+### Aktualizacja decyzji — 2026-12-05
+- **Zastępuje wcześniejszy podział na niezależne sekcje:** w każdym widoku jest jeden nagłówek „Ustawienia”, który pokazuje lub ukrywa wszystkie pola konfiguracyjne naraz.
+- Jedna sesyjna wartość `expandedHiveSections` używa klucza `"settings"`; pozostałe decyzje o braku persystencji, braku zapisu podczas zwijania i pozostawieniu pracy operacyjnej poza ustawieniami zachowują ważność.
+- Daty uliku są ustawieniami i należą do wspólnej sekcji. Oś czasu, historia i akcje zmiany stanu pozostają poza nią.
 
-### Podział pól
-- **Dane ula / Dane ulika**: nazwa, typ ula, typy ramek, liczba ramek, pojemność, nadstawka i liczba korpusów — czyli pola opisujące strukturę.
-- **Matka**: obecność opalitka, kolor, numer oraz pozostałe dane matki.
-- **NFC**: link NFC, kod/tag NFC i akcja kopiowania lub przypisania.
-- **Ustawienia zaawansowane**: poławiacz pyłku, kolejność (`order`) oraz inne parametry techniczne, które nie są potrzebne w codziennej pracy.
-- Jeżeli w danym widoku któreś pole nie występuje, sekcja nadal może być widoczna z pozostałymi polami; pusta sekcja nie jest renderowana.
+### Zakres widoków
+- Zmiana obejmuje `HiveDetailView` (ul towarowy) oraz `UlikDetailView` (ulik weselny). **Zastąpiono wcześniejszą decyzję o niezależnych sekcjach:** każdy widok ma jeden wspólny przełącznik.
+- Edytor korpusów, lista notatek i pozostała bieżąca praca z ulem pozostają poza zwijanymi sekcjami, aby nie ukrywać najczęściej używanych elementów.
+- Dawny podział grup (dane, matka, NFC, ustawienia zaawansowane) opisuje zawartość jednego panelu; nie tworzy osobnych nagłówków.
+
+### Zawartość ustawień
+- Jedna sekcja „Ustawienia” obejmuje wszystkie pola konfiguracyjne dostępne w danym widoku, w tym nazwę i typ, parametry ramek, dane matki, NFC, terminy oraz parametry zaawansowane.
+- Sekcja nie jest dzielona na osobne nagłówki ani przełączniki.
+- Bieżące działania operacyjne, edytor korpusów, notatki oraz historia i przejścia stanów ulika pozostają poza sekcją.
 
 ### Stan i domyślne zachowanie
-- Nowe pole `expandedHiveSections : List String` w `Model`, przechowujące stabilne klucze sekcji: `"data"`, `"queen"`, `"nfc"`, `"advanced"`.
-- Domyślnie lista jest pusta, czyli wszystkie sekcje są zwinięte po wejściu w szczegóły ula lub ulika.
+- Pole `expandedHiveSections : List String` w `Model` przechowuje wyłącznie klucz `"settings"`.
+- Domyślnie lista jest pusta, czyli sekcja ustawień jest zwinięta po wejściu w szczegóły ula lub ulika.
 - Po opuszczeniu widoku szczegółów stan jest resetowany do pustej listy, aby kolejny ul lub ulik również zaczynał się od zwiniętych sekcji.
 - Stan jest wyłącznie sesyjny — nie jest zapisywany w Firestore ani `localStorage`.
 - Przełączanie sekcji nie modyfikuje danych ula; zmienia wyłącznie widoczność treści.
@@ -51,8 +54,8 @@ Widok pojedynczego ula zawiera dużo pól konfiguracyjnych — typ ula, ramki, d
 - W trybie ciemnym (`dark:`) nagłówek, chevron i treść zachowują czytelny kontrast.
 
 ### Testy
-- Test jednostkowy w Elm: przełączanie `expandedHiveSections` dla każdej sekcji, niezależność sekcji, reset przy wejściu do szczegółów.
-- Test E2E: zwinięcie i rozwinięcie sekcji, zachowanie wpisanej wartości po zwinięciu, brak zapisu przy zwijaniu, widoczność paska akcji.
+- Test jednostkowy w Elm: przełączanie jedynego klucza `settings` oraz reset przy wejściu do szczegółów.
+- Test E2E: jeden nagłówek w obu widokach, wspólne zwijanie/rozwijanie, zachowanie wpisanej wartości i brak zapisu.
 
 ## Capabilities
 

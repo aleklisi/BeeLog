@@ -972,3 +972,7 @@
 ## [2026-12-05] Naprawa kompilacji w jobie deploy
 
 - Dodano instalację Elm 0.19.1 w jobie deploy przed budowaniem aplikacji.
+
+## [2026-12-05] Archiwizacja zwijanych ustawień ula
+
+- Zsynchronizowano pojedynczą sekcję ustawień z główną specyfikacją i zarchiwizowano change OpenSpec.
