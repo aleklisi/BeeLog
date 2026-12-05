@@ -18,8 +18,6 @@ type alias PublicProfile =
     , photoDataUrl : String
     , addressText : String
     , phone : String
-    , latitude : Maybe Float
-    , longitude : Maybe Float
     , published : Bool
     }
 
@@ -208,6 +206,7 @@ type ViewState
     | UlikDetailView { apiaryId : String, ulikId : String, ulikName : String }
     | SettingsView
     | PerformanceView
+    | PublicLandingView
     | PublicProfileView String
     | PublicDirectoryView
 
@@ -232,7 +231,8 @@ type PendingDeepLink
 
 
 type SettingsSection
-    = SectionOgolne
+    = SectionPublicProfile
+    | SectionOgolne
     | SectionPasieczyskaTowarowe
     | SectionTrutowiska
     | SectionQueenRearing
@@ -270,8 +270,6 @@ type alias Model =
     , publicProfileDescriptionInput : String
     , publicProfileAddressInput : String
     , publicProfilePhoneInput : String
-    , publicProfileLatitudeInput : String
-    , publicProfileLongitudeInput : String
     , publicProfilePublishedInput : Bool
     , publicProfileLoading : Bool
     , publicProfileError : Maybe String

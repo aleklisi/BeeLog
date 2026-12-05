@@ -45,10 +45,6 @@ decodeProfile =
         |> andMap
         (Decode.oneOf [ Decode.field "phone" Decode.string, Decode.succeed "" ])
         |> andMap
-        (Decode.maybe (Decode.at [ "location", "lat" ] Decode.float))
-        |> andMap
-        (Decode.maybe (Decode.at [ "location", "lng" ] Decode.float))
-        |> andMap
         (Decode.field "published" Decode.bool)
 
 

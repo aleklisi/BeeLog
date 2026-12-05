@@ -26,10 +26,9 @@
     "url": "https://github.com/aleklisi/BeeLog/issues"
   },
   "homepage": "https://github.com/aleklisi/BeeLog#readme",
-  "dependencies": {
+"dependencies": {
     "dompurify": "^3.5.1",
     "firebase": "^13.1.0",
-    "leaflet": "^1.9.4",
     "marked": "^18.4.0"
   },
   "devDependencies": {

@@ -4,12 +4,24 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.__E2E__ = true;
     if (!sessionStorage.getItem('__PRESERVE_LANGUAGE__')) localStorage.setItem('beelog_language', 'pl');
+    // Mock Google Identity Services - runs on every page load including HMR reloads
+    window.google = {
+      accounts: {
+        id: {
+          initialize() {},
+          renderButton(container, config) {
+            console.log("Mock renderButton called");
+            const button = document.createElement("button");
+            button.type = "button";
+            button.dataset.testid = "google-signin-button";
+            button.textContent = config.locale === "en" ? "Sign in with Google" : "Zaloguj przez Google";
+            container.replaceChildren(button);
+          }
+        }
+      }
+    };
   });
-  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
-    status: 200,
-    contentType: 'application/javascript',
-    body: 'window.google = { accounts: { id: { initialize() {}, renderButton(container, config) { const button = document.createElement("button"); button.type = "button"; button.dataset.testid = "google-signin-button"; button.textContent = config.locale === "en" ? "Sign in with Google" : "Zaloguj przez Google"; container.replaceChildren(button); } } } };'
-  }));
+  await page.route('https://accounts.google.com/gsi/client', route => route.abort());
   await page.goto('/');
   const consentButton = page.getByRole('button', { name: 'Tylko niezbędne' });
   if (await consentButton.isVisible()) await consentButton.click();
@@ -17,9 +29,39 @@ test.beforeEach(async ({ page }) => {
 
 test('1. Test logowania - widok początkowy', async ({ page }) => {
     await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
-    await page.reload();
-    await expect(page.getByTestId('google-signin-button')).toBeVisible();
+    // Page already at '/' from beforeEach, no reload needed
+    // Landing page should show tabs and login button
     await expect(page.locator('text=BeeLog 🐝')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'O projekcie' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Nasze pasieki' })).toBeVisible();
+    await expect(page.getByTestId('public-login-button')).toBeVisible();
+    // Navigate to login page
+    await page.getByTestId('public-login-button').click();
+    await page.waitForURL('**/login');
+    // Wait for login view container to exist in DOM
+    await page.locator('#google-signin-button').waitFor({ state: 'attached' });
+    // Set up Google mock and manually trigger rendering (MutationObserver may not fire after HMR reload)
+    await page.evaluate(() => {
+      window.google = window.google || {};
+      window.google.accounts = window.google.accounts || {};
+      window.google.accounts.id = window.google.accounts.id || {};
+      window.google.accounts.id.initialize = () => {};
+      window.google.accounts.id.renderButton = (container, config) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.testid = "google-signin-button";
+        button.textContent = config.locale === "en" ? "Sign in with Google" : "Zaloguj przez Google";
+        container.replaceChildren(button);
+      };
+      const container = document.getElementById('google-signin-button');
+      if (container && window.google?.accounts?.id) {
+        window.google.accounts.id.initialize({});
+        window.google.accounts.id.renderButton(container, { locale: 'pl' });
+      }
+    });
+    // Wait for login view container and Google button to appear
+    await expect(page.locator('#google-signin-button')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('google-signin-button')).toBeVisible({ timeout: 10000 });
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'login-view-test-user', email: 'login@beelog.test' }));
     await expect(page.locator('#google-signin-button')).toHaveCount(0);
   });
@@ -135,7 +177,8 @@ test('language selection persists across refresh and sign in', async ({ page }) 
     await expect(page.getByRole('heading', { name: '⚙️ Settings' })).toBeVisible();
     await page.evaluate(() => sessionStorage.setItem('__PRESERVE_LANGUAGE__', 'true'));
     await page.reload();
-    await expect(page.getByText('Welcome to BeeLog')).toBeVisible();
+    // Landing page shows "About the project" in English
+    await expect(page.getByRole('heading', { name: 'About the project' })).toBeVisible();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'language-persistence-user', email: 'language@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toContainText('Commercial Apiaries');

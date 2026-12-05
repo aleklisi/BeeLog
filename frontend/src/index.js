@@ -286,7 +286,6 @@ app.ports.jsSavePublicProfile?.subscribe(async payload => {
             const profile = {
                 slug: payload.slug, displayName: payload.displayName, descriptionMarkdown: payload.descriptionMarkdown,
                 photoDataUrl: payload.photoDataUrl, addressText: payload.addressText, phone: payload.phone,
-                location: payload.latitude && payload.longitude ? { lat: Number(payload.latitude), lng: Number(payload.longitude) } : null,
                 published: payload.published, updatedAt: Date.now()
             };
             state.publicProfiles = state.publicProfiles.filter(item => item.slug !== payload.oldSlug && item.slug !== payload.slug).concat(profile);
@@ -304,7 +303,6 @@ app.ports.jsSavePublicProfile?.subscribe(async payload => {
             ...(payload.photoDataUrl ? { photoDataUrl: payload.photoDataUrl } : {}),
             ...(payload.addressText ? { addressText: payload.addressText } : {}),
             ...(payload.phone ? { phone: payload.phone } : {}),
-            ...(payload.latitude && payload.longitude ? { location: { lat: Number(payload.latitude), lng: Number(payload.longitude) } } : {}),
             published: Boolean(payload.published), updatedAt: Timestamp.now()
         };
         await runTransaction(db, async transaction => {
@@ -413,46 +411,6 @@ document.addEventListener('change', async event => {
         input.value = '';
     }
 });
-
-let publicMapInstance = null;
-let publicMapLayer = null;
-let publicMapImport = null;
-let publicMapNode = null;
-const updatePublicMap = async () => {
-    const node = document.getElementById('public-directory-map');
-    if (!node) return;
-    if (!publicMapImport) publicMapImport = Promise.all([import('leaflet'), import('leaflet/dist/leaflet.css')]).then(([module]) => module.default || module);
-    const L = await publicMapImport;
-    if (publicMapInstance && publicMapNode !== node) {
-        publicMapInstance.remove();
-        publicMapInstance = null;
-        publicMapLayer = null;
-    }
-    if (!publicMapInstance) {
-        publicMapInstance = L.map(node, { scrollWheelZoom: false }).setView([52.1, 19.4], 6);
-        publicMapNode = node;
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(publicMapInstance);
-        publicMapLayer = L.layerGroup().addTo(publicMapInstance);
-    }
-    publicMapLayer.clearLayers();
-    let profiles = [];
-    try { profiles = JSON.parse(node.dataset.profiles || '[]'); } catch (_) {}
-    profiles.filter(profile => Number.isFinite(profile.lat) && profile.lat >= -90 && profile.lat <= 90 && Number.isFinite(profile.lng) && profile.lng >= -180 && profile.lng <= 180).forEach(profile => {
-        const marker = L.marker([profile.lat, profile.lng]).addTo(publicMapLayer);
-        const popup = document.createElement('a');
-        popup.href = `/${encodeURIComponent(profile.slug)}`;
-        popup.dataset.publicPath = `/${profile.slug}`;
-        popup.textContent = profile.displayName;
-        marker.bindPopup(popup);
-    });
-    requestAnimationFrame(() => publicMapInstance?.invalidateSize());
-};
-const publicMapObserver = new MutationObserver(() => {
-    if (document.getElementById('public-directory-map')) updatePublicMap().catch(() => {});
-});
-const publicMapRoot = document.getElementById('app');
-if (publicMapRoot) publicMapObserver.observe(publicMapRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-profiles'] });
-if (document.getElementById('public-directory-map')) updatePublicMap().catch(() => {});
 
 app.ports.jsDownloadCsv?.subscribe(({ fileName, content }) => {
     const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });

@@ -26,7 +26,7 @@ suite =
                     , \_ -> Expect.equal False (PublicProfile.validSlug "nasze-pasieki")
                     ]
                     ()
-        , test "decodes an optional photo, address, phone, and location" <|
+        , test "decodes an optional photo, address, and phone" <|
             \_ ->
                 let
                     value =
@@ -34,15 +34,16 @@ suite =
                             [ ( "slug", Encode.string "apiary-one" )
                             , ( "displayName", Encode.string "Apiary One" )
                             , ( "descriptionMarkdown", Encode.string "About" )
+                            , ( "addressText", Encode.string "Kraków" )
+                            , ( "phone", Encode.string "+48123456789" )
                             , ( "published", Encode.bool True )
-                            , ( "location", Encode.object [ ( "lat", Encode.float 52.1 ), ( "lng", Encode.float 21.0 ) ] )
                             ]
                 in
                 case Decode.decodeValue PublicProfile.decodeProfile value of
                     Ok profile ->
                         Expect.equal
-                            { slug = "apiary-one", displayName = "Apiary One", latitude = Just 52.1, longitude = Just 21.0, published = True }
-                            { slug = profile.slug, displayName = profile.displayName, latitude = profile.latitude, longitude = profile.longitude, published = profile.published }
+                            { slug = "apiary-one", displayName = "Apiary One", addressText = "Kraków", phone = "+48123456789", published = True }
+                            { slug = profile.slug, displayName = profile.displayName, addressText = profile.addressText, phone = profile.phone, published = profile.published }
 
                     Err error ->
                         Expect.fail (Decode.errorToString error)

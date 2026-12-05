@@ -1,5 +1,14 @@
 # Changelog
 
+## [2026-12-05] Publiczna strona startowa przed logowaniem
+
+- Dodano publiczny landing pod `/` z zakładkami „O projekcie” i „Nasze pasieki” oraz przyciskiem logowania do `/login`.
+- Przeniesiono ekran logowania pod `/login`, wylogowanie synchronizuje adres na `/login`.
+- Ujednolicono publiczny nagłówek (brand, zakładki, logowanie) dla `/`, `/nasze-pasieki` i profili publicznych.
+- Nowy moduł `PublicRoutes.elm` do routingu publicznych tras; dodano `PublicLandingView` do `ViewState`.
+- Widok „O projekcie” w `Views/Landing.elm` z dwujęzycznym opisem i listą funkcji.
+- Zaktualizowano testy E2E: `login-and-settings.spec.js` sprawdza nowy pierwszy ekran.
+
 ## [2026-12-05] Propozycja OpenSpec: podwidok „Eksport” w hodowli matek
 
 - Dodano zmianę `queen-rearing-export-subview` z deltami `queen-rearing-csv-export` i `firebase-usage-analytics`: sekcja eksportu CSV jako czwarty podwidok oraz zdarzenie `view_export`.
@@ -995,3 +1004,7 @@
 ## [2026-12-05] Publiczna strona startowa (OpenSpec)
 
 - Dodano change `public-landing-page` z propozycją, designem i specyfikacją landingu przed logowaniem.
+
+## [2026-12-05] Document missing Firebase IAM role for CI deploy
+
+- Added Service Usage Consumer role to the required service account roles in README.md to resolve Firebase project lookup failure in GitHub Actions.

@@ -71,6 +71,8 @@ test('privacy policy opens from consent banner link', async ({ page }) => {
 
 test('privacy policy opens from login screen link', async ({ page }) => {
   await bootWithoutConsent(page);
+  // Navigate to login page from landing
+  await page.getByTestId('public-login-button').click();
   // Dismiss banner first so login-privacy-policy is not obstructed
   await page.getByTestId('consent-necessary').click();
   await page.getByTestId('login-privacy-policy').click();

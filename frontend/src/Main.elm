@@ -12,12 +12,14 @@ import QueenRearing.Domain as QueenDomain
 import QueenRearing.Csv as QueenCsv
 import Performance as Performance
 import PublicProfile as PublicProfile
+import PublicRoutes as PublicRoutes
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Types.QueenRearing as QR
 import Views.ApiaryList exposing (apiariesView)
 import Views.HiveDetail exposing (hiveDetailView)
+import Views.Landing exposing (landingView)
 import Views.PasieczyskoTowarowe exposing (hiveListView)
 import Views.Performance exposing (performanceView)
 import Views.QueenRearing exposing (queenRearingView)
@@ -69,25 +71,10 @@ init flags =
             flags.initialHash
 
         path =
-            normalizePath flags.initialPath
+            PublicRoutes.normalizePath flags.initialPath
 
         initialPublicRoute =
-            if path == "/nasze-pasieki" then
-                Just PublicDirectoryView
-
-            else if String.startsWith "/" path && path /= "/" then
-                let
-                    slug =
-                        String.dropLeft 1 path
-                in
-                if not (String.contains "/" slug) && PublicProfile.validSlug slug then
-                    Just (PublicProfileView slug)
-
-                else
-                    Nothing
-
-            else
-                Nothing
+            PublicRoutes.resolve path
 
         ( pending, cmd ) =
             if String.startsWith "#hive/" hash then
@@ -167,8 +154,6 @@ init flags =
       , publicProfileDescriptionInput = ""
       , publicProfileAddressInput = ""
       , publicProfilePhoneInput = ""
-      , publicProfileLatitudeInput = ""
-      , publicProfileLongitudeInput = ""
       , publicProfilePublishedInput = False
       , publicProfileLoading = False
       , publicProfileError = Nothing
@@ -228,7 +213,7 @@ init flags =
       , queenRearingAnalyticsBreederId = "all"
       , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "breedingFrameId", "" ), ( "incubatorBar", "" ) ]
       , editingQueenResource = Nothing
-      , expandedSettingsSections = []
+      , expandedSettingsSections = [ SectionPublicProfile ]
       , expandedHiveSections = []
       , showAccountDeletion = False
       , deletionPhrase = ""
@@ -293,22 +278,12 @@ init flags =
     )
 
 
-normalizePath : String -> String
-normalizePath path =
-    let
-        trimmed =
-            if String.endsWith "/" path && path /= "/" then
-                String.dropRight 1 path
-
-            else
-                path
-    in
-    if trimmed == "" then "/" else trimmed
-
-
 isPublicView : ViewState -> Bool
 isPublicView viewState =
     case viewState of
+        PublicLandingView ->
+            True
+
         PublicDirectoryView ->
             True
 
@@ -328,20 +303,6 @@ savePublicProfile model confirmedSlugChange =
         slug =
             String.trim model.publicProfileSlugInput
 
-        latitude =
-            if String.trim model.publicProfileLatitudeInput == "" then Nothing else String.toFloat model.publicProfileLatitudeInput
-
-        longitude =
-            if String.trim model.publicProfileLongitudeInput == "" then Nothing else String.toFloat model.publicProfileLongitudeInput
-
-        validLocation =
-            (latitude == Nothing && longitude == Nothing)
-                || (latitude /= Nothing && longitude /= Nothing
-                    && (latitude |> Maybe.withDefault 1000) >= -90
-                    && (latitude |> Maybe.withDefault 1000) <= 90
-                    && (longitude |> Maybe.withDefault 1000) >= -180
-                    && (longitude |> Maybe.withDefault 1000) <= 180)
-
         error text =
             ( { model | publicProfileError = Just text, confirmPublicProfileSlugChange = False }, Cmd.none )
 
@@ -360,9 +321,6 @@ savePublicProfile model confirmedSlugChange =
     else if String.length model.publicProfileDescriptionInput > 2000 then
         error (if english then "The description may contain at most 2,000 characters." else "Opis może mieć maksymalnie 2000 znaków.")
 
-    else if not validLocation then
-        error (if english then "Enter both valid coordinates or leave both empty." else "Podaj obie poprawne współrzędne albo pozostaw oba pola puste.")
-
     else
         case model.authState of
             LoggedIn user ->
@@ -376,8 +334,6 @@ savePublicProfile model confirmedSlugChange =
                     , photoDataUrl = if model.publicProfilePhotoChanged then model.publicProfilePhotoInput else model.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""
                     , addressText = String.trim model.publicProfileAddressInput
                     , phone = String.trim model.publicProfilePhoneInput
-                    , latitude = Maybe.map String.fromFloat latitude |> Maybe.withDefault ""
-                    , longitude = Maybe.map String.fromFloat longitude |> Maybe.withDefault ""
                     , published = model.publicProfilePublishedInput
                     }
                 )
@@ -570,7 +526,7 @@ port jsLoadPublicProfile : String -> Cmd msg
 port jsLoadPublicDirectory : () -> Cmd msg
 
 
-port jsSavePublicProfile : { uid : String, oldSlug : String, slug : String, displayName : String, descriptionMarkdown : String, photoDataUrl : String, addressText : String, phone : String, latitude : String, longitude : String, published : Bool } -> Cmd msg
+port jsSavePublicProfile : { uid : String, oldSlug : String, slug : String, displayName : String, descriptionMarkdown : String, photoDataUrl : String, addressText : String, phone : String, published : Bool } -> Cmd msg
 
 
 port jsDeletePublicProfile : { uid : String, slug : String } -> Cmd msg
@@ -877,6 +833,8 @@ viewSectionInfo vs =
         PublicDirectoryView ->
             Nothing
 
+        PublicLandingView ->
+            Nothing
 
 
         ApiariesView ->
@@ -996,27 +954,31 @@ updateModel msg model =
     case msg of
         PathChanged rawPath ->
             let
-                path = normalizePath rawPath
+                path =
+                    PublicRoutes.normalizePath rawPath
             in
-            if path == "/nasze-pasieki" then
-                ( { model | viewState = PublicDirectoryView, publicDirectoryLoading = True, publicDirectoryError = Nothing }
-                , jsLoadPublicDirectory ()
-                )
+            case PublicRoutes.resolve path of
+                Just PublicDirectoryView ->
+                    ( { model | viewState = PublicDirectoryView, publicDirectoryLoading = True, publicDirectoryError = Nothing }
+                    , jsLoadPublicDirectory ()
+                    )
 
-            else if String.startsWith "/" path && path /= "/" then
-                let
-                    slug = String.dropLeft 1 path
-                in
-                if String.contains "/" slug || not (PublicProfile.validSlug slug) then
-                    ( { model | viewState = LoginView }, Cmd.none )
-
-                else
+                Just (PublicProfileView slug) ->
                     ( { model | viewState = PublicProfileView slug, publicProfileLoading = True, publicProfileError = Nothing }
                     , jsLoadPublicProfile slug
                     )
 
-            else
-                ( { model | viewState = LoginView }, Cmd.none )
+                Just PublicLandingView ->
+                    ( { model | viewState = PublicLandingView }, Cmd.none )
+
+                Just LoginView ->
+                    ( { model | viewState = LoginView }, Cmd.none )
+
+                Just _ ->
+                    ( { model | viewState = PublicLandingView }, Cmd.none )
+
+                Nothing ->
+                    ( { model | viewState = PublicLandingView }, Cmd.none )
 
         NavigatePublicPath path ->
             ( model, jsNavigatePublicPath path )
@@ -1043,8 +1005,6 @@ updateModel msg model =
                         , publicProfileDescriptionInput = maybeProfile |> Maybe.map .descriptionMarkdown |> Maybe.withDefault ""
                         , publicProfileAddressInput = maybeProfile |> Maybe.map .addressText |> Maybe.withDefault ""
                         , publicProfilePhoneInput = maybeProfile |> Maybe.map .phone |> Maybe.withDefault ""
-                        , publicProfileLatitudeInput = maybeProfile |> Maybe.andThen .latitude |> Maybe.map String.fromFloat |> Maybe.withDefault ""
-                        , publicProfileLongitudeInput = maybeProfile |> Maybe.andThen .longitude |> Maybe.map String.fromFloat |> Maybe.withDefault ""
                         , publicProfilePublishedInput = maybeProfile |> Maybe.map .published |> Maybe.withDefault False
                         , publicProfilePhotoInput = ""
                         , publicProfilePhotoChanged = False
@@ -1072,8 +1032,6 @@ updateModel msg model =
                         "description" -> { model | publicProfileDescriptionInput = value }
                         "address" -> { model | publicProfileAddressInput = value }
                         "phone" -> { model | publicProfilePhoneInput = value }
-                        "latitude" -> { model | publicProfileLatitudeInput = value }
-                        "longitude" -> { model | publicProfileLongitudeInput = value }
                         _ -> model
             in
             ( updated, if field == "description" then jsRenderPublicMarkdown value else Cmd.none )
@@ -1108,7 +1066,7 @@ updateModel msg model =
 
         ClickLogout ->
             ( { model | authState = LoggedOut, viewState = LoginView, apiaries = [], notes = [], notesByHive = Dict.empty }
-            , jsLogout ()
+            , Cmd.batch [ jsLogout (), jsNavigatePublicPath "/login" ]
             )
 
         ToggleDarkMode ->
@@ -1458,7 +1416,7 @@ updateModel msg model =
                 in
                 ( { model
                     | authState = LoggedIn user
-                    , viewState = if isPublicView model.viewState then model.viewState else ApiariesView
+                    , viewState = ApiariesView
                     , apiaries = []
                     , notes = []
                     , notesByHive = Dict.empty
@@ -4128,6 +4086,9 @@ view model =
         , case model.authState of
             LoggedOut ->
                 case model.viewState of
+                    PublicLandingView ->
+                        landingView (model.language == EN) model.darkMode
+
                     PublicProfileView slug ->
                         publicProfileView model slug
 
@@ -4140,6 +4101,9 @@ view model =
             LoggedIn user ->
                 case model.viewState of
                     LoginView ->
+                        apiariesView t model
+
+                    PublicLandingView ->
                         apiariesView t model
 
                     ApiariesView ->
@@ -4282,29 +4246,97 @@ publicDirectoryView model =
     div [ class "mx-auto flex max-w-5xl flex-col gap-5 py-5", attribute "data-testid" "public-directory-page" ]
         [ h1 [ class "text-3xl font-bold" ] [ text (if english then "Our apiaries" else "Nasze pasieki") ]
         , p [ class "m-0" ] [ text (if english then "Discover published beekeeper profiles." else "Poznaj opublikowane profile pszczelarzy.") ]
-        , div
-            [ id "public-directory-map"
-            , class "h-72 w-full overflow-hidden rounded-xl border border-slate-300 bg-slate-100 dark:border-slate-700"
-            , attribute "aria-label" (if english then "Map of apiaries" else "Mapa pasiek")
-            , attribute "data-testid" "public-directory-map"
-            , attribute "data-profiles"
-                (Encode.encode 0
-                    (Encode.list
-                        (\profile ->
-                            Encode.object
-                                [ ( "slug", Encode.string profile.slug )
-                                , ( "displayName", Encode.string profile.displayName )
-                                , ( "lat", Encode.float (Maybe.withDefault 1000 profile.latitude) )
-                                , ( "lng", Encode.float (Maybe.withDefault 1000 profile.longitude) )
-                                ]
-                        )
-                        model.publicDirectory
-                    )
-                )
-            ]
-            []
-        , p [ class "m-0 text-sm" ] [ text (if english then "Showing up to 100 profiles, most recently updated first." else "Wyświetlamy maksymalnie 100 profili, od ostatnio zaktualizowanych.") ]
         , statusContent
+        ]
+
+
+publicHeaderView : Translations -> Model -> Html Msg
+publicHeaderView t model =
+    let
+        english = model.language == EN
+
+        isLoginPage =
+            model.viewState == LoginView
+
+        isPublicProfile =
+            case model.viewState of
+                PublicProfileView _ ->
+                    True
+
+                _ ->
+                    False
+
+        activeTab =
+            case model.viewState of
+                PublicLandingView ->
+                    "about"
+
+                PublicDirectoryView ->
+                    "directory"
+
+                PublicProfileView _ ->
+                    "directory"
+
+                _ ->
+                    "about"
+
+        tabClass active =
+            if active then
+                "font-semibold underline decoration-2 underline-offset-2"
+
+            else
+                "font-normal"
+
+        brandColor =
+            if model.darkMode then
+                "#ffffff"
+
+            else
+                "#2c3e50"
+
+        tabColor =
+            if model.darkMode then
+                "#e0e0e0"
+
+            else
+                "#333333"
+
+        activeTabColor =
+            if model.darkMode then
+                "#86efac"
+
+            else
+                "#15803d"
+
+        loginButtonBg =
+            if model.darkMode then
+                "#15803d"
+
+            else
+                "#166534"
+
+        loginButtonHover =
+            if model.darkMode then
+                "#16a34a"
+
+            else
+                "#14532d"
+    in
+    div [ style "display" "flex", style "align-items" "center", style "justify-content" "space-between", style "gap" "16px", style "flex-wrap" "wrap", style "min-height" "48px", style "padding-bottom" "10px", style "margin-bottom" "20px", style "border-bottom" "1px solid #ddd", class "dark:border-slate-700" ]
+        [ a [ href "/", attribute "data-public-path" "/", style "text-decoration" "none", style "color" brandColor, style "font-size" "1.5rem", style "font-weight" "700" ] [ text "BeeLog 🐝" ]
+        , if isLoginPage then
+            a [ href "/", attribute "data-public-path" "/", class "text-sm underline", style "color" activeTabColor ] [ text (if english then "Back to landing" else "Powrót na stronę startową") ]
+
+          else
+            nav [ attribute "aria-label" (if english then "Public navigation" else "Nawigacja publiczna"), style "display" "flex", style "gap" "24px", style "flex-wrap" "wrap", style "flex" "1", style "justify-content" "center" ]
+                [ a [ href "/", attribute "data-public-path" "/", class (tabClass (activeTab == "about")), style "color" (if activeTab == "about" then activeTabColor else tabColor), style "text-decoration" "none", attribute "aria-current" (if activeTab == "about" then "page" else "false") ] [ text (if english then "About" else "O projekcie") ]
+                , a [ href "/nasze-pasieki", attribute "data-public-path" "/nasze-pasieki", class (tabClass (activeTab == "directory")), style "color" (if activeTab == "directory" then activeTabColor else tabColor), style "text-decoration" "none", attribute "aria-current" (if activeTab == "directory" then "page" else "false") ] [ text (if english then "Our apiaries" else "Nasze pasieki") ]
+                ]
+        , if isLoginPage then
+            text ""
+
+          else
+            a [ href "/login", attribute "data-public-path" "/login", style "display" "inline-flex", style "align-items" "center", style "justify-content" "center", style "min-height" "44px", style "min-width" "44px", style "padding" "0 16px", style "border-radius" "6px", style "font-weight" "600", style "font-size" "0.875rem", style "text-decoration" "none", style "color" "#ffffff", style "background-color" loginButtonBg, style "white-space" "nowrap", attribute "data-testid" "public-login-button" ] [ text (if english then "Sign in" else "Zaloguj się") ]
         ]
 
 
@@ -4398,17 +4430,7 @@ headerView t model =
                     ]
 
             LoggedOut ->
-                h1
-                    [ style "margin" "0"
-                    , style "color"
-                        (if model.darkMode then
-                            "#ffffff"
-
-                         else
-                            "#2c3e50"
-                        )
-                    ]
-                    [ text (t.localize "BeeLog 🐝") ]
+                publicHeaderView t model
         ]
 
 

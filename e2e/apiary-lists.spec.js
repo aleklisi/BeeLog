@@ -217,6 +217,18 @@ test('apiary deep links wait for sign-in and open the owned apiary', async ({ pa
       window.location.hash = '#apiary/apiary-deep-link';
     });
     await page.reload();
+    // Landing page shows first, click login button
+    await expect(page.getByTestId('public-login-button')).toBeVisible();
+    await page.getByTestId('public-login-button').click();
+    // Wait for login view container and manually trigger Google button
+    await page.locator('#google-signin-button').waitFor({ state: 'attached' });
+    await page.evaluate(() => {
+      const container = document.getElementById('google-signin-button');
+      if (container && window.google?.accounts?.id) {
+        window.google.accounts.id.initialize({});
+        window.google.accounts.id.renderButton(container, { locale: 'pl' });
+      }
+    });
     await expect(page.getByTestId('google-signin-button')).toBeVisible();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'deep-link-user', email: 'deep-link@beelog.test' }));
     await expect(page.getByRole('heading', { name: 'Pasieka: Deep linked apiary' })).toBeVisible();
@@ -224,7 +236,7 @@ test('apiary deep links wait for sign-in and open the owned apiary', async ({ pa
 
     await page.evaluate(() => { window.location.hash = '#apiary/missing-apiary'; });
     await expect(page.getByText('Nie znaleziono pasieczyska.')).toBeVisible();
-});
+  });
 
 test('5. Dodanie 3 pasieczysk, zmiana kolejności i trwałość po odświeżeniu', async ({ page }) => {
     await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));

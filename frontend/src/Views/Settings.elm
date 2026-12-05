@@ -123,37 +123,34 @@ settingsView t user model =
 
         publicProfileSettings =
             div [ style "display" "flex", style "flex-direction" "column", style "gap" "12px", attribute "data-testid" "public-profile-settings" ]
-                [ h3 [ style "margin" "0", style "color" headingColor ] [ text (if t.isEnglish then "Public beekeeper profile" else "Publiczny profil pszczelarza") ]
-                , p [ style "margin" "0", style "font-size" "14px" ] [ text (if t.isEnglish then "Only these fields are public. Your email and apiary records are never shown." else "Publiczne są tylko te pola. E-mail i ewidencja pasiek nie są wyświetlane.") ]
-                , profileField (if t.isEnglish then "Public address (slug)" else "Adres publiczny (slug)") "slug" model.publicProfileSlugInput "text"
-                , profileField (if t.isEnglish then "Display name" else "Nazwa wyświetlana") "name" model.publicProfileNameInput "text"
+                [ p [ style "margin" "0", style "font-size" "14px" ] [ text t.publicProfileDescription ]
+                , profileField t.publicAddressSlug "slug" model.publicProfileSlugInput "text"
+                , p [ style "margin" "0", style "font-size" "12px", style "color" (if model.darkMode then "#b0b0b0" else "#666"), attribute "data-testid" "public-profile-slug-help" ]
+                    [ text t.slugHelper ]
+                , profileField t.displayName "name" model.publicProfileNameInput "text"
                 , label [ style "display" "flex", style "flex-direction" "column", style "gap" "5px" ]
-                    [ text (if t.isEnglish then "Description (Markdown, up to 2,000 characters)" else "Opis (Markdown, maks. 2000 znaków)")
+                    [ text t.descriptionMarkdown
                     , textarea [ class Ui.inputClass, rows 6, value model.publicProfileDescriptionInput, onInput (PublicProfileInput "description"), attribute "maxlength" "2000", attribute "data-testid" "public-profile-description" ] []
-                    , span [ style "font-size" "12px" ] [ text (String.fromInt (String.length model.publicProfileDescriptionInput) ++ "/2000") ]
+                    , span [ style "font-size" "12px" ] [ text (String.fromInt (String.length model.publicProfileDescriptionInput) ++ t.descriptionCharCount) ]
                     ]
-                , profileField (if t.isEnglish then "Address" else "Adres") "address" model.publicProfileAddressInput "text"
-                , profileField (if t.isEnglish then "Phone (optional and public)" else "Telefon (opcjonalny i publiczny)") "phone" model.publicProfilePhoneInput "tel"
-                , div [ class "grid gap-3 sm:grid-cols-2" ]
-                    [ profileField (if t.isEnglish then "Latitude" else "Szerokość geograficzna") "latitude" model.publicProfileLatitudeInput "number"
-                    , profileField (if t.isEnglish then "Longitude" else "Długość geograficzna") "longitude" model.publicProfileLongitudeInput "number"
-                    ]
+                , profileField t.addressText "address" model.publicProfileAddressInput "text"
+                , profileField t.phoneOptional "phone" model.publicProfilePhoneInput "tel"
                 , label [ class "flex min-h-11 items-center gap-3" ]
                     [ input [ type_ "file", accept "image/*", class "public-profile-photo-input", attribute "data-testid" "public-profile-photo" ] []
-                    , span [] [ text (if t.isEnglish then "Choose profile photo (compressed to 400 KB)" else "Wybierz zdjęcie profilu (kompresowane do 400 KB)") ]
+                    , span [] [ text t.choosePhoto ]
                     ]
                 , if model.publicProfilePhotoInput /= "" || (model.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault "") /= "" then
                     div [ class "flex items-center gap-3" ]
-                        [ img [ src (if model.publicProfilePhotoInput /= "" then model.publicProfilePhotoInput else model.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""), alt (if t.isEnglish then "Profile photo preview" else "Podgląd zdjęcia profilu"), class "size-20 rounded-lg object-cover" ] []
-                        , button [ class "settings-secondary-action", onClick (PublicProfilePhotoProcessed (Ok "")) ] [ text (if t.isEnglish then "Remove photo" else "Usuń zdjęcie") ]
+                        [ img [ src (if model.publicProfilePhotoInput /= "" then model.publicProfilePhotoInput else model.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""), alt t.photoPreview, class "size-20 rounded-lg object-cover" ] []
+                        , button [ class "settings-secondary-action", onClick (PublicProfilePhotoProcessed (Ok "")) ] [ text t.removePhoto ]
                         ]
                   else text ""
                 , label [ class "flex min-h-11 items-center gap-3" ]
                     [ input [ type_ "checkbox", checked model.publicProfilePublishedInput, onCheck PublicProfilePublishedChanged, attribute "data-testid" "public-profile-published" ] []
-                    , span [] [ text (if t.isEnglish then "Publish my profile" else "Opublikuj mój profil") ]
+                    , span [] [ text t.publishProfile ]
                     ]
                 , div [ attribute "data-testid" "public-profile-preview" ]
-                    [ strong [] [ text (if t.isEnglish then "Preview" else "Podgląd") ]
+                    [ strong [] [ text t.previewPublicPage ]
                     , h4 [] [ text model.publicProfileNameInput ]
                     , Html.node "div" [ class "public-profile-preview-markdown", property "innerHTML" (Encode.string model.publicProfileMarkdownHtml) ] []
                     ]
@@ -161,17 +158,17 @@ settingsView t user model =
                     Just error -> p [ style "color" "#dc2626", attribute "role" "alert" ] [ text error ]
                     Nothing -> text ""
                 , if model.confirmPublicProfileSlugChange then
-                    div [ attribute "role" "alertdialog", attribute "aria-label" (if t.isEnglish then "Confirm address change" else "Potwierdź zmianę adresu"), class "flex flex-col gap-2" ]
-                        [ p [] [ text (if t.isEnglish then "The old public link, NFC tag, and QR code will stop working. Continue?" else "Stary link, tag NFC i kod QR przestaną działać. Kontynuować?") ]
-                        , button [ class "settings-primary-action", onClick ConfirmPublicProfileSlugChange ] [ text (if t.isEnglish then "Confirm address change" else "Potwierdź zmianę adresu") ]
-                        , button [ class "settings-secondary-action", onClick CancelPublicProfileSlugChange ] [ text (if t.isEnglish then "Cancel" else "Anuluj") ]
+                    div [ attribute "role" "alertdialog", attribute "aria-label" t.confirmSlugChangeTitle, class "flex flex-col gap-2" ]
+                        [ p [] [ text t.confirmSlugChangeText ]
+                        , button [ class "settings-primary-action", onClick ConfirmPublicProfileSlugChange ] [ text t.confirmSlugChangeButton ]
+                        , button [ class "settings-secondary-action", onClick CancelPublicProfileSlugChange ] [ text t.cancelButton ]
                         ]
                   else
                     div [ class "flex flex-wrap gap-2" ]
-                        [ button [ class "settings-primary-action", onClick SavePublicProfile, disabled model.publicProfileLoading, attribute "data-testid" "save-public-profile" ] [ text (if model.publicProfileLoading then (if t.isEnglish then "Saving…" else "Zapisywanie…") else (if t.isEnglish then "Save profile" else "Zapisz profil")) ]
-                        , button [ class "settings-secondary-action", onClick CopyPublicProfileLink ] [ text (if t.isEnglish then "Copy public link" else "Kopiuj link publiczny") ]
-                        , button [ class "settings-secondary-action", onClick (NavigatePublicPath ("/" ++ model.publicProfileSlugInput)), disabled (model.publicProfileSlugInput == "") ] [ text (if t.isEnglish then "Preview public page" else "Podgląd strony publicznej") ]
-                        , if model.publicProfile /= Nothing then button [ class "destructive-action", onClick DeletePublicProfile, disabled model.publicProfileLoading, attribute "data-testid" "delete-public-profile" ] [ text (if t.isEnglish then "Delete profile" else "Usuń profil") ] else text ""
+                        [ button [ class "settings-primary-action", onClick SavePublicProfile, disabled model.publicProfileLoading, attribute "data-testid" "save-public-profile" ] [ text (if model.publicProfileLoading then (if t.isEnglish then "Saving…" else "Zapisywanie…") else t.save) ]
+                        , button [ class "settings-secondary-action", onClick CopyPublicProfileLink ] [ text t.copyPublicLink ]
+                        , button [ class "settings-secondary-action", onClick (NavigatePublicPath ("/" ++ model.publicProfileSlugInput)), disabled (model.publicProfileSlugInput == "") ] [ text t.previewPublicPage ]
+                        , if model.publicProfile /= Nothing then button [ class "destructive-action", onClick DeletePublicProfile, disabled model.publicProfileLoading, attribute "data-testid" "delete-public-profile" ] [ text t.deleteProfile ] else text ""
                         ]
                 ]
 
@@ -183,7 +180,14 @@ settingsView t user model =
             ]
             []
         , div [ style "display" "flex", style "flex-direction" "column", style "gap" "30px" ]
-            [ publicProfileSettings
+            [ div [ style "display" "flex", style "flex-direction" "column" ]
+                [ sectionHeader SectionPublicProfile "🌟" t.publicProfile "settings-section-toggle-public-profile"
+                , if isExpanded SectionPublicProfile then
+                    div [ attribute "data-testid" "settings-section-public-profile" ] [ publicProfileSettings ]
+
+                  else
+                    text ""
+                ]
             , -- Sekcja 1: Ogólne
               div [ style "display" "flex", style "flex-direction" "column" ]
                 [ sectionHeader SectionOgolne "📂" t.general "settings-section-toggle-ogolne"
