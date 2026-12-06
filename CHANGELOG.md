@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-06] Nowy OpenSpec: stany PNU/PUNC ulików weselnych
+
+- Dodano change `mating-hive-pnu-punc-states` (proposal, specyfikacje delta `mating-apiaries` i `ui-theme-colors`, design, tasks, notatki) wprowadzający automatyczne stany `(PNU)` i `(PUNC)` sterowane datą; `make test_openspec` przechodzi w trybie strict.
+
 ## [2026-12-05] Emotki w menu głównym (hamburger)
 
 - Dodano emotkę na początku każdej pozycji w menu z 3 kresek (`frontend/src/Main.elm`).
