@@ -74,6 +74,8 @@ type alias ApiaryMetrics =
     , unmatedCount : Int
     , matedCount : Int
     , emptyCount : Int
+    , potentiallyUnmatedCount : Int
+    , potentiallyMatedLayingCount : Int
     , attentionCount : Int
     , matingSuccessRate : Maybe Float
     , notesInPeriod : Maybe Int
@@ -145,7 +147,7 @@ oneApiary today period notesByHive apiary =
         isMatingApiary = apiary.apiaryType == "trutowisko"
         hives = apiary.hives
         uliki = apiary.uliki
-        counts = List.foldl countUlik { b = 0, m = 0, n = 0, unc = 0, p = 0 } uliki
+        counts = List.foldl countUlik { b = 0, m = 0, n = 0, unc = 0, p = 0, pnu = 0, punc = 0 } uliki
         hiveNotes =
             uliki
                 |> List.filterMap (\ulik -> List.filter (Tuple.first >> (==) ulik.id) notesByHive |> List.head |> Maybe.map Tuple.second)
@@ -162,6 +164,8 @@ oneApiary today period notesByHive apiary =
     , unmatedCount = counts.n
     , matedCount = counts.unc
     , emptyCount = counts.p
+    , potentiallyUnmatedCount = counts.pnu
+    , potentiallyMatedLayingCount = counts.punc
     , attentionCount = counts.b + counts.m
     , matingSuccessRate = if List.isEmpty uliki then Nothing else Just (toFloat counts.unc * 100 / toFloat (List.length uliki))
     , notesInPeriod = if isMatingApiary && knownHiveCount > 0 then Just (List.length filteredNotes) else Nothing
@@ -171,7 +175,7 @@ oneApiary today period notesByHive apiary =
     }
 
 
-countUlik : UlikWeselny -> { b : Int, m : Int, n : Int, unc : Int, p : Int } -> { b : Int, m : Int, n : Int, unc : Int, p : Int }
+countUlik : UlikWeselny -> { b : Int, m : Int, n : Int, unc : Int, p : Int, pnu : Int, punc : Int } -> { b : Int, m : Int, n : Int, unc : Int, p : Int, pnu : Int, punc : Int }
 countUlik ulik counts =
     case ulikStateFromString ulik.state of
         Core.Bezmatek -> { counts | b = counts.b + 1 }
@@ -179,6 +183,8 @@ countUlik ulik counts =
         Core.MatkaWygryziona -> { counts | n = counts.n + 1 }
         Core.MatkaCzerwi -> { counts | unc = counts.unc + 1 }
         Core.PustyUlik -> { counts | p = counts.p + 1 }
+        Core.PotentiallyUnmated -> { counts | pnu = counts.pnu + 1 }
+        Core.PotentiallyMatedLaying -> { counts | punc = counts.punc + 1 }
 
 
 seriesMetrics : String -> Period -> QueenRearingData -> SeriesMetrics
@@ -324,9 +330,9 @@ exportApiaries english today period apiaries notesByHive selectedApiary =
     let
         headers =
             if english then
-                [ "Period", "Apiary", "Hives", "Mating hives", "B", "M", "N", "UNC", "P", "Attention", "Mating success %", "Notes in period", "Last note", "Average notes per mating hive", "Data completeness" ]
+                [ "Period", "Apiary", "Hives", "Mating hives", "B", "M", "N", "UNC", "P", "Attention", "Mating success %", "Notes in period", "Last note", "Average notes per mating hive", "Data completeness", "PNU", "PUNC" ]
             else
-                [ "Okres", "Pasieczysko", "Ule", "Uliki", "B", "M", "N", "UNC", "P", "Uwaga", "Skuteczność unasiennienia %", "Notatki w okresie", "Ostatnia notatka", "Średnia notatek na ulik", "Kompletność danych" ]
+                [ "Okres", "Pasieczysko", "Ule", "Uliki", "B", "M", "N", "UNC", "P", "Uwaga", "Skuteczność unasiennienia %", "Notatki w okresie", "Ostatnia notatka", "Średnia notatek na ulik", "Kompletność danych", "PNU", "PUNC" ]
         value maybe = Maybe.map formatFloat maybe |> Maybe.withDefault "—"
         metrics =
             apiaryMetrics today period apiaries notesByHive
@@ -340,6 +346,7 @@ exportApiaries english today period apiaries notesByHive selectedApiary =
                     , if m.notesPartial then Maybe.map String.fromInt m.notesInPeriod |> Maybe.withDefault "—" else ""
                     , Maybe.withDefault "—" m.lastNoteDate, value m.averageNotesPerHive
                     , if m.notesPartial then (if english then "Partial" else "Częściowe") else "—"
+                    , String.fromInt m.potentiallyUnmatedCount, String.fromInt m.potentiallyMatedLayingCount
                     ]
                 )
                 metrics

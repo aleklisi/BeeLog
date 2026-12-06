@@ -252,6 +252,18 @@ button.mating-state-unc {
     color: white !important;
 }
 
+button.mating-state-pnu {
+    background-color: #f39c12 !important;
+    border-color: #b7791f !important;
+    color: #2c3e50 !important;
+}
+
+button.mating-state-punc {
+    background-color: #16a085 !important;
+    border-color: #117a65 !important;
+    color: white !important;
+}
+
 .state-transition-buttons > button {
     box-sizing: border-box;
     min-height: 48px;

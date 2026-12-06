@@ -171,5 +171,32 @@ suite =
                         t = translationsFor EN
                     in
                     Expect.equal "Hives requiring action: Hive 1, Hive 2" (attentionSummaryText t [ "Hive 1", "Hive 2" ])
+            , test "PNU triggers mating overdue and 30-day deadline alerts while PUNC triggers none" <|
+                \_ ->
+                    Expect.all
+                        [ \_ ->
+                            Expect.equal
+                                [ "Minął oczekiwany termin unasiennienia matki" ]
+                                (attentionReasons "pnu" "2026-11-05" "2026-11-15" "2026-11-15")
+                        , \_ ->
+                            Expect.equal
+                                [ "Minął oczekiwany termin unasiennienia matki"
+                                , "Minął deadline 30 dni od wygryzienia – matka nadal nieunasienniona"
+                                ]
+                                (attentionReasons "pnu" "2026-10-01" "2026-10-15" "2026-11-19")
+                        , \_ ->
+                            Expect.equal
+                                []
+                                (attentionReasons "punc" "2026-10-01" "2026-10-15" "2026-11-19")
+                        , \_ ->
+                            Expect.equal
+                                [ "Ulik PNU" ]
+                                (attentionUlikNames "2026-11-19"
+                                    [ makeUlik "Ulik PNU" "pnu" "2026-11-01" "2026-11-18"
+                                    , makeUlik "Ulik PUNC" "punc" "2026-10-01" "2026-10-15"
+                                    ]
+                                )
+                        ]
+                        ()
             ]
         ]

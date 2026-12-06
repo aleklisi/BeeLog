@@ -20,7 +20,9 @@ Użytkownicy BeeLog chcą w publicznym katalogu „Nasze pasieki” zobaczyć ma
 - Affected code: `frontend/src/Views/` (widok katalogu), `frontend/src/index.js` (Leaflet, geokodowanie), `package.json`.
 
 ## Decisions
-#TO_REVIEW
+1. [2026-12-06] Funkcja mapy pasiek (`apiary-map-from-address`) odroczona na później — nie wdrażamy obecnie.
+   - Rozważano Google Maps (Maps JavaScript API + Geocoding API): odrzucone z powodu wymagania klucza API, konta rozliczeniowego Google Cloud, kosztów po wyczerpaniu darmowego poziomu oraz wysyłania adresów do Google.
+   - Propozycja zakładała Leaflet + OpenStreetMap (darmowe, bez klucza API), ale całą funkcjonalność wstrzymano na czas nieokreślony.
 
 ## Pytania i odpowiedzi
 #TO_REVIEW

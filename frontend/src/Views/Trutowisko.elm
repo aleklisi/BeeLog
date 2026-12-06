@@ -1,4 +1,4 @@
-module Views.Trutowisko exposing (attentionReason, attentionReasons, attentionSummaryText, attentionUlikNames, ulikAttentionReasons, ulikListView)
+module Views.Trutowisko exposing (attentionReason, attentionReasons, attentionSummaryText, attentionUlikNames, ulikAttentionReasons, ulikListView, zapotrzebowanieSection)
 
 import Html exposing (..)
 import Html.Attributes exposing (..)
@@ -7,9 +7,11 @@ import Json.Decode as Decode
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
+import Dict exposing (Dict)
 import Views.UlikDetail exposing (ulikDetailView)
 import I18n exposing (Translations)
 import Ui.Components as Ui
+import Types.TrutowskZapotrzebowanie as TZ
 
 
 attentionReasons : String -> String -> String -> String -> List String
@@ -28,13 +30,13 @@ attentionReasons state expectedHatchDate expectedMatingDate currentDate =
                 []
 
         matingReason =
-            if state == "matka_wygryziona" && isDueOrBeforeToday expectedMatingDate currentDate then
+            if (state == "matka_wygryziona" || state == "pnu") && isDueOrBeforeToday expectedMatingDate currentDate then
                 [ "Minął oczekiwany termin unasiennienia matki" ]
             else
                 []
 
         overdueInseminationReason =
-            if (state == "z_matecznikiem" || state == "matka_wygryziona") then
+            if (state == "z_matecznikiem" || state == "matka_wygryziona" || state == "pnu") then
                 case ( validDateDays expectedHatchDate, validDateDays currentDate ) of
                     ( Just hatchDays, Just todayDays ) ->
                         if hatchDays + 30 < todayDays then
@@ -113,7 +115,7 @@ ulikListView t user info model =
                     else
                         u.state == model.ulikFilter
                 )
-                model.uliki
+                (TZ.sortUlikiByEmergenceDate model.uliki)
 
         filteredUliki =
             if model.ulikActionRequiredOnly then
@@ -147,12 +149,14 @@ ulikListView t user info model =
                     ]
                 , div [ style "display" "flex", style "align-items" "center", style "gap" "8px" ]
                     [ span [ style "color" textColor, style "font-size" "14px" ] [ text t.filterState ]
-                    , select [ onInput SetUlikFilter, style "padding" "8px 12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px" ]
+                    , select [ onInput SetUlikFilter, attribute "data-testid" "ulik-filter-state", style "padding" "8px 12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px" ]
                         [ option [ value "all", selected (model.ulikFilter == "all") ] [ text t.allStates ]
                         , option [ value "bezmatek", selected (model.ulikFilter == "bezmatek") ] [ text (t.localize "(B) Bezmatek") ]
                         , option [ value "z_matecznikiem", selected (model.ulikFilter == "z_matecznikiem") ] [ text (t.localize "(M) Matecznik") ]
                         , option [ value "matka_wygryziona", selected (model.ulikFilter == "matka_wygryziona") ] [ text (t.localize "(N) Matka nieunasienniona") ]
+                        , option [ value "pnu", selected (model.ulikFilter == "pnu") ] [ text (t.localize "(PNU) Potencjalnie nieunasienniona") ]
                         , option [ value "matka_czerwi", selected (model.ulikFilter == "matka_czerwi") ] [ text (t.localize "(UNC) Matka unasienniona") ]
+                        , option [ value "punc", selected (model.ulikFilter == "punc") ] [ text (t.localize "(PUNC) Potencjalnie unasienniona czerwiąca") ]
                         , option [ value "pusty_ulik", selected (model.ulikFilter == "pusty_ulik") ] [ text (t.localize "(P) Pusty ulik") ]
                         ]
                     ]
@@ -342,3 +346,215 @@ ulikCardView t apiaryId model ulik =
             [ text (t.localize "Matka: " ++ (if ulik.hasQueen then (if ulik.queen.hasOpalit then t.localize "Opalit " ++ t.localize ulik.queen.color ++ " #" ++ ulik.queen.number else t.localize "Bez opalitka") ++ (if ulik.queen.breedLine /= "" then " (" ++ ulik.queen.breedLine ++ ")" else "") else t.localize "Brak matki")) ]
         , ulikTimelineView t model ulik
         ]
+
+
+zapotrzebowanieSection : Translations -> Model -> Html Msg
+zapotrzebowanieSection t model =
+    let
+        cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
+        textColor = if model.darkMode then "#e0e0e0" else "#333"
+        inputBg = if model.darkMode then "#2a2a2a" else "white"
+        inputColor = if model.darkMode then "#e0e0e0" else "#333"
+        inputBorder = if model.darkMode then "1px solid #444" else "1px solid #ccc"
+        errorColor = if model.darkMode then "#ff6b6b" else "#e74c3c"
+        borderColorVal = if model.darkMode then "#333" else "#eee"
+        headingColorVal = if model.darkMode then "#ffffff" else "#2c3e50"
+
+        liczbaMatekInput =
+            input
+                [ type_ "number"
+                , attribute "min" "1"
+                , attribute "step" "1"
+                , attribute "aria-label" t.liczbaMatek
+                , attribute "data-testid" "zapotrzebowanie-count"
+                , class Ui.inputClass
+                , placeholder "np. 10"
+                , value model.zapotrzebowanieLiczbaMatek
+                , onInput UpdateZapotrzebowanieLiczbaMatek
+                , style "width" "100%"
+                , style "padding" "8px 12px"
+                , style "font-size" "15px"
+                , style "background" inputBg
+                , style "color" inputColor
+                , style "border" inputBorder
+                , style "border-radius" "4px"
+                , style "margin-bottom" "10px"
+                ]
+                []
+
+        trybSelect =
+            select
+                [ onInput SetZapotrzebowanieTryb
+                , style "padding" "8px 12px"
+                , style "font-size" "15px"
+                , style "background" inputBg
+                , style "color" inputColor
+                , style "border" inputBorder
+                , style "border-radius" "4px"
+                , style "margin-bottom" "10px"
+                , style "width" "100%"
+                , attribute "data-testid" "zapotrzebowanie-mode"
+                ]
+                [ option [ value "", selected (model.zapotrzebowanieTryb == "") ] [ text (t.localize "— wybierz tryb —") ]
+                , option [ value "szukajUliki", selected (model.zapotrzebowanieTryb == "szukajUliki") ] [ text t.szukajUlikiMateczniki ]
+                , option [ value "szukajMatkiCzerwi", selected (model.zapotrzebowanieTryb == "szukajMatkiCzerwi") ] [ text t.szukajMatkiCzerwi ]
+                ]
+
+        grupaCheckbox =
+            label [ style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "font-size" "15px", style "color" textColor, style "margin-bottom" "10px" ]
+                [ input [ type_ "checkbox", attribute "data-testid" "zapotrzebowanie-group", checked model.zapotrzebowanieGrupa, onCheck (\_ -> ToggleZapotrzebowanieGrupa), style "cursor" "pointer", style "width" "18px", style "height" "18px" ] []
+                , text t.grupaPoTrutowiskach
+                ]
+
+        puncCheckbox =
+            label [ style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "font-size" "15px", style "color" textColor, style "margin-bottom" "10px" ]
+                [ input [ type_ "checkbox", attribute "data-testid" "zapotrzebowanie-punc", checked model.zapotrzebowaniePunc, onCheck (\_ -> ToggleZapotrzebowaniePunc), style "cursor" "pointer", style "width" "18px", style "height" "18px" ] []
+                , text t.uwzglednijPunc
+                ]
+
+        searchButton =
+            Ui.actionButton Ui.Primary [ onClick ZapotrzebowanieSearch, attribute "data-testid" "zapotrzebowanie-search", style "width" "100%" ] [ text t.btnWyszukaj ]
+
+        errorDisplay =
+            case model.zapotrzebowanieBlad of
+                Just msg ->
+                    div [ attribute "role" "alert", attribute "data-testid" "zapotrzebowanie-error", style "color" errorColor, style "font-size" "14px", style "margin-bottom" "10px", style "text-align" "center" ]
+                        [ text msg ]
+
+                Nothing ->
+                    text ""
+
+        content =
+            [ div [ style "margin-bottom" "12px" ]
+                [ Ui.fieldLabel t.liczbaMatek
+                , liczbaMatekInput
+                ]
+            , div [ style "margin-bottom" "12px" ]
+                [ Ui.fieldLabel (t.localize "Tryb wyszukiwania:")
+                , trybSelect
+                ]
+            , grupaCheckbox
+            , if model.zapotrzebowanieTryb == "szukajMatkiCzerwi" then
+                puncCheckbox
+
+              else
+                text ""
+            , errorDisplay
+            , searchButton
+            ]
+            ++ (if model.zapotrzebowanieSearched then
+                    [ div [ attribute "data-testid" "zapotrzebowanie-results", style "margin-top" "15px", style "padding-top" "10px", style "border-top" ("1px solid " ++ borderColorVal) ]
+                        [ h4 [ style "margin" "0 0 10px 0", style "color" headingColorVal ] [ text t.wynikZapotrzebowania ]
+                        , if List.isEmpty model.zapotrzebowanieWynik then
+                            p [ style "margin" "0", style "font-size" "14px", style "color" textColor ] [ text t.wynikBrakDopasowan ]
+
+                          else if model.zapotrzebowanieGrupa then
+                            renderGroupedResult model.zapotrzebowanieWynik
+
+                          else
+                            renderFlatResult model.zapotrzebowanieWynik
+                        ]
+                    ]
+
+                else
+                    []
+               )
+
+        apiaryName apiaryId =
+            model.apiaries
+                |> List.filter (\a -> a.id == apiaryId)
+                |> List.head
+                |> Maybe.map .name
+                |> Maybe.withDefault apiaryId
+
+        subTextColor =
+            if model.darkMode then
+                "#d9f99d"
+
+            else
+                "#365314"
+
+        renderUlikLabel showApiary e =
+            div []
+                (div [ style "font-weight" "600" ] [ text e.ulikName ]
+                    :: (if showApiary then
+                            [ div [ style "font-size" "12px", style "color" subTextColor, style "font-weight" "400" ]
+                                [ text (t.localize "Trutowisko: " ++ apiaryName e.apiaryId) ]
+                            ]
+
+                        else
+                            []
+                       )
+                    ++ (if e.breedLine /= "" then
+                            [ div [ style "font-size" "12px", style "color" subTextColor, style "font-weight" "400" ]
+                                [ text (t.rasaLiniaMatki ++ ": " ++ e.breedLine) ]
+                            ]
+
+                        else
+                            []
+                       )
+                )
+
+        renderResultRow showApiary e =
+            button
+                [ type_ "button"
+                , class "ui-btn-secondary"
+                , onClick (NavigateTo (UlikDetailView { apiaryId = e.apiaryId, ulikId = e.ulikId, ulikName = e.ulikName }))
+                , attribute "data-testid" "zapotrzebowanie-result-item"
+                , attribute "data-ulik-id" e.ulikId
+                , style "display" "flex"
+                , style "justify-content" "space-between"
+                , style "align-items" "center"
+                , style "gap" "8px"
+                , style "width" "100%"
+                , style "padding" "8px 12px"
+                , style "text-align" "left"
+                ]
+                [ renderUlikLabel showApiary e
+                , div [ style "font-size" "12px", style "color" subTextColor, style "font-style" "italic", style "font-weight" "400", style "text-align" "right" ] [ text (t.localize e.reason) ]
+                ]
+
+        renderFlatResult entries =
+            div [ style "display" "flex", style "flex-direction" "column", style "gap" "6px" ]
+                (List.map (renderResultRow True) entries)
+
+        renderGroupedResult entries =
+            let
+                grouped =
+                    List.foldl
+                        (\e acc ->
+                            Dict.update e.apiaryId
+                                (\existing -> Just (e :: Maybe.withDefault [] existing))
+                                acc
+                        )
+                        Dict.empty
+                        entries
+
+                groups =
+                    Dict.toList grouped
+                        |> List.map
+                            ( \( apiaryId, groupEntries ) ->
+                                { trutowisko = apiaryName apiaryId
+                                , entries = List.reverse groupEntries
+                                , total = List.length groupEntries
+                                }
+                            )
+            in
+            div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
+                (List.map
+                    (\g ->
+                        div [ style "padding" "10px", style "background" cardBg, style "border-radius" "4px", style "border" ("1px solid " ++ borderColorVal) ]
+                        [ div [ style "display" "flex", style "justify-content" "space-between", style "margin-bottom" "8px" ]
+                            [ div [ style "font-weight" "bold" ] [ text g.trutowisko ]
+                            , div [] [ text (t.wynikRazem ++ ": " ++ String.fromInt g.total) ]
+                            ]
+                        , div [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "font-size" "13px" ]
+                            (List.map (renderResultRow False) g.entries)
+                        ]
+                    )
+                    groups
+                )
+    in
+    Ui.collapsibleSection model.darkMode "trutowsk-section-zapotrzebowanie" t.zapotrzebowanie model.zapotrzebowanieExpanded ToggleZapotrzebowanieSection
+        ( [ div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ] content ]
+        )

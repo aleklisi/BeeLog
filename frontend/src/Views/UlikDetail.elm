@@ -29,6 +29,12 @@ statusColors state =
         PustyUlik ->
             ( "#64748b", "#ffffff" )
 
+        PotentiallyUnmated ->
+            ( "#f39c12", "#2c3e50" )
+
+        PotentiallyMatedLaying ->
+            ( "#16a085", "#ffffff" )
+
 
 statusBadge : Translations -> UlikState -> Html Msg
 statusBadge t state =
@@ -256,6 +262,25 @@ ulikDetailView t user info model =
                                     ]
                                 MatkaCzerwi ->
                                     [ span [ style "color" "#27ae60", style "font-style" "italic", style "display" "block", style "margin-bottom" "10px" ] [ text (t.localize "Matka unasienniona / czerwi (pełny sukces uliku weselnego)") ]
+                                    , if not ulik.queen.hasOpalit then
+                                        Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
+                                      else
+                                        text (t.localize "")
+                                    , Ui.actionButton (Ui.MatingState "b") [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "zabieram matkę (B)") ]
+                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                    ]
+                                PotentiallyUnmated ->
+                                    [ Ui.actionButton (Ui.MatingState "n") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaWygryziona) ] [ text (t.localize "🦋 Potwierdź wygryzienie (N)") ]
+                                    , Ui.actionButton (Ui.MatingState "unc") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaCzerwi) ] [ text (t.localize "👑 Matka się unasienniła (UNC)") ]
+                                    , if not ulik.queen.hasOpalit then
+                                        Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
+                                      else
+                                        text (t.localize "")
+                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "⚠️ Matka strutowiała / zniknęła (B)") ]
+                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                    ]
+                                PotentiallyMatedLaying ->
+                                    [ Ui.actionButton (Ui.MatingState "unc") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaCzerwi) ] [ text (t.localize "👑 Potwierdź unasiennienie (UNC)") ]
                                     , if not ulik.queen.hasOpalit then
                                         Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
                                       else

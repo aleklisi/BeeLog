@@ -1720,6 +1720,7 @@ app.ports.jsLoadApiaries.subscribe(async (uid) => {
                             if (apiaryType === "trutowisko") {
                                 uliki.push({
                                     id: hDoc.id,
+                                    apiaryId: apiaryId,
                                     name: hData.name || "",
                                     hiveType: hData.hiveType || "Mini plus",
                                     hasQueen: !!hData.hasQueen,

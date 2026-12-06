@@ -16,6 +16,7 @@ import PublicRoutes as PublicRoutes
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
+import Types.TrutowskZapotrzebowanie
 import Types.QueenRearing as QR
 import Views.ApiaryList exposing (apiariesView)
 import Views.HiveDetail exposing (hiveDetailView)
@@ -25,9 +26,11 @@ import Views.Performance exposing (performanceView)
 import Views.QueenRearing exposing (queenRearingView)
 import Views.QueenRearingResources exposing (queenRearingResourcesView)
 import Views.Settings exposing (settingsView)
+import Views.Todo exposing (todoView)
 import Views.Trutowisko exposing (ulikAttentionReasons, ulikListView)
 import Views.UlikDetail exposing (ulikDetailView)
 import Ui.Components as Ui
+import Todo.Rules as TodoRules
 
 
 type alias OrderDrop =
@@ -203,6 +206,9 @@ init flags =
       , trelloExportingBatchId = Nothing
       , menuExpanded = False
       , previousPrimaryView = Nothing
+      , todoItems = []
+      , todoLoaded = False
+      , todoReturnView = Nothing
       , queenRearingData = QR.QueenRearingData [] [] [] [] []
       , queenRearingSubView = QRSubViewList
       , queenRearingCalendarWeekOffset = 0
@@ -262,6 +268,14 @@ init flags =
       , modalIsOpalitkovana = "Nie"
       , modalOpalitColor = "Biały"
       , modalOpalitNumber = ""
+      , zapotrzebowanieLiczbaMatek = ""
+      , zapotrzebowanieTryb = ""
+      , zapotrzebowanieGrupa = False
+      , zapotrzebowaniePunc = False
+      , zapotrzebowanieExpanded = False
+      , zapotrzebowanieWynik = []
+      , zapotrzebowanieSearched = False
+      , zapotrzebowanieBlad = Nothing
       }
     , Cmd.batch
         [ cmd
@@ -391,6 +405,66 @@ syncApiaryContents model =
 
         _ ->
             model.apiaries
+
+
+evaluateModelUliki : Model -> ( Model, Cmd Msg )
+evaluateModelUliki model =
+    if model.currentDate == "" then
+        ( model, Cmd.none )
+
+    else
+        let
+            resolveApiaryId u =
+                if u.apiaryId /= "" then
+                    u.apiaryId
+
+                else
+                    case model.viewState of
+                        UlikListView info ->
+                            info.apiaryId
+
+                        UlikDetailView info ->
+                            info.apiaryId
+
+                        _ ->
+                            ""
+
+            results =
+                List.map (\u -> evaluateUlikDateTransitions model.currentDate model.maxUlikHistoryLimit u) model.uliki
+
+            anyChanged =
+                List.any Tuple.second results
+
+            evaluatedUliki =
+                List.map Tuple.first results
+
+            persistCmds =
+                List.filterMap
+                    (\( u, changed ) ->
+                        let
+                            aid =
+                                resolveApiaryId u
+                        in
+                        if changed && aid /= "" then
+                            Just (jsUpdateUlikFull { apiaryId = aid, ulikId = u.id, fields = encodeUlikFields u })
+
+                        else
+                            Nothing
+                    )
+                    results
+        in
+        if anyChanged then
+            let
+                nextModel =
+                    { model | uliki = evaluatedUliki }
+
+                updatedApiaries =
+                    syncApiaryContents nextModel
+            in
+            ( { nextModel | apiaries = updatedApiaries }, Cmd.batch persistCmds )
+
+        else
+            ( model, Cmd.none )
 
 
 
@@ -826,6 +900,9 @@ viewSectionInfo vs =
 
         PerformanceView ->
             Nothing
+
+        TodoView ->
+            Just { section = "todo", screenName = "todo" }
 
         PublicProfileView _ ->
             Nothing
@@ -1421,6 +1498,9 @@ updateModel msg model =
                     , notes = []
                     , notesByHive = Dict.empty
                     , apiariesLoaded = False
+                    , todoItems = []
+                    , todoLoaded = False
+                    , todoReturnView = Nothing
                   }
                 , Cmd.batch [ jsLoadApiaries uid, jsLoadUserSettings { uid = uid, email = email }, jsLoadQueenRearing uid, jsLoadOwnerPublicProfile uid ]
                 )
@@ -2191,6 +2271,33 @@ updateModel msg model =
                         _ ->
                             model.apiaryFilter
 
+                isFromTodo =
+                    model.viewState == TodoView
+
+                isDetailTarget =
+                    case state of
+                        HiveDetailView _ ->
+                            True
+
+                        UlikDetailView _ ->
+                            True
+
+                        QueenRearingBatchView _ ->
+                            True
+
+                        _ ->
+                            False
+
+                todoReturn =
+                    if isFromTodo && isDetailTarget then
+                        Just TodoView
+
+                    else if state == TodoView then
+                        Nothing
+
+                    else
+                        model.todoReturnView
+
                 cmds =
                     case state of
                         HiveListView { apiaryId } ->
@@ -2202,30 +2309,76 @@ updateModel msg model =
                         HiveDetailView { apiaryId, hiveId } ->
                             jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
 
-                        UlikDetailView { apiaryId, ulikId } ->
-                            Cmd.none
+                        UlikDetailView { apiaryId } ->
+                            if apiaryId /= "" then
+                                jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+
+                            else
+                                Cmd.none
 
                         _ ->
                             Cmd.none
-            in
-            ( { model
-                | apiaries = syncApiaryContents model
-                , viewState = state
-                , expandedHiveSections = []
-                , apiaryFilter = nextFilter
-                , newApiaryType = nextFilter
-                , ulikFilter = "all"
-                , ulikActionRequiredOnly = False
-                , menuExpanded = False
-                , previousPrimaryView =
-                    if state == SettingsView then
-                        Just model.viewState
 
-                    else
-                        Nothing
-              }
-            , cmds
-            )
+                nextUliki =
+                    case state of
+                        UlikDetailView { apiaryId, ulikId } ->
+                            if List.any (\u -> u.id == ulikId) model.uliki then
+                                model.uliki
+
+                            else
+                                model.apiaries
+                                    |> List.filter (\a -> a.id == apiaryId)
+                                    |> List.head
+                                    |> Maybe.map .uliki
+                                    |> Maybe.withDefault model.uliki
+
+                        _ ->
+                            model.uliki
+
+                baseModel =
+                    { model
+                        | apiaries = syncApiaryContents model
+                        , uliki = nextUliki
+                        , viewState = state
+                        , expandedHiveSections = []
+                        , apiaryFilter = nextFilter
+                        , newApiaryType = nextFilter
+                        , ulikFilter = "all"
+                        , ulikActionRequiredOnly = False
+                        , menuExpanded = False
+                        , previousPrimaryView =
+                            if state == SettingsView then
+                                Just model.viewState
+
+                            else
+                                Nothing
+
+                        , todoReturnView = todoReturn
+                    }
+            in
+            case state of
+                TodoView ->
+                    let
+                        input =
+                            { apiaries = model.apiaries
+                            , hives = model.hives
+                            , notesByHive = model.notesByHive
+                            , uliki = model.uliki
+                            , currentDate = model.currentDate
+                            , currentEpoch = model.currentEpoch
+                            , queenRearingData = model.queenRearingData
+                            , language = model.language
+                            }
+
+                        items =
+                            TodoRules.todoItems input
+                    in
+                    ( { baseModel | todoItems = items, todoLoaded = True }
+                    , cmds
+                    )
+
+                _ ->
+                    ( baseModel, cmds )
 
         OpenPerformance tab selectedApiary ->
             ( { model
@@ -2651,8 +2804,11 @@ updateModel msg model =
 
                                 _ ->
                                     ( { model | uliki = list, apiaries = updatedApiaries }, Cmd.none )
+
+                        ( evaluatedModel, autoCmd ) =
+                            evaluateModelUliki updatedModel
                     in
-                    ( updatedModel, extraCmd )
+                    ( evaluatedModel, Cmd.batch [ extraCmd, autoCmd ] )
 
                 Err err ->
                     ( { model | errorMessage = Just ("Błąd dekodowania ulików weselnych: " ++ err) }, Cmd.none )
@@ -2753,7 +2909,7 @@ updateModel msg model =
             )
 
         CurrentDateReceived dateStr ->
-            ( { model | currentDate = dateStr }, Cmd.none )
+            evaluateModelUliki { model | currentDate = dateStr }
 
         CurrentEpochReceived epoch ->
             ( { model | currentEpoch = epoch }, Cmd.none )
@@ -3236,6 +3392,99 @@ updateModel msg model =
         UpdateModalOpalitNumber val ->
             ( { model | modalOpalitNumber = val }, Cmd.none )
 
+        UpdateZapotrzebowanieLiczbaMatek val ->
+            ( { model | zapotrzebowanieLiczbaMatek = val, zapotrzebowanieBlad = Nothing }, Cmd.none )
+
+        SetZapotrzebowanieTryb val ->
+            ( { model
+                | zapotrzebowanieTryb = val
+                , zapotrzebowaniePunc = model.zapotrzebowaniePunc && val == "szukajMatkiCzerwi"
+                , zapotrzebowanieBlad = Nothing
+              }, Cmd.none )
+
+        ToggleZapotrzebowanieGrupa ->
+            ( { model | zapotrzebowanieGrupa = not model.zapotrzebowanieGrupa, zapotrzebowanieBlad = Nothing }, Cmd.none )
+
+        ToggleZapotrzebowaniePunc ->
+            ( { model | zapotrzebowaniePunc = not model.zapotrzebowaniePunc, zapotrzebowanieBlad = Nothing }, Cmd.none )
+
+        ZapotrzebowanieSearch ->
+            let
+                t =
+                    translationsFor model.language
+
+                liczbaMatek =
+                    String.trim model.zapotrzebowanieLiczbaMatek
+
+                grupa =
+                    model.zapotrzebowanieGrupa
+
+                punc =
+                    model.zapotrzebowaniePunc
+            in
+            case ( String.toInt liczbaMatek, Types.TrutowskZapotrzebowanie.searchModeFromString model.zapotrzebowanieTryb ) of
+                ( Nothing, _ ) ->
+                    ( { model | zapotrzebowanieBlad = Just (t.localize "Liczba matek jest wymagana"), zapotrzebowanieWynik = [], zapotrzebowanieSearched = False }, Cmd.none )
+
+                ( Just n, _ ) ->
+                    if n <= 0 then
+                        ( { model | zapotrzebowanieBlad = Just (t.localize "Podaj liczbę większą od zera"), zapotrzebowanieWynik = [], zapotrzebowanieSearched = False }, Cmd.none )
+
+                    else
+                        case Types.TrutowskZapotrzebowanie.searchModeFromString model.zapotrzebowanieTryb of
+                            Nothing ->
+                                ( { model | zapotrzebowanieBlad = Just (t.localize "Wybierz tryb wyszukiwania"), zapotrzebowanieWynik = [], zapotrzebowanieSearched = False }, Cmd.none )
+
+                            Just searchMode ->
+                                let
+                                    input =
+                                        { liczbaMatek = n
+                                        , searchMode = searchMode
+                                        , grupaPoTrutowiskach = grupa
+                                        , uwzglednijPunc = punc && searchMode == Types.TrutowskZapotrzebowanie.SzukajMatkiCzerwi
+                                        }
+
+                                    allTrutowiskoUliki =
+                                        model.apiaries
+                                            |> List.filter (\a -> a.apiaryType == "trutowisko")
+                                            |> List.concatMap
+                                                (\a ->
+                                                    List.map
+                                                        (\u ->
+                                                            if u.apiaryId == "" then
+                                                                { u | apiaryId = a.id }
+
+                                                            else
+                                                                u
+                                                        )
+                                                        a.uliki
+                                                )
+
+                                    result =
+                                        Types.TrutowskZapotrzebowanie.calculateDemand input allTrutowiskoUliki
+
+                                    entries =
+                                        List.map
+                                            (\entry ->
+                                                { ulikId = entry.ulik.id
+                                                , ulikName = entry.ulik.name
+                                                , apiaryId = entry.ulik.apiaryId
+                                                , reason = entry.matchReason
+                                                , breedLine =
+                                                    if entry.ulik.hasQueen then
+                                                        String.trim entry.ulik.queen.breedLine
+
+                                                    else
+                                                        ""
+                                                }
+                                            )
+                                            (Types.TrutowskZapotrzebowanie.flat result)
+                                in
+                                ( { model | zapotrzebowanieWynik = entries, zapotrzebowanieBlad = Nothing, zapotrzebowanieSearched = True }, Cmd.none )
+
+        ToggleZapotrzebowanieSection ->
+            ( { model | zapotrzebowanieExpanded = not model.zapotrzebowanieExpanded, zapotrzebowanieBlad = Nothing }, Cmd.none )
+
         SubmitUlikModal apiaryId ulikId modalType ->
             let
                 maybeUlik =
@@ -3346,58 +3595,8 @@ updateModel msg model =
                             else
                                 "2026-11-03"
 
-                        newStateStr =
-                            ulikStateToString newState
-
-                        isReset =
-                            newState == Bezmatek || newState == PustyUlik
-
-                        desc =
-                            case newState of
-                                Bezmatek ->
-                                    "Zabrano matkę / zresetowano stan"
-
-                                ZMatecznikiem ->
-                                    "Poddano matecznik"
-
-                                MatkaWygryziona ->
-                                    "Matka się wygryzła"
-
-                                MatkaCzerwi ->
-                                    "Matka się unasienniła (UNC)"
-
-                                PustyUlik ->
-                                    "Opróżniono ulik (P)"
-
-                        transition =
-                            if isReset then
-                                { hasQueen = False, queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, expectedHatchDate = "", expectedMatingDate = "" }
-
-                            else
-                                { hasQueen = u.hasQueen, queen = u.queen, expectedHatchDate = u.expectedHatchDate, expectedMatingDate = u.expectedMatingDate }
-
-                        historyEntry =
-                            { timestamp = timestamp
-                            , prevState = u.state
-                            , state = newStateStr
-                            , description = desc
-                            , breedLine = transition.queen.breedLine
-                            , expectedHatchDate = transition.expectedHatchDate
-                            , expectedMatingDate = transition.expectedMatingDate
-                            , hasOpalit = transition.queen.hasOpalit
-                            , color = transition.queen.color
-                            , number = transition.queen.number
-                            }
-
-                        updatedUlik =
-                            { u
-                                | state = newStateStr
-                                , hasQueen = transition.hasQueen
-                                , queen = transition.queen
-                                , expectedHatchDate = transition.expectedHatchDate
-                                , expectedMatingDate = transition.expectedMatingDate
-                                , history = List.take model.maxUlikHistoryLimit (historyEntry :: u.history)
-                            }
+                        ( updatedUlik, _ ) =
+                            applyUlikTransition timestamp model.maxUlikHistoryLimit newState u
 
                         updatedUliki =
                             List.map
@@ -4118,6 +4317,9 @@ view model =
                     CommercialApiariesView ->
                         apiariesView t model
 
+                    TodoView ->
+                        todoView t model
+
                     QueenRearingView ->
                         queenRearingView t user model
 
@@ -4411,6 +4613,71 @@ headerView t model =
 
                                   else
                                     text (t.localize "")
+                                , let
+                                      todoItemsForBadge =
+                                          if model.todoLoaded then
+                                              model.todoItems
+
+                                          else
+                                              TodoRules.todoItems
+                                                  { apiaries = model.apiaries
+                                                  , hives = model.hives
+                                                  , notesByHive = model.notesByHive
+                                                  , uliki = model.uliki
+                                                  , currentDate = model.currentDate
+                                                  , currentEpoch = model.currentEpoch
+                                                  , queenRearingData = model.queenRearingData
+                                                  , language = model.language
+                                                  }
+
+                                      urgentCount =
+                                          TodoRules.todoCriticalWarningCount todoItemsForBadge
+
+                                      badgeLabel =
+                                          if urgentCount > 99 then
+                                              "99+"
+
+                                          else
+                                              String.fromInt urgentCount
+
+                                      badge =
+                                          if urgentCount == 0 then
+                                              text ""
+
+                                          else
+                                              span
+                                                  [ style "display" "inline-block"
+                                                  , style "min-width" "18px"
+                                                  , style "height" "18px"
+                                                  , style "padding" "0 4px"
+                                                  , style "border-radius" "9px"
+                                                  , style "background" "#e74c3c"
+                                                  , style "color" "#ffffff"
+                                                  , style "font-size" "11px"
+                                                  , style "font-weight" "700"
+                                                  , style "text-align" "center"
+                                                  , style "line-height" "18px"
+                                                  , style "margin-left" "6px"
+                                                  ]
+                                                  [ text badgeLabel ]
+
+                                      badgeAria =
+                                          if urgentCount == 0 then
+                                              ""
+
+                                          else
+                                              " (" ++ badgeLabel ++ " " ++ (if model.language == EN then "urgent" else "pilne") ++ ")"
+                                  in
+                                  button
+                                      [ class "ui-btn-menu-item"
+                                      , onClick (NavigateTo TodoView)
+                                      , attribute "aria-label" (t.toDo ++ badgeAria)
+                                      , attribute "data-testid" "menu-todo"
+                                      ]
+                                      [ text "📋 "
+                                      , text t.toDo
+                                      , badge
+                                      ]
                                 , menuItem "📊 " (if model.language == EN then "Performance" else "Wydajność") (OpenPerformance "apiaries" Nothing)
                                 , menuItem "" t.settings (NavigateTo SettingsView)
                                 , menuItem "🚪 " t.logout ClickLogout

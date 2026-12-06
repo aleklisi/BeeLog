@@ -1,5 +1,77 @@
 # Changelog
 
+## [2026-12-06] Archiwizacja OpenSpec: zapotrzebowanie na liście trutowisk i sortowanie ulików
+
+- Zaktualizowano artefakty zmiany `widok-trutowsk-zapotrzebowanie` (`proposal.md`, `notes_and_questions.md`, `spec.md`) o potwierdzone decyzje i wymagania.
+- Zsynchronizowano specyfikacje `openspec/specs/trutowsk-zapotrzebowanie/spec.md` oraz `openspec/specs/uliki-weselne-sorting/spec.md` i zarchiwizowano zmianę jako `openspec/changes/archive/2026-12-06-widok-trutowsk-zapotrzebowanie`.
+- Zaktualizowano link do specyfikacji zapotrzebowania w `README.md`.
+
+## [2026-12-06] Zapotrzebowanie: naprawa wyświetlania nazwy pasieczyska i kontrastu przycisków
+
+- Dodano brakujące pole `apiaryId` przy wczytywaniu ulików z Firestore w `frontend/src/index.js` oraz fallback `apiaryId` z pasieczyska w `frontend/src/Main.elm`, przywracając wyświetlanie nazwy trutowiska i grupowanie po pasieczysku.
+- Nadano przyciskom wyników w `frontend/src/Views/Trutowisko.elm` klasę `ui-btn-secondary` (jasne tło w trybie jasnym) oraz poprawiono kontrast tekstu pomocniczego w obu motywach.
+
+## [2026-12-06] Zapotrzebowanie: klikalne wiersze ulików
+
+- Zmieniono wiersze wyników zapotrzebowania w `frontend/src/Views/Trutowisko.elm` na klikalne przyciski nawigujące do `UlikDetailView` wybranego ulika weselnego.
+- Uzupełniono obsługę `NavigateTo (UlikDetailView ...)` w `frontend/src/Main.elm` o ładowanie `uliki` dla docelowego trutowiska (`jsLoadUliki` oraz zasilenie z `model.apiaries`).
+- Dodano test kliknięcia wyniku i powrotu w `e2e/trutowsk-zapotrzebowanie.spec.js`.
+
+## [2026-12-06] Zapotrzebowanie: nazwa trutowiska przy ulikach i w nagłówkach grup
+
+- Dodano informację `Trutowisko: <nazwa>` przy każdym uliku na płaskiej liście wyników zapotrzebowania w `frontend/src/Views/Trutowisko.elm`.
+- Zastąpiono przedrostek `Grupa: ` samą nazwą pasieczyska w nagłówkach grup wyników zapotrzebowania.
+- Zaktualizowano asercje w `e2e/trutowsk-zapotrzebowanie.spec.js`.
+
+## [2026-12-06] Rozszerzenie OpenSpec `comprehensive-test-scenarios` o brakujące testy Elm i E2E
+
+- Zaktualizowano `openspec/changes/comprehensive-test-scenarios/proposal.md` oraz `openspec/changes/comprehensive-test-scenarios/tasks.md` o konkretne scenariusze testów jednostkowych Elm (`TodoRulesTest.elm`, `PublicRoutesTest.elm`, rozszerzenie `ApiaryTest.elm`) oraz E2E Playwright (`e2e/todo.spec.js`, rozszerzenia `form-validation.spec.js`, `commercial-apiaries.spec.js`, `login-and-settings.spec.js`, `public-profiles.spec.js`).
+
+## [2026-12-06] Zapotrzebowanie: rasa i linia matki w wynikach zamiast filtra linii
+
+- Usunięto pole filtrowania po linii matek z formularza sekcji „Zapotrzebowanie” (`frontend/src/Views/Trutowisko.elm`, `frontend/src/Types/TrutowskZapotrzebowanie.elm`, `frontend/src/Main.elm`).
+- Dodano wyświetlanie rasy i linii matki (`breedLine`) na liście znalezionych ulików w wynikach zapotrzebowania (zarówno w widoku płaskim, jak i pogrupowanym).
+- Zaktualizowano testy jednostkowe (`frontend/tests/TrutowskZapotrzebowanieTest.elm`) oraz E2E (`e2e/trutowsk-zapotrzebowanie.spec.js`).
+
+## [2026-12-06] Przeniesienie sekcji Zapotrzebowanie nad listę trutowisk
+
+- Przeniesiono zwijaną sekcję „Zapotrzebowanie” w `frontend/src/Views/ApiaryList.elm` bezpośrednio pod nagłówek z przyciskiem „Dodaj pasieczysko” i nad listę kart pasiek.
+- Dodano asercję w `e2e/trutowsk-zapotrzebowanie.spec.js` weryfikującą położenie sekcji „Zapotrzebowanie” między przyciskiem „Dodaj pasieczysko” a listą trutowisk.
+
+## [2026-12-06] Archiwizacja OpenSpec: analiza wydajności pasieczysk i serii hodowlanych
+
+- Zsynchronizowano specyfikację `openspec/specs/apiary-and-series-performance/spec.md` oraz zarchiwizowano zmianę jako `openspec/changes/archive/2026-12-06-apiary-and-series-performance`.
+- Zaktualizowano link do specyfikacji analizy wydajności w `README.md`.
+
+## [2026-12-06] Aktualizacja PUNC w zapotrzebowaniu widoku trutowska
+
+- Zaktualizowano `frontend/src/Types/TrutowskZapotrzebowanie.elm` oraz tłumaczenie w `frontend/src/I18n.elm`, aby opcja „uwzględnij też PUNC” w trybie szukania matek czerwiących korzystała z dedykowanego stanu `"punc"` zamiast tymczasowego `"pusty_ulik"`.
+- Zaktualizowano testy jednostkowe (`frontend/tests/TrutowskZapotrzebowanieTest.elm`) i E2E (`e2e/trutowsk-zapotrzebowanie.spec.js`) pod obsługę stanu `"punc"`.
+
+## [2026-12-06] Archiwizacja OpenSpec: stany PNU i PUNC ulików weselnych
+
+- Zsynchronizowano specyfikacje `openspec/specs/mating-apiaries/spec.md` i `openspec/specs/ui-theme-colors/spec.md` oraz zarchiwizowano zmianę jako `openspec/changes/archive/2026-12-06-mating-hive-pnu-punc-states`.
+
+## [2026-12-06] Naprawa walidacji specyfikacji OpenSpec
+
+- Uzupełniono brakujące bazowe scenariusze w blokach `MODIFIED Requirements` oraz przeniesiono nowe wymagania do `ADDED Requirements` w `openspec/changes/mating-effectiveness-queen-introduction-date/specs/mating-apiaries/spec.md`.
+- Uzupełniono brakujące bazowe scenariusze w blokach `MODIFIED Requirements` w `openspec/changes/queen-cell-combining-komasowanie/specs/queen-rearing/spec.md`, przywracając zielony wynik `make test_openspec` (46/46).
+
+## [2026-12-06] Stany PNU i PUNC ulików weselnych (implementacja)
+
+- Dokończono implementację automatycznych przejść sterowanych datą (`M -> PNU`, `N/M/PNU -> PUNC`) z wpisami historii oraz zachowaniem danych matki i dat w `frontend/src/Types/Helpers.elm` i `frontend/src/Main.elm`.
+- Dodano przyciski potwierdzenia `(N)`/`(UNC)` i style w `frontend/src/Views/UlikDetail.elm` oraz `frontend/src/styles.css`, reguły uwagi i filtr w `frontend/src/Views/Trutowisko.elm`, tłumaczenia w `frontend/src/I18n.elm` oraz kolumny/liczniki `PNU`/`PUNC` w `frontend/src/Performance.elm` i `frontend/src/Views/Performance.elm`.
+- Dodano testy jednostkowe (`frontend/tests/UlikDetailTest.elm`, `frontend/tests/TrutowiskoTest.elm`, `frontend/tests/PerformanceTest.elm`) oraz test E2E (`e2e/mating-apiaries.spec.js`).
+
+## [2026-12-06] Zapotrzebowanie w widoku trutowska
+
+- Dodano zwijaną sekcję „Zapotrzebowanie” z wyszukiwaniem matek według liczby, linii, trybu oraz opcjonalnym grupowaniem po trutowiskach i uwzględnianiem PUNC.
+- Posortowano uliki weselne rosnąco po dacie wygryzienia matki (bez daty na końcu) oraz dodano testy jednostkowe i E2E.
+
+## [2026-12-06] Rezygnacja z mapy pasiek z adresu
+
+- Odwołano wdrożenie funkcji mapy pasiek z geokodowaniem adresu (`apiary-map-from-address`) w katalogu „Nasze pasieki”; Google Maps odrzucone (klucz API, rozliczenia, prywatność adresów), Leaflet/OpenStreetMap było propozycją — funkcjonalność wstrzymana na później.
+
 ## [2026-12-06] Nowy OpenSpec: stany PNU/PUNC ulików weselnych
 
 - Dodano change `mating-hive-pnu-punc-states` (proposal, specyfikacje delta `mating-apiaries` i `ui-theme-colors`, design, tasks, notatki) wprowadzający automatyczne stany `(PNU)` i `(PUNC)` sterowane datą; `make test_openspec` przechodzi w trybie strict.

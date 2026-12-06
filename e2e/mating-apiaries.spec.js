@@ -135,6 +135,7 @@ test('7. Trutowisko i Uliki Weselne', async ({ page }) => {
     await expect(page.locator('text=Aktualny stan: (B) Bezmatek')).toBeVisible();
     await expect(page.getByTestId('mating-hive-current-status')).toHaveCSS('background-color', 'rgb(231, 76, 60)');
     await page.click('text=➕ Poddano matecznik (M)');
+    await page.locator('div[style*="position: fixed"] input[type="date"]').fill('2099-01-01');
     await page.click('button:has-text("Zapisz")');
     await expect(page.locator('text=Aktualny stan: (M) Matecznik')).toBeVisible();
     await expect(page.getByTestId('mating-hive-current-status')).toHaveCSS('background-color', 'rgb(247, 220, 111)');
@@ -170,10 +171,10 @@ test('7.1. Alerts wymagające uwagi na liście ulików weselnych', async ({ page
     await page.evaluate(({ yesterday, tomorrow, past35Days }) => {
       const uliki = [
         { id: 'queenless', name: 'Bezmatek', hiveType: 'Mini plus', state: 'bezmatek', hasQueen: false, expectedHatchDate: '', expectedMatingDate: '', order: 0, history: [] },
-        { id: 'overdue-hatch', name: 'Po terminie wygryzienia', hiveType: 'Mini plus', state: 'z_matecznikiem', hasQueen: true, expectedHatchDate: yesterday, expectedMatingDate: tomorrow, order: 1, history: [] },
-        { id: 'overdue-mating', name: 'Po terminie unasiennienia', hiveType: 'Mini plus', state: 'matka_wygryziona', hasQueen: true, expectedHatchDate: yesterday, expectedMatingDate: yesterday, order: 2, history: [] },
-        { id: 'overdue-30days', name: 'Po terminie 30 dni', hiveType: 'Mini plus', state: 'matka_wygryziona', hasQueen: true, expectedHatchDate: past35Days, expectedMatingDate: tomorrow, order: 3, history: [] },
-        { id: 'multiple-reasons', name: 'Wielokrotny alert', hiveType: 'Mini plus', state: 'matka_wygryziona', hasQueen: true, expectedHatchDate: past35Days, expectedMatingDate: yesterday, order: 4, history: [] },
+        { id: 'auto-pnu', name: 'Po terminie wygryzienia', hiveType: 'Mini plus', state: 'z_matecznikiem', hasQueen: true, expectedHatchDate: yesterday, expectedMatingDate: tomorrow, order: 1, history: [] },
+        { id: 'overdue-30days-n', name: 'Po terminie 30 dni (N)', hiveType: 'Mini plus', state: 'matka_wygryziona', hasQueen: true, expectedHatchDate: past35Days, expectedMatingDate: tomorrow, order: 2, history: [] },
+        { id: 'overdue-30days-pnu', name: 'Po terminie 30 dni (PNU)', hiveType: 'Mini plus', state: 'pnu', hasQueen: true, expectedHatchDate: past35Days, expectedMatingDate: tomorrow, order: 3, history: [] },
+        { id: 'auto-punc', name: 'Potencjalnie czerwi', hiveType: 'Mini plus', state: 'punc', hasQueen: true, expectedHatchDate: past35Days, expectedMatingDate: yesterday, order: 4, history: [] },
         { id: 'future', name: 'Termin w przyszłości', hiveType: 'Mini plus', state: 'z_matecznikiem', hasQueen: true, expectedHatchDate: tomorrow, expectedMatingDate: tomorrow, order: 5, history: [] }
       ];
       localStorage.setItem('__E2E_STATE__', JSON.stringify({
@@ -192,13 +193,11 @@ test('7.1. Alerts wymagające uwagi na liście ulików weselnych', async ({ page
     await expect(page.getByText('Trutowisko: Trutowisko Alertów')).toBeVisible();
 
     const alerts = page.locator('button[aria-label]:not([data-testid="main-menu-toggle"])');
-    await expect(alerts).toHaveCount(5);
+    await expect(alerts).toHaveCount(3);
     await expect(page.getByRole('button', { name: 'Brak matki w ulu', exact: true })).toHaveAttribute('title', 'Brak matki w ulu');
-    await expect(page.getByRole('button', { name: 'Sprawdź, czy matka się wygryzła', exact: true })).toHaveAttribute('title', 'Sprawdź, czy matka się wygryzła');
-    await expect(page.getByRole('button', { name: 'Minął oczekiwany termin unasiennienia matki', exact: true })).toHaveAttribute('title', 'Minął oczekiwany termin unasiennienia matki');
-    await expect(page.getByRole('button', { name: 'Minął deadline 30 dni od wygryzienia – matka nadal nieunasienniona', exact: true })).toHaveAttribute('title', 'Minął deadline 30 dni od wygryzienia – matka nadal nieunasienniona');
-    await expect(page.getByRole('button', { name: 'Minął oczekiwany termin unasiennienia matki / Minął deadline 30 dni od wygryzienia – matka nadal nieunasienniona', exact: true })).toHaveAttribute('title', 'Minął oczekiwany termin unasiennienia matki / Minął deadline 30 dni od wygryzienia – matka nadal nieunasienniona');
+    await expect(page.getByRole('button', { name: 'Minął deadline 30 dni od wygryzienia – matka nadal nieunasienniona', exact: true })).toHaveCount(2);
     await expect(page.getByText('Termin w przyszłości').locator('..').locator('button[aria-label]')).toHaveCount(0);
+    await expect(page.getByText('Potencjalnie czerwi').locator('..').locator('button[aria-label]')).toHaveCount(0);
 
     const queenlessAlert = page.getByRole('button', { name: 'Brak matki w ulu' });
     await queenlessAlert.focus();
@@ -315,7 +314,7 @@ test('7.2. Alert wymagający uwagi na karcie trutowiska na liście pasiek', asyn
   });
 
 test('7.3. Filtr tylko wymagające akcji na liście ulików weselnych', async ({ page }) => {
-    const { today, yesterday, tomorrow } = await page.evaluate(() => {
+    const { tomorrow, past35Days } = await page.evaluate(() => {
       const dateOffset = offset => {
         const date = new Date();
         date.setHours(12, 0, 0, 0);
@@ -323,16 +322,16 @@ test('7.3. Filtr tylko wymagające akcji na liście ulików weselnych', async ({
         const pad = n => String(n).padStart(2, '0');
         return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
       };
-      return { today: dateOffset(0), yesterday: dateOffset(-1), tomorrow: dateOffset(1) };
+      return { tomorrow: dateOffset(1), past35Days: dateOffset(-35) };
     });
 
-    await page.evaluate(({ today, yesterday, tomorrow }) => {
+    await page.evaluate(({ tomorrow, past35Days }) => {
       const uliki = [
         { id: 'u-queenless', name: 'Ulik Bezmatek', hiveType: 'Mini plus', state: 'bezmatek', hasQueen: false, expectedHatchDate: '', expectedMatingDate: '', order: 0, history: [] },
-        { id: 'u-due-today-hatch', name: 'Ulik Wygryzienie Dziś', hiveType: 'Mini plus', state: 'z_matecznikiem', hasQueen: true, expectedHatchDate: today, expectedMatingDate: tomorrow, order: 1, history: [] },
-        { id: 'u-due-today-mating', name: 'Ulik Unasiennienie Dziś', hiveType: 'Mini plus', state: 'matka_wygryziona', hasQueen: true, expectedHatchDate: yesterday, expectedMatingDate: today, order: 2, history: [] },
-        { id: 'u-overdue', name: 'Ulik Przeterminowany', hiveType: 'Mini plus', state: 'z_matecznikiem', hasQueen: true, expectedHatchDate: yesterday, expectedMatingDate: tomorrow, order: 3, history: [] },
-        { id: 'u-future', name: 'Ulik W Przyszłości', hiveType: 'Mini plus', state: 'z_matecznikiem', hasQueen: true, expectedHatchDate: tomorrow, expectedMatingDate: tomorrow, order: 4, history: [] },
+        { id: 'u-overdue-pnu', name: 'Ulik PNU Deadline', hiveType: 'Mini plus', state: 'pnu', hasQueen: true, expectedHatchDate: past35Days, expectedMatingDate: tomorrow, order: 1, history: [] },
+        { id: 'u-overdue-n', name: 'Ulik N Deadline', hiveType: 'Mini plus', state: 'matka_wygryziona', hasQueen: true, expectedHatchDate: past35Days, expectedMatingDate: tomorrow, order: 2, history: [] },
+        { id: 'u-future', name: 'Ulik W Przyszłości', hiveType: 'Mini plus', state: 'z_matecznikiem', hasQueen: true, expectedHatchDate: tomorrow, expectedMatingDate: tomorrow, order: 3, history: [] },
+        { id: 'u-punc', name: 'Ulik PUNC', hiveType: 'Mini plus', state: 'punc', hasQueen: true, expectedHatchDate: past35Days, expectedMatingDate: past35Days, order: 4, history: [] },
         { id: 'u-clean', name: 'Ulik Pusty', hiveType: 'Mini plus', state: 'pusty_ulik', hasQueen: false, expectedHatchDate: '', expectedMatingDate: '', order: 5, history: [] }
       ];
       localStorage.setItem('__E2E_STATE__', JSON.stringify({
@@ -342,7 +341,7 @@ test('7.3. Filtr tylko wymagające akcji na liście ulików weselnych', async ({
           uliki, hives: []
         }], uliki: { 'filter-action-apiary': uliki }, hives: {}, notes: {}
       }));
-    }, { today, yesterday, tomorrow });
+    }, { tomorrow, past35Days });
 
     await page.reload();
     await page.evaluate(() => {
@@ -357,36 +356,35 @@ test('7.3. Filtr tylko wymagające akcji na liście ulików weselnych', async ({
     await expect(actionCheckbox).not.toBeChecked();
 
     await expect(page.getByText('Ulik Bezmatek')).toBeVisible();
-    await expect(page.getByText('Ulik Wygryzienie Dziś')).toBeVisible();
-    await expect(page.getByText('Ulik Unasiennienie Dziś')).toBeVisible();
-    await expect(page.getByText('Ulik Przeterminowany')).toBeVisible();
+    await expect(page.getByText('Ulik PNU Deadline')).toBeVisible();
+    await expect(page.getByText('Ulik N Deadline')).toBeVisible();
     await expect(page.getByText('Ulik W Przyszłości')).toBeVisible();
+    await expect(page.getByText('Ulik PUNC')).toBeVisible();
     await expect(page.getByText('Ulik Pusty')).toBeVisible();
 
-    // 2. Po zaznaczeniu widoczne są tylko uliki wymagające akcji (bezmatek, termin dzisiaj, przeterminowane)
+    // 2. Po zaznaczeniu widoczne są tylko uliki wymagające akcji (bezmatek, przeterminowane N/PNU)
     await actionCheckbox.check();
     await expect(actionCheckbox).toBeChecked();
 
     await expect(page.getByText('Ulik Bezmatek')).toBeVisible();
-    await expect(page.getByText('Ulik Wygryzienie Dziś')).toBeVisible();
-    await expect(page.getByText('Ulik Unasiennienie Dziś')).toBeVisible();
-    await expect(page.getByText('Ulik Przeterminowany')).toBeVisible();
+    await expect(page.getByText('Ulik PNU Deadline')).toBeVisible();
+    await expect(page.getByText('Ulik N Deadline')).toBeVisible();
 
     await expect(page.getByText('Ulik W Przyszłości')).not.toBeVisible();
+    await expect(page.getByText('Ulik PUNC')).not.toBeVisible();
     await expect(page.getByText('Ulik Pusty')).not.toBeVisible();
 
     // Zachowane są znaczniki uwagi (!) na ulikach wymagających akcji
     const alerts = page.locator('button[aria-label]:not([data-testid="main-menu-toggle"])');
-    await expect(alerts).toHaveCount(4);
+    await expect(alerts).toHaveCount(3);
 
     // 3. Połączenie filtru akcji z filtrem stanu ulików
     const stateSelect = page.locator('select').first();
-    await stateSelect.selectOption('z_matecznikiem');
+    await stateSelect.selectOption('pnu');
 
-    await expect(page.getByText('Ulik Wygryzienie Dziś')).toBeVisible();
-    await expect(page.getByText('Ulik Przeterminowany')).toBeVisible();
+    await expect(page.getByText('Ulik PNU Deadline')).toBeVisible();
     await expect(page.getByText('Ulik Bezmatek')).not.toBeVisible();
-    await expect(page.getByText('Ulik Unasiennienie Dziś')).not.toBeVisible();
+    await expect(page.getByText('Ulik N Deadline')).not.toBeVisible();
     await expect(page.getByText('Ulik W Przyszłości')).not.toBeVisible();
     await expect(page.getByText('Ulik Pusty')).not.toBeVisible();
 
@@ -404,15 +402,15 @@ test('7.3. Filtr tylko wymagające akcji na liście ulików weselnych', async ({
     await expect(actionCheckbox).not.toBeChecked();
 
     await expect(page.getByText('Ulik Bezmatek')).toBeVisible();
-    await expect(page.getByText('Ulik Wygryzienie Dziś')).toBeVisible();
-    await expect(page.getByText('Ulik Unasiennienie Dziś')).toBeVisible();
-    await expect(page.getByText('Ulik Przeterminowany')).toBeVisible();
+    await expect(page.getByText('Ulik PNU Deadline')).toBeVisible();
+    await expect(page.getByText('Ulik N Deadline')).toBeVisible();
     await expect(page.getByText('Ulik W Przyszłości')).toBeVisible();
+    await expect(page.getByText('Ulik PUNC')).toBeVisible();
     await expect(page.getByText('Ulik Pusty')).toBeVisible();
 
     // 6. Nawigacja do uliku i powrót (brak modyfikacji danych)
-    await page.getByText('Ulik Wygryzienie Dziś').click();
-    await expect(page.getByText('Ulik Weselny: Ulik Wygryzienie Dziś')).toBeVisible();
+    await page.getByText('Ulik PNU Deadline').click();
+    await expect(page.getByText('Ulik Weselny: Ulik PNU Deadline')).toBeVisible();
     await page.getByRole('button', { name: '← Powrót' }).click();
     await expect(page.getByText('Trutowisko: Trutowisko Filtr Akcji')).toBeVisible();
 
@@ -457,6 +455,7 @@ test('9. Filtr stanów ulików weselnych', async ({ page }) => {
     // Zmień stan Ulik Z Matecznikiem na (M) Matecznik
     await page.click('text=Ulik Z Matecznikiem');
     await page.click('text=➕ Poddano matecznik (M)');
+    await page.locator('div[style*="position: fixed"] input[type="date"]').fill('2099-01-01');
     await page.click('button:has-text("Zapisz")');
     await page.click('text=← Powrót');
 
@@ -693,4 +692,72 @@ test('16. Powrót z poziomu uliku weselnego po przeniesieniu na inne trutowisko 
     // Kliknij przycisk "← Powrót" i sprawdź, czy wracamy do Trutowisko Cel (a nie Źródło)
     await page.click('button:has-text("← Powrót")');
     await expect(page.locator('text=Trutowisko: Trutowisko Cel')).toBeVisible();
+  });
+
+test('17. Automatyczne przejścia (M) -> (PNU) -> (N) -> (PUNC) -> (UNC)', async ({ page }) => {
+    await page.evaluate(() => {
+      const uliki = [
+        {
+          id: 'pnu-punc-ulik',
+          apiaryId: 'pnu-punc-apiary',
+          name: 'Ulik PNU PUNC',
+          hiveType: 'Mini plus',
+          state: 'z_matecznikiem',
+          hasQueen: true,
+          queen: { breedLine: 'car. Galicja', hasOpalit: false, color: '', number: '' },
+          expectedHatchDate: '2099-05-10',
+          expectedMatingDate: '2099-05-22',
+          order: 0,
+          history: []
+        }
+      ];
+      localStorage.setItem('__E2E_STATE__', JSON.stringify({
+        apiaries: [{
+          id: 'pnu-punc-apiary',
+          name: 'Trutowisko PNU PUNC',
+          apiaryType: 'trutowisko',
+          adminId: 'e2e-test-uid',
+          order: 0,
+          uliki,
+          hives: []
+        }],
+        uliki: { 'pnu-punc-apiary': uliki },
+        hives: {},
+        notes: {}
+      }));
+    });
+    await page.reload();
+    await page.evaluate(() => {
+      window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
+    });
+
+    await page.getByText('Trutowisko PNU PUNC').click();
+    await page.getByText('Ulik PNU PUNC').click();
+    await expect(page.locator('text=Aktualny stan: (M) Matecznik')).toBeVisible();
+
+    // Przejście daty wygryzienia -> automatycznie (PNU)
+    await page.evaluate(() => {
+      window.app.ports.todayReceived.send('2099-05-10');
+    });
+    await expect(page.locator('text=Aktualny stan: (PNU) Potencjalnie nieunasienniona')).toBeVisible();
+    await expect(page.getByTestId('mating-hive-current-status')).toHaveCSS('background-color', 'rgb(243, 156, 18)');
+    await expect(page.locator('text=(M) - Potencjalnie nieunasienniona -> (PNU)')).toBeVisible();
+
+    // Potwierdzenie wygryzienia -> (N)
+    await page.click('button:has-text("🦋 Potwierdź wygryzienie (N)")');
+    await expect(page.locator('text=Aktualny stan: (N) Matka nieunasienniona')).toBeVisible();
+    await expect(page.locator('text=(PNU) - Matka się wygryzła -> (N)')).toBeVisible();
+
+    // Przejście daty unasiennienia -> automatycznie (PUNC)
+    await page.evaluate(() => {
+      window.app.ports.todayReceived.send('2099-05-22');
+    });
+    await expect(page.getByTestId('mating-hive-current-status')).toHaveText('(PUNC) Potencjalnie unasieniona czerwiąca');
+    await expect(page.getByTestId('mating-hive-current-status')).toHaveCSS('background-color', 'rgb(22, 160, 133)');
+    await expect(page.locator('text=(N) - Potencjalnie unasienniona czerwiąca -> (PUNC)')).toBeVisible();
+
+    // Potwierdzenie unasiennienia -> (UNC)
+    await page.click('button:has-text("👑 Potwierdź unasiennienie (UNC)")');
+    await expect(page.getByTestId('mating-hive-current-status')).toHaveText('(UNC) Matka unasienniona');
+    await expect(page.locator('text=(PUNC) - Matka się unasienniła (UNC) -> (UNC)')).toBeVisible();
   });

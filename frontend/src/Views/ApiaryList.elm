@@ -7,7 +7,7 @@ import Json.Decode as Decode
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
-import Views.Trutowisko exposing (attentionSummaryText, attentionUlikNames)
+import Views.Trutowisko exposing (attentionSummaryText, attentionUlikNames, zapotrzebowanieSection)
 import I18n exposing (Translations)
 import Ui.Components as Ui
 
@@ -29,11 +29,21 @@ apiariesView t model =
                         True
                 )
                 model.apiaries
+        showZapotrzebowanie =
+            model.enableTrutowiska
+                && (model.apiaryFilter == "trutowisko"
+                        || (model.apiaryFilter == "all" && List.any (\a -> a.apiaryType == "trutowisko") filteredApiaries)
+                   )
     in
     div []
         [ Ui.pageHeader
             [ h2 [ style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (if model.apiaryFilter == "trutowisko" then t.matingApiariesHeading else if model.apiaryFilter == "towarowe" then t.commercialApiariesHeading else t.apiaries) ] ]
             [ Ui.actionButton Ui.Primary [ onClick OpenNewApiaryModal ] [ text t.addApiary ] ]
+        , if showZapotrzebowanie then
+            zapotrzebowanieSection t model
+
+          else
+            text ""
         , if not model.apiariesLoaded then
             div [ attribute "role" "status", attribute "aria-label" (if t.isEnglish then "Loading apiaries" else "Ładowanie pasieczysk"), style "display" "flex", style "justify-content" "center", style "padding" "24px" ]
                 [ span [ class "loading-spinner", attribute "aria-hidden" "true" ] [] ]
@@ -70,6 +80,8 @@ apiaryCardView t model apiary =
         pustyUlikCount = List.length (List.filter (\u -> getUlikState u == PustyUlik) apiary.uliki)
         nieunasiennionaCount = List.length (List.filter (\u -> getUlikState u == MatkaWygryziona) apiary.uliki)
         unasiennionaCount = List.length (List.filter (\u -> getUlikState u == MatkaCzerwi) apiary.uliki)
+        pnuCount = List.length (List.filter (\u -> getUlikState u == PotentiallyUnmated) apiary.uliki)
+        puncCount = List.length (List.filter (\u -> getUlikState u == PotentiallyMatedLaying) apiary.uliki)
         totalUlikiCount = List.length apiary.uliki
 
         totalHivesCount = List.length apiary.hives
@@ -156,6 +168,8 @@ apiaryCardView t model apiary =
                         , span [ title t.stateEmptyMatingHive ] [ text ("(P) Pusty: " ++ String.fromInt pustyUlikCount) ]
                         , span [ title t.stateUnmated ] [ text ("(N) Nieunasienniona: " ++ String.fromInt nieunasiennionaCount) ]
                         , span [ title t.stateMated ] [ text ("(UNC) Unasienniona: " ++ String.fromInt unasiennionaCount) ]
+                        , span [ title t.statePotentiallyUnmated ] [ text (t.localize "(PNU) Potencjalnie nieunasienniona" ++ ": " ++ String.fromInt pnuCount) ]
+                        , span [ title t.statePotentiallyMatedLaying ] [ text (t.localize "(PUNC) Potencjalnie unasieniona czerwiąca" ++ ": " ++ String.fromInt puncCount) ]
                         ]
                     ]
               else

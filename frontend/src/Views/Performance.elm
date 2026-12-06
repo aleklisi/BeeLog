@@ -117,7 +117,7 @@ apiaryContent english rows =
     div [ class "overflow-x-auto rounded border border-slate-200 dark:border-slate-700" ]
         [ table [ class "min-w-[1050px] w-full border-collapse text-left text-sm" ]
             [ thead [ class "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100" ]
-                [ tr [] (List.map (\heading -> th [ class "whitespace-nowrap p-3" ] [ text heading ]) (if english then [ "Apiary", "Hives", "Mating hives", "B / M / N / UNC / P", "Attention", "Mating success", "Notes in period*", "Last note*", "Notes per hive*" ] else [ "Pasieczysko", "Ule", "Uliki", "B / M / N / UNC / P", "Uwaga", "Skuteczność unasiennienia", "Notatki w okresie*", "Ostatnia notatka*", "Notatki na ulik*" ])) ]
+                [ tr [] (List.map (\heading -> th [ class "whitespace-nowrap p-3" ] [ text heading ]) (if english then [ "Apiary", "Hives", "Mating hives", "B / M / N / UNC / P / PNU / PUNC", "Attention", "Mating success", "Notes in period*", "Last note*", "Notes per hive*" ] else [ "Pasieczysko", "Ule", "Uliki", "B / M / N / UNC / P / PNU / PUNC", "Uwaga", "Skuteczność unasiennienia", "Notatki w okresie*", "Ostatnia notatka*", "Notatki na ulik*" ])) ]
             , tbody [] (List.map (apiaryRow english) rows)
             ]
         ]
@@ -129,7 +129,7 @@ apiaryRow english m =
         f maybe = maybe |> Maybe.map (\number -> String.fromFloat (toFloat (round (number * 10)) / 10)) |> Maybe.withDefault "—"
         notes value = if m.notesPartial then f value ++ "*" else "—"
         stateTotal = max 1 m.ulikCount
-        distribution = [ ( "B", m.bezmatekCount, "bg-red-600" ), ( "M", m.matecznikCount, "bg-orange-500" ), ( "N", m.unmatedCount, "bg-blue-600" ), ( "UNC", m.matedCount, "bg-emerald-600" ), ( "P", m.emptyCount, "bg-slate-500" ) ]
+        distribution = [ ( "B", m.bezmatekCount, "bg-red-600" ), ( "M", m.matecznikCount, "bg-orange-500" ), ( "N", m.unmatedCount, "bg-blue-600" ), ( "PNU", m.potentiallyUnmatedCount, "bg-amber-500" ), ( "UNC", m.matedCount, "bg-emerald-600" ), ( "PUNC", m.potentiallyMatedLayingCount, "bg-teal-600" ), ( "P", m.emptyCount, "bg-slate-500" ) ]
         stateCell =
             td [ class "min-w-64 p-3" ]
                 [ div [ class "flex h-3 overflow-hidden rounded", attribute "aria-label" (if english then "Mating hive state distribution" else "Rozkład stanów ulików") ]

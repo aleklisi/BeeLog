@@ -518,7 +518,7 @@ test('drag and drop reorders apiaries, commercial hives, and filtered mating hiv
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
     await page.getByText('Mating A').click();
-    await page.locator('select').selectOption('bezmatek');
+    await page.getByTestId('ulik-filter-state').selectOption('bezmatek');
     const visibleUlikOrder = () => idsIn('[data-testid="mating-hive-card"]', 'data-ulik-id');
     await expect.poll(visibleUlikOrder).toEqual(['ulik-a', 'ulik-b']);
     await expect(page.locator('[data-testid="mating-hive-card"] button[title="Przesuń w górę"], [data-testid="mating-hive-card"] button[title="Przesuń w dół"]')).toHaveCount(0);

@@ -1,6 +1,6 @@
 module Types.Helpers exposing (..)
 
-import Types.Core exposing (UlikState(..), UlikWeselny)
+import Types.Core exposing (UlikHistoryEntry, UlikState(..), UlikWeselny)
 
 
 toggleHiveSection : String -> List String -> List String
@@ -18,6 +18,8 @@ ulikStateToString state =
         MatkaWygryziona -> "matka_wygryziona"
         MatkaCzerwi -> "matka_czerwi"
         PustyUlik -> "pusty_ulik"
+        PotentiallyUnmated -> "pnu"
+        PotentiallyMatedLaying -> "punc"
 
 ulikStateLabel : UlikState -> String
 ulikStateLabel state =
@@ -27,6 +29,8 @@ ulikStateLabel state =
         MatkaWygryziona -> "(N) Matka nieunasienniona"
         MatkaCzerwi -> "(UNC) Matka unasienniona"
         PustyUlik -> "(P) Pusty ulik"
+        PotentiallyUnmated -> "(PNU) Potencjalnie nieunasienniona"
+        PotentiallyMatedLaying -> "(PUNC) Potencjalnie unasieniona czerwiąca"
 
 ulikStateFromString : String -> UlikState
 ulikStateFromString s =
@@ -49,6 +53,10 @@ ulikStateFromString s =
         "matka unasienniona" -> MatkaCzerwi
         "b" -> Bezmatek
         "bezmatek" -> Bezmatek
+        "pnu" -> PotentiallyUnmated
+        "5" -> PotentiallyUnmated
+        "punc" -> PotentiallyMatedLaying
+        "6" -> PotentiallyMatedLaying
         _ -> Bezmatek
 
 ulikStateShortLabel : String -> String
@@ -69,6 +77,8 @@ ulikStateShortLabel s =
         "matka_czerwi" -> "(UNC)"
         "unc" -> "(UNC)"
         "matka unasienniona" -> "(UNC)"
+        "pnu" -> "(PNU)"
+        "punc" -> "(PUNC)"
         _ -> "(B)"
 
 parseDate : String -> Maybe (Int, Int, Int)
@@ -151,3 +161,118 @@ addDaysToDateString days dateStr =
 getUlikState : UlikWeselny -> UlikState
 getUlikState u =
     ulikStateFromString u.state
+
+
+isDateReached : String -> String -> Bool
+isDateReached expectedDate currentDate =
+    case ( parseDate (String.left 10 expectedDate), parseDate (String.left 10 currentDate) ) of
+        ( Just ( ey, em, ed ), Just ( cy, cm, cd ) ) ->
+            dateToDays ey em ed <= dateToDays cy cm cd
+
+        _ ->
+            False
+
+
+transitionDescription : UlikState -> String
+transitionDescription state =
+    case state of
+        Bezmatek ->
+            "Zabrano matkę / zresetowano stan"
+
+        ZMatecznikiem ->
+            "Poddano matecznik"
+
+        MatkaWygryziona ->
+            "Matka się wygryzła"
+
+        MatkaCzerwi ->
+            "Matka się unasienniła (UNC)"
+
+        PustyUlik ->
+            "Opróżniono ulik (P)"
+
+        PotentiallyUnmated ->
+            "Potencjalnie nieunasienniona"
+
+        PotentiallyMatedLaying ->
+            "Potencjalnie unasienniona czerwiąca"
+
+
+{-| Apply a state transition to a mating hive, returning the updated hive and the appended history entry.
+PotentiallyUnmated and PotentiallyMatedLaying retain the current queen and expected dates.
+-}
+applyUlikTransition : String -> Int -> UlikState -> UlikWeselny -> ( UlikWeselny, UlikHistoryEntry )
+applyUlikTransition timestamp maxHistoryLimit newState u =
+    let
+        newStateStr =
+            ulikStateToString newState
+
+        isReset =
+            newState == Bezmatek || newState == PustyUlik
+
+        transition =
+            if isReset then
+                { hasQueen = False, queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, expectedHatchDate = "", expectedMatingDate = "" }
+
+            else
+                { hasQueen = u.hasQueen, queen = u.queen, expectedHatchDate = u.expectedHatchDate, expectedMatingDate = u.expectedMatingDate }
+
+        historyEntry =
+            { timestamp = timestamp
+            , prevState = u.state
+            , state = newStateStr
+            , description = transitionDescription newState
+            , breedLine = transition.queen.breedLine
+            , expectedHatchDate = transition.expectedHatchDate
+            , expectedMatingDate = transition.expectedMatingDate
+            , hasOpalit = transition.queen.hasOpalit
+            , color = transition.queen.color
+            , number = transition.queen.number
+            }
+
+        updatedUlik =
+            { u
+                | state = newStateStr
+                , hasQueen = transition.hasQueen
+                , queen = transition.queen
+                , expectedHatchDate = transition.expectedHatchDate
+                , expectedMatingDate = transition.expectedMatingDate
+                , history = List.take maxHistoryLimit (historyEntry :: u.history)
+            }
+    in
+    ( updatedUlik, historyEntry )
+
+
+{-| Evaluate automatic date-driven transitions (M -> PNU on expectedHatchDate, N/M/PNU -> PUNC on expectedMatingDate)
+until no further transition applies. Returns the updated hive and whether any transition occurred.
+-}
+evaluateUlikDateTransitions : String -> Int -> UlikWeselny -> ( UlikWeselny, Bool )
+evaluateUlikDateTransitions currentDate maxHistoryLimit ulik =
+    if parseDate (String.left 10 currentDate) == Nothing then
+        ( ulik, False )
+
+    else
+        let
+            step u changed =
+                let
+                    st =
+                        getUlikState u
+                in
+                if st == ZMatecznikiem && isDateReached u.expectedHatchDate currentDate then
+                    let
+                        ( nextUlik, _ ) =
+                            applyUlikTransition currentDate maxHistoryLimit PotentiallyUnmated u
+                    in
+                    step nextUlik True
+
+                else if (st == MatkaWygryziona || st == ZMatecznikiem || st == PotentiallyUnmated) && isDateReached u.expectedMatingDate currentDate then
+                    let
+                        ( nextUlik, _ ) =
+                            applyUlikTransition currentDate maxHistoryLimit PotentiallyMatedLaying u
+                    in
+                    step nextUlik True
+
+                else
+                    ( u, changed )
+        in
+        step ulik False

@@ -3,6 +3,7 @@ module Types.Core exposing (..)
 import Dict exposing (Dict)
 import Json.Decode as Decode
 import Types.QueenRearing as QR
+import Types.Todo exposing (TodoItem)
 
 
 type alias User =
@@ -90,6 +91,8 @@ type UlikState
     | MatkaWygryziona
     | MatkaCzerwi
     | PustyUlik
+    | PotentiallyUnmated
+    | PotentiallyMatedLaying
 
 
 type alias UlikQueen =
@@ -196,6 +199,7 @@ type ViewState
     | ApiariesView
     | MatingApiariesView
     | CommercialApiariesView
+    | TodoView
     | QueenRearingView
     | QueenRearingBatchView String
     | QueenRearingResourcesView
@@ -357,6 +361,9 @@ type alias Model =
     , trelloExportingBatchId : Maybe String
     , menuExpanded : Bool
     , previousPrimaryView : Maybe ViewState
+    , todoItems : List Types.Todo.TodoItem
+    , todoLoaded : Bool
+    , todoReturnView : Maybe ViewState
     , queenRearingData : QR.QueenRearingData
     , queenRearingSubView : QueenRearingSubView
     , queenRearingCalendarWeekOffset : Int
@@ -379,6 +386,23 @@ type alias Model =
     , modalIsOpalitkovana : String
     , modalOpalitColor : String
     , modalOpalitNumber : String
+    , zapotrzebowanieLiczbaMatek : String
+    , zapotrzebowanieTryb : String
+    , zapotrzebowanieGrupa : Bool
+    , zapotrzebowaniePunc : Bool
+    , zapotrzebowanieExpanded : Bool
+    , zapotrzebowanieWynik : List ZapotrzebowanieEntry
+    , zapotrzebowanieSearched : Bool
+    , zapotrzebowanieBlad : Maybe String
+    }
+
+
+type alias ZapotrzebowanieEntry =
+    { ulikId : String
+    , ulikName : String
+    , apiaryId : String
+    , reason : String
+    , breedLine : String
     }
 
 
@@ -575,3 +599,9 @@ type Msg
     | TrelloListsReceived (Result String (List { id : String, name : String }))
     | ExportBatchToTrello String
     | TrelloExportResult (Result String { batchId : String, cardId : String, cardUrl : String, listId : String })
+    | UpdateZapotrzebowanieLiczbaMatek String
+    | SetZapotrzebowanieTryb String
+    | ToggleZapotrzebowanieGrupa
+    | ToggleZapotrzebowaniePunc
+    | ZapotrzebowanieSearch
+    | ToggleZapotrzebowanieSection

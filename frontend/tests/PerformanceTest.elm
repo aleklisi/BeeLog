@@ -143,6 +143,27 @@ suite =
                     , \_ -> Expect.notEqual base (Performance.cacheKey "data" Performance.ApiariesTab Last90 EN)
                     ]
                     ()
+        , test "apiary metrics and CSV export include PNU and PUNC counts" <|
+            \_ ->
+                let
+                    apiary = matingApiary [ ulik "b" "bezmatek", ulik "pnu1" "pnu", ulik "punc1" "punc", ulik "punc2" "punc" ]
+                    metrics = Performance.apiaryMetrics "2026-12-05" Last30 [ apiary ] [] |> List.head
+                    csv = Performance.exportApiaries True "2026-12-05" Last30 [ apiary ] [] Nothing
+                in
+                Expect.all
+                    [ \_ ->
+                        case metrics of
+                            Nothing -> Expect.fail "Expected metrics"
+                            Just m ->
+                                Expect.all
+                                    [ .potentiallyUnmatedCount >> Expect.equal 1
+                                    , .potentiallyMatedLayingCount >> Expect.equal 2
+                                    ]
+                                    m
+                    , \_ -> Expect.equal True (String.contains ";PNU;PUNC" csv)
+                    , \_ -> Expect.equal True (String.contains ";1;2" csv)
+                    ]
+                    ()
         ]
 
 

@@ -29,17 +29,17 @@ Przyciski oraz akcje powodujące usunięcie zasobu lub elementu MUST używać ws
 - **THEN** przycisk posiada czerwoną stylistykę z czytelnym tekstem w trybie jasnym oraz ciemnym (`dark:`), a jego etykieta lub położenie odróżnia go od innych akcji
 
 ### Requirement: Spójność przycisków zmiany stanów ulików weselnych z osią czasu
-Przyciski zmiany stanów ulików weselnych — **(B)** Bezmatek, **(M)** Matecznik, **(N)** Matka nieunasienniona oraz **(UNC)** Matka unasienniona — MUSZĄ odzwierciedlać kolory przypisane tym stanom na osi czasu.
+Przyciski zmiany stanów ulików weselnych — **(B)** Bezmatek, **(M)** Matecznik, **(N)** Matka nieunasienniona, **(PNU)** Potencjalnie nieunasienniona, **(UNC)** Matka unasienniona oraz **(PUNC)** Potencjalnie unasieniona czerwiąca — MUSZĄ odzwierciedlać kolory przypisane tym stanom na osi czasu.
 
 Przyciski stanów MUST zachować zgodność kolorów z osią czasu.
 
 #### Scenario: Dopasowanie koloru przycisku stanu do osi czasu
 - **WHEN** użytkownik wyświetla przyciski zmiany stanu ulika weselnego obok lub w powiązaniu z osią czasu
-- **THEN** kolorystyka każdego przycisku stanu (`(B)`, `(M)`, `(N)`, `(UNC)`) odpowiada kolorowi danego stanu na osi czasu z zachowaniem czytelnego kontrastu tekstu w trybie jasnym i ciemnym
+- **THEN** kolorystyka każdego przycisku stanu (`(B)`, `(M)`, `(N)`, `(PNU)`, `(UNC)`, `(PUNC)`) odpowiada kolorowi danego stanu na osi czasu z zachowaniem czytelnego kontrastu tekstu w trybie jasnym i ciemnym
 
 #### Scenario: Wizualne wyróżnienie aktualnie wybranego/aktywnego stanu
-- **WHEN** ulik weselny ma przypisany konkretny stan (`(B)`, `(M)`, `(N)` lub `(UNC)`) lub użytkownik wybiera dany stan
-- **THEN** odpowiadający mu przycisk jest wizualnie wyróżniony (np. grubszym obramowaniem, pierścieniem `ring` lub stanem aktywnym `aria-pressed`), podczas gdy inne stany pozostają czytelne i gotowe do wyboru
+- **WHEN** ulik weselny ma przypisany konkretny stan (`(B)`, `(M)`, `(N)`, `(PNU)`, `(UNC)` lub `(PUNC)`) lub użytkownik wybiera dany stan
+- **THEN** odpowiadający mu przycisk jest wizualnie wyróżniony (np. grubszym obramieniem, pierścieniem `ring` lub stanem aktywnym `aria-pressed`), podczas gdy inne stany pozostają czytelne i gotowe do wyboru
 
 ### Requirement: Ciemnozielone akcje nawigacji, dodawania i przełączania motywu w ustawieniach
 Przycisk powrotu z Ustawień, przyciski dodawania elementów list oraz przycisk przełączania motywu MUST używać ciemnozielonej stylistyki z tekstem o czytelnym kontraście w motywie jasnym i ciemnym.
