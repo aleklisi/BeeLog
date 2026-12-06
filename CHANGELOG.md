@@ -1025,3 +1025,7 @@
 ## [2026-12-05] Move CSV export to "Export" subview in queen rearing
 
 - Moved the queen rearing CSV export section into a new fourth "Export" subview reachable from the subview switcher.
+
+## [2026-12-05] Archive deploy-after-green-ci OpenSpec change
+
+- Marked task 2.2 complete, synced spec delta to main specs, and archived the change.

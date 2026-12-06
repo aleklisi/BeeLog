@@ -97,6 +97,6 @@ test('empty apiary data has a clear message and retains the period filter', asyn
   await initialize(page, 'pl', false, true);
   await page.getByTestId('main-menu-toggle').click();
   await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Wydajność' }).click();
-  await expect(page.getByTestId('performance-empty')).toContainText('Brak pasieczysk do analizy.');
+  await expect(page.getByTestId('performance-empty')).toContainText('Brak trutowisk do analizy.');
   await expect(page.getByLabel('Okres analizy')).toBeVisible();
 });

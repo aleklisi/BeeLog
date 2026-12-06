@@ -105,11 +105,12 @@ test.describe('Firebase Usage Analytics (consent-gated, PII-free)', () => {
     await page.fill('input[placeholder="Nazwa pasieczyska"]', 'Trutowisko Północ');
     await page.getByRole('button', { name: 'Zapisz' }).click();
 
-    // Queen Rearing: navigate & create planned batch + view analytics
+    // Queen Rearing: navigate & create planned batch + view analytics + view export
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
     await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
     await page.getByTestId('qr-view-analytics').click();
+    await page.getByTestId('qr-view-export').click();
 
     // Settings: switch language to EN -> app_language updates, then revoke consent -> stops logging
     await page.getByTestId('main-menu-toggle').click();
@@ -130,6 +131,7 @@ test.describe('Firebase Usage Analytics (consent-gated, PII-free)', () => {
     expect(events).toContainEqual({ eventName: 'feature_used', params: { section: 'mating_hives', action: 'create_apiary' } });
     expect(events).toContainEqual({ eventName: 'feature_used', params: { section: 'queen_rearing', action: 'create_batch' } });
     expect(events).toContainEqual({ eventName: 'feature_used', params: { section: 'queen_rearing', action: 'view_analytics' } });
+    expect(events).toContainEqual({ eventName: 'feature_used', params: { section: 'queen_rearing', action: 'view_export' } });
 
     // Strict PII check across all serialized events and user properties
     const serialized = JSON.stringify({ events, userProps: await page.evaluate(() => window.__beelogAnalyticsUserProperties()) });

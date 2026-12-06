@@ -86,7 +86,7 @@ ulikTimelineView t model ulik =
                     d30Pct = toPct d30Days
                     nowPct = toPct nowDays
                 in
-                div [ style "margin-top" "10px", style "font-size" "12px" ]
+                div [ style "margin-top" "10px", style "font-size" "12px", attribute "data-testid" "ulik-timeline" ]
                     [ div [ style "font-weight" "bold", style "margin-bottom" "3px", style "color" (if model.darkMode then "#ccc" else "#555") ]
                         [ text (t.localize "Oś czasu cyklu matki:") ]
                     , div [ style "position" "relative", style "height" "14px", style "background" (if model.darkMode then "#333" else "#e0e0e0"), style "border-radius" "7px", style "overflow" "hidden", style "margin-bottom" "5px" ]
@@ -134,17 +134,16 @@ ulikDetailView t user info model =
                     [ Ui.actionButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", onClick (OpenMoveUlikModal actualApiaryId ulik) ] [ text ("🚚 " ++ t.moveMatingHive) ]
                     ]
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", style "margin-bottom" "20px" ]
-                    [ Ui.collapsibleSection model.darkMode "ulik-section-settings" (t.localize "Ustawienia") (List.member "settings" model.expandedHiveSections) (ToggleHiveSection "settings")
+                    [ ulikTimelineView t model ulik
+                    , Ui.collapsibleSection model.darkMode "ulik-section-settings" (t.localize "Ustawienia") (List.member "settings" model.expandedHiveSections) (ToggleHiveSection "settings")
                         (List.concat
-                        [ [ div []
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Dane Uliku Weselnego") ]
+                        [ [ div [] []
                         , label [] [ text (t.localize "Nazwa / Numer uliku:") ]
                         , input [ type_ "text", value ulik.name, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "name" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
                         , label [] [ text (t.localize "Typ ula:") ]
                         , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hiveType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
                             (List.map (\ut -> option [ value ut, selected (ulik.hiveType == ut) ] [ text ut ]) model.ulikTypes)
                         ]
-                    ]
                         , [ label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
                         , input [ type_ "date", value ulik.expectedHatchDate, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "expectedHatchDate" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
                         , label [] [ text (t.localize "Spodziewany termin unasiennienia (+10 dni):") ]
@@ -173,7 +172,6 @@ ulikDetailView t user info model =
                               else
                                 text (t.localize "")
                             ]
-                        , ulikTimelineView t model ulik
                         ]
                         , [ label [] [ text (t.localize "Czy jest tam matka:") ]
                         , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hasQueen" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
@@ -223,9 +221,15 @@ ulikDetailView t user info model =
                             ]
                         ]
                         ])
-                    , div []
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Stan i Matka Pszczela") ]
-                        , p [ style "font-weight" "bold" ]
+                    , div [ attribute "data-testid" "ulik-operational-summary" ]
+                        [ text (t.localize "Spodziewany termin wygryzienia: " ++ (if ulik.expectedHatchDate == "" then "-" else ulik.expectedHatchDate))
+                        , br [] []
+                        , text (t.localize "Spodziewany termin unasiennienia: " ++ (if ulik.expectedMatingDate == "" then "-" else ulik.expectedMatingDate))
+                        , br [] []
+                        , text (if ulik.queen.hasOpalit then (t.localize "Opalitek: " ++ ulik.queen.color ++ " #" ++ ulik.queen.number) else (t.localize "Brak opalitka"))
+                        ]
+                    , div [ style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
+                        [ p [ style "font-weight" "bold" ]
                             [ text (t.localize "Aktualny stan: ")
                             , statusBadge t (getUlikState ulik)
                             ]

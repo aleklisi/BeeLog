@@ -58,22 +58,14 @@ suite =
                             , .lastNoteDate >> Expect.equal (Just "2026-12-05")
                             ]
                             result
-        , test "commercial apiaries do not show note metrics" <|
+        , test "commercial apiaries are excluded from apiary metrics" <|
             \_ ->
                 let
                     base = matingApiary []
                     apiary = { base | apiaryType = "towarowe" }
-                    result = Performance.apiaryMetrics "2026-12-05" Last90 [ apiary ] [ ( "hive", [ note "one" "localized" 1 "2026-12-01" ] ) ] |> List.head
+                    rows = Performance.apiaryMetrics "2026-12-05" Last90 [ apiary ] [ ( "hive", [ note "one" "localized" 1 "2026-12-01" ] ) ]
                 in
-                case result of
-                    Nothing -> Expect.fail "Expected apiary metrics"
-                    Just metrics ->
-                        Expect.all
-                            [ .notesInPeriod >> Expect.equal Nothing
-                            , .lastNoteDate >> Expect.equal Nothing
-                            , .averageNotesPerHive >> Expect.equal Nothing
-                            ]
-                            metrics
+                Expect.equal [] rows
         , test "mating apiary note totals use only loaded hives and remain visibly partial" <|
             \_ ->
                 let

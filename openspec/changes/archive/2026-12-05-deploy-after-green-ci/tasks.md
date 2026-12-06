@@ -10,5 +10,5 @@
 ## 2. Verification
 
 - [x] 2.1 Verify workflow dependencies and branch conditions prevent deployment on failed CI, pull requests, and non-`main` branches.
-- [ ] 2.2 Run `make test_openspec` and verify strict validation passes.
+- [x] 2.2 Run `make test_openspec` and verify strict validation passes.
 - [x] 2.3 Review `README.md` and update its deployment section when the workflow is implemented.

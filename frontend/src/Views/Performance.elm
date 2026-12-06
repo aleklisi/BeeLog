@@ -25,7 +25,7 @@ body _ model =
     let
         english = model.language == EN
         period = parsePeriod model.performancePeriod
-        apiaryRows = Metrics.apiaryMetrics model.currentDate period model.apiaries (Dict.toList model.notesByHive)
+        apiaryRows = Metrics.apiaryMetrics model.currentDate period (List.filter (\apiary -> apiary.apiaryType == "trutowisko") model.apiaries) (Dict.toList model.notesByHive)
         series = Metrics.seriesMetrics model.currentDate period model.queenRearingData
         selectedRows =
             case model.performanceApiaryId of
@@ -58,7 +58,7 @@ body _ model =
             else if model.performanceTab == "series" && List.isEmpty model.queenRearingData.rearingBatches then
                 if english then "No queen rearing series to analyze." else "Brak serii hodowlanych do analizy."
             else if model.performanceTab == "apiaries" && List.isEmpty model.apiaries then
-                if english then "No apiaries to analyze." else "Brak pasieczysk do analizy."
+                if english then "No mating apiaries to analyze." else "Brak trutowisk do analizy."
             else if noCurrentPeriod then
                 if english then "No time-based data for this period. Try a wider period." else "Brak danych czasowych w tym okresie. Wybierz szerszy zakres."
             else
@@ -117,7 +117,7 @@ apiaryContent english rows =
     div [ class "overflow-x-auto rounded border border-slate-200 dark:border-slate-700" ]
         [ table [ class "min-w-[1050px] w-full border-collapse text-left text-sm" ]
             [ thead [ class "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100" ]
-                [ tr [] (List.map (\heading -> th [ class "whitespace-nowrap p-3" ] [ text heading ]) (if english then [ "Apiary", "Hives", "Mating hives", "B / M / N / UNC / P", "Attention", "Mating success", "Notes in period*", "Last note*", "Notes per hive*", "Bodies", "Queen present" ] else [ "Pasieczysko", "Ule", "Uliki", "B / M / N / UNC / P", "Uwaga", "Skuteczność unasiennienia", "Notatki w okresie*", "Ostatnia notatka*", "Notatki na ulik*", "Korpusy", "Ule z matką" ])) ]
+                [ tr [] (List.map (\heading -> th [ class "whitespace-nowrap p-3" ] [ text heading ]) (if english then [ "Apiary", "Hives", "Mating hives", "B / M / N / UNC / P", "Attention", "Mating success", "Notes in period*", "Last note*", "Notes per hive*" ] else [ "Pasieczysko", "Ule", "Uliki", "B / M / N / UNC / P", "Uwaga", "Skuteczność unasiennienia", "Notatki w okresie*", "Ostatnia notatka*", "Notatki na ulik*" ])) ]
             , tbody [] (List.map (apiaryRow english) rows)
             ]
         ]
@@ -147,8 +147,6 @@ apiaryRow english m =
         , td [ class "p-3" ] [ text (notes (Maybe.map toFloat m.notesInPeriod)) ]
         , td [ class "p-3" ] [ text (if m.notesPartial then Maybe.withDefault "—" m.lastNoteDate else "—") ]
         , td [ class "p-3" ] [ text (notes m.averageNotesPerHive) ]
-        , td [ class "p-3" ] [ text (String.fromInt m.korpusCount) ]
-        , td [ class "p-3" ] [ text (String.fromInt m.queenPresenceCount) ]
         ]
 
 

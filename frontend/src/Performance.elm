@@ -80,8 +80,6 @@ type alias ApiaryMetrics =
     , lastNoteDate : Maybe String
     , averageNotesPerHive : Maybe Float
     , notesPartial : Bool
-    , korpusCount : Int
-    , queenPresenceCount : Int
     }
 
 
@@ -134,7 +132,7 @@ dateInPeriod period today date =
 
 apiaryMetrics : String -> Period -> List Apiary -> DictLike -> List ApiaryMetrics
 apiaryMetrics today period apiaries notesByHive =
-    List.map (oneApiary today period notesByHive) apiaries
+    List.map (oneApiary today period notesByHive) (List.filter (\apiary -> apiary.apiaryType == "trutowisko") apiaries)
 
 
 type alias DictLike =
@@ -155,8 +153,6 @@ oneApiary today period notesByHive apiary =
         knownHiveCount = List.length hiveNotes
         filteredNotes = List.filter (\note -> dateInPeriod period today note.timestampDate) allNotes
         latest = allNotes |> List.filter (\note -> note.timestampDate /= "") |> List.map .timestampDate |> List.sort |> List.reverse |> List.head
-        korpusCount = List.sum (List.map (.korpusy >> List.length) hives)
-        queenPresenceCount = List.filter (\hive -> List.any .hasQueen hive.korpusy) hives |> List.length
     in
     { apiary = apiary
     , hiveCount = List.length hives
@@ -172,8 +168,6 @@ oneApiary today period notesByHive apiary =
     , lastNoteDate = if isMatingApiary then latest else Nothing
     , averageNotesPerHive = if isMatingApiary && knownHiveCount > 0 then Just (toFloat (List.length allNotes) / toFloat knownHiveCount) else Nothing
     , notesPartial = isMatingApiary
-    , korpusCount = korpusCount
-    , queenPresenceCount = queenPresenceCount
     }
 
 
@@ -330,9 +324,9 @@ exportApiaries english today period apiaries notesByHive selectedApiary =
     let
         headers =
             if english then
-                [ "Period", "Apiary", "Hives", "Mating hives", "B", "M", "N", "UNC", "P", "Attention", "Mating success %", "Notes in period", "Last note", "Average notes per mating hive", "Data completeness", "Hive bodies", "Hives with queen" ]
+                [ "Period", "Apiary", "Hives", "Mating hives", "B", "M", "N", "UNC", "P", "Attention", "Mating success %", "Notes in period", "Last note", "Average notes per mating hive", "Data completeness" ]
             else
-                [ "Okres", "Pasieczysko", "Ule", "Uliki", "B", "M", "N", "UNC", "P", "Uwaga", "Skuteczność unasiennienia %", "Notatki w okresie", "Ostatnia notatka", "Średnia notatek na ulik", "Kompletność danych", "Korpusy", "Ule z matką" ]
+                [ "Okres", "Pasieczysko", "Ule", "Uliki", "B", "M", "N", "UNC", "P", "Uwaga", "Skuteczność unasiennienia %", "Notatki w okresie", "Ostatnia notatka", "Średnia notatek na ulik", "Kompletność danych" ]
         value maybe = Maybe.map formatFloat maybe |> Maybe.withDefault "—"
         metrics =
             apiaryMetrics today period apiaries notesByHive
@@ -346,7 +340,6 @@ exportApiaries english today period apiaries notesByHive selectedApiary =
                     , if m.notesPartial then Maybe.map String.fromInt m.notesInPeriod |> Maybe.withDefault "—" else ""
                     , Maybe.withDefault "—" m.lastNoteDate, value m.averageNotesPerHive
                     , if m.notesPartial then (if english then "Partial" else "Częściowe") else "—"
-                    , String.fromInt m.korpusCount, String.fromInt m.queenPresenceCount
                     ]
                 )
                 metrics
