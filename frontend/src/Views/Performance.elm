@@ -70,7 +70,7 @@ body _ model =
             if model.performanceTab == "series" then
                 seriesContent english series
             else
-                apiaryContent english selectedRows
+                apiaryContent english model.currentDate period selectedRows
         periodNotice =
             if noCurrentPeriod && hasRows then
                 [ p [ class "rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100", attribute "role" "status", attribute "data-testid" "performance-period-empty" ] [ text (if english then "No time-based data for this period. Current state metrics remain visible; try a wider period." else "Brak danych czasowych w tym okresie. Metryki bieżącego stanu są nadal widoczne; wybierz szerszy zakres.") ] ]
@@ -112,13 +112,119 @@ tabButton english tab activeTab labelText =
         [ text labelText ]
 
 
-apiaryContent : Bool -> List Metrics.ApiaryMetrics -> Html Msg
-apiaryContent english rows =
-    div [ class "overflow-x-auto rounded border border-slate-200 dark:border-slate-700" ]
-        [ table [ class "min-w-[1050px] w-full border-collapse text-left text-sm" ]
-            [ thead [ class "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100" ]
-                [ tr [] (List.map (\heading -> th [ class "whitespace-nowrap p-3" ] [ text heading ]) (if english then [ "Apiary", "Hives", "Mating hives", "B / M / N / UNC / P / PNU / PUNC", "Attention", "Mating success", "Notes in period*", "Last note*", "Notes per hive*" ] else [ "Pasieczysko", "Ule", "Uliki", "B / M / N / UNC / P / PNU / PUNC", "Uwaga", "Skuteczność unasiennienia", "Notatki w okresie*", "Ostatnia notatka*", "Notatki na ulik*" ])) ]
-            , tbody [] (List.map (apiaryRow english) rows)
+apiaryContent : Bool -> String -> Metrics.Period -> List Metrics.ApiaryMetrics -> Html Msg
+apiaryContent english today period rows =
+    let
+        allUliki = List.concatMap (.apiary >> .uliki) rows
+        ins = Metrics.inseminationMetrics today period allUliki
+        f maybe = maybe |> Maybe.map (\number -> String.fromFloat (toFloat (round (number * 10)) / 10)) |> Maybe.withDefault (if english then "no data" else "brak danych")
+        completenessPct =
+            if ins.totalUliki == 0 then
+                "0"
+            else
+                String.fromInt (round (toFloat (ins.totalUliki - ins.withoutIntroDateCount) * 100 / toFloat ins.totalUliki))
+    in
+    div [ class "space-y-6" ]
+        [ div [ class "overflow-x-auto rounded border border-slate-200 dark:border-slate-700" ]
+            [ table [ class "min-w-[1050px] w-full border-collapse text-left text-sm" ]
+                [ thead [ class "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100" ]
+                    [ tr [] (List.map (\heading -> th [ class "whitespace-nowrap p-3" ] [ text heading ]) (if english then [ "Apiary", "Hives", "Mating hives", "B / M / N / UNC / P / PNU / PUNC", "Attention", "Mating success", "Notes in period*", "Last note*", "Notes per hive*" ] else [ "Pasieczysko", "Ule", "Uliki", "B / M / N / UNC / P / PNU / PUNC", "Uwaga", "Skuteczność unasiennienia", "Notatki w okresie*", "Ostatnia notatka*", "Notatki na ulik*" ])) ]
+                , tbody [] (List.map (apiaryRow english) rows)
+                ]
+            ]
+        , div [ class "space-y-4 rounded border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900", attribute "data-testid" "insemination-analysis-section" ]
+            [ h3 [ class "text-lg font-semibold text-slate-900 dark:text-white" ] [ text (if english then "Insemination Time Analysis" else "Analiza czasu unasienniania") ]
+            , div [ class "grid grid-cols-1 gap-3 sm:grid-cols-3" ]
+                [ div [ class "rounded border border-slate-200 p-3 dark:border-slate-700", attribute "data-testid" "avg-time-to-insemination" ]
+                    [ p [ class "text-xs text-slate-600 dark:text-slate-300" ] [ text (if english then "Average time to insemination" else "Średni czas do unasiennienia") ]
+                    , p [ class "mt-1 text-xl font-semibold text-slate-900 dark:text-white" ]
+                        [ text
+                            (case ins.averageTimeToInseminationDays of
+                                Just avg ->
+                                    f (Just avg) ++ (if english then " days" else " dni")
+                                Nothing ->
+                                    if english then "no data" else "brak danych"
+                            )
+                        ]
+                    ]
+                , div [ class "rounded border border-slate-200 p-3 dark:border-slate-700" ]
+                    [ p [ class "text-xs text-slate-600 dark:text-slate-300" ] [ text (if english then "Overall insemination rate (M, N, UNC)" else "Ogólna skuteczność (M, N, UNC)") ]
+                    , p [ class "mt-1 text-xl font-semibold text-slate-900 dark:text-white" ]
+                        [ text
+                            (case ins.overallInseminationRate of
+                                Just rateVal ->
+                                    f (Just rateVal) ++ "%"
+                                Nothing ->
+                                    if english then "no data" else "brak danych"
+                            )
+                        ]
+                    ]
+                , div [ class "rounded border border-slate-200 p-3 dark:border-slate-700", attribute "data-testid" "intro-date-completeness" ]
+                    [ p [ class "text-xs text-slate-600 dark:text-slate-300" ] [ text (if english then "Introduction date completeness" else "Kompletność dat podłożenia") ]
+                    , p [ class "mt-1 text-xl font-semibold text-slate-900 dark:text-white" ]
+                        [ text (String.fromInt (ins.totalUliki - ins.withoutIntroDateCount) ++ " / " ++ String.fromInt ins.totalUliki ++ " (" ++ completenessPct ++ "%)") ]
+                    , if ins.withoutIntroDateCount > 0 then
+                        p [ class "mt-1 text-xs text-amber-700 dark:text-amber-300" ]
+                            [ text
+                                (if english then
+                                    String.fromInt ins.withoutIntroDateCount ++ " hives without introduction date (excluded from time buckets)"
+                                 else
+                                    String.fromInt ins.withoutIntroDateCount ++ " ulików bez daty podłożenia (wykluczone z przedziałów czasowych)"
+                                )
+                            ]
+                      else
+                        text ""
+                    ]
+                ]
+            , div [ class "overflow-x-auto" ]
+                [ table [ class "min-w-[650px] w-full border-collapse text-left text-sm", attribute "data-testid" "insemination-buckets-table" ]
+                    [ thead [ class "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100" ]
+                        [ tr []
+                            (List.map (\heading -> th [ class "whitespace-nowrap p-2" ] [ text heading ])
+                                (if english then
+                                    [ "Time since introduction", "Active (M/N/UNC)", "Inseminated (UNC)", "Overdue (M/N >30d)", "Success rate", "Distribution" ]
+                                 else
+                                    [ "Czas od podłożenia", "Aktywne (M/N/UNC)", "Unasiennione (UNC)", "Przeterminowane (M/N >30d)", "Skuteczność", "Rozkład" ]
+                                )
+                            )
+                        ]
+                    , tbody [] (List.map (bucketRow english) ins.buckets)
+                    ]
+                ]
+            ]
+        ]
+
+
+bucketRow : Bool -> Metrics.BucketMetrics -> Html Msg
+bucketRow english b =
+    let
+        rateText =
+            case b.successRate of
+                Just r ->
+                    String.fromFloat (toFloat (round (r * 10)) / 10) ++ "%"
+                Nothing ->
+                    if english then "no data" else "brak danych"
+        total = max 1 b.totalActive
+        inProgress = max 0 (b.totalActive - b.matedCount - b.overdueCount)
+        matedPct = String.fromFloat (toFloat b.matedCount * 100 / toFloat total) ++ "%"
+        overduePct = String.fromFloat (toFloat b.overdueCount * 100 / toFloat total) ++ "%"
+        inProgressPct = String.fromFloat (toFloat inProgress * 100 / toFloat total) ++ "%"
+    in
+    tr [ class "border-t border-slate-200 text-slate-800 dark:border-slate-700 dark:text-slate-100" ]
+        [ td [ class "p-2 font-medium" ] [ text (Metrics.bucketLabel english b.bucket) ]
+        , td [ class "p-2" ] [ text (String.fromInt b.totalActive) ]
+        , td [ class "p-2 text-emerald-700 dark:text-emerald-400 font-medium" ] [ text (String.fromInt b.matedCount) ]
+        , td [ class "p-2 text-red-700 dark:text-red-400 font-medium" ] [ text (String.fromInt b.overdueCount) ]
+        , td [ class "p-2" ] [ text rateText ]
+        , td [ class "min-w-40 p-2" ]
+            [ if b.totalActive == 0 then
+                span [ class "text-xs text-slate-500" ] [ text "—" ]
+              else
+                div [ class "flex h-3 overflow-hidden rounded bg-slate-200 dark:bg-slate-700" ]
+                    [ div [ class "bg-emerald-600", Html.Attributes.style "width" matedPct, attribute "title" ("UNC: " ++ String.fromInt b.matedCount) ] []
+                    , div [ class "bg-amber-500", Html.Attributes.style "width" inProgressPct, attribute "title" ((if english then "In progress: " else "W trakcie: ") ++ String.fromInt inProgress) ] []
+                    , div [ class "bg-red-600", Html.Attributes.style "width" overduePct, attribute "title" ((if english then "Overdue: " else "Przeterminowane: ") ++ String.fromInt b.overdueCount) ] []
+                    ]
             ]
         ]
 

@@ -1485,6 +1485,93 @@ app.ports.jsTransitionRearingBatch?.subscribe(async ({ uid, batchId, action, col
     }
 });
 
+app.ports.jsCombineBatches?.subscribe(async ({ uid, sourceBatchId, targetBatchId, newGraftCount, newAcceptedCount, newCombinedFrom, newCombinedInto }) => {
+    try {
+        if (window.__E2E__) {
+            const state = getE2EState();
+            const sourceBatch = state.queenRearing.rearingBatches.find(item => item.id === sourceBatchId);
+            const targetBatch = state.queenRearing.rearingBatches.find(item => item.id === targetBatchId);
+            if (!sourceBatch || !targetBatch) throw new Error('Batch not found.');
+            if (sourceBatch.id === targetBatch.id) throw new Error('Cannot combine a series with itself.');
+            if (sourceBatch.status !== 'W_STARTERZE') throw new Error('Only a series in starter status can be combined.');
+            if (!['W_STARTERZE', 'W_FINISHERZE'].includes(targetBatch.status)) throw new Error('Target series must be in starter or finisher status.');
+            const sourceDay = (sourceBatch.graftedAt || '').slice(0, 10);
+            const targetDay = (targetBatch.graftedAt || '').slice(0, 10);
+            if (!sourceDay || sourceDay !== targetDay) throw new Error('Series must share the same graft date.');
+            if (sourceBatch.starterColonyId) {
+                const starter = state.queenRearing.starterColonies.find(item => item.id === sourceBatch.starterColonyId);
+                if (starter && starter.activeBatchId === sourceBatchId) {
+                    Object.assign(starter, { availability: 'PUSTY', activeBatchId: null, completedSeries: (starter.completedSeries || 0) + 1 });
+                }
+            }
+            if (sourceBatch.finisherColonyId) {
+                const finisher = state.queenRearing.finisherColonies.find(item => item.id === sourceBatch.finisherColonyId);
+                if (finisher && finisher.activeBatchId === sourceBatchId) {
+                    Object.assign(finisher, { availability: 'PUSTY', activeBatchId: null });
+                }
+            }
+            Object.assign(sourceBatch, { status: 'ZAKONCZONA', combinedInto: newCombinedInto });
+            Object.assign(targetBatch, { graftCount: newGraftCount, acceptedCount: newAcceptedCount, combinedFrom: newCombinedFrom });
+            saveE2EState(state);
+            sendQueenRearingState(state.queenRearing);
+            await syncTrelloBatchListOnTransition(uid, sourceBatch);
+            return;
+        }
+        await runTransaction(db, async (transaction) => {
+            const sourceRef = doc(db, 'rearingBatches', sourceBatchId);
+            const targetRef = doc(db, 'rearingBatches', targetBatchId);
+            const [sourceSnap, targetSnap] = await Promise.all([transaction.get(sourceRef), transaction.get(targetRef)]);
+            if (!sourceSnap.exists() || !targetSnap.exists()) throw new Error('Batch not found.');
+            const sourceBatch = sourceSnap.data();
+            const targetBatch = targetSnap.data();
+            if (sourceBatchId === targetBatchId) throw new Error('Cannot combine a series with itself.');
+            if (sourceBatch.status !== 'W_STARTERZE') throw new Error('Only a series in starter status can be combined.');
+            if (!['W_STARTERZE', 'W_FINISHERZE'].includes(targetBatch.status)) throw new Error('Target series must be in starter or finisher status.');
+            const sourceDay = (sourceBatch.graftedAt?.toDate ? sourceBatch.graftedAt.toDate().toISOString().slice(0, 10) : (sourceBatch.graftedAt || '')).slice(0, 10);
+            const targetDay = (targetBatch.graftedAt?.toDate ? targetBatch.graftedAt.toDate().toISOString().slice(0, 10) : (targetBatch.graftedAt || '')).slice(0, 10);
+            if (!sourceDay || sourceDay !== targetDay) throw new Error('Series must share the same graft date.');
+            const starterRef = sourceBatch.starterColonyId ? doc(db, 'starterColonies', sourceBatch.starterColonyId) : null;
+            const finisherRef = sourceBatch.finisherColonyId ? doc(db, 'finisherColonies', sourceBatch.finisherColonyId) : null;
+            const [starterSnap, finisherSnap] = await Promise.all([
+                starterRef ? transaction.get(starterRef) : Promise.resolve(null),
+                finisherRef ? transaction.get(finisherRef) : Promise.resolve(null)
+            ]);
+            if (starterRef && starterSnap && starterSnap.exists() && starterSnap.data().activeBatchId === sourceBatchId) {
+                transaction.update(starterRef, { availability: 'PUSTY', activeBatchId: null, completedSeries: (starterSnap.data().completedSeries || 0) + 1 });
+            }
+            if (finisherRef && finisherSnap && finisherSnap.exists() && finisherSnap.data().activeBatchId === sourceBatchId) {
+                transaction.update(finisherRef, { availability: 'PUSTY', activeBatchId: null });
+            }
+            transaction.update(sourceRef, { status: 'ZAKONCZONA', combinedInto: newCombinedInto });
+            transaction.update(targetRef, { graftCount: newGraftCount, acceptedCount: newAcceptedCount, combinedFrom: newCombinedFrom });
+        });
+        await reloadQueenRearing(uid);
+        const updatedSource = queenRearingCache?.rearingBatches?.find(item => item.id === sourceBatchId);
+        if (updatedSource) await syncTrelloBatchListOnTransition(uid, updatedSource);
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+app.ports.jsUpdateBatchNotes?.subscribe(async ({ uid, batchId, notes }) => {
+    try {
+        if (window.__E2E__) {
+            const state = getE2EState();
+            const batch = state.queenRearing.rearingBatches.find(item => item.id === batchId);
+            if (!batch) throw new Error('Batch not found.');
+            batch.notes = notes;
+            saveE2EState(state);
+            sendQueenRearingState(state.queenRearing);
+            return;
+        }
+        await updateDoc(doc(db, 'rearingBatches', batchId), { notes });
+        await reloadQueenRearing(uid);
+        app.ports.successMessageReceived.send('Batch notes saved.');
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
 async function trelloRequest(path, apiKey, token, { method = 'GET', body } = {}) {
     const sep = path.includes('?') ? '&' : '?';
     const url = `https://api.trello.com/1${path}${sep}key=${encodeURIComponent(apiKey)}&token=${encodeURIComponent(token)}`;
@@ -1728,6 +1815,7 @@ app.ports.jsLoadApiaries.subscribe(async (uid) => {
                                     state: hData.state || "bezmatek",
                                     expectedHatchDate: hData.expectedHatchDate || "",
                                     expectedMatingDate: hData.expectedMatingDate || "",
+                                    queenIntroducedAt: hData.queenIntroducedAt || null,
                                     nfcLink: hData.nfcLink || hData.nfcTagId || (baseUrl + '#ulik/' + apiaryId + '/' + hDoc.id),
                                     order: hData.order !== undefined ? hData.order : 0,
                                     history: hData.history || []
@@ -1871,6 +1959,7 @@ app.ports.jsLoadUliki.subscribe(async ({ apiaryId, deepLinkId }) => {
                     state: data.state || "bezmatek",
                     expectedHatchDate: data.expectedHatchDate || "",
                     expectedMatingDate: data.expectedMatingDate || "",
+                    queenIntroducedAt: data.queenIntroducedAt || null,
                     nfcLink: data.nfcLink || data.nfcTagId || "",
                     order: data.order !== undefined ? data.order : 0,
                     history: data.history || []
@@ -1920,6 +2009,7 @@ app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType }) => {
             state: "bezmatek",
             expectedHatchDate: "",
             expectedMatingDate: "",
+            queenIntroducedAt: null,
             nfcLink: nfcLink,
             order: state.uliki[apiaryId].length,
             history: []
@@ -1941,6 +2031,7 @@ app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType }) => {
             state: "bezmatek",
             expectedHatchDate: "",
             expectedMatingDate: "",
+            queenIntroducedAt: null,
             nfcLink: nfcLink,
             order: 0,
             history: []

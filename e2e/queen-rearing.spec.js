@@ -1555,3 +1555,179 @@ test('breeding frames manage NFC links, block active deletion, require batch ass
     await page.waitForTimeout(100);
     expect(downloads).toHaveLength(0);
   });
+
+  test('queen rearing daily availability subview filters by date range and lines, expands details, and returns to batch list', async ({ page }) => {
+    const formatLocalDate = (offsetDays) => {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    };
+
+    const graft1 = formatLocalDate(-7);
+    const graft2 = formatLocalDate(-5);
+    const emergence1 = formatLocalDate(5);
+    const mated1 = formatLocalDate(15);
+    const emergence2 = formatLocalDate(7);
+    const farRangeEnd = formatLocalDate(200);
+
+    await page.evaluate(({ graft1, graft2, emergence1, emergence2 }) => localStorage.setItem('__E2E_STATE__', JSON.stringify({
+      userSettings: { frameTypes: [], ulikTypes: [], breedLines: ['car. Galicja', 'cau. Woźnica'], hatchingToMatingDays: 10, darkMode: false, language: 'pl', enableQueenRearing: true },
+      queenRearing: {
+        breederQueens: [
+          { id: 'q1', breed: 'car.', line: 'Galicja', markingColor: 'blue', markingCode: '17', hiveNumber: 101, active: true },
+          { id: 'q2', breed: 'cau.', line: 'Woźnica', markingColor: 'white', markingCode: '05', hiveNumber: 102, active: true }
+        ],
+        starterColonies: [],
+        finisherColonies: [],
+        breedingFrames: [],
+        rearingBatches: [
+          { id: 'b1', number: '2026/01', status: 'W_STARTERZE', breederQueenId: 'q1', breedingFrameId: null, starterColonyId: null, finisherColonyId: null, graftCount: 20, acceptedCount: 16, emergedCount: null, incubatorBar: null, graftedAt: graft1, timeZone: 'Europe/Warsaw', starterDurationDays: 1, isolationDay: 10, emergenceDay: 12, starterTransferAt: null, isolationAt: null, emergenceAt: emergence1 },
+          { id: 'b2', number: '2026/02', status: 'ZAPLANOWANA', breederQueenId: 'q2', breedingFrameId: null, starterColonyId: null, finisherColonyId: null, graftCount: 15, acceptedCount: null, emergedCount: null, incubatorBar: null, graftedAt: graft2, timeZone: 'Europe/Warsaw', starterDurationDays: 1, isolationDay: 10, emergenceDay: 12, starterTransferAt: null, isolationAt: null, emergenceAt: emergence2 },
+          { id: 'b3', number: '2026/03', status: 'ZAKONCZONA', breederQueenId: 'q1', breedingFrameId: null, starterColonyId: null, finisherColonyId: null, graftCount: 30, acceptedCount: null, emergedCount: null, incubatorBar: null, graftedAt: graft1, timeZone: 'Europe/Warsaw', starterDurationDays: 1, isolationDay: 10, emergenceDay: 12, starterTransferAt: null, isolationAt: null, emergenceAt: emergence1 }
+        ]
+      }
+    })), { graft1, graft2, emergence1, emergence2 });
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'avail-user', email: 'avail@beelog.test' }));
+
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
+    await expect(page.getByTestId('queen-rearing-view')).toBeVisible();
+
+    await page.getByTestId('qr-view-availability').click();
+    await expect(page.getByTestId('qr-availability-view')).toBeVisible();
+    await expect(page.getByTestId('qr-availability-table')).toBeVisible();
+
+    const rows = page.getByTestId('qr-availability-row');
+    await expect(rows).toHaveCount(4);
+    await expect(page.getByTestId('qr-availability-table')).toContainText(emergence1);
+    await expect(page.getByTestId('qr-availability-table')).toContainText(mated1);
+    await expect(page.getByTestId('qr-availability-table')).toContainText('car. Galicja');
+    await expect(page.getByTestId('qr-availability-table')).toContainText('cau. Woźnica');
+
+    // Expand first row details
+    await rows.first().getByTestId('qr-availability-row-toggle').click();
+    await expect(page.getByTestId('qr-availability-details')).toBeVisible();
+    await expect(page.getByTestId('qr-availability-details')).toContainText('2026/01');
+    await expect(page.getByTestId('qr-availability-details')).toContainText('Ul #101');
+
+    // Filter by line
+    await page.locator('[data-testid="qr-availability-line-chip"][data-line="car. Galicja"]').click();
+    await expect(rows).toHaveCount(2);
+    await expect(page.getByTestId('qr-availability-table')).not.toContainText('cau. Woźnica');
+
+    // Clear line filter
+    await page.getByTestId('qr-availability-clear-lines').click();
+    await expect(rows).toHaveCount(4);
+
+    // Change end date beyond 120 days -> clamped notice shown
+    await page.getByTestId('qr-availability-end-date').fill(farRangeEnd);
+    await expect(page.getByTestId('qr-availability-range-notice')).toBeVisible();
+
+    // Return to batch list
+    await page.getByTestId('qr-availability-back').click();
+    await expect(page.getByTestId('qr-batches-filter-bar')).toBeVisible();
+  });
+
+test('queen rearing combines same-day starter series, releases resources, and persists notes', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('__E2E_STATE__', JSON.stringify({
+      userSettings: { frameTypes: [], ulikTypes: [], breedLines: ['car. Galicja'], hatchingToMatingDays: 10, darkMode: false, language: 'pl', enableQueenRearing: true },
+      queenRearing: {
+        breederQueens: [
+          { id: 'q1', breed: 'car.', line: 'Galicja', markingColor: 'blue', markingCode: '17', hiveNumber: 101, active: true }
+        ],
+        starterColonies: [
+          { id: 's1', name: 'Starter 1', hiveNumber: 2, availability: 'ZAJETY', completedSeries: 0, activeBatchId: 'b1' }
+        ],
+        finisherColonies: [
+          { id: 'f1', name: 'Finisher 1', hiveNumber: 3, availability: 'ZAJETY', completedSeries: 0, activeBatchId: 'b2' }
+        ],
+        breedingFrames: [
+          { id: 'bf1', number: 'RF-01', larvaeCount: 24, nfcTagId: 'qr-1', nfcLink: '' },
+          { id: 'bf2', number: 'RF-02', larvaeCount: 24, nfcTagId: 'qr-2', nfcLink: '' }
+        ],
+        rearingBatches: [
+          { id: 'b1', number: '2026/01', status: 'W_STARTERZE', breederQueenId: 'q1', breedingFrameId: 'bf1', starterColonyId: 's1', finisherColonyId: null, graftCount: 10, acceptedCount: null, emergedCount: null, incubatorBar: null, graftedAt: '2026-05-10', timeZone: 'Europe/Warsaw', starterDurationDays: 1, isolationDay: 10, emergenceDay: 12, starterTransferAt: '2026-05-11', isolationAt: '2026-05-20', emergenceAt: '2026-05-22', notes: '' },
+          { id: 'b2', number: '2026/02', status: 'W_FINISHERZE', breederQueenId: 'q1', breedingFrameId: 'bf2', starterColonyId: null, finisherColonyId: 'f1', graftCount: 10, acceptedCount: 10, emergedCount: null, incubatorBar: null, graftedAt: '2026-05-10', timeZone: 'Europe/Warsaw', starterDurationDays: 1, isolationDay: 10, emergenceDay: 12, starterTransferAt: '2026-05-11', isolationAt: '2026-05-20', emergenceAt: '2026-05-22', notes: '' },
+          { id: 'b3', number: '2026/03', status: 'ZAPLANOWANA', breederQueenId: 'q1', breedingFrameId: 'bf1', starterColonyId: null, finisherColonyId: null, graftCount: 10, acceptedCount: null, emergedCount: null, incubatorBar: null, graftedAt: '2026-05-10', timeZone: 'Europe/Warsaw', starterDurationDays: 1, isolationDay: 10, emergenceDay: 12, starterTransferAt: '2026-05-11', isolationAt: '2026-05-20', emergenceAt: '2026-05-22', notes: '' },
+          { id: 'b4', number: '2026/04', status: 'W_STARTERZE', breederQueenId: 'q1', breedingFrameId: 'bf1', starterColonyId: null, finisherColonyId: null, graftCount: 10, acceptedCount: null, emergedCount: null, incubatorBar: null, graftedAt: '2026-05-11', timeZone: 'Europe/Warsaw', starterDurationDays: 1, isolationDay: 10, emergenceDay: 12, starterTransferAt: '2026-05-12', isolationAt: '2026-05-21', emergenceAt: '2026-05-23', notes: '' }
+        ]
+      }
+    })));
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'combine-user', email: 'combine@beelog.test' }));
+
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
+    await expect(page.getByTestId('queen-rearing-view')).toBeVisible();
+
+    // Different-day starter batch b4 has no combine button
+    await page.getByTestId('qr-batch-b4').click();
+    await expect(page.getByTestId('qr-combine-btn-b4')).toHaveCount(0);
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+
+    // Finisher batch b2 has no combine button
+    await page.getByTestId('qr-batch-b2').click();
+    await expect(page.getByTestId('qr-combine-btn-b2')).toHaveCount(0);
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+
+    // Starter batch b1 with same-day peer b2 has combine button
+    await page.getByTestId('qr-batch-b1').click();
+    await expect(page.getByTestId('qr-combine-btn-b1')).toBeVisible();
+    await page.getByTestId('qr-combine-btn-b1').click();
+
+    const modal = page.getByTestId('qr-combine-modal');
+    await expect(modal).toBeVisible();
+    await expect(modal.getByTestId('qr-combine-target-b2')).toBeVisible();
+    await expect(modal.getByTestId('qr-combine-target-b1')).toHaveCount(0);
+    await expect(modal.getByTestId('qr-combine-target-b3')).toHaveCount(0);
+    await expect(modal.getByTestId('qr-combine-target-b4')).toHaveCount(0);
+
+    await modal.getByTestId('qr-combine-accepted-count').fill('8');
+    await modal.getByTestId('qr-combine-target-b2').click();
+    await expect(modal.getByTestId('qr-combine-preview')).toContainText('Nowa liczba przyjętych mateczników: 18');
+    await expect(modal.getByTestId('qr-combine-preview')).toContainText('Skomasowano z serią');
+    await expect(modal.getByTestId('qr-combine-preview')).toContainText('2026/01');
+    await expect(modal.getByTestId('qr-combine-preview')).toContainText('Skomasowano do serii');
+    await expect(modal.getByTestId('qr-combine-preview')).toContainText('2026/02');
+    await modal.getByTestId('qr-combine-confirm').click();
+
+    await expect(modal).toHaveCount(0);
+    await expect(page.getByTestId('qr-batch-b1')).toContainText('Zakończona');
+    await expect(page.getByTestId('qr-combined-into-b1-b2')).toHaveText('2026/02');
+
+    // Verify starter s1 released and completedSeries incremented
+    const e2eState = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    const starter1 = e2eState.queenRearing.starterColonies.find(c => c.id === 's1');
+    expect(starter1.availability).toBe('PUSTY');
+    expect(starter1.activeBatchId).toBeNull();
+    expect(starter1.completedSeries).toBe(1);
+
+    // Navigate to target batch b2 and verify summed accepted count and clickable record
+    await page.getByRole('button', { name: '← Lista serii' }).click();
+    await page.getByTestId('qr-batch-b2').click();
+    await expect(page.getByTestId('qr-batch-b2')).toContainText('Przełożone larwy: 18');
+    await expect(page.getByTestId('qr-batch-b2')).toContainText('Przyjęte: 18');
+    await expect(page.getByTestId('qr-combined-from-b2-b1')).toHaveText('2026/01');
+
+    // Clicking the series number navigates to the other series
+    await page.getByTestId('qr-combined-from-b2-b1').click();
+    await expect(page.getByTestId('qr-batch-b1')).toContainText('Zakończona');
+    await page.getByTestId('qr-combined-into-b1-b2').click();
+    await expect(page.getByTestId('qr-batch-b2')).toContainText('Przyjęte: 18');
+
+    // Edit user notes and save, then reload to verify persistence
+    await page.getByTestId('qr-input-notes-b2').fill('Dodatkowa uwaga');
+    await page.getByTestId('qr-save-notes-b2').click();
+    await expect(page.getByTestId('qr-batch-notes-display-b2')).toContainText('Dodatkowa uwaga');
+
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'combine-user', email: 'combine@beelog.test' }));
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
+    await page.getByTestId('qr-batch-b2').click();
+    await expect(page.getByTestId('qr-batch-notes-display-b2')).toContainText('Dodatkowa uwaga');
+  });

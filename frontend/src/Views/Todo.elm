@@ -1,12 +1,12 @@
 module Views.Todo exposing (todoView)
 
-import Dict exposing (Dict)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Json.Decode as Decode
 import Types.Core exposing (..)
-import Types.Todo exposing (TodoItem, TodoSeverity(..), TodoTarget(..))
+import Types.Todo exposing (TodoGroup, TodoItem, TodoSeverity(..), TodoTarget(..))
+import Todo.Rules as TodoRules
 import I18n exposing (Translations)
 import Ui.Components as Ui
 
@@ -14,48 +14,53 @@ import Ui.Components as Ui
 todoView : Translations -> Model -> Html Msg
 todoView t model =
     let
-        english = model.language == EN
-        dark = model.darkMode
-        cardBg = if dark then "#17231b" else "#f0fdf4"
-        textColor = if dark then "#e0e0e0" else "#333"
-        headingColor = if dark then "#ffffff" else "#2c3e50"
-        borderColor = if dark then "#333" else "#eee"
-        metaBg = if dark then "#2d2d2d" else "#f1f2f6"
+        english =
+            model.language == EN
 
-        items = model.todoItems
+        dark =
+            model.darkMode
 
-        ( batchItems, apiaryItems ) =
-            List.partition (\item -> isBatchItem item.target) items
+        cardBg =
+            if dark then "#17231b" else "#f0fdf4"
 
-        apiaryGroups =
-            groupByApiary t english cardBg textColor headingColor borderColor metaBg apiaryItems
+        textColor =
+            if dark then "#e0e0e0" else "#333"
+
+        headingColor =
+            if dark then "#ffffff" else "#2c3e50"
+
+        borderColor =
+            if dark then "#333" else "#eee"
+
+        items =
+            model.todoItems
+
+        isDataLoaded =
+            model.apiariesLoaded && model.queenRearingLoaded && model.todoLoaded
 
         urgentCount =
-            List.filter (\item -> item.severity == Critical || item.severity == Warning) items
-                |> List.length
+            model.todoUrgentCount
 
-        criticalCount =
-            List.filter (\item -> item.severity == Critical) items |> List.length
+        groups =
+            TodoRules.groupItemsBySeverity english items
     in
-    div []
+    div [ attribute "data-testid" "todo-view" ]
         [ Ui.pageHeader
             [ Ui.actionButton Ui.Secondary [ onClick (NavigateTo ApiariesView), attribute "aria-label" t.back ] [ text t.back ]
             , h2 [ style "margin" "0", style "color" headingColor ] [ text (todoTitle english) ]
             ]
             []
-        , if model.todoLoaded && List.isEmpty items then
-            emptyState t english cardBg textColor headingColor borderColor
+        , if not isDataLoaded then
+            loadingState english cardBg textColor
 
-          else if not model.todoLoaded then
-            loadingState t english cardBg textColor
+          else if List.isEmpty items then
+            emptyState english cardBg textColor headingColor borderColor
 
           else
             div [ style "display" "flex", style "flex-direction" "column", style "gap" "16px", style "margin-bottom" "20px" ]
-                ( List.concat
-                    [ [ hodowlaMatekSection t english cardBg textColor headingColor borderColor metaBg batchItems urgentCount criticalCount ]
-                      , apiaryGroups
-                    ]
-                    ++ [ summaryBar t english urgentCount cardBg textColor headingColor borderColor ]
+                (capNotice english model.todoTotalCount dark
+                    :: List.map (groupSection t english cardBg textColor headingColor borderColor) groups
+                    ++ [ summaryBar english urgentCount dark ]
                 )
         ]
 
@@ -69,101 +74,99 @@ todoTitle english =
         "Zadania do zrobienia"
 
 
-emptyState : Translations -> Bool -> String -> String -> String -> String -> Html Msg
-emptyState t english cardBg textColor headingColor borderColor =
-    div [ style "padding" "48px 16px", style "text-align" "center", style "background" cardBg, style "border-radius" "8px", style "border" ("1px dashed " ++ borderColor), style "color" (if textColor == "#e0e0e0" then "#aaa" else "#666") ]
-        [ h3 [ style "margin" "0", style "color" headingColor, style "font-size" "20px" ] [ text (if english then "No to-do items" else "Brak zadań do zrobienia") ]
-        , p [ style "margin-top" "8px", style "color" textColor, style "font-size" "15px" ] [ text (if english then "All hives, mating hives and breeding series are up to date." else "Wszystkie ule, uliki i serie hodowlane są na bieżąco.") ]
+capNotice : Bool -> Int -> Bool -> Html Msg
+capNotice english totalCount dark =
+    if totalCount > 200 then
+        div
+            [ attribute "data-testid" "todo-cap-notice"
+            , style "padding" "10px 14px"
+            , style "border-radius" "6px"
+            , style "background" (if dark then "#2c2511" else "#fff8e1")
+            , style "border" ("1px solid " ++ (if dark then "#8a6d3b" else "#f1c40f"))
+            , style "color" (if dark then "#f9e79f" else "#7d6608")
+            , style "font-size" "14px"
+            , style "font-weight" "600"
+            ]
+            [ text
+                (if english then
+                    "Showing 200 of " ++ String.fromInt totalCount
+
+                 else
+                    "Pokazano 200 z " ++ String.fromInt totalCount
+                )
+            ]
+
+    else
+        text ""
+
+
+emptyState : Bool -> String -> String -> String -> String -> Html Msg
+emptyState english cardBg textColor headingColor borderColor =
+    div
+        [ attribute "data-testid" "todo-empty-state"
+        , style "padding" "48px 16px"
+        , style "text-align" "center"
+        , style "background" cardBg
+        , style "border-radius" "8px"
+        , style "border" ("1px dashed " ++ borderColor)
+        , style "color" (if textColor == "#e0e0e0" then "#aaa" else "#666")
+        ]
+        [ h3 [ style "margin" "0", style "color" headingColor, style "font-size" "20px" ]
+            [ text (if english then "No to-do items" else "Brak zadań do zrobienia") ]
+        , p [ style "margin-top" "8px", style "color" textColor, style "font-size" "15px" ]
+            [ text (if english then "All hives, mating hives and breeding series are up to date." else "Wszystkie ule, uliki i serie hodowlane są na bieżąco.") ]
         ]
 
 
-loadingState : Translations -> Bool -> String -> String -> Html Msg
-loadingState t english cardBg textColor =
-    div [ style "padding" "48px 16px", style "text-align" "center", style "background" cardBg, style "border-radius" "8px", style "color" textColor ]
-        [ p [ style "margin" "0", style "font-size" "15px" ] [ text (if english then "Loading to-do items…" else "Ładowanie zadań do zrobienia…") ]
+loadingState : Bool -> String -> String -> Html Msg
+loadingState english cardBg textColor =
+    div
+        [ attribute "data-testid" "todo-loading-state"
+        , style "padding" "48px 16px"
+        , style "text-align" "center"
+        , style "background" cardBg
+        , style "border-radius" "8px"
+        , style "color" textColor
+        ]
+        [ p [ style "margin" "0", style "font-size" "15px" ]
+            [ text (if english then "Loading to-do items…" else "Ładowanie zadań do zrobienia…") ]
         ]
 
 
-hodowlaMatekSection :
-    Translations
-    -> Bool
-    -> String
-    -> String
-    -> String
-    -> String
-    -> String
-    -> List TodoItem
-    -> Int
-    -> Int
-    -> Html Msg
-hodowlaMatekSection t english cardBg textColor headingColor borderColor metaBg batchItems _ criticalCount =
-    let
-        title =
-            if english then
-                "Queen breeding (" ++ String.fromInt (List.length batchItems) ++ ")"
-
-            else
-                "Hodowla matek (" ++ String.fromInt (List.length batchItems) ++ ")"
-    in
+groupSection : Translations -> Bool -> String -> String -> String -> String -> TodoGroup -> Html Msg
+groupSection t english cardBg textColor headingColor borderColor group =
     section
-        [ attribute "aria-label" title
-        , style "margin-bottom" "16px"
+        [ attribute "aria-label" group.sectionTitle
+        , style "margin-bottom" "8px"
         ]
         [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "10px", style "flex-wrap" "wrap", style "gap" "8px" ]
-            [ h3 [ style "margin" "0", style "color" headingColor, style "font-size" "17px", style "font-weight" "700" ] [ text title ]
-            , if List.isEmpty batchItems then
-                text ""
-
-              else
-                urgentBadge criticalCount
+            [ h3 [ style "margin" "0", style "color" headingColor, style "font-size" "17px", style "font-weight" "700" ]
+                [ text group.sectionTitle ]
             ]
-        , if List.isEmpty batchItems then
-            div [ style "padding" "24px 16px", style "text-align" "center", style "background" metaBg, style "border-radius" "6px", style "color" (if textColor == "#e0e0e0" then "#888" else "#666"), style "font-size" "14px" ]
-                [ text (if english then "No queen-rearing items." else "Brak pozycji hodowli matek.") ]
-
-          else
-            div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
-                (List.map
-                    (\item ->
-                        todoItemView
-                            t
-                            english
-                            cardBg
-                            textColor
-                            headingColor
-                            borderColor
-                            metaBg
-                            item
-                    )
-                    batchItems
-                )
+        , div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
+            (List.map (\item -> todoItemView t english cardBg textColor headingColor borderColor item) group.items)
         ]
 
 
-todoItemView :
-    Translations -> Bool -> String -> String -> String -> String -> String -> TodoItem -> Html Msg
-todoItemView t english cardBg textColor headingColor borderColor _ item =
+todoItemView : Translations -> Bool -> String -> String -> String -> String -> TodoItem -> Html Msg
+todoItemView t english cardBg textColor headingColor _ item =
     let
         onClickMsg =
-            case item.target of
-                TodoHive info ->
-                    NavigateTo (HiveDetailView { apiaryId = info.apiaryId, hiveId = info.hiveId, hiveName = info.hiveName })
-
-                TodoUlik info ->
-                    NavigateTo (UlikDetailView { apiaryId = info.apiaryId, ulikId = info.ulikId, ulikName = info.ulikName })
-
-                TodoBatch info ->
-                    NavigateTo (QueenRearingBatchView info.batchId)
-
-                TodoApiary info ->
-                    if info.apiaryType == "trutowisko" then
-                        NavigateTo (UlikListView { apiaryId = info.apiaryId, apiaryName = info.apiaryName })
-
-                    else
-                        NavigateTo (HiveListView { apiaryId = info.apiaryId, apiaryName = info.apiaryName })
+            targetMsg item.target
 
         severityText =
             Types.Todo.severityLabel english item.severity
+
+        severityIcon =
+            case item.severity of
+                Critical ->
+                    "⛔"
+
+                Warning ->
+                    "⚠"
+
+                Info ->
+                    "ℹ"
 
         dueText =
             case item.dueDate of
@@ -191,12 +194,38 @@ todoItemView t english cardBg textColor headingColor borderColor _ item =
 
                 Info ->
                     if cardBg == "#17231b" then "#1a333a" else "#e3f2fd"
+
+        badgeTextColor =
+            case item.severity of
+                Warning ->
+                    "#1f2937"
+
+                _ ->
+                    "#ffffff"
+
+        onKeyDownActivate =
+            preventDefaultOn "keydown"
+                (Decode.field "key" Decode.string
+                    |> Decode.andThen
+                        (\key ->
+                            if key == "Enter" || key == " " then
+                                Decode.succeed ( onClickMsg, True )
+
+                            else
+                                Decode.fail "ignore"
+                        )
+                )
     in
     Ui.card
-        [ style "background" itemBg
+        [ class "todo-item-card"
+        , tabindex 0
+        , attribute "role" "button"
+        , attribute "aria-label" (item.title ++ " — " ++ severityText)
+        , style "background" itemBg
         , style "border-left" ("4px solid " ++ Types.Todo.severityColor item.severity)
         , attribute "data-testid" ("todo-item-" ++ item.id)
-        , attribute "data-severity" (case item.severity of
+        , attribute "data-severity"
+            (case item.severity of
                 Critical ->
                     "critical"
 
@@ -207,182 +236,109 @@ todoItemView t english cardBg textColor headingColor borderColor _ item =
                     "info"
             )
         , onClick onClickMsg
+        , onKeyDownActivate
         , style "cursor" "pointer"
         ]
         [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "flex-start", style "gap" "10px", style "flex-wrap" "wrap" ]
-            [ div [ style "flex" "1", style "min-width" "0" ]
-                [ h3 [ style "margin" "0", style "color" headingColor, style "font-size" "15px", style "font-weight" "700", style "line-height" "1.3" ] [ text item.title ]
+            [ div [ style "flex" "1", style "min-width" "180px" ]
+                [ h4 [ style "margin" "0", style "color" headingColor, style "font-size" "15px", style "font-weight" "700", style "line-height" "1.3" ] [ text item.title ]
                 , p [ style "margin" "4px 0 0 0", style "color" textColor, style "font-size" "13px", style "line-height" "1.4" ] [ text item.description ]
                 ]
             , div [ style "display" "flex", style "flex-direction" "column", style "align-items" "flex-end", style "gap" "6px", style "flex-shrink" "0" ]
-                [ span [ style "display" "inline-flex", style "align-items" "center", style "gap" "6px", style "padding" "2px 8px", style "border-radius" "10px", style "font-size" "11px", style "font-weight" "700", style "background" (severityBadgeBg item.severity), style "color" "#ffffff", style "text-transform" "uppercase", style "letter-spacing" "0.4px" ]
-                    [ span [ style "width" "8px", style "height" "8px", style "border-radius" "50%", style "background" "#ffffff", style "display" "inline-block" ] []
+                [ span
+                    [ attribute "data-testid" ("todo-severity-" ++ item.id)
+                    , style "display" "inline-flex"
+                    , style "align-items" "center"
+                    , style "gap" "5px"
+                    , style "padding" "2px 8px"
+                    , style "border-radius" "10px"
+                    , style "font-size" "11px"
+                    , style "font-weight" "700"
+                    , style "background" (severityBadgeBg item.severity)
+                    , style "color" badgeTextColor
+                    , style "text-transform" "uppercase"
+                    , style "letter-spacing" "0.4px"
+                    ]
+                    [ span [ attribute "aria-hidden" "true" ] [ text severityIcon ]
                     , text severityText
                     ]
                 , div [ style "display" "flex", style "align-items" "center", style "gap" "6px", style "font-size" "12px", style "color" textColor ]
                     [ text (t.localize "📅 " ++ dueText) ]
                 , Ui.itemActions
-                    [ Ui.compactButton Ui.Primary [ onClick onClickMsg, stopPropagationOn "click" (Decode.succeed ( NoOp, True )) ] [ text item.actionLabel ]
+                    [ Ui.compactButton Ui.Primary
+                        [ stopPropagationOn "click" (Decode.succeed ( onClickMsg, True ))
+                        ]
+                        [ text item.actionLabel ]
                     ]
                 ]
             ]
         ]
 
 
+targetMsg : TodoTarget -> Msg
+targetMsg target =
+    case target of
+        TodoHive info ->
+            NavigateTo (HiveDetailView { apiaryId = info.apiaryId, hiveId = info.hiveId, hiveName = info.hiveName })
+
+        TodoUlik info ->
+            NavigateTo (UlikDetailView { apiaryId = info.apiaryId, ulikId = info.ulikId, ulikName = info.ulikName })
+
+        TodoBatch info ->
+            NavigateTo (QueenRearingBatchView info.batchId)
+
+        TodoApiary info ->
+            if info.apiaryType == "trutowisko" then
+                NavigateTo (UlikListView { apiaryId = info.apiaryId, apiaryName = info.apiaryName })
+
+            else
+                NavigateTo (HiveListView { apiaryId = info.apiaryId, apiaryName = info.apiaryName })
+
+
 severityBadgeBg : TodoSeverity -> String
 severityBadgeBg severity =
     case severity of
         Critical ->
-            "#e74c3c"
+            "#c0392b"
 
         Warning ->
             "#f1c40f"
 
         Info ->
-            "#3498db"
+            "#2980b9"
 
 
-urgentBadge : Int -> Html Msg
-urgentBadge count =
-    div [ style "display" "inline-flex", style "align-items" "center", style "gap" "4px", style "padding" "2px 8px", style "border-radius" "10px", style "background" "#e74c3c", style "color" "#ffffff", style "font-size" "12px", style "font-weight" "700" ]
-        [ text ("⚠ " ++ String.fromInt count) ]
-
-
-urgentOrEmpty : Int -> Html Msg
-urgentOrEmpty count =
-    if count > 0 then
-        urgentBadge count
-
-    else
-        text ""
-
-
-groupByApiary :
-    Translations
-    -> Bool
-    -> String
-    -> String
-    -> String
-    -> String
-    -> String
-    -> List TodoItem
-    -> List (Html Msg)
-groupByApiary t english cardBg textColor headingColor borderColor metaBg items =
-    let
-        ordered =
-            List.foldl
-                (\item acc ->
-                    let
-                        key =
-                            apiaryKey item.target
-                    in
-                    if List.any (\( existingKey, _ ) -> existingKey == key) acc then
-                        List.map
-                            (\( existingKey, existingItems ) ->
-                                if existingKey == key then
-                                    ( existingKey, item :: existingItems )
-
-                                else
-                                    ( existingKey, existingItems )
-                            )
-                            acc
-
-                    else
-                        ( key, [ item ] ) :: acc
-                )
-                []
-                items
-
-        renderGroup ( groupKey, groupItems ) =
-            let
-                firstItem = List.head groupItems |> Maybe.map .target
-                title =
-                    case firstItem of
-                        Just (TodoApiary info) ->
-                            info.apiaryName
-
-                        Just (TodoHive info) ->
-                            "Ul: " ++ info.hiveName
-
-                        Just (TodoUlik info) ->
-                            "Ulik: " ++ info.ulikName
-
-                        _ ->
-                            "Pasieka"
-
-                critical =
-                    List.filter (\i -> i.severity == Critical) groupItems |> List.length
-            in
-            section
-                [ attribute "aria-label" title
-                , style "margin-bottom" "16px"
-                ]
-                [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "10px", style "flex-wrap" "wrap", style "gap" "8px" ]
-                    [ h3 [ style "margin" "0", style "color" headingColor, style "font-size" "17px", style "font-weight" "700" ] [ text title ]
-                    , urgentOrEmpty critical
-                    ]
-                , div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
-                    (List.map (\item -> todoItemView t english cardBg textColor headingColor borderColor metaBg item) groupItems)
-                ]
-    in
-    List.map renderGroup ordered
-
-
-apiaryKey : TodoTarget -> String
-apiaryKey target =
-    case target of
-        TodoHive info ->
-            info.apiaryId
-
-        TodoUlik info ->
-            info.apiaryId
-
-        TodoApiary info ->
-            info.apiaryId
-
-        TodoBatch _ ->
-            "hodowla-matek"
-
-
-isBatchItem : TodoTarget -> Bool
-isBatchItem target =
-    case target of
-        TodoBatch _ ->
-            True
-
-        _ ->
-            False
-
-
-summaryBar : Translations -> Bool -> Int -> String -> String -> String -> String -> Html Msg
-summaryBar t english urgentCount cardBg textColor headingColor borderColor =
+summaryBar : Bool -> Int -> Bool -> Html Msg
+summaryBar english urgentCount dark =
     let
         bg =
-            if textColor == "#e0e0e0" then
-                "#1a1a1a"
-
-            else
-                "#f8fafc"
+            if dark then "#1a1a1a" else "#f8fafc"
 
         border =
-            if textColor == "#e0e0e0" then
-                "#333"
-
-            else
-                "#ddd"
+            if dark then "#333" else "#ddd"
 
         color =
-            if textColor == "#e0e0e0" then
-                "#e0e0e0"
-
-            else
-                "#333"
+            if dark then "#e0e0e0" else "#333"
     in
-    div [ style "padding" "12px 16px", style "background" bg, style "border-radius" "6px", style "border" ("1px solid " ++ border), style "color" color, style "font-size" "14px", style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "flex-wrap" "wrap", style "gap" "10px" ]
-        [ text (if english then "Items requiring attention: " else "Zadania wymagające uwagi: " ++ String.fromInt urgentCount)
-        , if urgentCount > 0 then
-            text (String.fromInt urgentCount)
+    div
+        [ attribute "data-testid" "todo-summary-bar"
+        , style "padding" "12px 16px"
+        , style "background" bg
+        , style "border-radius" "6px"
+        , style "border" ("1px solid " ++ border)
+        , style "color" color
+        , style "font-size" "14px"
+        , style "display" "flex"
+        , style "justify-content" "space-between"
+        , style "align-items" "center"
+        , style "flex-wrap" "wrap"
+        , style "gap" "10px"
+        ]
+        [ text
+            (if english then
+                "Urgent items (critical & warnings): " ++ String.fromInt urgentCount
 
-          else
-            text ""
+             else
+                "Pilne zadania (krytyczne i ostrzeżenia): " ++ String.fromInt urgentCount
+            )
         ]

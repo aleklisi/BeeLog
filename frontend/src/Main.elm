@@ -207,9 +207,12 @@ init flags =
       , menuExpanded = False
       , previousPrimaryView = Nothing
       , todoItems = []
+      , todoTotalCount = 0
+      , todoUrgentCount = 0
       , todoLoaded = False
       , todoReturnView = Nothing
       , queenRearingData = QR.QueenRearingData [] [] [] [] []
+      , queenRearingLoaded = False
       , queenRearingSubView = QRSubViewList
       , queenRearingCalendarWeekOffset = 0
       , queenRearingBatchSearch = ""
@@ -217,7 +220,13 @@ init flags =
       , queenRearingAnalyticsStartDate = ""
       , queenRearingAnalyticsEndDate = ""
       , queenRearingAnalyticsBreederId = "all"
+      , queenRearingAvailabilityStartDate = ""
+      , queenRearingAvailabilityEndDate = ""
+      , queenRearingAvailabilitySelectedLines = []
+      , queenRearingAvailabilityExpandedRows = []
+      , queenRearingAvailabilityRangeNotice = Nothing
       , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "breedingFrameId", "" ), ( "incubatorBar", "" ) ]
+      , combinePopup = Nothing
       , editingQueenResource = Nothing
       , expandedSettingsSections = [ SectionPublicProfile ]
       , expandedHiveSections = []
@@ -265,9 +274,11 @@ init flags =
       , activeUlikModal = Nothing
       , modalBreedLine = ""
       , modalHatchDate = ""
+      , modalIntroducedDate = ""
       , modalIsOpalitkovana = "Nie"
       , modalOpalitColor = "Biały"
       , modalOpalitNumber = ""
+      , ulikIntroDateError = Nothing
       , zapotrzebowanieLiczbaMatek = ""
       , zapotrzebowanieTryb = ""
       , zapotrzebowanieGrupa = False
@@ -405,6 +416,29 @@ syncApiaryContents model =
 
         _ ->
             model.apiaries
+
+
+refreshTodo : Model -> Model
+refreshTodo model =
+    let
+        res =
+            TodoRules.todoResult
+                { apiaries = model.apiaries
+                , hives = model.hives
+                , notesByHive = model.notesByHive
+                , uliki = model.uliki
+                , currentDate = model.currentDate
+                , currentEpoch = model.currentEpoch
+                , queenRearingData = model.queenRearingData
+                , language = model.language
+                }
+    in
+    { model
+        | todoItems = res.items
+        , todoTotalCount = res.totalCount
+        , todoUrgentCount = res.urgentCount
+        , todoLoaded = True
+    }
 
 
 evaluateModelUliki : Model -> ( Model, Cmd Msg )
@@ -678,6 +712,12 @@ port jsTransitionRearingBatch : { uid : String, batchId : String, action : Strin
 
 
 port jsDeleteRearingBatch : { uid : String, batchId : String } -> Cmd msg
+
+
+port jsCombineBatches : { uid : String, sourceBatchId : String, targetBatchId : String, newGraftCount : Int, newAcceptedCount : Int, newCombinedFrom : List QR.CombineRef, newCombinedInto : QR.CombineRef } -> Cmd msg
+
+
+port jsUpdateBatchNotes : { uid : String, batchId : String, notes : String } -> Cmd msg
 
 
 port jsTrackAnalyticsEvent : { eventName : String, params : Value } -> Cmd msg
@@ -1167,7 +1207,7 @@ updateModel msg model =
         ChangeLanguage language ->
             let
                 newModel =
-                    { model | language = language }
+                    refreshTodo { model | language = language }
 
                 cmd =
                     case model.authState of
@@ -1499,8 +1539,11 @@ updateModel msg model =
                     , notesByHive = Dict.empty
                     , apiariesLoaded = False
                     , todoItems = []
+                    , todoTotalCount = 0
+                    , todoUrgentCount = 0
                     , todoLoaded = False
                     , todoReturnView = Nothing
+                    , queenRearingLoaded = False
                   }
                 , Cmd.batch [ jsLoadApiaries uid, jsLoadUserSettings { uid = uid, email = email }, jsLoadQueenRearing uid, jsLoadOwnerPublicProfile uid ]
                 )
@@ -1553,7 +1596,7 @@ updateModel msg model =
                             else
                                 Cmd.none
                     in
-                    ( nextModel, autoFetchCmd )
+                    ( refreshTodo nextModel, autoFetchCmd )
 
                 Err _ ->
                     ( model, Cmd.none )
@@ -1577,12 +1620,58 @@ updateModel msg model =
             else
                 ( model, jsDownloadCsv { fileName = "beelog-hodowla-matek-zasoby-" ++ model.currentDate ++ ".csv", content = QueenCsv.resources (model.language == EN) data } )
 
+        ExportQueenRearingAvailability ->
+            let
+                english =
+                    model.language == EN
+
+                missingLineLabel =
+                    if english then
+                        "(no line)"
+
+                    else
+                        "(brak linii)"
+
+                availability =
+                    QueenDomain.calculateLineAvailability
+                        { currentDate = model.currentDate
+                        , startDate = model.queenRearingAvailabilityStartDate
+                        , endDate = model.queenRearingAvailabilityEndDate
+                        , hatchingToMatingDays = model.hatchingToMatingDays
+                        , selectedLines = model.queenRearingAvailabilitySelectedLines
+                        , missingLineLabel = missingLineLabel
+                        }
+                        model.queenRearingData.breederQueens
+                        model.queenRearingData.rearingBatches
+            in
+            if List.isEmpty availability.rows || model.currentDate == "" then
+                ( model, Cmd.none )
+
+            else
+                ( model, jsDownloadCsv { fileName = "beelog-dostepnosc-matek-" ++ model.currentDate ++ ".csv", content = QueenCsv.availability english availability.rows } )
+
         QueenRearingDataReceived result ->
             case result of
                 Ok data ->
                     let
+                        nextCombinePopup =
+                            case model.combinePopup of
+                                Just popup ->
+                                    let
+                                        sourceCompleted =
+                                            List.any (\b -> b.id == popup.sourceBatchId && b.status == QueenDomain.Completed) data.rearingBatches
+                                    in
+                                    if sourceCompleted then
+                                        Nothing
+
+                                    else
+                                        Just popup
+
+                                Nothing ->
+                                    Nothing
+
                         updatedModel =
-                            { model | queenRearingData = data }
+                            refreshTodo { model | queenRearingData = data, queenRearingLoaded = True, combinePopup = nextCombinePopup }
                     in
                     case model.pendingDeepLink of
                         Just (PendingBreedingFrame frameKey) ->
@@ -1609,7 +1698,7 @@ updateModel msg model =
                             ( updatedModel, Cmd.none )
 
                 Err error ->
-                    ( { model | errorMessage = Just ("Queen-rearing data could not be read: " ++ error) }, Cmd.none )
+                    ( { model | queenRearingLoaded = True, errorMessage = Just ("Queen-rearing data could not be read: " ++ error) }, Cmd.none )
 
         HashChanged hash ->
             if String.startsWith "#apiary/" hash then
@@ -2193,6 +2282,97 @@ updateModel msg model =
                 _ ->
                     ( model, Cmd.none )
 
+        ShowCombinePopup batchId ->
+            ( { model | combinePopup = Just { sourceBatchId = batchId, selectedTargetId = Nothing, acceptedCountInput = "" }, errorMessage = Nothing }, Cmd.none )
+
+        HideCombinePopup ->
+            ( { model | combinePopup = Nothing }, Cmd.none )
+
+        SelectCombineTarget targetId ->
+            ( { model | combinePopup = Maybe.map (\popup -> { popup | selectedTargetId = Just targetId }) model.combinePopup }, Cmd.none )
+
+        SetCombineAcceptedCount value ->
+            ( { model | combinePopup = Maybe.map (\popup -> { popup | acceptedCountInput = value }) model.combinePopup }, Cmd.none )
+
+        CombineBatches sourceId targetId ->
+            case
+                ( model.authState
+                , List.filter (\b -> b.id == sourceId) model.queenRearingData.rearingBatches |> List.head
+                , List.filter (\b -> b.id == targetId) model.queenRearingData.rearingBatches |> List.head
+                )
+            of
+                ( LoggedIn user, Just sourceBatch, Just targetBatch ) ->
+                    case QueenDomain.validateCombine sourceBatch targetBatch of
+                        Err err ->
+                            ( { model | errorMessage = Just err }, Cmd.none )
+
+                        Ok () ->
+                            let
+                                acceptedCountInput =
+                                    model.combinePopup
+                                        |> Maybe.map .acceptedCountInput
+                                        |> Maybe.withDefault ""
+                            in
+                            case String.toInt (String.trim acceptedCountInput) of
+                                Nothing ->
+                                    ( { model | errorMessage = Just "Enter the accepted cell count for the source series." }, Cmd.none )
+
+                                Just sourceAcceptedCount ->
+                                    if not (QueenDomain.validAcceptedCount sourceBatch.graftCount sourceAcceptedCount) then
+                                        ( { model | errorMessage = Just "Accepted cell count must be between 0 and the graft count." }, Cmd.none )
+
+                                    else
+                                        let
+                                            newAcceptedCount =
+                                                QueenDomain.calculateCombinedAcceptedCount targetBatch sourceAcceptedCount
+
+                                            newGraftCount =
+                                                Basics.max targetBatch.graftCount newAcceptedCount
+
+                                            newCombinedFrom =
+                                                targetBatch.combinedFrom
+                                                    ++ [ { batchId = sourceBatch.id, batchNumber = sourceBatch.number } ]
+
+                                            newCombinedInto =
+                                                { batchId = targetBatch.id, batchNumber = targetBatch.number }
+                                        in
+                                        ( model
+                                        , Cmd.batch
+                                            [ jsCombineBatches
+                                                { uid = user.uid
+                                                , sourceBatchId = sourceId
+                                                , targetBatchId = targetId
+                                                , newGraftCount = newGraftCount
+                                                , newAcceptedCount = newAcceptedCount
+                                                , newCombinedFrom = newCombinedFrom
+                                                , newCombinedInto = newCombinedInto
+                                                }
+                                            , trackFeatureUsedCmd "queen_rearing" "combine_batches"
+                                            ]
+                                        )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        SaveBatchNotes batchId ->
+            case ( model.authState, List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches |> List.head ) of
+                ( LoggedIn user, Just batch ) ->
+                    let
+                        notesValue =
+                            Dict.get ("notes." ++ batchId) model.queenRearingForm
+                                |> Maybe.withDefault batch.notes
+                    in
+                    if String.length notesValue > 5000 then
+                        ( { model | errorMessage = Just "Notes exceed the maximum length of 5000 characters." }, Cmd.none )
+
+                    else
+                        ( { model | queenRearingForm = Dict.remove ("notes." ++ batchId) model.queenRearingForm }
+                        , jsUpdateBatchNotes { uid = user.uid, batchId = batchId, notes = notesValue }
+                        )
+
+                _ ->
+                    ( model, Cmd.none )
+
         SetQueenRearingSubView subView ->
             let
                 subViewCmd =
@@ -2208,6 +2388,9 @@ updateModel msg model =
 
                         QRSubViewExport ->
                             trackFeatureUsedCmd "queen_rearing" "view_export"
+
+                        QRSubViewAvailability ->
+                            trackFeatureUsedCmd "queen_rearing" "view_availability"
             in
             ( { model | queenRearingSubView = subView }, subViewCmd )
 
@@ -2238,6 +2421,98 @@ updateModel msg model =
         ResetQueenRearingAnalyticsFilters ->
             ( { model | queenRearingAnalyticsStartDate = "", queenRearingAnalyticsEndDate = "", queenRearingAnalyticsBreederId = "all" }, Cmd.none )
 
+        SetQueenRearingAvailabilityStartDate startDate ->
+            if String.trim startDate == "" then
+                ( { model | queenRearingAvailabilityStartDate = "", queenRearingAvailabilityRangeNotice = Nothing }, Cmd.none )
+
+            else if QueenDomain.isValidDateStr model.currentDate then
+                let
+                    normalized =
+                        QueenDomain.normalizeAvailabilityRange
+                            model.currentDate
+                            startDate
+                            model.queenRearingAvailabilityEndDate
+                in
+                ( { model
+                    | queenRearingAvailabilityStartDate = normalized.startDate
+                    , queenRearingAvailabilityEndDate = normalized.endDate
+                    , queenRearingAvailabilityRangeNotice =
+                        if normalized.wasClamped || normalized.wasNormalized then
+                            Just { wasClamped = normalized.wasClamped, wasNormalized = normalized.wasNormalized }
+
+                        else
+                            Nothing
+                  }
+                , Cmd.none
+                )
+
+            else
+                ( { model | queenRearingAvailabilityStartDate = startDate, queenRearingAvailabilityRangeNotice = Nothing }, Cmd.none )
+
+        SetQueenRearingAvailabilityEndDate endDate ->
+            if String.trim endDate == "" then
+                ( { model | queenRearingAvailabilityEndDate = "", queenRearingAvailabilityRangeNotice = Nothing }, Cmd.none )
+
+            else if QueenDomain.isValidDateStr model.currentDate then
+                let
+                    normalized =
+                        QueenDomain.normalizeAvailabilityRange
+                            model.currentDate
+                            model.queenRearingAvailabilityStartDate
+                            endDate
+                in
+                ( { model
+                    | queenRearingAvailabilityStartDate = normalized.startDate
+                    , queenRearingAvailabilityEndDate = normalized.endDate
+                    , queenRearingAvailabilityRangeNotice =
+                        if normalized.wasClamped || normalized.wasNormalized then
+                            Just { wasClamped = normalized.wasClamped, wasNormalized = normalized.wasNormalized }
+
+                        else
+                            Nothing
+                  }
+                , Cmd.none
+                )
+
+            else
+                ( { model | queenRearingAvailabilityEndDate = endDate, queenRearingAvailabilityRangeNotice = Nothing }, Cmd.none )
+
+        ToggleQueenRearingAvailabilityLine line ->
+            let
+                nextLines =
+                    if List.member line model.queenRearingAvailabilitySelectedLines then
+                        List.filter ((/=) line) model.queenRearingAvailabilitySelectedLines
+
+                    else
+                        line :: model.queenRearingAvailabilitySelectedLines
+            in
+            ( { model | queenRearingAvailabilitySelectedLines = nextLines }, Cmd.none )
+
+        ClearQueenRearingAvailabilityLines ->
+            ( { model | queenRearingAvailabilitySelectedLines = [] }, Cmd.none )
+
+        ResetQueenRearingAvailabilityFilters ->
+            ( { model
+                | queenRearingAvailabilityStartDate = ""
+                , queenRearingAvailabilityEndDate = ""
+                , queenRearingAvailabilitySelectedLines = []
+                , queenRearingAvailabilityExpandedRows = []
+                , queenRearingAvailabilityRangeNotice = Nothing
+              }
+            , Cmd.none
+            )
+
+        ToggleQueenRearingAvailabilityRow rowKey ->
+            let
+                nextExpanded =
+                    if List.member rowKey model.queenRearingAvailabilityExpandedRows then
+                        List.filter ((/=) rowKey) model.queenRearingAvailabilityExpandedRows
+
+                    else
+                        rowKey :: model.queenRearingAvailabilityExpandedRows
+            in
+            ( { model | queenRearingAvailabilityExpandedRows = nextExpanded }, Cmd.none )
+
         ApiariesDecoded result ->
             case result of
                 Ok list ->
@@ -2246,7 +2521,7 @@ updateModel msg model =
                             List.map (\apiary -> { apiary | nfcLink = model.baseUrl ++ "#apiary/" ++ apiary.id }) list
 
                         loadedModel =
-                            { model | apiaries = apiariesWithGeneratedLinks, apiariesLoaded = True }
+                            refreshTodo { model | apiaries = apiariesWithGeneratedLinks, apiariesLoaded = True }
                     in
                     case model.pendingDeepLink of
                         Just (PendingApiary apiaryId) ->
@@ -2285,6 +2560,12 @@ updateModel msg model =
                         QueenRearingBatchView _ ->
                             True
 
+                        HiveListView _ ->
+                            True
+
+                        UlikListView _ ->
+                            True
+
                         _ ->
                             False
 
@@ -2292,14 +2573,30 @@ updateModel msg model =
                     if isFromTodo && isDetailTarget then
                         Just TodoView
 
-                    else if state == TodoView then
-                        Nothing
-
                     else
-                        model.todoReturnView
+                        Nothing
 
                 cmds =
                     case state of
+                        TodoView ->
+                            case model.authState of
+                                LoggedIn user ->
+                                    Cmd.batch
+                                        [ if not model.apiariesLoaded then
+                                            jsLoadApiaries user.uid
+
+                                          else
+                                            Cmd.none
+                                        , if not model.queenRearingLoaded then
+                                            jsLoadQueenRearing user.uid
+
+                                          else
+                                            Cmd.none
+                                        ]
+
+                                LoggedOut ->
+                                    Cmd.none
+
                         HiveListView { apiaryId } ->
                             jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
 
@@ -2318,6 +2615,22 @@ updateModel msg model =
 
                         _ ->
                             Cmd.none
+
+                nextHives =
+                    case state of
+                        HiveDetailView { apiaryId, hiveId } ->
+                            if List.any (\h -> h.id == hiveId) model.hives then
+                                model.hives
+
+                            else
+                                model.apiaries
+                                    |> List.filter (\a -> a.id == apiaryId)
+                                    |> List.head
+                                    |> Maybe.map .hives
+                                    |> Maybe.withDefault model.hives
+
+                        _ ->
+                            model.hives
 
                 nextUliki =
                     case state of
@@ -2338,6 +2651,7 @@ updateModel msg model =
                 baseModel =
                     { model
                         | apiaries = syncApiaryContents model
+                        , hives = nextHives
                         , uliki = nextUliki
                         , viewState = state
                         , expandedHiveSections = []
@@ -2358,22 +2672,7 @@ updateModel msg model =
             in
             case state of
                 TodoView ->
-                    let
-                        input =
-                            { apiaries = model.apiaries
-                            , hives = model.hives
-                            , notesByHive = model.notesByHive
-                            , uliki = model.uliki
-                            , currentDate = model.currentDate
-                            , currentEpoch = model.currentEpoch
-                            , queenRearingData = model.queenRearingData
-                            , language = model.language
-                            }
-
-                        items =
-                            TodoRules.todoItems input
-                    in
-                    ( { baseModel | todoItems = items, todoLoaded = True }
+                    ( refreshTodo baseModel
                     , cmds
                     )
 
@@ -2764,7 +3063,7 @@ updateModel msg model =
                                 _ ->
                                     ( { model | hives = list, apiaries = updatedApiaries }, Cmd.none )
                     in
-                    ( updatedModel, extraCmd )
+                    ( refreshTodo updatedModel, extraCmd )
 
                 Err err ->
                     ( { model | errorMessage = Just ("Błąd dekodowania uli: " ++ err) }, Cmd.none )
@@ -2808,7 +3107,7 @@ updateModel msg model =
                         ( evaluatedModel, autoCmd ) =
                             evaluateModelUliki updatedModel
                     in
-                    ( evaluatedModel, Cmd.batch [ extraCmd, autoCmd ] )
+                    ( refreshTodo evaluatedModel, Cmd.batch [ extraCmd, autoCmd ] )
 
                 Err err ->
                     ( { model | errorMessage = Just ("Błąd dekodowania ulików weselnych: " ++ err) }, Cmd.none )
@@ -2909,10 +3208,10 @@ updateModel msg model =
             )
 
         CurrentDateReceived dateStr ->
-            evaluateModelUliki { model | currentDate = dateStr }
+            evaluateModelUliki (refreshTodo { model | currentDate = dateStr })
 
         CurrentEpochReceived epoch ->
-            ( { model | currentEpoch = epoch }, Cmd.none )
+            ( refreshTodo { model | currentEpoch = epoch }, Cmd.none )
 
         UpdateHiveField apiaryId hiveId field value ->
             let
@@ -3357,11 +3656,112 @@ updateModel msg model =
             in
             ( { model | uliki = updatedUliki }, Cmd.batch (trackFeatureUsedCmd "mating_hives" "update_queen_status" :: cmds) )
 
+        UpdateUlikQueenIntroducedAt apiaryId ulikId maybeDate ->
+            let
+                normalizedDate =
+                    case maybeDate of
+                        Just d ->
+                            if String.trim d == "" then
+                                Nothing
+
+                            else
+                                Just (String.trim d)
+
+                        Nothing ->
+                            Nothing
+
+                isFuture =
+                    case normalizedDate of
+                        Just d ->
+                            model.currentDate /= "" && d > model.currentDate
+
+                        Nothing ->
+                            False
+            in
+            if isFuture then
+                ( { model
+                    | ulikIntroDateError =
+                        Just
+                            (if model.language == EN then
+                                "Introduction date cannot be in the future"
+
+                             else
+                                "Data podłożenia nie może być w przyszłości"
+                            )
+                  }
+                , Cmd.none
+                )
+
+            else
+                let
+                    timestamp =
+                        if model.currentDate /= "" then
+                            model.currentDate
+
+                        else
+                            "2026-11-03"
+
+                    updateOne u =
+                        if u.id == ulikId then
+                            let
+                                desc =
+                                    case normalizedDate of
+                                        Just d ->
+                                            "Ustawiono datę podłożenia matki: " ++ d
+
+                                        Nothing ->
+                                            "Wyczyszczono datę podłożenia matki"
+
+                                historyEntry =
+                                    { timestamp = timestamp
+                                    , prevState = u.state
+                                    , state = u.state
+                                    , description = desc
+                                    , breedLine = u.queen.breedLine
+                                    , expectedHatchDate = u.expectedHatchDate
+                                    , expectedMatingDate = u.expectedMatingDate
+                                    , hasOpalit = u.queen.hasOpalit
+                                    , color = u.queen.color
+                                    , number = u.queen.number
+                                    }
+                            in
+                            { u
+                                | queenIntroducedAt = normalizedDate
+                                , history = List.take model.maxUlikHistoryLimit (historyEntry :: u.history)
+                            }
+
+                        else
+                            u
+
+                    updatedUliki =
+                        List.map updateOne model.uliki
+
+                    maybeUpdated =
+                        List.head (List.filter (\u -> u.id == ulikId) updatedUliki)
+
+                    cmds =
+                        case maybeUpdated of
+                            Just u ->
+                                [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields u }
+                                , trackFeatureUsedCmd "mating_hives" "update_queen_status"
+                                ]
+
+                            Nothing ->
+                                []
+                in
+                ( { model | uliki = updatedUliki, ulikIntroDateError = Nothing }, Cmd.batch cmds )
+
         OpenUlikModal apiaryId ulikId modalType ->
             ( { model
                 | activeUlikModal = Just { apiaryId = apiaryId, ulikId = ulikId, modalType = modalType }
                 , modalBreedLine = Maybe.withDefault "" (List.head model.breedLines)
                 , modalHatchDate =
+                    if model.currentDate /= "" then
+                        model.currentDate
+
+                    else
+                        "2026-11-03"
+                , modalIntroducedDate =
                     if model.currentDate /= "" then
                         model.currentDate
 
@@ -3382,6 +3782,9 @@ updateModel msg model =
 
         UpdateModalHatchDate val ->
             ( { model | modalHatchDate = val }, Cmd.none )
+
+        UpdateModalIntroducedDate val ->
+            ( { model | modalIntroducedDate = val }, Cmd.none )
 
         UpdateModalIsOpalitkovana val ->
             ( { model | modalIsOpalitkovana = val }, Cmd.none )
@@ -3556,6 +3959,16 @@ updateModel msg model =
                                 , queen = transition.queen
                                 , expectedHatchDate = transition.expectedHatchDate
                                 , expectedMatingDate = transition.expectedMatingDate
+                                , queenIntroducedAt =
+                                    if modalType == ModalPoddajMatecznik then
+                                        if String.trim model.modalIntroducedDate == "" then
+                                            Nothing
+
+                                        else
+                                            Just (String.trim model.modalIntroducedDate)
+
+                                    else
+                                        u.queenIntroducedAt
                                 , history = List.take model.maxUlikHistoryLimit (historyEntry :: u.history)
                             }
 
@@ -3622,7 +4035,7 @@ updateModel msg model =
         NotesDecoded result ->
             case result of
                 Ok loaded ->
-                    ( { model | notes = loaded.notes, notesByHive = Dict.insert loaded.hiveId loaded.notes model.notesByHive }, Cmd.none )
+                    ( refreshTodo { model | notes = loaded.notes, notesByHive = Dict.insert loaded.hiveId loaded.notes model.notesByHive }, Cmd.none )
 
                 Err err ->
                     ( { model | errorMessage = Just ("Błąd dekodowania notatek: " ++ err) }, Cmd.none )
@@ -4614,12 +5027,12 @@ headerView t model =
                                   else
                                     text (t.localize "")
                                 , let
-                                      todoItemsForBadge =
+                                      urgentCount =
                                           if model.todoLoaded then
-                                              model.todoItems
+                                              model.todoUrgentCount
 
                                           else
-                                              TodoRules.todoItems
+                                              (TodoRules.todoResult
                                                   { apiaries = model.apiaries
                                                   , hives = model.hives
                                                   , notesByHive = model.notesByHive
@@ -4629,9 +5042,7 @@ headerView t model =
                                                   , queenRearingData = model.queenRearingData
                                                   , language = model.language
                                                   }
-
-                                      urgentCount =
-                                          TodoRules.todoCriticalWarningCount todoItemsForBadge
+                                              ).urgentCount
 
                                       badgeLabel =
                                           if urgentCount > 99 then
@@ -4646,7 +5057,8 @@ headerView t model =
 
                                           else
                                               span
-                                                  [ style "display" "inline-block"
+                                                  [ attribute "data-testid" "menu-todo-badge"
+                                                  , style "display" "inline-block"
                                                   , style "min-width" "18px"
                                                   , style "height" "18px"
                                                   , style "padding" "0 4px"
@@ -4666,7 +5078,7 @@ headerView t model =
                                               ""
 
                                           else
-                                              " (" ++ badgeLabel ++ " " ++ (if model.language == EN then "urgent" else "pilne") ++ ")"
+                                              " (" ++ String.fromInt urgentCount ++ " " ++ (if model.language == EN then "urgent" else "pilne") ++ ")"
                                   in
                                   button
                                       [ class "ui-btn-menu-item"
@@ -5300,6 +5712,14 @@ modalsView t model =
                                     (List.map (\bl -> option [ value bl, selected (model.modalBreedLine == bl) ] [ text bl ]) model.breedLines)
                                 , label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
                                 , input [ type_ "date", value model.modalHatchDate, onInput UpdateModalHatchDate, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                , if info.modalType == ModalPoddajMatecznik then
+                                    div []
+                                        [ label [] [ text (t.localize "Data podłożenia matki:") ]
+                                        , input [ type_ "date", value model.modalIntroducedDate, onInput UpdateModalIntroducedDate, attribute "data-testid" "modal-queen-introduced-at", style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                        ]
+
+                                  else
+                                    text (t.localize "")
                                 ]
 
                           else
@@ -5470,6 +5890,14 @@ encodeUlikFields u =
           )
         , ( "expectedHatchDate", Encode.string u.expectedHatchDate )
         , ( "expectedMatingDate", Encode.string u.expectedMatingDate )
+        , ( "queenIntroducedAt"
+          , case u.queenIntroducedAt of
+                Just d ->
+                    Encode.string d
+
+                Nothing ->
+                    Encode.null
+          )
         , ( "history", Encode.list encodeUlikHistoryEntry u.history )
         ]
 

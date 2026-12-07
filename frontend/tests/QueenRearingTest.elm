@@ -847,4 +847,311 @@ suite =
                     , \_ -> Expect.equal "board-1" (Domain.extractTrelloBoardIdFromUrl "  board-1  ")
                     ]
                     ()
+        , describe "Queen line daily availability"
+            [ test "normalizes default 30-day range, caps at 120 days, and clamps end < start" <|
+                \_ ->
+                    let
+                        defaultRange =
+                            Domain.normalizeAvailabilityRange "2026-06-01" "" ""
+
+                        clampedRange =
+                            Domain.normalizeAvailabilityRange "2026-06-01" "2026-06-01" "2026-12-31"
+
+                        orderedRange =
+                            Domain.normalizeAvailabilityRange "2026-06-01" "2026-06-20" "2026-06-10"
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal "2026-06-01" defaultRange.startDate
+                        , \_ -> Expect.equal "2026-06-30" defaultRange.endDate
+                        , \_ -> Expect.equal False defaultRange.wasClamped
+                        , \_ -> Expect.equal "2026-09-28" clampedRange.endDate
+                        , \_ -> Expect.equal True clampedRange.wasClamped
+                        , \_ -> Expect.equal "2026-06-20" orderedRange.endDate
+                        , \_ -> Expect.equal True orderedRange.wasNormalized
+                        ]
+                        ()
+            , test "resolves (N) and (UNC) dates with fallbacks and no UTC drift" <|
+                \_ ->
+                    let
+                        batchWithGraft =
+                            { emergenceAt = Nothing
+                            , graftedAt = "2026-06-01"
+                            , emergenceDay = 12
+                            , isolationAt = Just "2026-06-11"
+                            }
+
+                        batchWithExplicitEmergence =
+                            { emergenceAt = Just "2026-06-15"
+                            , graftedAt = "2026-06-01"
+                            , emergenceDay = 12
+                            , isolationAt = Nothing
+                            }
+
+                        batchWithIsolationOnly =
+                            { emergenceAt = Nothing
+                            , graftedAt = ""
+                            , emergenceDay = 12
+                            , isolationAt = Just "2026-06-10"
+                            }
+
+                        virgin1 =
+                            Domain.resolveVirginDate batchWithGraft
+
+                        virgin2 =
+                            Domain.resolveVirginDate batchWithExplicitEmergence
+
+                        virgin3 =
+                            Domain.resolveVirginDate batchWithIsolationOnly
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal (Just "2026-06-13") virgin1
+                        , \_ -> Expect.equal (Just "2026-06-23") (Domain.resolveMatedDate 10 virgin1 batchWithGraft)
+                        , \_ -> Expect.equal (Just "2026-06-15") virgin2
+                        , \_ -> Expect.equal (Just "2026-06-25") (Domain.resolveMatedDate 10 virgin2 batchWithExplicitEmergence)
+                        , \_ -> Expect.equal Nothing virgin3
+                        , \_ -> Expect.equal (Just "2026-06-20") (Domain.resolveMatedDate 10 virgin3 batchWithIsolationOnly)
+                        ]
+                        ()
+            , test "resolves count precedence graftCount -> acceptedCount -> emergedCount" <|
+                \_ ->
+                    Expect.all
+                        [ \_ ->
+                            Expect.equal (Just ( 24, Domain.CountFromGraft ))
+                                (Domain.resolveAvailabilityCount { graftCount = 24, acceptedCount = Just 18, emergedCount = Just 15 })
+                        , \_ ->
+                            Expect.equal (Just ( 18, Domain.CountFromAccepted ))
+                                (Domain.resolveAvailabilityCount { graftCount = 0, acceptedCount = Just 18, emergedCount = Just 15 })
+                        , \_ ->
+                            Expect.equal (Just ( 15, Domain.CountFromEmerged ))
+                                (Domain.resolveAvailabilityCount { graftCount = 0, acceptedCount = Nothing, emergedCount = Just 15 })
+                        , \_ ->
+                            Expect.equal Nothing
+                                (Domain.resolveAvailabilityCount { graftCount = 0, acceptedCount = Just 0, emergedCount = Nothing })
+                        ]
+                        ()
+            , test "groups by date and line, excludes completed and past dates, and handles unassigned planned batches" <|
+                \_ ->
+                    let
+                        queens =
+                            [ { id = "q1", breed = "car.", line = "Galicja", hiveNumber = 101 }
+                            , { id = "q2", breed = "cau.", line = "Woźnica", hiveNumber = 102 }
+                            ]
+
+                        batches =
+                            [ { id = "b1"
+                              , number = "2026/01"
+                              , status = Domain.InStarter
+                              , breederQueenId = "q1"
+                              , graftCount = 20
+                              , acceptedCount = Just 16
+                              , emergedCount = Nothing
+                              , graftedAt = "2026-06-01"
+                              , emergenceDay = 12
+                              , isolationAt = Nothing
+                              , emergenceAt = Nothing
+                              }
+                            , { id = "b2"
+                              , number = "2026/02"
+                              , status = Domain.Completed
+                              , breederQueenId = "q1"
+                              , graftCount = 30
+                              , acceptedCount = Nothing
+                              , emergedCount = Nothing
+                              , graftedAt = "2026-06-01"
+                              , emergenceDay = 12
+                              , isolationAt = Nothing
+                              , emergenceAt = Nothing
+                              }
+                            , { id = "b3"
+                              , number = "2026/03"
+                              , status = Domain.Planned
+                              , breederQueenId = ""
+                              , graftCount = 10
+                              , acceptedCount = Nothing
+                              , emergedCount = Nothing
+                              , graftedAt = "2026-06-01"
+                              , emergenceDay = 12
+                              , isolationAt = Nothing
+                              , emergenceAt = Nothing
+                              }
+                            , { id = "b-past"
+                              , number = "2026/00"
+                              , status = Domain.InIncubator
+                              , breederQueenId = "q2"
+                              , graftCount = 15
+                              , acceptedCount = Nothing
+                              , emergedCount = Nothing
+                              , graftedAt = "2026-05-01"
+                              , emergenceDay = 12
+                              , isolationAt = Nothing
+                              , emergenceAt = Nothing
+                              }
+                            ]
+
+                        resultAll =
+                            Domain.calculateLineAvailability
+                                { currentDate = "2026-06-10"
+                                , startDate = ""
+                                , endDate = ""
+                                , hatchingToMatingDays = 10
+                                , selectedLines = []
+                                , missingLineLabel = "(brak linii)"
+                                }
+                                queens
+                                batches
+
+                        resultFiltered =
+                            Domain.calculateLineAvailability
+                                { currentDate = "2026-06-10"
+                                , startDate = ""
+                                , endDate = ""
+                                , hatchingToMatingDays = 10
+                                , selectedLines = [ "car. Galicja" ]
+                                , missingLineLabel = "(brak linii)"
+                                }
+                                queens
+                                batches
+
+                        resultEmptyFilter =
+                            Domain.calculateLineAvailability
+                                { currentDate = "2026-06-10"
+                                , startDate = ""
+                                , endDate = ""
+                                , hatchingToMatingDays = 10
+                                , selectedLines = [ "cau. Woźnica" ]
+                                , missingLineLabel = "(brak linii)"
+                                }
+                                queens
+                                batches
+
+                        resultPastRange =
+                            Domain.calculateLineAvailability
+                                { currentDate = "2026-06-10"
+                                , startDate = "2026-05-01"
+                                , endDate = "2026-05-20"
+                                , hatchingToMatingDays = 10
+                                , selectedLines = []
+                                , missingLineLabel = "(brak linii)"
+                                }
+                                queens
+                                batches
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal Nothing resultAll.emptyReason
+                        , \_ -> Expect.equal 4 (List.length resultAll.rows)
+                        , \_ ->
+                            Expect.equal
+                                [ { date = "2026-06-13", line = "(brak linii)", virginCount = 10, matedCount = 0, totalCount = 10 }
+                                , { date = "2026-06-13", line = "car. Galicja", virginCount = 20, matedCount = 0, totalCount = 20 }
+                                , { date = "2026-06-23", line = "(brak linii)", virginCount = 0, matedCount = 10, totalCount = 10 }
+                                , { date = "2026-06-23", line = "car. Galicja", virginCount = 0, matedCount = 20, totalCount = 20 }
+                                ]
+                                (List.map (\r -> { date = r.date, line = r.line, virginCount = r.virginCount, matedCount = r.matedCount, totalCount = r.totalCount }) resultAll.rows)
+                        , \_ -> Expect.equal 2 (List.length resultFiltered.rows)
+                        , \_ -> Expect.equal (Just Domain.AvailabilityEmptyFiltered) resultEmptyFilter.emptyReason
+                        , \_ -> Expect.equal (Just Domain.AvailabilityEmptyPastRange) resultPastRange.emptyReason
+                        ]
+                        ()
+            , describe "Queen cell combining (komasowanie)"
+                [ test "batchDecoder defaults missing notes to empty string and round trips notes" <|
+                    \_ ->
+                        let
+                            jsonWithoutNotes =
+                                "{\"id\":\"b1\",\"number\":\"2026/01\",\"status\":\"W_STARTERZE\",\"breederQueenId\":\"q1\",\"graftCount\":10,\"graftedAt\":\"2026-05-10\"}"
+
+                            jsonWithNotes =
+                                "{\"id\":\"b2\",\"number\":\"2026/02\",\"status\":\"W_STARTERZE\",\"breederQueenId\":\"q1\",\"graftCount\":10,\"graftedAt\":\"2026-05-10\",\"notes\":\"Skomosaowano z serią 2026/01\"}"
+                        in
+                        Expect.all
+                            [ \_ ->
+                                case Decode.decodeString Records.batchDecoder jsonWithoutNotes of
+                                    Ok b ->
+                                        Expect.equal "" b.notes
+
+                                    Err err ->
+                                        Expect.fail (Decode.errorToString err)
+                            , \_ ->
+                                case Decode.decodeString Records.batchDecoder jsonWithNotes of
+                                    Ok b ->
+                                        case Decode.decodeValue Records.batchDecoder (Records.batchEncoder b) of
+                                            Ok roundTripped ->
+                                                Expect.equal "Skomosaowano z serią 2026/01" roundTripped.notes
+
+                                            Err err ->
+                                                Expect.fail (Decode.errorToString err)
+
+                                    Err err ->
+                                        Expect.fail (Decode.errorToString err)
+                            ]
+                            ()
+                , test "eligibleCombineTargets filters by same graft day, starter/finisher status, and excludes self" <|
+                    \_ ->
+                        let
+                            source =
+                                { id = "b1", status = Domain.InStarter, graftedAt = "2026-05-10T08:00:00" }
+
+                            batches =
+                                [ source
+                                , { id = "b2", status = Domain.InStarter, graftedAt = "2026-05-10T10:00:00" }
+                                , { id = "b3", status = Domain.InFinisher, graftedAt = "2026-05-10" }
+                                , { id = "b4", status = Domain.Planned, graftedAt = "2026-05-10" }
+                                , { id = "b5", status = Domain.InIncubator, graftedAt = "2026-05-10" }
+                                , { id = "b6", status = Domain.Completed, graftedAt = "2026-05-10" }
+                                , { id = "b7", status = Domain.InStarter, graftedAt = "2026-05-11" }
+                                ]
+                        in
+                        Expect.equal [ "b2", "b3" ]
+                            (Domain.eligibleCombineTargets source batches |> List.map .id)
+                , test "calculateCombinedAcceptedCount sums target accepted cells with the source count from the form" <|
+                    \_ ->
+                        Expect.all
+                            [ \_ ->
+                                Expect.equal 10
+                                    (Domain.calculateCombinedAcceptedCount { acceptedCount = Nothing } 10)
+                            , \_ ->
+                                Expect.equal 18
+                                    (Domain.calculateCombinedAcceptedCount { acceptedCount = Just 10 } 8)
+                            , \_ ->
+                                let
+                                    step1 =
+                                        Domain.calculateCombinedAcceptedCount { acceptedCount = Nothing } 5
+
+                                    step2 =
+                                        Domain.calculateCombinedAcceptedCount { acceptedCount = Just step1 } 5
+                                in
+                                Expect.equal 10 step2
+                            , \_ ->
+                                Expect.equal 10
+                                    (Domain.calculateCombinedAcceptedCount { acceptedCount = Just 10 } -3)
+                            ]
+                            ()
+                , test "validAcceptedCount accepts sums within the graft count bounds" <|
+                    \_ ->
+                        Expect.all
+                            [ \_ -> Expect.equal True (Domain.validAcceptedCount 10 0)
+                            , \_ -> Expect.equal True (Domain.validAcceptedCount 10 10)
+                            , \_ -> Expect.equal False (Domain.validAcceptedCount 10 11)
+                            , \_ -> Expect.equal False (Domain.validAcceptedCount 10 -1)
+                            ]
+                            ()
+                , test "validateCombine enforces starter source, eligible target, same day, and frame assignment" <|
+                    \_ ->
+                        let
+                            source =
+                                { id = "b1", status = Domain.InStarter, graftedAt = "2026-05-10" }
+
+                            validTarget =
+                                { id = "b2", status = Domain.InFinisher, graftedAt = "2026-05-10", breedingFrameId = Just "f1" }
+                        in
+                        Expect.all
+                            [ \_ -> Expect.equal (Ok ()) (Domain.validateCombine source validTarget)
+                            , \_ -> Expect.err (Domain.validateCombine { source | status = Domain.InFinisher } validTarget)
+                            , \_ -> Expect.err (Domain.validateCombine source { validTarget | id = "b1" })
+                            , \_ -> Expect.err (Domain.validateCombine source { validTarget | status = Domain.Completed })
+                            , \_ -> Expect.err (Domain.validateCombine source { validTarget | graftedAt = "2026-05-11" })
+                            , \_ -> Expect.err (Domain.validateCombine source { validTarget | breedingFrameId = Nothing })
+                            ]
+                            ()
+                ]
+            ]
         ]

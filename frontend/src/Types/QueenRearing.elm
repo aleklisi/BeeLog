@@ -2,6 +2,7 @@ module Types.QueenRearing exposing
     ( BreederQueen
     , BreedingFrame
     , Colony
+    , CombineRef
     , QueenRearingData
     , RepeatingBatch
     , batchDecoder
@@ -53,6 +54,12 @@ type alias BreedingFrame =
     }
 
 
+type alias CombineRef =
+    { batchId : String
+    , batchNumber : String
+    }
+
+
 type alias RepeatingBatch =
     { id : String
     , number : String
@@ -77,6 +84,9 @@ type alias RepeatingBatch =
     , trelloCardId : Maybe String
     , trelloCardUrl : Maybe String
     , trelloListId : Maybe String
+    , notes : String
+    , combinedFrom : List CombineRef
+    , combinedInto : Maybe CombineRef
     }
 
 
@@ -225,6 +235,24 @@ batchDecoder =
         |> andMap (optionalField "trelloCardId" Decode.string)
         |> andMap (optionalField "trelloCardUrl" Decode.string)
         |> andMap (optionalField "trelloListId" Decode.string)
+        |> andMap (fieldDefault "notes" Decode.string "")
+        |> andMap (fieldDefault "combinedFrom" (Decode.list combineRefDecoder) [])
+        |> andMap (optionalField "combinedInto" combineRefDecoder)
+
+
+combineRefDecoder : Decode.Decoder CombineRef
+combineRefDecoder =
+    Decode.map2 CombineRef
+        (fieldDefault "batchId" Decode.string "")
+        (fieldDefault "batchNumber" Decode.string "")
+
+
+combineRefEncoder : CombineRef -> Encode.Value
+combineRefEncoder ref =
+    Encode.object
+        [ ( "batchId", Encode.string ref.batchId )
+        , ( "batchNumber", Encode.string ref.batchNumber )
+        ]
 
 
 batchEncoder : RepeatingBatch -> Encode.Value
@@ -253,6 +281,9 @@ batchEncoder batch =
         , ( "trelloCardId", maybeString batch.trelloCardId )
         , ( "trelloCardUrl", maybeString batch.trelloCardUrl )
         , ( "trelloListId", maybeString batch.trelloListId )
+        , ( "notes", Encode.string batch.notes )
+        , ( "combinedFrom", Encode.list combineRefEncoder batch.combinedFrom )
+        , ( "combinedInto", Maybe.withDefault Encode.null (Maybe.map combineRefEncoder batch.combinedInto) )
         ]
 
 

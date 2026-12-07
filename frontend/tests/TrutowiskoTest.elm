@@ -18,6 +18,7 @@ makeUlik name state expectedHatchDate expectedMatingDate =
     , state = state
     , expectedHatchDate = expectedHatchDate
     , expectedMatingDate = expectedMatingDate
+    , queenIntroducedAt = Nothing
     , nfcLink = ""
     , order = 0
     , history = []

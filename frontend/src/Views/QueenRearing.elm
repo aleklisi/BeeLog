@@ -9,6 +9,7 @@ import QueenRearing.Domain as Domain
 import String
 import Types.Core exposing (..)
 import Types.QueenRearing as QueenRearing
+import Views.QueenAvailability as QueenAvailability
 import I18n exposing (Translations)
 import Ui.Components as Ui
 
@@ -146,14 +147,71 @@ queenRearingView t _ model =
                         Domain.Completed -> tr "Completed" "Zakończona"
                 maybeAlert =
                     Domain.batchActionAlert model.currentDate batch
-                batchHeader =
+                eligibleTargets =
+                    if batch.status == Domain.InStarter then
+                        Domain.eligibleCombineTargets batch model.queenRearingData.rearingBatches
+
+                    else
+                        []
+                combineButton =
+                    if List.isEmpty eligibleTargets then
+                        text ""
+
+                    else
+                        Ui.actionButton Ui.Secondary
+                            [ onClick (ShowCombinePopup batch.id)
+                            , attribute "data-testid" ("qr-combine-btn-" ++ batch.id)
+                            ]
+                            [ text (tr "Combine" "Skomasuj") ]
+                combineRefLink testIdPrefix ref =
+                    button
+                        [ type_ "button"
+                        , onClick (NavigateTo (QueenRearingBatchView ref.batchId))
+                        , attribute "data-testid" (testIdPrefix ++ batch.id ++ "-" ++ ref.batchId)
+                        , style "background" "transparent"
+                        , style "border" "none"
+                        , style "cursor" "pointer"
+                        , style "padding" "0"
+                        , style "font-size" "inherit"
+                        , style "font-family" "inherit"
+                        , style "color" "#2563eb"
+                        , style "text-decoration" "underline"
+                        ]
+                        [ text ref.batchNumber ]
+                combineLinksSection =
+                    if List.isEmpty batch.combinedFrom && batch.combinedInto == Nothing then
+                        text ""
+
+                    else
+                        div [ style "margin" "0 0 8px 0", attribute "data-testid" ("qr-combine-links-" ++ batch.id) ]
+                            (List.map
+                                (\ref ->
+                                    div []
+                                        [ text (tr "Combined with series " "Skomasowano z serią ")
+                                        , combineRefLink "qr-combined-from-" ref
+                                        ]
+                                )
+                                batch.combinedFrom
+                                ++ (case batch.combinedInto of
+                                        Just ref ->
+                                            [ div []
+                                                [ text (tr "Combined into series " "Skomasowano do serii ")
+                                                , combineRefLink "qr-combined-into-" ref
+                                                ]
+                                            ]
+
+                                        Nothing ->
+                                            []
+                                   )
+                            )
+                batchHeaderTitle =
                     case maybeAlert of
                         Just alert ->
                             let
                                 alertText =
                                     Domain.formatActionAlert english alert
                             in
-                            h4 [ style "display" "flex", style "align-items" "center", style "gap" "4px", style "margin" "0 0 8px 0" ]
+                            h4 [ style "display" "flex", style "align-items" "center", style "gap" "4px", style "margin" "0" ]
                                 [ span [] [ text batch.number ]
                                 , button
                                     [ type_ "button"
@@ -174,7 +232,10 @@ queenRearingView t _ model =
                                 ]
 
                         Nothing ->
-                            h4 [] [ text (batch.number ++ " · " ++ statusText) ]
+                            h4 [ style "margin" "0" ] [ text (batch.number ++ " · " ++ statusText) ]
+                batchHeader =
+                    div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "gap" "8px", style "margin-bottom" "8px" ]
+                        [ batchHeaderTitle ]
                 scheduleDetails =
                     [ batch.starterTransferAt |> Maybe.map (\date -> tr "Starter transfer: " "Przeniesienie do startera: " ++ date)
                     , batch.isolationAt |> Maybe.map (\date -> tr "Isolation: " "Izolacja: " ++ date)
@@ -335,6 +396,7 @@ queenRearingView t _ model =
                                     )
                                 ]
                             , actionButton (tr "Move to finisher" "Przenieś do finishera") (TransitionRearingBatch batch.id "toFinisher")
+                            , combineButton
                             , actionButton (tr "Complete with zero accepted cells" "Zakończ bez przyjętych mateczników") (TransitionRearingBatch batch.id "zeroComplete")
                             ]
 
@@ -567,7 +629,46 @@ queenRearingView t _ model =
                  ]
                     ++ [ resourceAssignmentSection ]
                     ++ transitionControls
-                    ++ [ trelloSection
+                    ++ [ let
+                            notesKey =
+                                "notes." ++ batch.id
+
+                            notesValue =
+                                Dict.get notesKey model.queenRearingForm
+                                    |> Maybe.withDefault batch.notes
+                         in
+                         div [ attribute "data-testid" ("qr-batch-notes-" ++ batch.id), style "margin" "12px 0", style "padding" "10px", style "border" inputBorder, style "border-radius" "6px" ]
+                            [ combineLinksSection
+                            , label [ style "display" "block", style "font-weight" "600", style "margin-bottom" "6px" ]
+                                [ text (tr "Notes" "Notatka") ]
+                            , if batch.notes /= "" then
+                                pre
+                                    [ attribute "data-testid" ("qr-batch-notes-display-" ++ batch.id)
+                                    , style "white-space" "pre-wrap"
+                                    , style "margin" "0 0 8px 0"
+                                    , style "font-family" "inherit"
+                                    ]
+                                    [ text batch.notes ]
+
+                              else
+                                text ""
+                            , textarea
+                                ([ value notesValue
+                                 , onInput (QueenRearingInput notesKey)
+                                 , rows 3
+                                 , placeholder (tr "Add notes for this series..." "Dodaj notatkę do serii...")
+                                 , attribute "data-testid" ("qr-input-notes-" ++ batch.id)
+                                 ]
+                                    ++ fieldStyles
+                                )
+                                []
+                            , Ui.actionButton Ui.Secondary
+                                [ onClick (SaveBatchNotes batch.id)
+                                , attribute "data-testid" ("qr-save-notes-" ++ batch.id)
+                                ]
+                                [ text (tr "Save notes" "Zapisz notatkę") ]
+                            ]
+                       , trelloSection
                        , Ui.compactButton Ui.Destructive [ stopPropagationOn "click" (Decode.succeed (DeleteRearingBatch batch.id, True)), title (tr "Delete batch" "Usuń serię"), attribute "aria-label" (tr "Delete batch" "Usuń serię") ] [ text "🗑️" ]
                        ]
                 )
@@ -1069,7 +1170,7 @@ queenRearingView t _ model =
         , case detailId of
             Just identifier ->
                 div []
-                    [ actionButton (tr "← Batches" "← Lista serii") (NavigateTo QueenRearingView)
+                    [ actionButton (tr "← Batches" "← Lista serii") (NavigateTo (Maybe.withDefault QueenRearingView model.todoReturnView))
                     , case List.filter (\batch -> batch.id == identifier) model.queenRearingData.rearingBatches |> List.head of
                         Just batch ->
                             batchView batch
@@ -1080,7 +1181,7 @@ queenRearingView t _ model =
 
             Nothing ->
                 div []
-                    [ div [ attribute "data-testid" "qr-view-switcher", class "flex gap-2 mb-4" ]
+                    [ div [ attribute "data-testid" "qr-view-switcher", class "flex flex-wrap gap-2 mb-4" ]
                         [ button
                             [ onClick (SetQueenRearingSubView QRSubViewList)
                             , attribute "data-testid" "qr-view-list"
@@ -1133,6 +1234,23 @@ queenRearingView t _ model =
                             ]
                             [ text (tr "Analytics" "Zestawienia") ]
                         , button
+                            [ onClick (SetQueenRearingSubView QRSubViewAvailability)
+                            , attribute "data-testid" "qr-view-availability"
+                            , class
+                                ("qr-custom-btn px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer "
+                                    ++ (if model.queenRearingSubView == QRSubViewAvailability then
+                                            "bg-emerald-700 text-white shadow-sm"
+
+                                        else if model.darkMode then
+                                            "bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700"
+
+                                        else
+                                            "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300"
+                                       )
+                                )
+                            ]
+                            [ text (tr "Queen availability" "Dostępność matek") ]
+                        , button
                             [ onClick (SetQueenRearingSubView QRSubViewExport)
                             , attribute "data-testid" "qr-view-export"
                             , class
@@ -1156,6 +1274,9 @@ queenRearingView t _ model =
 
                         QRSubViewAnalytics ->
                             analyticsSection
+
+                        QRSubViewAvailability ->
+                            QueenAvailability.queenAvailabilityView t model
 
                         QRSubViewExport ->
                             section (tr "Export" "Eksport")
@@ -1283,6 +1404,177 @@ queenRearingView t _ model =
                                 ]
                             ]
                     ]
+        , case model.combinePopup of
+            Just popup ->
+                case List.filter (\b -> b.id == popup.sourceBatchId) model.queenRearingData.rearingBatches |> List.head of
+                    Just sourceBatch ->
+                        let
+                            targets =
+                                Domain.eligibleCombineTargets sourceBatch model.queenRearingData.rearingBatches
+
+                            batchStatusLabel status =
+                                case status of
+                                    Domain.Planned -> tr "Planned" "Zaplanowana"
+                                    Domain.InStarter -> tr "In starter" "W starterze"
+                                    Domain.InFinisher -> tr "In finisher" "W finisherze"
+                                    Domain.InIncubator -> tr "In incubator" "W inkubatorze"
+                                    Domain.Completed -> tr "Completed" "Zakończona"
+
+                            selectedTarget =
+                                popup.selectedTargetId
+                                    |> Maybe.andThen (\tid -> List.filter (\tBatch -> tBatch.id == tid) targets |> List.head)
+
+                            parsedAcceptedCount =
+                                String.toInt (String.trim popup.acceptedCountInput)
+
+                            acceptedCountIsValid =
+                                case parsedAcceptedCount of
+                                    Just value ->
+                                        Domain.validAcceptedCount sourceBatch.graftCount value
+
+                                    Nothing ->
+                                        False
+
+                            previewAcceptedCount =
+                                case ( selectedTarget, parsedAcceptedCount ) of
+                                    ( Just target, Just value ) ->
+                                        Domain.calculateCombinedAcceptedCount target value
+
+                                    ( Just target, Nothing ) ->
+                                        Maybe.withDefault 0 target.acceptedCount
+
+                                    _ ->
+                                        0
+                        in
+                        Ui.modalView [ attribute "data-testid" "qr-combine-modal" ]
+                            [ h3 [ style "margin-top" "0" ] [ text (tr "Combine queen cells" "Skomasuj mateczniki") ]
+                            , p []
+                                [ text
+                                    (tr "Source series: " "Seria źródłowa: "
+                                        ++ sourceBatch.number
+                                        ++ " ("
+                                        ++ String.fromInt sourceBatch.graftCount
+                                        ++ tr " grafted larvae)" " przełożonych larw)"
+                                    )
+                                ]
+                            , label [ style "display" "block", style "margin-bottom" "6px" ]
+                                [ text (tr "Accepted cells in the source series" "Liczba przyjętych mateczników w serii źródłowej") ]
+                            , Html.input
+                                ([ type_ "number"
+                                 , value popup.acceptedCountInput
+                                 , onInput SetCombineAcceptedCount
+                                 , attribute "data-testid" "qr-combine-accepted-count"
+                                 ]
+                                    ++ fieldStyles
+                                )
+                                []
+                            , p [ style "font-weight" "600" ] [ text (tr "Select target series:" "Wybierz serię docelową:") ]
+                            , div [ style "display" "flex", style "flex-direction" "column", style "gap" "8px", style "margin-bottom" "12px" ]
+                                (List.map
+                                    (\target ->
+                                        let
+                                            isSelected =
+                                                popup.selectedTargetId == Just target.id
+                                        in
+                                        button
+                                            [ type_ "button"
+                                            , onClick (SelectCombineTarget target.id)
+                                            , attribute "data-testid" ("qr-combine-target-" ++ target.id)
+                                            , style "text-align" "left"
+                                            , style "padding" "10px"
+                                            , style "border-radius" "6px"
+                                            , style "cursor" "pointer"
+                                            , style "border" (if isSelected then "2px solid #047857" else inputBorder)
+                                            , style "background" (if isSelected then (if model.darkMode then "#064e3b" else "#ecfdf5") else inputBg)
+                                            , style "color" inputColor
+                                            ]
+                                            [ text
+                                                (target.number
+                                                    ++ " · "
+                                                    ++ batchStatusLabel target.status
+                                                    ++ tr " · Grafted: " " · Przełożone: "
+                                                    ++ String.fromInt target.graftCount
+                                                    ++ (case target.acceptedCount of
+                                                            Just accepted ->
+                                                                tr " · Accepted: " " · Przyjęte: " ++ String.fromInt accepted
+
+                                                            Nothing ->
+                                                                ""
+                                                       )
+                                                )
+                                            ]
+                                    )
+                                    targets
+                                )
+                            , case selectedTarget of
+                                Just targetBatch ->
+                                    div [ attribute "data-testid" "qr-combine-preview", style "padding" "10px", style "border-radius" "6px", style "border" inputBorder, style "margin-bottom" "12px" ]
+                                        ([ p [ style "margin" "0 0 6px 0", style "font-weight" "600" ]
+                                            [ text
+                                                (tr "Target series: " "Seria docelowa: "
+                                                    ++ targetBatch.number
+                                                    ++ " → "
+                                                    ++ tr "New accepted cells: " "Nowa liczba przyjętych mateczników: "
+                                                    ++ String.fromInt previewAcceptedCount
+                                                )
+                                            ]
+                                         , p [ style "margin" "0", style "font-size" "13px" ]
+                                            [ text (tr "Target record: " "Zapis w serii docelowej: Skomasowano z serią ")
+                                            , span [ style "font-weight" "600" ] [ text sourceBatch.number ]
+                                            ]
+                                         , p [ style "margin" "0", style "font-size" "13px" ]
+                                            [ text (tr "Source record: " "Zapis w serii źródłowej: Skomasowano do serii ")
+                                            , span [ style "font-weight" "600" ] [ text targetBatch.number ]
+                                            ]
+                                         ]
+                                            ++ (if targetBatch.breedingFrameId == Nothing then
+                                                    [ p [ style "margin" "6px 0 0 0", style "color" "#dc2626" ]
+                                                        [ text (tr "Target series must have a breeding frame assigned." "Seria docelowa musi mieć przypisaną ramkę hodowlaną.") ]
+                                                    ]
+
+                                                else
+                                                    []
+                                               )
+                                            ++ (if acceptedCountIsValid then
+                                                    []
+
+                                                else
+                                                    [ p [ style "margin" "6px 0 0 0", style "color" "#dc2626" ]
+                                                        [ text (tr "Enter an accepted cell count between 0 and the graft count." "Podaj liczbę przyjętych mateczników od 0 do liczby przełożonych larw.") ]
+                                                    ]
+                                               )
+                                        )
+
+                                Nothing ->
+                                    text ""
+                            , div [ style "display" "flex", style "justify-content" "flex-end", style "gap" "8px" ]
+                                [ Ui.actionButton Ui.Secondary
+                                    [ onClick HideCombinePopup
+                                    , attribute "data-testid" "qr-combine-cancel"
+                                    ]
+                                    [ text (tr "Cancel" "Anuluj") ]
+                                , case selectedTarget of
+                                    Just targetBatch ->
+                                        if acceptedCountIsValid && targetBatch.breedingFrameId /= Nothing then
+                                            Ui.actionButton Ui.Primary
+                                                [ onClick (CombineBatches sourceBatch.id targetBatch.id)
+                                                , attribute "data-testid" "qr-combine-confirm"
+                                                ]
+                                                [ text (tr "Confirm combine" "Potwierdź komasowanie") ]
+
+                                        else
+                                            text ""
+
+                                    Nothing ->
+                                        text ""
+                                ]
+                            ]
+
+                    Nothing ->
+                        text ""
+
+            Nothing ->
+                text ""
         ]
 
 

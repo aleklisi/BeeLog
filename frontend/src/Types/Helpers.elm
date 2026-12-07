@@ -212,10 +212,10 @@ applyUlikTransition timestamp maxHistoryLimit newState u =
 
         transition =
             if isReset then
-                { hasQueen = False, queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, expectedHatchDate = "", expectedMatingDate = "" }
+                { hasQueen = False, queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, expectedHatchDate = "", expectedMatingDate = "", queenIntroducedAt = Nothing }
 
             else
-                { hasQueen = u.hasQueen, queen = u.queen, expectedHatchDate = u.expectedHatchDate, expectedMatingDate = u.expectedMatingDate }
+                { hasQueen = u.hasQueen, queen = u.queen, expectedHatchDate = u.expectedHatchDate, expectedMatingDate = u.expectedMatingDate, queenIntroducedAt = u.queenIntroducedAt }
 
         historyEntry =
             { timestamp = timestamp
@@ -237,6 +237,7 @@ applyUlikTransition timestamp maxHistoryLimit newState u =
                 , queen = transition.queen
                 , expectedHatchDate = transition.expectedHatchDate
                 , expectedMatingDate = transition.expectedMatingDate
+                , queenIntroducedAt = transition.queenIntroducedAt
                 , history = List.take maxHistoryLimit (historyEntry :: u.history)
             }
     in

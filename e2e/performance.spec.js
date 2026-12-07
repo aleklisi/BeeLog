@@ -100,3 +100,74 @@ test('empty apiary data has a clear message and retains the period filter', asyn
   await expect(page.getByTestId('performance-empty')).toContainText('Brak trutowisk do analizy.');
   await expect(page.getByLabel('Okres analizy')).toBeVisible();
 });
+
+test('insemination time analysis displays buckets, average time, completeness, and CSV columns', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__E2E__ = true;
+    localStorage.setItem('beelog_language', 'pl');
+  });
+  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.google = { accounts: { id: { initialize() {}, renderButton() {} } } };' }));
+  await page.goto('/');
+  await page.evaluate(() => {
+    const uliki = [
+      {
+        id: 'u-mated',
+        apiaryId: 'mating-time-apiary',
+        name: 'Ulik Mated',
+        hiveType: 'Mini plus',
+        hasQueen: true,
+        queen: { breedLine: 'Carnica', hasOpalit: false, color: '', number: '' },
+        state: 'matka_czerwi',
+        expectedHatchDate: '2026-11-10',
+        expectedMatingDate: '2026-11-22',
+        queenIntroducedAt: '2026-11-05',
+        nfcLink: '',
+        order: 0,
+        history: [{ timestamp: '2026-11-17', prevState: 'matka_wygryziona', state: 'matka_czerwi', description: 'Unasienniona', breedLine: 'Carnica', expectedHatchDate: '2026-11-10', expectedMatingDate: '2026-11-22', hasOpalit: false, color: '', number: '' }]
+      },
+      {
+        id: 'u-no-intro',
+        apiaryId: 'mating-time-apiary',
+        name: 'Ulik No Intro',
+        hiveType: 'Mini plus',
+        hasQueen: true,
+        queen: { breedLine: 'Carnica', hasOpalit: false, color: '', number: '' },
+        state: 'matka_wygryziona',
+        expectedHatchDate: '2026-11-10',
+        expectedMatingDate: '2026-11-22',
+        queenIntroducedAt: null,
+        nfcLink: '',
+        order: 1,
+        history: []
+      }
+    ];
+    localStorage.setItem('__E2E_STATE__', JSON.stringify({
+      apiaries: [{ id: 'mating-time-apiary', name: 'Trutowisko Czas', apiaryType: 'trutowisko', adminId: 'performance-user', uliki, hives: [] }],
+      hives: {},
+      notes: {},
+      userSettings: { frameTypes: [], ulikTypes: [], breedLines: [], darkMode: false, language: 'pl', hatchingToMatingDays: 12, maxUlikHistoryLimit: 40, enableTrutowiska: true, enablePasieczyskaTowarowe: false, enableQueenRearing: false }
+    }));
+  });
+  const consent = page.getByRole('button', { name: /Tylko niezbędne|Only necessary/ });
+  if (await consent.isVisible()) await consent.click();
+  await page.evaluate(() => {
+    window.app.ports.authStateChanged.send({ uid: 'performance-user', email: 'performance@beelog.test' });
+    window.app.ports.todayReceived.send('2026-12-05');
+    window.app.ports.apiariesReceived.send(JSON.parse(localStorage.getItem('__E2E_STATE__')).apiaries);
+  });
+
+  await page.getByTestId('main-menu-toggle').click();
+  await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: 'Wydajność' }).click();
+
+  await expect(page.getByTestId('insemination-analysis-section')).toBeVisible();
+  await expect(page.getByTestId('avg-time-to-insemination')).toContainText('12 dni');
+  await expect(page.getByTestId('intro-date-completeness')).toContainText('1 / 2 (50%)');
+  await expect(page.getByTestId('insemination-buckets-table')).toContainText('21-30 dni');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByTestId('performance-export-csv').click();
+  const download = await downloadPromise;
+  const csv = (await require('node:fs/promises').readFile(await download.path())).toString('utf8');
+  expect(csv).toContain('Z datą podłożenia;Średni czas do unasiennienia (dni);Skuteczność 0-7d %');
+  expect(csv).toContain('Podsumowanie (Czas unasienniania)');
+});

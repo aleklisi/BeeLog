@@ -33,7 +33,7 @@ hiveListView : Translations -> User -> { apiaryId : String, apiaryName : String 
 hiveListView t user info model =
     div []
         [ Ui.pageHeader
-            [ Ui.actionButton Ui.Primary [ onClick (NavigateTo ApiariesView) ] [ text t.back ]
+            [ Ui.actionButton Ui.Primary [ onClick (NavigateTo (Maybe.withDefault ApiariesView model.todoReturnView)) ] [ text t.back ]
             , h2 [ style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (t.localize "Pasieka: " ++ info.apiaryName) ]
             ]
             [ Ui.actionButton Ui.Primary [ onClick OpenNewHiveModal ] [ text t.addHive ]

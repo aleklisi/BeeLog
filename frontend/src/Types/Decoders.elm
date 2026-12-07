@@ -134,6 +134,22 @@ decodeUlikHistoryEntry =
         |> andMap (Decode.field "color" (Decode.oneOf [ Decode.string, Decode.succeed "" ] |> Decode.nullable |> Decode.map (Maybe.withDefault "")))
         |> andMap (Decode.field "number" (Decode.oneOf [ Decode.string, Decode.succeed "" ] |> Decode.nullable |> Decode.map (Maybe.withDefault "")))
 
+decodeOptionalDate : String -> Decode.Decoder (Maybe String)
+decodeOptionalDate fieldName =
+    Decode.field fieldName (Decode.nullable Decode.string)
+        |> Decode.maybe
+        |> Decode.map (Maybe.andThen identity)
+        |> Decode.map
+            (\maybeStr ->
+                case maybeStr of
+                    Just "" ->
+                        Nothing
+
+                    other ->
+                        other
+            )
+
+
 decodeUliki : Decode.Decoder (List UlikWeselny)
 decodeUliki =
     Decode.list
@@ -147,6 +163,7 @@ decodeUliki =
             |> andMap (Decode.field "state" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault "bezmatek"))
             |> andMap (Decode.field "expectedHatchDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             |> andMap (Decode.field "expectedMatingDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+            |> andMap (decodeOptionalDate "queenIntroducedAt")
             |> andMap (Decode.oneOf [ Decode.field "nfcLink" Decode.string, Decode.field "nfcTagId" Decode.string ] |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             |> andMap (Decode.field "order" Decode.int |> Decode.maybe |> Decode.map (Maybe.withDefault 0))
             |> andMap (Decode.field "history" (Decode.list decodeUlikHistoryEntry) |> Decode.maybe |> Decode.map (Maybe.withDefault []))

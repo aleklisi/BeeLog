@@ -97,8 +97,16 @@ Starter lub finisher przypisany do serii SHALL być niedostępny w jej okresie u
 - **WHEN** operacje zapisują serie równocześnie
 - **THEN** najwyżej jedna operacja zostaje zapisana, a druga otrzymuje informację o braku dostępności
 
+#### Scenario: Starter released and counter incremented on combine completion
+- **WHEN** source series in `W_STARTERZE` or `W_FINISHERZE` completes via combine
+- **THEN** its starter colony becomes available and `completedSeries` increments by 1
+
+#### Scenario: Finisher released on combine completion
+- **WHEN** source series in `W_FINISHERZE` completes via combine
+- **THEN** its finisher colony becomes available immediately
+
 ### Requirement: Progress and complete a rearing batch
-Users SHALL progress batches through `ZAPLANOWANA`, `W_STARTERZE`, `W_FINISHERZE`, `W_CIEPLARCE`, and `ZAKONCZONA` in order, with a direct completion path from finisher to completed. Counts SHALL be whole numbers within the batch's recorded counts.
+Users SHALL progress batches through `ZAPLANOWANA`, `W_STARTERZE`, `W_FINISHERZE`, `W_CIEPLARCE`, and `ZAKONCZONA` in order, with a direct completion path from finisher to completed. Additionally, a series in `W_STARTERZE` SHALL transition directly to `ZAKONCZONA` via a combine (komasowanie) operation with another same-day series in `W_STARTERZE` or `W_FINISHERZE`. Counts SHALL be whole numbers within the batch's recorded counts.
 
 #### Scenario: Reject invalid count values
 - **GIVEN** a batch has 24 grafted larvae
@@ -125,6 +133,14 @@ Users SHALL progress batches through `ZAPLANOWANA`, `W_STARTERZE`, `W_FINISHERZE
 - **WHEN** the user records an emerged queen count and completes the batch without an incubator
 - **THEN** the batch enters `ZAKONCZONA`, the finisher is released with its counter increased by one, and the incubator bar number remains empty
 
+#### Scenario: Source series completes via combine from starter
+- **WHEN** user performs combine on a series in `W_STARTERZE` with a same-day target series in `W_STARTERZE` or `W_FINISHERZE`
+- **THEN** source series status changes to `ZAKONCZONA` and its resources are released
+
+#### Scenario: Source series completes via combine from finisher
+- **WHEN** user performs combine on a series in `W_FINISHERZE` with a same-day target series in `W_STARTERZE` or `W_FINISHERZE`
+- **THEN** source series status changes to `ZAKONCZONA` and its resources are released
+
 ### Requirement: Show batch schedule and next-action urgency
 The batch list and details SHALL show each batch's stage dates and a timeline. Active batches SHALL identify the next action date and show whether it is overdue, due within 24 hours, or later. The list SHALL sort batches by series number in descending order.
 
@@ -148,6 +164,10 @@ Selecting a batch SHALL open a detail view showing its breeder, starter, finishe
 #### Scenario: Review batch details
 - **WHEN** a user opens a batch
 - **THEN** all resource assignments, counts, dates, and valid next actions are visible
+
+#### Scenario: Notes field visible and editable in detail view
+- **WHEN** user opens detail view of any series
+- **THEN** notes field is displayed and editable
 
 ### Requirement: Kalendarz terminów serii hodowlanych
 Widok Hodowli matek SHALL udostępniać podwidok kalendarza prezentujący terminy etapów serii zaplanowanych i aktywnych, wyliczone z ich zapisanych harmonogramów. Widok tygodnia kalendarza SHALL wyświetlać kolejne dni w układzie pionowym (jeden pod drugim) zamiast poziomego, a kolejne zadania/wydarzenia dla danego dnia SHALL być wyświetlane jako lista jedno wydarzenie pod drugim. Wydarzenie SHALL wskazywać numer serii i etap oraz prowadzić do szczegółów tej serii.

@@ -164,6 +164,73 @@ suite =
                     , \_ -> Expect.equal True (String.contains ";1;2" csv)
                     ]
                     ()
+        , describe "insemination effectiveness by queen introduction date"
+            [ test "daysSinceIntroduction and bucketForDays classify introduction age" <|
+                \_ ->
+                    let
+                        u1 = ulikWithIntro "u1" "z_matecznikiem" (Just "2026-12-01") []
+                        uFuture = ulikWithIntro "u2" "z_matecznikiem" (Just "2026-12-10") []
+                        uNone = ulik "u3" "z_matecznikiem"
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal (Just 4) (Performance.daysSinceIntroduction "2026-12-05" u1)
+                        , \_ -> Expect.equal Nothing (Performance.daysSinceIntroduction "2026-12-05" uFuture)
+                        , \_ -> Expect.equal Nothing (Performance.daysSinceIntroduction "2026-12-05" uNone)
+                        , \_ -> Expect.equal Performance.Bucket0To7 (Performance.bucketForDays 0)
+                        , \_ -> Expect.equal Performance.Bucket0To7 (Performance.bucketForDays 7)
+                        , \_ -> Expect.equal Performance.Bucket7To14 (Performance.bucketForDays 8)
+                        , \_ -> Expect.equal Performance.Bucket7To14 (Performance.bucketForDays 14)
+                        , \_ -> Expect.equal Performance.Bucket14To21 (Performance.bucketForDays 15)
+                        , \_ -> Expect.equal Performance.Bucket14To21 (Performance.bucketForDays 21)
+                        , \_ -> Expect.equal Performance.Bucket21To30 (Performance.bucketForDays 22)
+                        , \_ -> Expect.equal Performance.Bucket21To30 (Performance.bucketForDays 30)
+                        , \_ -> Expect.equal Performance.Bucket30Plus (Performance.bucketForDays 31)
+                        ]
+                        ()
+            , test "inseminationMetrics computes buckets, average time, overdue count, and overall rate" <|
+                \_ ->
+                    let
+                        mkHistory state ts =
+                            { timestamp = ts, prevState = "", state = state, description = "", breedLine = "", expectedHatchDate = "", expectedMatingDate = "", hasOpalit = False, color = "", number = "" }
+
+                        u0 = ulikWithIntro "u0" "z_matecznikiem" (Just "2026-12-01") []
+                        u10 = ulikWithIntro "u10" "matka_czerwi" (Just "2026-11-25") [ mkHistory "matka_czerwi" "2026-12-05" ]
+                        u12 = ulikWithIntro "u12" "matka_wygryziona" (Just "2026-11-23") []
+                        u35 = ulikWithIntro "u35" "matka_wygryziona" (Just "2026-10-31") []
+                        uNoDate = ulik "uNoDate" "matka_czerwi"
+                        result = Performance.inseminationMetrics "2026-12-05" AllTime [ u0, u10, u12, u35, uNoDate ]
+                        bucket7To14 = List.filter (\b -> b.bucket == Performance.Bucket7To14) result.buckets |> List.head
+                        bucket30Plus = List.filter (\b -> b.bucket == Performance.Bucket30Plus) result.buckets |> List.head
+                    in
+                    Expect.all
+                        [ .totalUliki >> Expect.equal 5
+                        , .withIntroDateCount >> Expect.equal 4
+                        , .withoutIntroDateCount >> Expect.equal 1
+                        , .averageTimeToInseminationDays >> Expect.equal (Just 10)
+                        , .overallInseminationRate >> Expect.equal (Just 40)
+                        , \_ -> Expect.equal (Just { bucket = Performance.Bucket7To14, totalActive = 2, matedCount = 1, overdueCount = 0, successRate = Just 50 }) bucket7To14
+                        , \_ -> Expect.equal (Just { bucket = Performance.Bucket30Plus, totalActive = 1, matedCount = 0, overdueCount = 1, successRate = Just 0 }) bucket30Plus
+                        ]
+                        result
+            , test "apiaryInseminationMetrics and exportApiaries include introduction date columns and summary" <|
+                \_ ->
+                    let
+                        mkHistory state ts =
+                            { timestamp = ts, prevState = "", state = state, description = "", breedLine = "", expectedHatchDate = "", expectedMatingDate = "", hasOpalit = False, color = "", number = "" }
+
+                        u1 = ulikWithIntro "u1" "matka_czerwi" (Just "2026-11-20") [ mkHistory "matka_czerwi" "2026-12-02" ]
+                        apiary = matingApiary [ u1 ]
+                        comm = { apiary | id = "comm", apiaryType = "towarowe" }
+                        perApiary = Performance.apiaryInseminationMetrics "2026-12-05" AllTime [ apiary, comm ]
+                        csv = Performance.exportApiaries True "2026-12-05" AllTime [ apiary ] [] Nothing
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal 1 (List.length perApiary)
+                        , \_ -> Expect.equal True (String.contains "With intro date;Avg days to insemination;0-7d success %" csv)
+                        , \_ -> Expect.equal True (String.contains "Summary (Insemination time)" csv)
+                        ]
+                        ()
+            ]
         ]
 
 
@@ -182,9 +249,14 @@ matingApiary uliki =
 
 ulik : String -> String -> UlikWeselny
 ulik id state =
+    ulikWithIntro id state Nothing []
+
+
+ulikWithIntro : String -> String -> Maybe String -> List UlikHistoryEntry -> UlikWeselny
+ulikWithIntro id state introDate history =
     { id = id, apiaryId = "mating", name = id, hiveType = "Mini", hasQueen = False
     , queen = { breedLine = "", hasOpalit = False, color = "", number = "" }
-    , state = state, expectedHatchDate = "", expectedMatingDate = "", nfcLink = "", order = 0, history = []
+    , state = state, expectedHatchDate = "", expectedMatingDate = "", queenIntroducedAt = introDate, nfcLink = "", order = 0, history = history
     }
 
 
@@ -205,5 +277,5 @@ batch id graftCount accepted emerged emergenceAt graftedAt status =
     , graftCount = graftCount, acceptedCount = accepted, emergedCount = emerged, incubatorBar = Nothing
     , graftedAt = graftedAt, timeZone = "UTC", starterDurationDays = 1, isolationDay = 10, emergenceDay = 12
     , starterTransferAt = Nothing, isolationAt = Nothing, emergenceAt = emergenceAt, deadlineEpoch = Nothing
-    , trelloCardId = Nothing, trelloCardUrl = Nothing, trelloListId = Nothing
+    , trelloCardId = Nothing, trelloCardUrl = Nothing, trelloListId = Nothing, notes = "", combinedFrom = [], combinedInto = Nothing
     }

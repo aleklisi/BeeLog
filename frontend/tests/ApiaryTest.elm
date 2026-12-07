@@ -292,6 +292,20 @@ suite =
 
                         Err err ->
                             Expect.fail ("Failed to decode ulik history: " ++ Decode.errorToString err)
+            , test "decodes queenIntroducedAt when present, null, empty, or omitted" <|
+                \() ->
+                    let
+                        json =
+                            "[{\"id\": \"u1\", \"name\": \"U1\", \"queenIntroducedAt\": \"2026-05-01\"}, {\"id\": \"u2\", \"name\": \"U2\", \"queenIntroducedAt\": null}, {\"id\": \"u3\", \"name\": \"U3\", \"queenIntroducedAt\": \"\"}, {\"id\": \"u4\", \"name\": \"U4\"}]"
+                    in
+                    case Decode.decodeString decodeUliki json of
+                        Ok uliki ->
+                            Expect.equal
+                                [ Just "2026-05-01", Nothing, Nothing, Nothing ]
+                                (List.map .queenIntroducedAt uliki)
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
             , test "ulikStateShortLabel returns correct short labels" <|
                 \() ->
                     Expect.all
@@ -485,6 +499,7 @@ sampleUlik =
     , state = "bezmatek"
     , expectedHatchDate = ""
     , expectedMatingDate = ""
+    , queenIntroducedAt = Nothing
     , nfcLink = ""
     , order = 0
     , history = []

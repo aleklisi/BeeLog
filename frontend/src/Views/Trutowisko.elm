@@ -125,7 +125,7 @@ ulikListView t user info model =
     in
     div []
         [ Ui.pageHeader
-            [ Ui.actionButton Ui.Secondary [ onClick (NavigateTo ApiariesView) ] [ text t.back ]
+            [ Ui.actionButton Ui.Secondary [ onClick (NavigateTo (Maybe.withDefault ApiariesView model.todoReturnView)) ] [ text t.back ]
             , h2 [ style "margin" "0", style "color" headingColor ] [ text (t.localize "Trutowisko: " ++ info.apiaryName) ]
             ]
             [ Ui.actionButton Ui.Secondary [ onClick (OpenPerformance "apiaries" (Just info.apiaryId)) ] [ text (if model.language == EN then "Mating performance" else "Wydajność unasienniania") ] ]

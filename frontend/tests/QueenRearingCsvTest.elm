@@ -29,7 +29,7 @@ suite =
                         , graftCount = 24, acceptedCount = Just 18, emergedCount = Nothing, incubatorBar = Nothing
                         , graftedAt = "2026-05-10T23:30:00-07:00", timeZone = "America/Los_Angeles", starterDurationDays = 1
                         , isolationDay = 10, emergenceDay = 12, starterTransferAt = Nothing, isolationAt = Nothing
-                        , emergenceAt = Nothing, deadlineEpoch = Nothing, trelloCardId = Nothing, trelloCardUrl = Nothing, trelloListId = Nothing
+                        , emergenceAt = Nothing, deadlineEpoch = Nothing, trelloCardId = Nothing, trelloCardUrl = Nothing, trelloListId = Nothing, notes = "", combinedFrom = [], combinedInto = Nothing
                         }
                     data = { breederQueens = [], starterColonies = [], finisherColonies = [], breedingFrames = [], rearingBatches = [ batch ] }
                     output = Csv.series True data
@@ -56,6 +56,32 @@ suite =
                     , \_ -> Expect.equal True (String.contains "F-1;20;tag-1;https://example.test/f1" output)
                     , \_ -> Expect.equal True (String.startsWith "\u{FEFF}Resource type;Identifier;Hive number" englishOutput)
                     , \_ -> Expect.equal True (String.contains "Breeder queen;q1;7;;car.;Łódź;blue;12;Inactive" englishOutput)
+                    ]
+                    ()
+        , test "availability CSV exports localized headers and rows" <|
+            \_ ->
+                let
+                    rows =
+                        [ { date = "2026-06-13"
+                          , line = "car. Galicja"
+                          , virginCount = 20
+                          , matedCount = 0
+                          , totalCount = 20
+                          , details = []
+                          }
+                        ]
+
+                    plOutput =
+                        Csv.availability False rows
+
+                    enOutput =
+                        Csv.availability True rows
+                in
+                Expect.all
+                    [ \_ -> Expect.equal True (String.startsWith "\u{FEFF}Data;Linia;Nieunasiennione (N);Unasiennione (UNC);Suma" plOutput)
+                    , \_ -> Expect.equal True (String.contains "2026-06-13;car. Galicja;20;0;20" plOutput)
+                    , \_ -> Expect.equal True (String.startsWith "\u{FEFF}Date;Line;Virgin (N);Mated (UNC);Total" enOutput)
+                    , \_ -> Expect.equal True (String.endsWith "\r\n" enOutput)
                     ]
                     ()
         ]

@@ -1,5 +1,52 @@
 # Changelog
 
+## [2026-12-07] Archiwizacja OpenSpec: komasowanie mateczników serii
+
+- Zsynchronizowano `openspec/specs/queen-rearing/spec.md` oraz dodano nową specyfikację `openspec/specs/queen-rearing/combining/spec.md`.
+- Zarchiwizowano zmianę jako `openspec/changes/archive/2026-12-07-queen-cell-combining-komasowanie`.
+
+## [2026-12-07] Komasowanie serii: klikalne powiązania i suma przyjętych mateczników
+
+- Przeniesiono przycisk „Skomasuj” obok „Przenieś do finishera” i dodano w modalu pole liczby przyjętych mateczników serii źródłowej.
+- Komasowanie zapisuje teraz sumę przyjętych mateczników w `acceptedCount` (podnosząc `graftCount` tylko w razie potrzeby) oraz klikalne powiązania `combinedFrom` / `combinedInto` zamiast dopisywania tekstu do notatek.
+- Zaktualizowano testy Elm i E2E, specyfikację OpenSpec oraz dodano notatki z przeglądu grill-me.
+
+## [2026-12-07] Archiwizacja OpenSpec: skuteczność unasienniania od daty podłożenia matki
+
+- Zsynchronizowano specyfikację `openspec/specs/mating-apiaries/spec.md` i zarchiwizowano zmianę jako `openspec/changes/archive/2026-12-07-mating-effectiveness-queen-introduction-date`.
+
+## [2026-12-07] Hodowla matek: komasowanie mateczników i notatki serii
+
+- Dodano pole `notes : String` do `RepeatingBatch` (`Types/QueenRearing.elm`, `Main.elm`, `index.js`) oraz edycję i zapis notatek w widoku szczegółów serii (`Views/QueenRearing.elm`, port `jsUpdateBatchNotes`).
+- Zaimplementowano logikę komasowania serii z tego samego dnia (`eligibleCombineTargets`, `calculateCombinedGraftCount`, `appendCombineNote`, `validateCombine` w `QueenRearing/Domain.elm`), przycisk „Skomasuj”, modal wyboru i potwierdzenia (`CombinePopupState` w `Types/Core.elm`, `Views/QueenRearing.elm`) oraz atomowy zapis w transakcji (`jsCombineBatches` w `Main.elm` i `frontend/src/index.js`) ze zwolnieniem zasobów i inkrementacją `completedSeries` startera.
+- Dodano testy jednostkowe w `frontend/tests/QueenRearingTest.elm` oraz test E2E w `e2e/queen-rearing.spec.js`.
+- Przeniesiono przycisk „Skomasuj” obok przycisku „Przenieś do finishera” w formularzu serii w stanie `InStarter` (`Views/QueenRearing.elm`).
+- Zmieniono format notatek przy komasowaniu: zamiast_appendingu "Skomosaowano z serią {numer}", zapisuje się teraz "Skomasowano z serią {numer}" do serii docelowej oraz "skomasowano do {numer}" do serii źródłowej (`Domain.elm`, `Main.elm`).
+- Kalkulacja liczby nowych przełożonych larw teraz suma accepted mateczników z obu serii zamiast graftCount (`calculateCombinedGraftCount` w `Domain.elm`).
+
+## [2026-12-07] Skuteczność unasienniania na podstawie daty podłożenia matki
+
+- Dodano opcjonalne pole `queenIntroducedAt : Maybe String` do `UlikWeselny` (`Types/Core.elm`, `Types/Decoders.elm`, `Types/Helpers.elm`, `Main.elm`, `index.js`) oraz edycję z walidacją, przyciskiem „Ustaw na dzisiaj”, wpisem w historii i znacznikiem na osi czasu w `Views/UlikDetail.elm` i modalu poddania matecznika (`M`).
+- Rozszerzono `Performance.elm`, `Views/Performance.elm` i eksport CSV (`exportApiaries`) o metryki czasu od podłożenia (`inseminationMetrics`, `apiaryInseminationMetrics`, przedziały 0-7, 7-14, 14-21, 21-30, 30+ dni, średni czas do unasiennienia, wskaźnik kompletności dat).
+- Dodano testy jednostkowe w `PerformanceTest.elm` i `ApiaryTest.elm` oraz scenariusze E2E w `e2e/mating-apiaries.spec.js` i `e2e/performance.spec.js`.
+
+## [2026-12-07] Archiwizacja OpenSpec: dzienna dostępność matek linii
+
+- Zsynchronizowano specyfikację `openspec/specs/queen-line-daily-availability/spec.md` i zarchiwizowano zmianę jako `openspec/changes/archive/2026-12-07-queen-line-daily-availability`.
+- Zaktualizowano link do specyfikacji w `README.md`.
+
+## [2026-12-07] Dokończenie i archiwizacja OpenSpec: widok To-Do i nawigacja powrotna
+
+- Dokończono integrację `TodoView` w `frontend/src/Main.elm` oraz widokach szczegółów (`Views/HiveDetail.elm`, `Views/UlikDetail.elm`, `Views/QueenRearing.elm`, `Views/PasieczyskoTowarowe.elm`, `Views/Trutowisko.elm`): przeliczanie przez `TodoRules.todoResult`, pełny licznik pilnych zadań w badge'u menu, ładowanie brakujących kolekcji oraz obsługę powrotu `todoReturnView` z czyszczeniem przy innej nawigacji; poprawiono dopasowanie typu ula `"lezak"` w `frontend/src/Todo/Rules.elm`.
+- Dodano testy jednostkowe w `frontend/tests/TodoTest.elm` oraz testy E2E w `e2e/todo.spec.js` (wraz z poprawką kompilacji testu dostępności w `frontend/tests/QueenRearingTest.elm`).
+- Zsynchronizowano specyfikację `openspec/specs/todo-view-issues-navigation/spec.md`, zarchiwizowano zmianę jako `openspec/changes/archive/2026-12-07-todo-view-issues-navigation` i dopisano funkcję do `README.md`.
+
+## [2026-12-07] Hodowla matek: podwidok dziennej dostępności linii matek
+
+- Dodano podwidok `QueenAvailabilityView` (`QRSubViewAvailability`) w widoku Hodowli matek (`frontend/src/Views/QueenAvailability.elm`, `frontend/src/Views/QueenRearing.elm`, `frontend/src/Main.elm`, `frontend/src/Types/Core.elm`) z domyślnym zakresem 30 dni, limitem 120 dni, filtrem wielu linii, rozwijanymi szczegółami serii oraz eksportem CSV (`frontend/src/QueenRearing/Csv.elm`).
+- Uzupełniono wyliczenia dostępności `(N)`/`(UNC)` w `frontend/src/QueenRearing/Domain.elm` (w tym `parseDate`) i dodano testy jednostkowe w `frontend/tests/QueenRearingTest.elm` oraz `frontend/tests/QueenRearingCsvTest.elm`.
+- Dodano scenariusz E2E dla widoku dostępności w `e2e/queen-rearing.spec.js`.
+
 ## [2026-12-06] Archiwizacja OpenSpec: zapotrzebowanie na liście trutowisk i sortowanie ulików
 
 - Zaktualizowano artefakty zmiany `widok-trutowsk-zapotrzebowanie` (`proposal.md`, `notes_and_questions.md`, `spec.md`) o potwierdzone decyzje i wymagania.

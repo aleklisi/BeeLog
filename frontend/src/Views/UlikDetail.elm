@@ -64,6 +64,7 @@ ulikTimelineView t model ulik =
             maybeHatch = parseDate ulik.expectedHatchDate
             maybeMating = if ulik.expectedMatingDate /= "" then parseDate ulik.expectedMatingDate else Nothing
             maybeNow = if model.currentDate /= "" then parseDate model.currentDate else Nothing
+            maybeIntro = ulik.queenIntroducedAt |> Maybe.andThen parseDate
         in
         case maybeHatch of
             Just (hy, hm, hd) ->
@@ -76,8 +77,12 @@ ulikTimelineView t model ulik =
                     nowDays = case maybeNow of
                         Just (ty, tm, td) -> dateToDays ty tm td
                         Nothing -> hDays
+                    maybeIntroDays = Maybe.map (\(iy, im, id) -> dateToDays iy im id) maybeIntro
 
-                    minDays = Basics.min (Basics.min hDays nowDays) (Basics.min mDays d30Days) - 5
+                    baseMin = Basics.min (Basics.min hDays nowDays) (Basics.min mDays d30Days)
+                    minDays = (case maybeIntroDays of
+                        Just iDays -> Basics.min baseMin iDays
+                        Nothing -> baseMin) - 5
                     maxDays = Basics.max (Basics.max hDays nowDays) (Basics.max mDays d30Days) + 10
                     spanDays = Basics.max 1 (maxDays - minDays)
 
@@ -100,10 +105,20 @@ ulikTimelineView t model ulik =
                         , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat hPct ++ "%"), style "width" (String.fromFloat (Basics.max 0 (mPct - hPct)) ++ "%"), style "height" "100%", style "background" "#d4ac0d", title (t.localize "Wygryzienie do unasiennienia (ciemno żółty)") ] []
                         , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat mPct ++ "%"), style "width" (String.fromFloat (Basics.max 0 (d30Pct - mPct)) ++ "%"), style "height" "100%", style "background" "#27ae60", title (t.localize "Okres po unasiennieniu") ] []
                         , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat d30Pct ++ "%"), style "width" (String.fromFloat (Basics.max 0 (100 - d30Pct)) ++ "%"), style "height" "100%", style "background" "#e74c3c", title (t.localize "Po 30 dniach od wygryzienia (czerwony - deadline)") ] []
+                        , case ( maybeIntroDays, ulik.queenIntroducedAt ) of
+                            ( Just iDays, Just introStr ) ->
+                                div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat (toPct iDays) ++ "%"), style "width" "3px", style "height" "100%", style "background" "#8e44ad", style "z-index" "2", title (t.localize "Podłożenie matki: " ++ introStr), attribute "data-testid" "timeline-intro-marker" ] []
+                            _ ->
+                                text ""
                         , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat nowPct ++ "%"), style "width" "3px", style "height" "100%", style "background" "#3498db", style "z-index" "2", title ("Teraz: " ++ model.currentDate) ] []
                         ]
-                    , div [ style "display" "flex", style "justify-content" "space-between", style "font-size" "10px", style "color" (if model.darkMode then "#aaa" else "#666") ]
+                    , div [ style "display" "flex", style "justify-content" "space-between", style "flex-wrap" "wrap", style "gap" "6px", style "font-size" "10px", style "color" (if model.darkMode then "#aaa" else "#666") ]
                         [ span [] [ text ("Teraz: " ++ (if model.currentDate == "" then "-" else model.currentDate)) ]
+                        , case ulik.queenIntroducedAt of
+                            Just introStr ->
+                                span [] [ text ("Podłoż.: " ++ introStr) ]
+                            Nothing ->
+                                text ""
                         , span [] [ text ("Wygryz.: " ++ ulik.expectedHatchDate) ]
                         , span [] [ text ("Unasien.: " ++ (if ulik.expectedMatingDate == "" then "-" else ulik.expectedMatingDate)) ]
                         , span [] [ text ("+30 dni: " ++ addDaysToDateString 30 ulik.expectedHatchDate) ]
@@ -134,7 +149,7 @@ ulikDetailView t user info model =
         Just ulik ->
             Ui.card []
                 [ Ui.pageHeader
-                    [ Ui.actionButton Ui.Primary [ onClick (NavigateTo (UlikListView { apiaryId = actualApiaryId, apiaryName = apiaryName })) ] [ text t.back ]
+                    [ Ui.actionButton Ui.Primary [ onClick (NavigateTo (Maybe.withDefault (UlikListView { apiaryId = actualApiaryId, apiaryName = apiaryName }) model.todoReturnView)) ] [ text t.back ]
                     , h2 [ style "margin" "0", style "color" headingColor ] [ text ("Ulik Weselny: " ++ ulik.name) ]
                     ]
                     [ Ui.actionButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", onClick (OpenMoveUlikModal actualApiaryId ulik) ] [ text ("🚚 " ++ t.moveMatingHive) ]
@@ -178,6 +193,44 @@ ulikDetailView t user info model =
                               else
                                 text (t.localize "")
                             ]
+                        , label [] [ text (t.localize "Data podłożenia matki:") ]
+                        , div [ style "display" "flex", style "align-items" "center", style "gap" "8px", style "margin-bottom" "10px", style "flex-wrap" "wrap" ]
+                            [ input
+                                [ type_ "date"
+                                , value (Maybe.withDefault "" ulik.queenIntroducedAt)
+                                , onInput (\val -> UpdateUlikQueenIntroducedAt actualApiaryId ulik.id (if val == "" then Nothing else Just val))
+                                , attribute "data-testid" "ulik-queen-introduced-at"
+                                , if model.currentDate /= "" then Html.Attributes.max model.currentDate else class ""
+                                , style "flex" "1"
+                                , style "min-width" "180px"
+                                , style "padding" "10px"
+                                , style "font-size" "16px"
+                                , style "background" inputBg
+                                , style "color" inputColor
+                                , style "border" inputBorder
+                                , style "box-sizing" "border-box"
+                                ]
+                                []
+                            , Ui.actionButton Ui.Secondary
+                                [ attribute "data-testid" "set-intro-today-btn"
+                                , onClick (UpdateUlikQueenIntroducedAt actualApiaryId ulik.id (if model.currentDate /= "" then Just model.currentDate else Nothing))
+                                ]
+                                [ text (t.localize "Ustaw na dzisiaj") ]
+                            , if ulik.queenIntroducedAt /= Nothing then
+                                Ui.actionButton Ui.Destructive
+                                    [ attribute "data-testid" "clear-intro-date-btn"
+                                    , onClick (UpdateUlikQueenIntroducedAt actualApiaryId ulik.id Nothing)
+                                    ]
+                                    [ text (t.localize "Wyczyść") ]
+                              else
+                                text ""
+                            ]
+                        , case model.ulikIntroDateError of
+                            Just errMsg ->
+                                p [ style "color" "#e74c3c", style "font-size" "13px", style "margin" "0 0 10px 0", attribute "data-testid" "intro-date-validation-error" ]
+                                    [ text (t.localize errMsg) ]
+                            Nothing ->
+                                text ""
                         ]
                         , [ label [] [ text (t.localize "Czy jest tam matka:") ]
                         , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hasQueen" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
@@ -228,7 +281,9 @@ ulikDetailView t user info model =
                         ]
                         ])
                     , div [ attribute "data-testid" "ulik-operational-summary" ]
-                        [ text (t.localize "Spodziewany termin wygryzienia: " ++ (if ulik.expectedHatchDate == "" then "-" else ulik.expectedHatchDate))
+                        [ text (t.localize "Data podłożenia matki: " ++ Maybe.withDefault (t.localize "brak danych") ulik.queenIntroducedAt)
+                        , br [] []
+                        , text (t.localize "Spodziewany termin wygryzienia: " ++ (if ulik.expectedHatchDate == "" then "-" else ulik.expectedHatchDate))
                         , br [] []
                         , text (t.localize "Spodziewany termin unasiennienia: " ++ (if ulik.expectedMatingDate == "" then "-" else ulik.expectedMatingDate))
                         , br [] []

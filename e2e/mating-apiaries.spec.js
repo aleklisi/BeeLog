@@ -135,7 +135,7 @@ test('7. Trutowisko i Uliki Weselne', async ({ page }) => {
     await expect(page.locator('text=Aktualny stan: (B) Bezmatek')).toBeVisible();
     await expect(page.getByTestId('mating-hive-current-status')).toHaveCSS('background-color', 'rgb(231, 76, 60)');
     await page.click('text=➕ Poddano matecznik (M)');
-    await page.locator('div[style*="position: fixed"] input[type="date"]').fill('2099-01-01');
+    await page.locator('div[style*="position: fixed"] input[type="date"]').first().fill('2099-01-01');
     await page.click('button:has-text("Zapisz")');
     await expect(page.locator('text=Aktualny stan: (M) Matecznik')).toBeVisible();
     await expect(page.getByTestId('mating-hive-current-status')).toHaveCSS('background-color', 'rgb(247, 220, 111)');
@@ -455,7 +455,7 @@ test('9. Filtr stanów ulików weselnych', async ({ page }) => {
     // Zmień stan Ulik Z Matecznikiem na (M) Matecznik
     await page.click('text=Ulik Z Matecznikiem');
     await page.click('text=➕ Poddano matecznik (M)');
-    await page.locator('div[style*="position: fixed"] input[type="date"]').fill('2099-01-01');
+    await page.locator('div[style*="position: fixed"] input[type="date"]').first().fill('2099-01-01');
     await page.click('button:has-text("Zapisz")');
     await page.click('text=← Powrót');
 
@@ -760,4 +760,79 @@ test('17. Automatyczne przejścia (M) -> (PNU) -> (N) -> (PUNC) -> (UNC)', async
     await page.click('button:has-text("👑 Potwierdź unasiennienie (UNC)")');
     await expect(page.getByTestId('mating-hive-current-status')).toHaveText('(UNC) Matka unasienniona');
     await expect(page.locator('text=(PUNC) - Matka się unasienniła (UNC) -> (UNC)')).toBeVisible();
+  });
+
+  test('18. Data podłożenia matki w uliku weselnym (modal, walidacja, oś czasu, historia)', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.__E2E__ = true;
+      localStorage.setItem('beelog_language', 'pl');
+    });
+    await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({ status: 200, contentType: 'application/javascript', body: 'window.google = {};' }));
+    await page.goto('/');
+    await page.evaluate(() => {
+      const uliki = [
+        {
+          id: 'u-intro-1',
+          apiaryId: 'intro-apiary',
+          name: 'Ulik Intro 1',
+          hiveType: 'Mini plus',
+          hasQueen: false,
+          queen: { breedLine: '', hasOpalit: false, color: '', number: '' },
+          state: 'bezmatek',
+          expectedHatchDate: '',
+          expectedMatingDate: '',
+          queenIntroducedAt: null,
+          nfcLink: '',
+          order: 0,
+          history: []
+        }
+      ];
+      localStorage.setItem('__E2E_STATE__', JSON.stringify({
+        apiaries: [{
+          id: 'intro-apiary',
+          name: 'Trutowisko Intro',
+          apiaryType: 'trutowisko',
+          adminId: 'e2e-test-uid',
+          order: 0,
+          uliki,
+          hives: []
+        }],
+        uliki: { 'intro-apiary': uliki },
+        hives: {},
+        notes: {}
+      }));
+    });
+    await page.reload();
+    await page.evaluate(() => {
+      window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
+      window.app.ports.todayReceived.send('2026-06-15');
+    });
+
+    await page.getByText('Trutowisko Intro').click();
+    await page.getByText('Ulik Intro 1').click();
+
+    // Przejście do (M) z ustawieniem daty podłożenia w modalu
+    await page.click('text=➕ Poddano matecznik (M)');
+    await expect(page.getByTestId('modal-queen-introduced-at')).toHaveValue('2026-06-15');
+    await page.getByTestId('modal-queen-introduced-at').fill('2026-06-10');
+    await page.locator('div[style*="position: fixed"] input[type="date"]').first().fill('2026-06-14');
+    await page.click('button:has-text("Zapisz")');
+
+    await expect(page.getByTestId('ulik-operational-summary')).toContainText('Data podłożenia matki: 2026-06-10');
+    await expect(page.getByTestId('timeline-intro-marker')).toBeVisible();
+
+    // Walidacja daty w przyszłości
+    await page.getByTestId('ulik-section-toggle-settings').click();
+    await page.getByTestId('ulik-queen-introduced-at').fill('2026-06-20');
+    await expect(page.getByTestId('intro-date-validation-error')).toBeVisible();
+
+    // Szybkie ustawienie na dzisiaj
+    await page.getByTestId('set-intro-today-btn').click();
+    await expect(page.getByTestId('intro-date-validation-error')).toHaveCount(0);
+    await expect(page.getByTestId('ulik-operational-summary')).toContainText('Data podłożenia matki: 2026-06-15');
+    await expect(page.locator('text=Ustawiono datę podłożenia matki: 2026-06-15')).toBeVisible();
+
+    // Wyczyszczenie daty
+    await page.getByTestId('clear-intro-date-btn').click();
+    await expect(page.getByTestId('ulik-operational-summary')).toContainText('Data podłożenia matki: brak danych');
   });

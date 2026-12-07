@@ -18,6 +18,7 @@ sampleUlik stateStr hatchDate matingDate =
     , queen = { breedLine = "Carnica", hasOpalit = True, color = "blue", number = "42" }
     , expectedHatchDate = hatchDate
     , expectedMatingDate = matingDate
+    , queenIntroducedAt = Nothing
     , history = []
     , nfcLink = ""
     , order = 0

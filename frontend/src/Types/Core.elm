@@ -127,6 +127,7 @@ type alias UlikWeselny =
     , state : String
     , expectedHatchDate : String
     , expectedMatingDate : String
+    , queenIntroducedAt : Maybe String
     , nfcLink : String
     , order : Int
     , history : List UlikHistoryEntry
@@ -194,6 +195,13 @@ type AuthState
     | LoggedIn User
 
 
+type alias CombinePopupState =
+    { sourceBatchId : String
+    , selectedTargetId : Maybe String
+    , acceptedCountInput : String
+    }
+
+
 type ViewState
     = LoginView
     | ApiariesView
@@ -220,6 +228,7 @@ type QueenRearingSubView
     | QRSubViewCalendar
     | QRSubViewAnalytics
     | QRSubViewExport
+    | QRSubViewAvailability
 
 
 type UlikModalType
@@ -263,7 +272,6 @@ type alias Model =
     , performanceTab : String
     , performancePeriod : String
     , performanceApiaryId : Maybe String
-    , performanceReturnView : Maybe ViewState
     , performanceCacheKey : String
     , errorMessage : Maybe String
     , successMessage : Maybe String
@@ -361,10 +369,13 @@ type alias Model =
     , trelloExportingBatchId : Maybe String
     , menuExpanded : Bool
     , previousPrimaryView : Maybe ViewState
+    , viewHistory : List ViewState
     , todoItems : List Types.Todo.TodoItem
+    , todoTotalCount : Int
+    , todoUrgentCount : Int
     , todoLoaded : Bool
-    , todoReturnView : Maybe ViewState
     , queenRearingData : QR.QueenRearingData
+    , queenRearingLoaded : Bool
     , queenRearingSubView : QueenRearingSubView
     , queenRearingCalendarWeekOffset : Int
     , queenRearingBatchSearch : String
@@ -372,7 +383,13 @@ type alias Model =
     , queenRearingAnalyticsStartDate : String
     , queenRearingAnalyticsEndDate : String
     , queenRearingAnalyticsBreederId : String
+    , queenRearingAvailabilityStartDate : String
+    , queenRearingAvailabilityEndDate : String
+    , queenRearingAvailabilitySelectedLines : List String
+    , queenRearingAvailabilityExpandedRows : List String
+    , queenRearingAvailabilityRangeNotice : Maybe { wasClamped : Bool, wasNormalized : Bool }
     , queenRearingForm : Dict String String
+    , combinePopup : Maybe CombinePopupState
     , editingQueenResource : Maybe { kind : String, id : String }
     , expandedSettingsSections : List SettingsSection
     , expandedHiveSections : List String
@@ -383,9 +400,11 @@ type alias Model =
     , activeUlikModal : Maybe { apiaryId : String, ulikId : String, modalType : UlikModalType }
     , modalBreedLine : String
     , modalHatchDate : String
+    , modalIntroducedDate : String
     , modalIsOpalitkovana : String
     , modalOpalitColor : String
     , modalOpalitNumber : String
+    , ulikIntroDateError : Maybe String
     , zapotrzebowanieLiczbaMatek : String
     , zapotrzebowanieTryb : String
     , zapotrzebowanieGrupa : Bool
@@ -430,6 +449,7 @@ type Msg
     | QueenRearingDataReceived (Result String QR.QueenRearingData)
     | ExportQueenRearingSeries
     | ExportQueenRearingResources
+    | ExportQueenRearingAvailability
     | QueenRearingInput String String
     | SaveQueenResource String
     | CancelQueenResourceEdit
@@ -440,6 +460,12 @@ type Msg
     | AssignRearingBatchResources String
     | TransitionRearingBatch String String
     | DeleteRearingBatch String
+    | ShowCombinePopup String
+    | HideCombinePopup
+    | SelectCombineTarget String
+    | SetCombineAcceptedCount String
+    | CombineBatches String String
+    | SaveBatchNotes String
     | SetQueenRearingSubView QueenRearingSubView
     | ChangeQueenRearingCalendarWeek Int
     | ResetQueenRearingCalendarWeek
@@ -450,6 +476,12 @@ type Msg
     | SetQueenRearingAnalyticsEndDate String
     | SetQueenRearingAnalyticsBreederId String
     | ResetQueenRearingAnalyticsFilters
+    | SetQueenRearingAvailabilityStartDate String
+    | SetQueenRearingAvailabilityEndDate String
+    | ToggleQueenRearingAvailabilityLine String
+    | ClearQueenRearingAvailabilityLines
+    | ResetQueenRearingAvailabilityFilters
+    | ToggleQueenRearingAvailabilityRow String
     | ToggleSettingsSection SettingsSection
     | ToggleHiveSection String
     | OpenPrivacyPolicy
@@ -470,6 +502,7 @@ type Msg
     | LoadApiariesData String
     | ApiariesDecoded (Result String (List Apiary))
     | NavigateTo ViewState
+    | NavigateBack ViewState
     | OpenPerformance String (Maybe String)
     | SetPerformanceTab String
     | SetPerformancePeriod String
@@ -549,10 +582,12 @@ type Msg
     | UpdateNewUlikHiveType String
     | SubmitCreateUlik String
     | UpdateUlikField String String String String
+    | UpdateUlikQueenIntroducedAt String String (Maybe String)
     | OpenUlikModal String String UlikModalType
     | CloseUlikModal
     | UpdateModalBreedLine String
     | UpdateModalHatchDate String
+    | UpdateModalIntroducedDate String
     | UpdateModalIsOpalitkovana String
     | UpdateModalOpalitColor String
     | UpdateModalOpalitNumber String

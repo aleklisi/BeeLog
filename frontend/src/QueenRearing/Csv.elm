@@ -1,4 +1,4 @@
-module QueenRearing.Csv exposing (resources, series, escapeField)
+module QueenRearing.Csv exposing (availability, resources, series, escapeField)
 
 import QueenRearing.Domain as Domain
 import Types.QueenRearing as QR
@@ -41,6 +41,31 @@ resources english data =
         frameRows = List.map (\f -> [ translate english "Ramka hodowlana", f.id, "", "", "", "", "", "", "", "", "", "", f.number, String.fromInt f.larvaeCount, f.nfcTagId, f.nfcLink ]) data.breedingFrames
     in
     csv headers (queenRows ++ colonyRows "Starter" data.starterColonies ++ colonyRows "Finisher" data.finisherColonies ++ frameRows)
+
+
+availability : Bool -> List Domain.AvailabilityRow -> String
+availability english rows =
+    let
+        headers =
+            if english then
+                [ "Date", "Line", "Virgin (N)", "Mated (UNC)", "Total" ]
+
+            else
+                [ "Data", "Linia", "Nieunasiennione (N)", "Unasiennione (UNC)", "Suma" ]
+
+        encodedRows =
+            List.map
+                (\row ->
+                    [ row.date
+                    , row.line
+                    , String.fromInt row.virginCount
+                    , String.fromInt row.matedCount
+                    , String.fromInt row.totalCount
+                    ]
+                )
+                rows
+    in
+    csv headers encodedRows
 
 
 csv : List String -> List (List String) -> String

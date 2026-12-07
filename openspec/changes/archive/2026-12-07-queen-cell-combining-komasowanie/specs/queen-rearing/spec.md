@@ -50,7 +50,7 @@ Selecting a batch SHALL open a detail view showing its breeder, starter, finishe
 - **THEN** notes field is displayed and editable
 
 ### Requirement: Reserve and release colonies exclusively
-Starter lub finisher przypisany do serii SHALL być niedostępny w jej okresie użycia wyliczanym z kalendarza serii. Aplikacja SHALL odrzucać nakładające się okresy dla tego samego startera lub finishera, z wyjątkiem rozpoczęcia nowego okresu w dniu zakończenia poprzedniego. Walidacja i zapis serii SHALL być atomowe także przy równoczesnych operacjach. Zasób SHALL być zwalniany po zakończeniu etapu, a licznik serii SHALL wzrastać wyłącznie po normalnym zakończeniu etapu. When a series transitions to `ZAKONCZONA` via combine, its assigned starter and finisher SHALL be released immediately and the starter's `completedSeries` counter SHALL increment.
+Starter lub finisher przypisany do serii SHALL być niedostępny w jej okresie użycia wyliczanym z kalendarza serii. Aplikacja SHALL odrzucać nakładające się okresy dla tego samego startera lub finishera, z wyjątkiem rozpoczęcia nowego okresu w dniu zakończenia poprzedniego. Walidacja i zapis serii SHALL być atomowe także przy równoczesnych operacjach. Zasób SHALL być zwalniany po zakończeniu etapu, a licznik serii SHALL wzrastać wyłącznie po normalnym zakończeniu etapu.
 
 #### Scenario: Reject overlapping use of a starter
 - **GIVEN** starter `S-1` jest używany przez serię w określonym przedziale

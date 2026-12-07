@@ -1,14 +1,24 @@
 module Performance exposing
-    ( ApiaryMetrics
+    ( ApiaryInseminationMetrics
+    , ApiaryMetrics
+    , BucketMetrics
+    , InseminationBucket(..)
+    , InseminationMetrics
     , Period(..)
     , SeriesMetrics
     , Tab(..)
+    , apiaryInseminationMetrics
     , apiaryMetrics
+    , bucketForDays
+    , bucketLabel
     , cacheKey
     , dateInPeriod
     , dataFingerprint
+    , daysSinceIntroduction
     , exportApiaries
     , exportSeries
+    , filterByIntroductionDate
+    , inseminationMetrics
     , periodStart
     , seriesMetrics
     )
@@ -82,6 +92,39 @@ type alias ApiaryMetrics =
     , lastNoteDate : Maybe String
     , averageNotesPerHive : Maybe Float
     , notesPartial : Bool
+    }
+
+
+type InseminationBucket
+    = Bucket0To7
+    | Bucket7To14
+    | Bucket14To21
+    | Bucket21To30
+    | Bucket30Plus
+
+
+type alias BucketMetrics =
+    { bucket : InseminationBucket
+    , totalActive : Int
+    , matedCount : Int
+    , overdueCount : Int
+    , successRate : Maybe Float
+    }
+
+
+type alias InseminationMetrics =
+    { totalUliki : Int
+    , withIntroDateCount : Int
+    , withoutIntroDateCount : Int
+    , buckets : List BucketMetrics
+    , averageTimeToInseminationDays : Maybe Float
+    , overallInseminationRate : Maybe Float
+    }
+
+
+type alias ApiaryInseminationMetrics =
+    { apiary : Apiary
+    , metrics : InseminationMetrics
     }
 
 
@@ -185,6 +228,156 @@ countUlik ulik counts =
         Core.PustyUlik -> { counts | p = counts.p + 1 }
         Core.PotentiallyUnmated -> { counts | pnu = counts.pnu + 1 }
         Core.PotentiallyMatedLaying -> { counts | punc = counts.punc + 1 }
+
+
+daysSinceIntroduction : String -> UlikWeselny -> Maybe Int
+daysSinceIntroduction today ulik =
+    case ulik.queenIntroducedAt of
+        Just introDate ->
+            Maybe.map2 (\introDays todayDays -> todayDays - introDays)
+                (validDate introDate)
+                (validDate today)
+                |> Maybe.andThen (\d -> if d >= 0 then Just d else Nothing)
+
+        Nothing ->
+            Nothing
+
+
+bucketForDays : Int -> InseminationBucket
+bucketForDays days =
+    if days <= 7 then
+        Bucket0To7
+    else if days <= 14 then
+        Bucket7To14
+    else if days <= 21 then
+        Bucket14To21
+    else if days <= 30 then
+        Bucket21To30
+    else
+        Bucket30Plus
+
+
+bucketLabel : Bool -> InseminationBucket -> String
+bucketLabel english bucket =
+    case bucket of
+        Bucket0To7 -> if english then "0-7 days" else "0-7 dni"
+        Bucket7To14 -> if english then "7-14 days" else "7-14 dni"
+        Bucket14To21 -> if english then "14-21 days" else "14-21 dni"
+        Bucket21To30 -> if english then "21-30 days" else "21-30 dni"
+        Bucket30Plus -> if english then "30+ days" else "30+ dni"
+
+
+filterByIntroductionDate : Period -> String -> List UlikWeselny -> List UlikWeselny
+filterByIntroductionDate period today uliki =
+    List.filter
+        (\u ->
+            case u.queenIntroducedAt of
+                Just introDate ->
+                    dateInPeriod period today introDate
+
+                Nothing ->
+                    False
+        )
+        uliki
+
+
+inseminationMetrics : String -> Period -> List UlikWeselny -> InseminationMetrics
+inseminationMetrics today period uliki =
+    let
+        totalUliki = List.length uliki
+        withIntro = filterByIntroductionDate period today uliki
+        anyIntroCount = List.length (List.filter (\u -> u.queenIntroducedAt /= Nothing) uliki)
+        withoutIntroCount = totalUliki - anyIntroCount
+        isActiveState st =
+            st == Core.ZMatecznikiem || st == Core.MatkaWygryziona || st == Core.MatkaCzerwi
+        allActive = List.filter (\u -> isActiveState (ulikStateFromString u.state)) uliki
+        allMated = List.filter (\u -> ulikStateFromString u.state == Core.MatkaCzerwi) allActive
+        overallRate =
+            if List.isEmpty allActive then
+                Nothing
+            else
+                Just (toFloat (List.length allMated) * 100 / toFloat (List.length allActive))
+
+        ulikiWithDays =
+            List.filterMap
+                (\u -> Maybe.map (\d -> ( u, d, bucketForDays d )) (daysSinceIntroduction today u))
+                withIntro
+
+        allBuckets = [ Bucket0To7, Bucket7To14, Bucket14To21, Bucket21To30, Bucket30Plus ]
+        buildBucket b =
+            let
+                inBucket = List.filter (\( _, _, bk ) -> bk == b) ulikiWithDays
+                activeInBucket = List.filter (\( u, _, _ ) -> isActiveState (ulikStateFromString u.state)) inBucket
+                matedInBucket = List.filter (\( u, _, _ ) -> ulikStateFromString u.state == Core.MatkaCzerwi) activeInBucket
+                overdueInBucket =
+                    if b == Bucket30Plus then
+                        List.filter
+                            (\( u, _, _ ) ->
+                                let
+                                    st = ulikStateFromString u.state
+                                in
+                                st == Core.ZMatecznikiem || st == Core.MatkaWygryziona
+                            )
+                            activeInBucket
+                    else
+                        []
+                activeCount = List.length activeInBucket
+                matedCount = List.length matedInBucket
+            in
+            { bucket = b
+            , totalActive = activeCount
+            , matedCount = matedCount
+            , overdueCount = List.length overdueInBucket
+            , successRate =
+                if activeCount == 0 then
+                    Nothing
+                else
+                    Just (toFloat matedCount * 100 / toFloat activeCount)
+            }
+
+        uncDurations =
+            List.filterMap
+                (\u ->
+                    if ulikStateFromString u.state == Core.MatkaCzerwi then
+                        case u.queenIntroducedAt of
+                            Just introDate ->
+                                let
+                                    maybeUncEntry =
+                                        u.history
+                                            |> List.filter (\h -> h.state == "matka_czerwi")
+                                            |> List.head
+                                in
+                                case maybeUncEntry of
+                                    Just entry ->
+                                        Maybe.map2 (\introDays uncDays -> toFloat (uncDays - introDays))
+                                            (validDate introDate)
+                                            (validDate entry.timestamp)
+                                            |> Maybe.andThen (\d -> if d >= 0 then Just d else Nothing)
+
+                                    Nothing ->
+                                        Nothing
+
+                            Nothing ->
+                                Nothing
+                    else
+                        Nothing
+                )
+                withIntro
+    in
+    { totalUliki = totalUliki
+    , withIntroDateCount = List.length withIntro
+    , withoutIntroDateCount = withoutIntroCount
+    , buckets = List.map buildBucket allBuckets
+    , averageTimeToInseminationDays = mean uncDurations
+    , overallInseminationRate = overallRate
+    }
+
+
+apiaryInseminationMetrics : String -> Period -> List Apiary -> List ApiaryInseminationMetrics
+apiaryInseminationMetrics today period apiaries =
+    apiaries
+        |> List.filter (\apiary -> apiary.apiaryType == "trutowisko")
+        |> List.map (\apiary -> { apiary = apiary, metrics = inseminationMetrics today period apiary.uliki })
 
 
 seriesMetrics : String -> Period -> QueenRearingData -> SeriesMetrics
@@ -310,7 +503,7 @@ dataFingerprint apiaries notesByHive data =
             (\apiary ->
                 ("a:" ++ apiary.id ++ ":" ++ apiary.name ++ ":" ++ apiary.apiaryType)
                     :: (List.map (\hive -> "h:" ++ hive.id ++ ":" ++ String.join "," (List.map (\korpus -> korpus.id ++ boolCode korpus.hasQueen) hive.korpusy)) apiary.hives)
-                    ++ List.map (\ulik -> "u:" ++ ulik.id ++ ":" ++ ulik.state) apiary.uliki
+                    ++ List.map (\ulik -> "u:" ++ ulik.id ++ ":" ++ ulik.state ++ ":" ++ Maybe.withDefault "" ulik.queenIntroducedAt) apiary.uliki
             )
             apiaries
             ++ List.map (\( hiveId, notes ) -> "n:" ++ hiveId ++ ":" ++ String.join "," (List.map (\note -> note.id ++ ":" ++ String.fromInt note.timestampEpoch) notes)) notesByHive
@@ -330,16 +523,25 @@ exportApiaries english today period apiaries notesByHive selectedApiary =
     let
         headers =
             if english then
-                [ "Period", "Apiary", "Hives", "Mating hives", "B", "M", "N", "UNC", "P", "Attention", "Mating success %", "Notes in period", "Last note", "Average notes per mating hive", "Data completeness", "PNU", "PUNC" ]
+                [ "Period", "Apiary", "Hives", "Mating hives", "B", "M", "N", "UNC", "P", "Attention", "Mating success %", "Notes in period", "Last note", "Average notes per mating hive", "Data completeness", "PNU", "PUNC", "With intro date", "Avg days to insemination", "0-7d success %", "7-14d success %", "14-21d success %", "21-30d success %", "30+d success %" ]
             else
-                [ "Okres", "Pasieczysko", "Ule", "Uliki", "B", "M", "N", "UNC", "P", "Uwaga", "Skuteczność unasiennienia %", "Notatki w okresie", "Ostatnia notatka", "Średnia notatek na ulik", "Kompletność danych", "PNU", "PUNC" ]
+                [ "Okres", "Pasieczysko", "Ule", "Uliki", "B", "M", "N", "UNC", "P", "Uwaga", "Skuteczność unasiennienia %", "Notatki w okresie", "Ostatnia notatka", "Średnia notatek na ulik", "Kompletność danych", "PNU", "PUNC", "Z datą podłożenia", "Średni czas do unasiennienia (dni)", "Skuteczność 0-7d %", "Skuteczność 7-14d %", "Skuteczność 14-21d %", "Skuteczność 21-30d %", "Skuteczność 30+d %" ]
         value maybe = Maybe.map formatFloat maybe |> Maybe.withDefault "—"
         metrics =
             apiaryMetrics today period apiaries notesByHive
                 |> List.filter (\row -> selectedApiary == Nothing || selectedApiary == Just row.apiary.id)
+        bucketRate b metricsRec =
+            metricsRec.buckets
+                |> List.filter (\bm -> bm.bucket == b)
+                |> List.head
+                |> Maybe.andThen .successRate
+                |> value
         rows =
             List.map
                 (\m ->
+                    let
+                        ins = inseminationMetrics today period m.apiary.uliki
+                    in
                     [ periodName english period today, m.apiary.name, String.fromInt m.hiveCount, String.fromInt m.ulikCount
                     , String.fromInt m.bezmatekCount, String.fromInt m.matecznikCount, String.fromInt m.unmatedCount, String.fromInt m.matedCount, String.fromInt m.emptyCount
                     , String.fromInt m.attentionCount, value m.matingSuccessRate
@@ -347,11 +549,35 @@ exportApiaries english today period apiaries notesByHive selectedApiary =
                     , Maybe.withDefault "—" m.lastNoteDate, value m.averageNotesPerHive
                     , if m.notesPartial then (if english then "Partial" else "Częściowe") else "—"
                     , String.fromInt m.potentiallyUnmatedCount, String.fromInt m.potentiallyMatedLayingCount
+                    , String.fromInt ins.withIntroDateCount
+                    , value ins.averageTimeToInseminationDays
+                    , bucketRate Bucket0To7 ins
+                    , bucketRate Bucket7To14 ins
+                    , bucketRate Bucket14To21 ins
+                    , bucketRate Bucket21To30 ins
+                    , bucketRate Bucket30Plus ins
                     ]
                 )
                 metrics
+        allSelectedUliki = List.concatMap (.apiary >> .uliki) metrics
+        overallIns = inseminationMetrics today period allSelectedUliki
+        summaryRow =
+            [ periodName english period today
+            , if english then "Summary (Insemination time)" else "Podsumowanie (Czas unasienniania)"
+            , "", String.fromInt overallIns.totalUliki
+            , "", "", "", "", ""
+            , "", value overallIns.overallInseminationRate
+            , "", "", "", "", "", ""
+            , String.fromInt overallIns.withIntroDateCount
+            , value overallIns.averageTimeToInseminationDays
+            , bucketRate Bucket0To7 overallIns
+            , bucketRate Bucket7To14 overallIns
+            , bucketRate Bucket14To21 overallIns
+            , bucketRate Bucket21To30 overallIns
+            , bucketRate Bucket30Plus overallIns
+            ]
     in
-    if List.isEmpty rows then "" else encodeCsv headers rows
+    if List.isEmpty rows then "" else encodeCsv headers (rows ++ [ summaryRow ])
 
 
 exportSeries : Bool -> String -> Period -> QueenRearingData -> String

@@ -1,13 +1,16 @@
 module Todo.Rules exposing
     ( TodoInput
+    , TodoResult
+    , todoResult
     , todoItems
     , todoCriticalWarningCount
+    , groupItemsBySeverity
     )
 
 import Dict exposing (Dict)
 import Types.Core exposing (..)
 import Types.Todo exposing (..)
-import Types.Helpers exposing (parseDate, addDaysToDateString)
+import Types.Helpers exposing (parseDate, dateToDays, daysToDate, addDaysToDateString, isDateReached)
 import QueenRearing.Domain as QueenDomain
 import Types.QueenRearing as QR
 import Views.Trutowisko exposing (ulikAttentionReasons)
@@ -25,6 +28,13 @@ type alias TodoInput =
     }
 
 
+type alias TodoResult =
+    { items : List TodoItem
+    , totalCount : Int
+    , urgentCount : Int
+    }
+
+
 todoCriticalWarningCount : List TodoItem -> Int
 todoCriticalWarningCount items =
     List.filter (\item -> item.severity == Critical || item.severity == Warning) items
@@ -33,36 +43,81 @@ todoCriticalWarningCount items =
 
 todoItems : TodoInput -> List TodoItem
 todoItems input =
+    (todoResult input).items
+
+
+todoResult : TodoInput -> TodoResult
+todoResult input =
     let
-        english = input.language == EN
-        apiaryDict = List.foldl (\a dict -> Dict.insert a.id a dict) Dict.empty input.apiaries
+        english =
+            input.language == EN
 
-        hiveItems = List.concatMap (hiveRules english input.notesByHive input.currentEpoch apiaryDict) input.hives
-        ulikItems = List.concatMap (ulikRules english input.currentDate apiaryDict) input.uliki
-        batchItems = queenRearingRules english input.queenRearingData input.currentDate input.currentEpoch
+        apiaryDict =
+            List.foldl (\a dict -> Dict.insert a.id a dict) Dict.empty input.apiaries
 
-        allRaw = hiveItems ++ ulikItems ++ batchItems
+        allHives =
+            mergeById .id (List.concatMap .hives input.apiaries) input.hives
 
-        deduped = deduplicateItems allRaw
+        allUliki =
+            mergeById .id (List.concatMap .uliki input.apiaries) input.uliki
 
-        sorted = sortItems deduped
+        hiveItems =
+            List.concatMap (hiveRules english input.notesByHive input.currentEpoch apiaryDict) allHives
 
-        capped = List.take 200 sorted
+        ulikItems =
+            List.concatMap (ulikRules english input.currentDate apiaryDict) allUliki
+
+        batchItems =
+            queenRearingRules english input.queenRearingData input.currentDate input.currentEpoch
+
+        allRaw =
+            hiveItems ++ ulikItems ++ batchItems
+
+        deduped =
+            deduplicateItems allRaw
+
+        sorted =
+            sortItems deduped
+
+        totalCount =
+            List.length sorted
+
+        urgentCount =
+            todoCriticalWarningCount sorted
+
+        capped =
+            List.take 200 sorted
     in
-    capped
+    { items = capped
+    , totalCount = totalCount
+    , urgentCount = urgentCount
+    }
+
+
+mergeById : (a -> String) -> List a -> List a -> List a
+mergeById getId baseList overrideList =
+    let
+        baseDict =
+            List.foldl (\item dict -> Dict.insert (getId item) item dict) Dict.empty baseList
+
+        mergedDict =
+            List.foldl (\item dict -> Dict.insert (getId item) item dict) baseDict overrideList
+    in
+    Dict.values mergedDict
 
 
 deduplicateItems : List TodoItem -> List TodoItem
 deduplicateItems items =
     let
-        foldFn item (seen, acc) =
+        foldFn item ( seen, acc ) =
             if Dict.member item.id seen then
                 ( seen, acc )
 
             else
-                ( Dict.insert item.id True seen, acc ++ [ item ] )
+                ( Dict.insert item.id True seen, item :: acc )
     in
     Tuple.second (List.foldl foldFn ( Dict.empty, [] ) items)
+        |> List.reverse
 
 
 sortItems : List TodoItem -> List TodoItem
@@ -102,18 +157,62 @@ compareTodoItems a b =
             compare (String.toLower a.title) (String.toLower b.title)
 
 
+groupItemsBySeverity : Bool -> List TodoItem -> List TodoGroup
+groupItemsBySeverity english items =
+    let
+        criticalItems =
+            List.filter (\i -> i.severity == Critical) items
+
+        warningItems =
+            List.filter (\i -> i.severity == Warning) items
+
+        infoItems =
+            List.filter (\i -> i.severity == Info) items
+
+        buildGroup sev list =
+            if List.isEmpty list then
+                Nothing
+
+            else
+                Just
+                    { sectionTitle = severityGroupTitle english sev ++ " (" ++ String.fromInt (List.length list) ++ ")"
+                    , items = list
+                    }
+    in
+    List.filterMap identity
+        [ buildGroup Critical criticalItems
+        , buildGroup Warning warningItems
+        , buildGroup Info infoItems
+        ]
+
+
+severityGroupTitle : Bool -> TodoSeverity -> String
+severityGroupTitle english severity =
+    case severity of
+        Critical ->
+            if english then "Critical" else "Krytyczne"
+
+        Warning ->
+            if english then "Warnings" else "Ostrzeżenia"
+
+        Info ->
+            if english then "Info" else "Informacje"
+
+
 -- Hive Rules
+
 
 hiveRules : Bool -> Dict String (List Note) -> Int -> Dict String Apiary -> Hive -> List TodoItem
 hiveRules english notesByHive currentEpoch apiaryDict hive =
     let
-        apiaryId = hive.apiaryId
-        apiaryName =
-            case Dict.get apiaryId apiaryDict of
-                Just a -> a.name
-                Nothing -> "Apiary"
+        apiaryId =
+            hive.apiaryId
 
-        target = TodoHive { apiaryId = apiaryId, hiveId = hive.id, hiveName = hive.name }
+        _ =
+            Dict.get apiaryId apiaryDict
+
+        target =
+            TodoHive { apiaryId = apiaryId, hiveId = hive.id, hiveName = hive.name }
 
         -- 1. Missing queen in any korpus
         hasAnyQueen =
@@ -148,6 +247,22 @@ hiveRules english notesByHive currentEpoch apiaryDict hive =
                             , dueDate = Nothing
                             , actionLabel = if english then "Open Hive" else "Otwórz ul"
                             }
+
+                    else
+                        Nothing
+
+                "lezak" ->
+                    if String.trim hive.broodFrameType == "" then
+                        Just
+                            { id = todoItemId "hive" hive.id "missing-brood-frame"
+                            , severity = Warning
+                            , title = if english then "Missing brood frame type: " ++ hive.name else "Brak typu ramki gniazdowej: " ++ hive.name
+                            , description = if english then "Horizontal hive has no brood frame type specified." else "Ul leżak nie ma podanego typu ramki gniazdowej."
+                            , target = target
+                            , dueDate = Nothing
+                            , actionLabel = if english then "Open Hive" else "Otwórz ul"
+                            }
+
                     else
                         Nothing
 
@@ -157,11 +272,12 @@ hiveRules english notesByHive currentEpoch apiaryDict hive =
                             { id = todoItemId "hive" hive.id "missing-brood-frame"
                             , severity = Warning
                             , title = if english then "Missing brood frame type: " ++ hive.name else "Brak typu ramki gniazdowej: " ++ hive.name
-                            , description = if english then "Ležak hive has no brood frame type specified." else "Ul leżak nie ma podanego typu ramki gniazdowej."
+                            , description = if english then "Horizontal hive has no brood frame type specified." else "Ul leżak nie ma podanego typu ramki gniazdowej."
                             , target = target
                             , dueDate = Nothing
                             , actionLabel = if english then "Open Hive" else "Otwórz ul"
                             }
+
                     else
                         Nothing
 
@@ -176,38 +292,55 @@ hiveRules english notesByHive currentEpoch apiaryDict hive =
                             , dueDate = Nothing
                             , actionLabel = if english then "Open Hive" else "Otwórz ul"
                             }
+
                     else
                         Nothing
 
                 _ ->
                     Nothing
 
-        -- 3. Overdue inspection > 30 days
-        notes = Dict.get hive.id notesByHive |> Maybe.withDefault []
+        -- 3. Overdue inspection > 30 days (timestampEpoch is in ms)
+        notes =
+            Dict.get hive.id notesByHive |> Maybe.withDefault []
+
         latestNote =
-            List.sortBy .timestamp notes
+            List.sortBy .timestampEpoch notes
                 |> List.reverse
                 |> List.head
 
         inspectionItem =
             case latestNote of
                 Just note ->
-                    let
-                        diffDays = (currentEpoch - note.timestampEpoch) // 86400
-                    in
-                    if diffDays > 30 then
+                    if currentEpoch > 0 && note.timestampEpoch > 0 then
                         let
-                            dueDate = addDaysToDateString 30 (String.left 10 (noteDateString note))
+                            diffDays =
+                                (currentEpoch - note.timestampEpoch) // 86400000
                         in
-                        Just
-                            { id = todoItemId "hive" hive.id "overdue-inspection"
-                            , severity = Warning
-                            , title = if english then "Overdue inspection: " ++ hive.name else "Zaległa inspekcja: " ++ hive.name
-                            , description = if english then "More than 30 days since last inspection." else "Minęło ponad 30 dni od ostatniej inspekcji."
-                            , target = target
-                            , dueDate = if dueDate /= "" then Just dueDate else Nothing
-                            , actionLabel = if english then "Open Hive" else "Otwórz ul"
-                            }
+                        if diffDays > 30 then
+                            let
+                                baseDate =
+                                    noteDateString note
+
+                                dueDate =
+                                    if baseDate /= "" then
+                                        addDaysToDateString 30 (String.left 10 baseDate)
+
+                                    else
+                                        ""
+                            in
+                            Just
+                                { id = todoItemId "hive" hive.id "overdue-inspection"
+                                , severity = Warning
+                                , title = if english then "Overdue inspection: " ++ hive.name else "Zaległa inspekcja: " ++ hive.name
+                                , description = if english then "More than 30 days since last inspection." else "Minęło ponad 30 dni od ostatniej inspekcji."
+                                , target = target
+                                , dueDate = if dueDate /= "" then Just dueDate else Nothing
+                                , actionLabel = if english then "Open Hive" else "Otwórz ul"
+                                }
+
+                        else
+                            Nothing
+
                     else
                         Nothing
 
@@ -221,173 +354,325 @@ noteDateString : Note -> String
 noteDateString note =
     if note.timestampDate /= "" then
         note.timestampDate
+
+    else if String.length note.timestamp >= 10 then
+        String.left 10 note.timestamp
+
     else
-        "2026-01-01"
+        ""
 
 
 -- Ulik Rules
 
+
 ulikRules : Bool -> String -> Dict String Apiary -> UlikWeselny -> List TodoItem
 ulikRules english currentDate apiaryDict ulik =
     let
-        apiaryId = ulik.apiaryId
-        target = TodoUlik { apiaryId = apiaryId, ulikId = ulik.id, ulikName = ulik.name }
-        state = Types.Helpers.getUlikState ulik
-    in
-    case state of
-        Bezmatek ->
-            let
-                bezmatekEntries = List.filter (\h -> String.contains "bezmatek" (String.toLower h.state)) ulik.history
-                oldestBezmatek = List.head bezmatekEntries
-            in
-            case oldestBezmatek of
-                Just h ->
-                    let
-                        dueDate = addDaysToDateString 3 (String.left 10 h.timestamp)
-                    in
-                    [ { id = todoItemId "ulik" ulik.id "bezmatek-3days"
-                      , severity = Critical
-                      , title = if english then "Queenless mating hive: " ++ ulik.name else "Bezmatek w uliku: " ++ ulik.name
-                      , description = if english then "Mating hive without queen for over 3 days." else "Ulik bez matki trwający ponad 3 dni."
-                      , target = target
-                      , dueDate = Just dueDate
-                      , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
-                      }
-                    ]
-                Nothing ->
-                    []
+        apiaryId =
+            ulik.apiaryId
 
-        ZMatecznikiem ->
-            if ulik.expectedHatchDate /= "" && ulik.expectedHatchDate <= currentDate then
-                [ { id = todoItemId "ulik" ulik.id "hatch-exceeded"
-                  , severity = Warning
-                  , title = if english then "Queen cell hatch overdue: " ++ ulik.name else "Matecznik po terminie wygryzienia: " ++ ulik.name
-                  , description = if english then "Expected hatch date has passed. Check if queen has hatched." else "Termin wygryzienia minął. Sprawdź, czy matka się wygryzła."
-                  , target = target
-                  , dueDate = Just ulik.expectedHatchDate
-                  , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
-                  }
-                ]
+        _ =
+            Dict.get apiaryId apiaryDict
+
+        target =
+            TodoUlik { apiaryId = apiaryId, ulikId = ulik.id, ulikName = ulik.name }
+
+        reasons =
+            ulikAttentionReasons currentDate ulik
+
+        reasonToItem reason =
+            if reason == "Brak matki w ulu" then
+                let
+                    bezmatekEntries =
+                        List.filter (\h -> String.contains "bezmatek" (String.toLower h.state)) ulik.history
+                            |> List.sortBy .timestamp
+                            |> List.reverse
+
+                    latestBezmatek =
+                        List.head bezmatekEntries
+                in
+                case latestBezmatek of
+                    Just h ->
+                        let
+                            startDate =
+                                String.left 10 h.timestamp
+
+                            dueDate =
+                                addDaysToDateString 3 startDate
+                        in
+                        if dueDate /= "" && isStrictlyAfter currentDate dueDate then
+                            Just
+                                { id = todoItemId "ulik" ulik.id "bezmatek-3days"
+                                , severity = Critical
+                                , title = if english then "Queenless mating hive (>3 days): " ++ ulik.name else "Bezmatek w uliku (>3 dni): " ++ ulik.name
+                                , description = if english then "Mating hive without queen for over 3 days." else "Ulik bez matki trwający ponad 3 dni."
+                                , target = target
+                                , dueDate = Just dueDate
+                                , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
+                                }
+
+                        else
+                            Nothing
+
+                    Nothing ->
+                        Nothing
+
+            else if reason == "Sprawdź, czy matka się wygryzła" then
+                Just
+                    { id = todoItemId "ulik" ulik.id "hatch-exceeded"
+                    , severity = Warning
+                    , title = if english then "Queen cell hatch overdue: " ++ ulik.name else "Matecznik po terminie wygryzienia: " ++ ulik.name
+                    , description = if english then "Expected hatch date has passed. Check if queen has hatched." else "Termin wygryzienia minął. Sprawdź, czy matka się wygryzła."
+                    , target = target
+                    , dueDate = if ulik.expectedHatchDate /= "" then Just ulik.expectedHatchDate else Nothing
+                    , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
+                    }
+
+            else if reason == "Minął oczekiwany termin unasiennienia matki" then
+                Just
+                    { id = todoItemId "ulik" ulik.id "mating-exceeded"
+                    , severity = Warning
+                    , title = if english then "Unmated queen overdue: " ++ ulik.name else "Matka nieunasienniona po terminie: " ++ ulik.name
+                    , description = if english then "Expected mating date has passed." else "Oczekiwany termin unasiennienia minął."
+                    , target = target
+                    , dueDate = if ulik.expectedMatingDate /= "" then Just ulik.expectedMatingDate else Nothing
+                    , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
+                    }
+
+            else if reason == "Minął deadline 30 dni od wygryzienia – matka nadal nieunasienniona" then
+                let
+                    dueDate =
+                        addDaysToDateString 30 ulik.expectedHatchDate
+                in
+                Just
+                    { id = todoItemId "ulik" ulik.id "deadline-30days"
+                    , severity = Critical
+                    , title = if english then "30-day mating deadline exceeded: " ++ ulik.name else "Przekroczony deadline 30 dni: " ++ ulik.name
+                    , description = if english then "30 days after expected hatch date have passed and the queen is still unmated." else "Minęło ponad 30 dni od wygryzienia — matka nadal jest nieunasienniona."
+                    , target = target
+                    , dueDate = if dueDate /= "" then Just dueDate else Nothing
+                    , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
+                    }
+
             else
-                []
+                Nothing
 
-        MatkaWygryziona ->
-            if ulik.expectedMatingDate /= "" && ulik.expectedMatingDate <= currentDate then
-                [ { id = todoItemId "ulik" ulik.id "mating-exceeded"
-                  , severity = Warning
-                  , title = if english then "Unmated queen overdue: " ++ ulik.name else "Matka nieunasienniona po terminie: " ++ ulik.name
-                  , description = if english then "Expected mating date has passed." else "Oczekiwany termin unasiennienia minął."
-                  , target = target
-                  , dueDate = Just ulik.expectedMatingDate
-                  , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
-                  }
-                ]
-            else
-                []
+        attentionItems =
+            List.filterMap reasonToItem reasons
 
-        MatkaCzerwi ->
-            if ulik.expectedMatingDate /= "" && ulik.expectedMatingDate <= currentDate then
+        readyItem =
+            if Types.Helpers.getUlikState ulik == MatkaCzerwi && ulik.expectedMatingDate /= "" && isDateReached ulik.expectedMatingDate currentDate then
                 [ { id = todoItemId "ulik" ulik.id "queen-ready"
                   , severity = Info
                   , title = if english then "Mated queen ready for transfer: " ++ ulik.name else "Matka unasienniona gotowa do przeniesienia: " ++ ulik.name
                   , description = if english then "Mated queen is laying and ready to be transferred." else "Matka czerwiąca jest gotowa do przeniesienia."
                   , target = target
                   , dueDate = Just ulik.expectedMatingDate
-                  , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
+                  , actionLabel = if english then "Transfer queen" else "Przenieś matkę"
                   }
                 ]
+
             else
                 []
+    in
+    attentionItems ++ readyItem
 
-        PotentiallyUnmated ->
-            let
-                isHatchOverdue =
-                    ulik.expectedHatchDate /= "" && ulik.expectedHatchDate <= currentDate
 
-                isMatingOverdue =
-                    ulik.expectedMatingDate /= "" && ulik.expectedMatingDate <= currentDate
-            in
-            if isMatingOverdue then
-                [ { id = todoItemId "ulik" ulik.id "mating-exceeded"
-                  , severity = Warning
-                  , title = if english then "Unmated queen overdue: " ++ ulik.name else "Matka nieunasienniona po terminie: " ++ ulik.name
-                  , description = if english then "Expected mating date has passed." else "Oczekiwany termin unasiennienia minął."
-                  , target = target
-                  , dueDate = Just ulik.expectedMatingDate
-                  , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
-                  }
-                ]
-            else if isHatchOverdue then
-                [ { id = todoItemId "ulik" ulik.id "hatch-exceeded"
-                  , severity = Warning
-                  , title = if english then "Queen cell hatch overdue: " ++ ulik.name else "Matecznik po terminie wygryzienia: " ++ ulik.name
-                  , description = if english then "Expected hatch date has passed. Check if queen has hatched." else "Termin wygryzienia minął. Sprawdź, czy matka się wygryzła."
-                  , target = target
-                  , dueDate = Just ulik.expectedHatchDate
-                  , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
-                  }
-                ]
-            else
-                []
+isStrictlyAfter : String -> String -> Bool
+isStrictlyAfter laterDate earlierDate =
+    case ( parseDate (String.left 10 laterDate), parseDate (String.left 10 earlierDate) ) of
+        ( Just ( ly, lm, ld ), Just ( ey, em, ed ) ) ->
+            dateToDays ly lm ld > dateToDays ey em ed
 
-        PotentiallyMatedLaying ->
-            let
-                isHatchOverdue =
-                    ulik.expectedHatchDate /= "" && ulik.expectedHatchDate <= currentDate
-            in
-            if isHatchOverdue then
-                [ { id = todoItemId "ulik" ulik.id "hatch-exceeded"
-                  , severity = Warning
-                  , title = if english then "Queen cell hatch overdue: " ++ ulik.name else "Matecznik po terminie wygryzienia: " ++ ulik.name
-                  , description = if english then "Expected hatch date has passed. Check if queen has hatched." else "Termin wygryzienia minął. Sprawdź, czy matka się wygryzła."
-                  , target = target
-                  , dueDate = Just ulik.expectedHatchDate
-                  , actionLabel = if english then "Open Mating Hive" else "Otwórz ulik"
-                  }
-                ]
-            else
-                []
-
-        PustyUlik ->
-            []
+        _ ->
+            False
 
 
 -- Queen Rearing Rules
 
+
 queenRearingRules : Bool -> QR.QueenRearingData -> String -> Int -> List TodoItem
 queenRearingRules english qrData currentDate currentEpoch =
     let
-        batches = qrData.rearingBatches
+        breederDict =
+            List.foldl (\b d -> Dict.insert b.id b d) Dict.empty qrData.breederQueens
+
+        starterDict =
+            List.foldl (\s d -> Dict.insert s.id s d) Dict.empty qrData.starterColonies
+
+        finisherDict =
+            List.foldl (\f d -> Dict.insert f.id f d) Dict.empty qrData.finisherColonies
+
+        frameDict =
+            List.foldl (\f d -> Dict.insert f.id f d) Dict.empty qrData.breedingFrames
     in
-    List.concatMap (batchRules english currentDate currentEpoch) batches
+    List.concatMap (batchRules english breederDict starterDict finisherDict frameDict currentDate currentEpoch) qrData.rearingBatches
 
 
-batchRules : Bool -> String -> Int -> QR.RepeatingBatch -> List TodoItem
-batchRules english currentDate currentEpoch batch =
+batchRules :
+    Bool
+    -> Dict String QR.BreederQueen
+    -> Dict String QR.Colony
+    -> Dict String QR.Colony
+    -> Dict String QR.BreedingFrame
+    -> String
+    -> Int
+    -> QR.RepeatingBatch
+    -> List TodoItem
+batchRules english breederDict starterDict finisherDict frameDict currentDate currentEpoch batch =
     let
-        target = TodoBatch { batchId = batch.id, batchNumber = batch.number }
-        nextAct = QueenDomain.nextAction batch
-    in
-    case nextAct of
-        Just ( stage, dueDate ) ->
-            let
-                severity =
-                    if dueDate < currentDate then
-                        Critical
-                    else if dueDate == currentDate then
-                        Warning
-                    else
-                        Info
-            in
-            [ { id = todoItemId "batch" batch.id "next-action"
-              , severity = severity
-              , title = if english then "Queen breeding action: " ++ batch.number else "Działanie hodowlane: " ++ batch.number
-              , description = QueenDomain.stageLabel english stage
-              , target = target
-              , dueDate = Just dueDate
-              , actionLabel = if english then "Open Breeding Batch" else "Otwórz serię"
-              }
-            ]
+        target =
+            TodoBatch { batchId = batch.id, batchNumber = batch.number }
 
-        Nothing ->
-            []
+        nextAct =
+            QueenDomain.nextAction batch
+
+        nextActionItem =
+            case nextAct of
+                Just ( stage, dueDate ) ->
+                    case dateDiffDays currentDate dueDate of
+                        Just diff ->
+                            if diff < 0 then
+                                Just
+                                    { id = todoItemId "batch" batch.id "next-action"
+                                    , severity = Critical
+                                    , title = if english then "Overdue breeding action: " ++ batch.number else "Zaległe działanie hodowlane: " ++ batch.number
+                                    , description = QueenDomain.stageLabel english stage
+                                    , target = target
+                                    , dueDate = Just dueDate
+                                    , actionLabel = if english then "Open Breeding Batch" else "Otwórz serię"
+                                    }
+
+                            else if diff == 0 || diff == 1 then
+                                Just
+                                    { id = todoItemId "batch" batch.id "next-action"
+                                    , severity = Warning
+                                    , title = if english then "Upcoming breeding action (24h): " ++ batch.number else "Pilne działanie hodowlane (24h): " ++ batch.number
+                                    , description = QueenDomain.stageLabel english stage
+                                    , target = target
+                                    , dueDate = Just dueDate
+                                    , actionLabel = if english then "Open Breeding Batch" else "Otwórz serię"
+                                    }
+
+                            else
+                                Nothing
+
+                        Nothing ->
+                            Nothing
+
+                Nothing ->
+                    Nothing
+
+        deadlineItem =
+            case ( nextActionItem, batch.deadlineEpoch ) of
+                ( Nothing, Just dlEpoch ) ->
+                    if batch.status /= QueenDomain.Completed && currentEpoch > 0 && dlEpoch < currentEpoch then
+                        Just
+                            { id = todoItemId "batch" batch.id "deadline-exceeded"
+                            , severity = Critical
+                            , title = if english then "Breeding batch deadline exceeded: " ++ batch.number else "Przekroczony termin serii: " ++ batch.number
+                            , description = if english then "Batch deadline has passed." else "Minął wyznaczony termin realizacji serii hodowlanej."
+                            , target = target
+                            , dueDate = Just (epochMsToDateString dlEpoch)
+                            , actionLabel = if english then "Open Breeding Batch" else "Otwórz serię"
+                            }
+
+                    else
+                        Nothing
+
+                _ ->
+                    Nothing
+
+        hasBreeder =
+            batch.breederQueenId /= "" && Dict.member batch.breederQueenId breederDict
+
+        hasFrame =
+            case batch.breedingFrameId of
+                Just fid ->
+                    fid /= "" && Dict.member fid frameDict
+
+                Nothing ->
+                    False
+
+        hasStarter =
+            case batch.starterColonyId of
+                Just sid ->
+                    sid /= "" && Dict.member sid starterDict
+
+                Nothing ->
+                    False
+
+        hasFinisher =
+            case batch.finisherColonyId of
+                Just fid ->
+                    fid /= "" && Dict.member fid finisherDict
+
+                Nothing ->
+                    False
+
+        hasBar =
+            case batch.incubatorBar of
+                Just bar ->
+                    String.trim bar /= ""
+
+                Nothing ->
+                    False
+
+        missingResources =
+            case batch.status of
+                QueenDomain.InStarter ->
+                    not (hasStarter && hasBreeder && hasFrame)
+
+                QueenDomain.InFinisher ->
+                    not (hasFinisher && hasBreeder && hasFrame)
+
+                QueenDomain.InIncubator ->
+                    not (hasBar && hasBreeder && hasFrame)
+
+                QueenDomain.Planned ->
+                    False
+
+                QueenDomain.Completed ->
+                    False
+
+        resourceItem =
+            if missingResources then
+                Just
+                    { id = todoItemId "batch" batch.id "missing-resources"
+                    , severity = Warning
+                    , title = if english then "Incomplete batch resources: " ++ batch.number else "Niekompletne zasoby serii: " ++ batch.number
+                    , description = if english then "Active breeding batch is missing required resources." else "Aktywna seria hodowlana nie ma przypisanych wszystkich wymaganych zasobów."
+                    , target = target
+                    , dueDate = Nothing
+                    , actionLabel = if english then "Open Breeding Batch" else "Otwórz serię"
+                    }
+
+            else
+                Nothing
+    in
+    List.filterMap identity [ nextActionItem, deadlineItem, resourceItem ]
+
+
+dateDiffDays : String -> String -> Maybe Int
+dateDiffDays fromDate toDate =
+    case ( parseDate (String.left 10 fromDate), parseDate (String.left 10 toDate) ) of
+        ( Just ( fy, fm, fd ), Just ( ty, tm, td ) ) ->
+            Just (dateToDays ty tm td - dateToDays fy fm fd)
+
+        _ ->
+            Nothing
+
+
+epochMsToDateString : Int -> String
+epochMsToDateString epochMs =
+    let
+        epochDays =
+            epochMs // 86400000
+
+        ( y, m, d ) =
+            daysToDate (dateToDays 1970 1 1 + epochDays)
+
+        pad n =
+            (if n < 10 then "0" else "") ++ String.fromInt n
+    in
+    String.fromInt y ++ "-" ++ pad m ++ "-" ++ pad d
