@@ -33,7 +33,7 @@ hiveDetailView t user info model =
         Just hive ->
             Ui.card []
                 [ Ui.pageHeader
-                    [ Ui.actionButton Ui.Primary [ onClick (NavigateTo (Maybe.withDefault (HiveListView { apiaryId = actualApiaryId, apiaryName = apiaryName }) model.todoReturnView)) ] [ text t.back ]
+                    [ Ui.backButton [] (NavigateBack (HiveListView { apiaryId = actualApiaryId, apiaryName = apiaryName })) t.back
                     , h2 [ style "margin" "0", style "color" headingColor ] [ text (t.localize "Karta Ula: " ++ hive.name) ]
                     ]
                     []

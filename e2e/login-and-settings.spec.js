@@ -116,7 +116,7 @@ test('settings actions keep semantic colors and keyboard focus in both themes', 
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
 
     const backButton = page.getByRole('button', { name: '← Powrót' });
-    await expect(backButton).toHaveClass(/settings-primary-action/);
+    await expect(backButton).toHaveClass(/ui-btn-secondary/);
     const generalToggle = page.getByTestId('settings-section-toggle-ogolne');
     await expect(generalToggle).toHaveClass(/settings-secondary-action/);
     // Section toggle must have a lime (light-green) surface in light mode

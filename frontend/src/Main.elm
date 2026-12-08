@@ -145,7 +145,6 @@ init flags =
       , performanceTab = "apiaries"
       , performancePeriod = "last90"
       , performanceApiaryId = Nothing
-      , performanceReturnView = Nothing
       , performanceCacheKey = ""
       , errorMessage = Nothing
       , successMessage = Nothing
@@ -206,11 +205,11 @@ init flags =
       , trelloExportingBatchId = Nothing
       , menuExpanded = False
       , previousPrimaryView = Nothing
+      , viewHistory = []
       , todoItems = []
       , todoTotalCount = 0
       , todoUrgentCount = 0
       , todoLoaded = False
-      , todoReturnView = Nothing
       , queenRearingData = QR.QueenRearingData [] [] [] [] []
       , queenRearingLoaded = False
       , queenRearingSubView = QRSubViewList
@@ -1011,6 +1010,177 @@ analyticsUserPropertiesCmd m =
         }
 
 
+maxNavigationHistory : Int
+maxNavigationHistory =
+    20
+
+
+type NavigationHistoryMode
+    = RecordView
+    | KeepHistory
+    | ReplaceCurrent
+
+
+isRecordableView : ViewState -> Bool
+isRecordableView state =
+    case state of
+        LoginView ->
+            False
+
+        PublicLandingView ->
+            False
+
+        PublicProfileView _ ->
+            False
+
+        PublicDirectoryView ->
+            False
+
+        _ ->
+            True
+
+
+recordHistory : Model -> List ViewState
+recordHistory model =
+    if isRecordableView model.viewState then
+        List.take maxNavigationHistory (model.viewState :: model.viewHistory)
+
+    else
+        model.viewHistory
+
+
+applyNavigation : NavigationHistoryMode -> ViewState -> Model -> ( Model, Cmd Msg )
+applyNavigation historyMode state model =
+    let
+        nextFilter =
+            case state of
+                MatingApiariesView ->
+                    "trutowisko"
+
+                CommercialApiariesView ->
+                    "towarowe"
+
+                _ ->
+                    model.apiaryFilter
+
+        nextHistory =
+            case historyMode of
+                RecordView ->
+                    if state == model.viewState then
+                        model.viewHistory
+
+                    else
+                        recordHistory model
+
+                KeepHistory ->
+                    model.viewHistory
+
+                ReplaceCurrent ->
+                    List.drop 1 model.viewHistory
+
+        cmds =
+            case state of
+                TodoView ->
+                    case model.authState of
+                        LoggedIn user ->
+                            Cmd.batch
+                                [ if not model.apiariesLoaded then
+                                    jsLoadApiaries user.uid
+
+                                  else
+                                    Cmd.none
+                                , if not model.queenRearingLoaded then
+                                    jsLoadQueenRearing user.uid
+
+                                  else
+                                    Cmd.none
+                                ]
+
+                        LoggedOut ->
+                            Cmd.none
+
+                HiveListView { apiaryId } ->
+                    jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
+
+                UlikListView { apiaryId } ->
+                    jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+
+                HiveDetailView { apiaryId, hiveId } ->
+                    jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
+
+                UlikDetailView { apiaryId } ->
+                    if apiaryId /= "" then
+                        jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+
+                    else
+                        Cmd.none
+
+                _ ->
+                    Cmd.none
+
+        nextHives =
+            case state of
+                HiveDetailView { apiaryId, hiveId } ->
+                    if List.any (\h -> h.id == hiveId) model.hives then
+                        model.hives
+
+                    else
+                        model.apiaries
+                            |> List.filter (\a -> a.id == apiaryId)
+                            |> List.head
+                            |> Maybe.map .hives
+                            |> Maybe.withDefault model.hives
+
+                _ ->
+                    model.hives
+
+        nextUliki =
+            case state of
+                UlikDetailView { apiaryId, ulikId } ->
+                    if List.any (\u -> u.id == ulikId) model.uliki then
+                        model.uliki
+
+                    else
+                        model.apiaries
+                            |> List.filter (\a -> a.id == apiaryId)
+                            |> List.head
+                            |> Maybe.map .uliki
+                            |> Maybe.withDefault model.uliki
+
+                _ ->
+                    model.uliki
+
+        baseModel =
+            { model
+                | apiaries = syncApiaryContents model
+                , hives = nextHives
+                , uliki = nextUliki
+                , viewState = state
+                , expandedHiveSections = []
+                , apiaryFilter = nextFilter
+                , newApiaryType = nextFilter
+                , ulikFilter = "all"
+                , ulikActionRequiredOnly = False
+                , menuExpanded = False
+                , previousPrimaryView =
+                    if state == SettingsView then
+                        Just model.viewState
+
+                    else
+                        Nothing
+                , viewHistory = nextHistory
+            }
+    in
+    case state of
+        TodoView ->
+            ( refreshTodo baseModel
+            , cmds
+            )
+
+        _ ->
+            ( baseModel, cmds )
+
+
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     let
@@ -1182,7 +1352,7 @@ updateModel msg model =
                     ( { model | publicProfileError = Just (if model.language == EN then "Sign in to manage your public profile." else "Zaloguj się, aby zarządzać profilem publicznym.") }, Cmd.none )
 
         ClickLogout ->
-            ( { model | authState = LoggedOut, viewState = LoginView, apiaries = [], notes = [], notesByHive = Dict.empty }
+            ( { model | authState = LoggedOut, viewState = LoginView, apiaries = [], notes = [], notesByHive = Dict.empty, viewHistory = [] }
             , Cmd.batch [ jsLogout (), jsNavigatePublicPath "/login" ]
             )
 
@@ -1263,6 +1433,12 @@ updateModel msg model =
 
                             else
                                 model.previousPrimaryView
+                        , viewHistory =
+                            if newEnable then
+                                model.viewHistory
+
+                            else
+                                []
                     }
 
                 cmd =
@@ -1323,6 +1499,12 @@ updateModel msg model =
 
                             else
                                 model.previousPrimaryView
+                        , viewHistory =
+                            if newEnable then
+                                model.viewHistory
+
+                            else
+                                []
                     }
 
                 cmd =
@@ -1382,6 +1564,12 @@ updateModel msg model =
 
                             else
                                 model.previousPrimaryView
+                        , viewHistory =
+                            if enabled then
+                                model.viewHistory
+
+                            else
+                                []
                     }
 
                 cmd =
@@ -1462,6 +1650,7 @@ updateModel msg model =
                         , deletionBusy = False
                         , authState = LoggedOut
                         , viewState = LoginView
+                        , viewHistory = []
                         , successMessage =
                             Just
                                 (if model.language == EN then
@@ -1524,7 +1713,7 @@ updateModel msg model =
 
         AuthStateUpdated { uid, email } ->
             if uid == "" then
-                ( { model | authState = LoggedOut, viewState = if isPublicView model.viewState then model.viewState else LoginView, apiaries = [], notes = [], notesByHive = Dict.empty }, Cmd.none )
+                ( { model | authState = LoggedOut, viewState = if isPublicView model.viewState then model.viewState else LoginView, apiaries = [], notes = [], notesByHive = Dict.empty, viewHistory = [] }, Cmd.none )
 
             else
                 let
@@ -1542,7 +1731,7 @@ updateModel msg model =
                     , todoTotalCount = 0
                     , todoUrgentCount = 0
                     , todoLoaded = False
-                    , todoReturnView = Nothing
+                    , viewHistory = []
                     , queenRearingLoaded = False
                   }
                 , Cmd.batch [ jsLoadApiaries uid, jsLoadUserSettings { uid = uid, email = email }, jsLoadQueenRearing uid, jsLoadOwnerPublicProfile uid ]
@@ -1676,23 +1865,20 @@ updateModel msg model =
                     case model.pendingDeepLink of
                         Just (PendingBreedingFrame frameKey) ->
                             let
-                                navigatedModel =
+                                target =
                                     case QueenDomain.resolveBreedingFrameNfcTarget frameKey data.breedingFrames data.rearingBatches of
                                         QueenDomain.TargetBatch batchId ->
-                                            { updatedModel
-                                                | viewState = QueenRearingBatchView batchId
-                                                , queenRearingSubView = QRSubViewList
-                                                , pendingDeepLink = Nothing
-                                            }
+                                            QueenRearingBatchView batchId
 
                                         QueenDomain.TargetSeriesList ->
-                                            { updatedModel
-                                                | viewState = QueenRearingView
-                                                , queenRearingSubView = QRSubViewList
-                                                , pendingDeepLink = Nothing
-                                            }
+                                            QueenRearingView
                             in
-                            ( navigatedModel, Cmd.none )
+                            applyNavigation RecordView
+                                target
+                                { updatedModel
+                                    | queenRearingSubView = QRSubViewList
+                                    , pendingDeepLink = Nothing
+                                }
 
                         _ ->
                             ( updatedModel, Cmd.none )
@@ -1730,23 +1916,20 @@ updateModel msg model =
                     case model.authState of
                         LoggedIn _ ->
                             let
-                                navigatedModel =
+                                target =
                                     case QueenDomain.resolveBreedingFrameNfcTarget frameKey model.queenRearingData.breedingFrames model.queenRearingData.rearingBatches of
                                         QueenDomain.TargetBatch batchId ->
-                                            { model
-                                                | viewState = QueenRearingBatchView batchId
-                                                , queenRearingSubView = QRSubViewList
-                                                , pendingDeepLink = Nothing
-                                            }
+                                            QueenRearingBatchView batchId
 
                                         QueenDomain.TargetSeriesList ->
-                                            { model
-                                                | viewState = QueenRearingView
-                                                , queenRearingSubView = QRSubViewList
-                                                , pendingDeepLink = Nothing
-                                            }
+                                            QueenRearingView
                             in
-                            ( navigatedModel, Cmd.none )
+                            applyNavigation RecordView
+                                target
+                                { model
+                                    | queenRearingSubView = QRSubViewList
+                                    , pendingDeepLink = Nothing
+                                }
 
                         LoggedOut ->
                             ( { model | pendingDeepLink = Just (PendingBreedingFrame frameKey) }, Cmd.none )
@@ -1902,21 +2085,23 @@ updateModel msg model =
                         )
 
                     else
-                        ( { model
-                            | viewState =
+                        let
+                            ( navigatedModel, navCmd ) =
                                 case model.viewState of
                                     QueenResourceDetailView info ->
                                         if info.kind == kind && info.id == id then
-                                            QueenRearingResourcesView
+                                            applyNavigation ReplaceCurrent QueenRearingResourcesView model
 
                                         else
-                                            model.viewState
+                                            ( model, Cmd.none )
 
                                     _ ->
-                                        model.viewState
-                          }
+                                        ( model, Cmd.none )
+                        in
+                        ( navigatedModel
                         , Cmd.batch
-                            [ jsDeleteQueenResource { uid = user.uid, kind = kind, id = id }
+                            [ navCmd
+                            , jsDeleteQueenResource { uid = user.uid, kind = kind, id = id }
                             , trackFeatureUsedCmd "queen_rearing" "manage_resources"
                             ]
                         )
@@ -2268,15 +2453,19 @@ updateModel msg model =
         DeleteRearingBatch batchId ->
             case model.authState of
                 LoggedIn user ->
-                    ( { model
-                        | viewState =
+                    let
+                        ( navigatedModel, navCmd ) =
                             if model.viewState == QueenRearingBatchView batchId then
-                                QueenRearingView
+                                applyNavigation ReplaceCurrent QueenRearingView model
 
                             else
-                                model.viewState
-                      }
-                    , jsDeleteRearingBatch { uid = user.uid, batchId = batchId }
+                                ( model, Cmd.none )
+                    in
+                    ( navigatedModel
+                    , Cmd.batch
+                        [ navCmd
+                        , jsDeleteRearingBatch { uid = user.uid, batchId = batchId }
+                        ]
                     )
 
                 _ ->
@@ -2534,150 +2723,15 @@ updateModel msg model =
                     ( { model | apiariesLoaded = True, errorMessage = Just ("Błąd dekodowania pasieczysk: " ++ err) }, Cmd.none )
 
         NavigateTo state ->
-            let
-                nextFilter =
-                    case state of
-                        MatingApiariesView ->
-                            "trutowisko"
+            applyNavigation RecordView state model
 
-                        CommercialApiariesView ->
-                            "towarowe"
+        NavigateBack fallback ->
+            case model.viewHistory of
+                next :: rest ->
+                    applyNavigation KeepHistory next { model | viewHistory = rest }
 
-                        _ ->
-                            model.apiaryFilter
-
-                isFromTodo =
-                    model.viewState == TodoView
-
-                isDetailTarget =
-                    case state of
-                        HiveDetailView _ ->
-                            True
-
-                        UlikDetailView _ ->
-                            True
-
-                        QueenRearingBatchView _ ->
-                            True
-
-                        HiveListView _ ->
-                            True
-
-                        UlikListView _ ->
-                            True
-
-                        _ ->
-                            False
-
-                todoReturn =
-                    if isFromTodo && isDetailTarget then
-                        Just TodoView
-
-                    else
-                        Nothing
-
-                cmds =
-                    case state of
-                        TodoView ->
-                            case model.authState of
-                                LoggedIn user ->
-                                    Cmd.batch
-                                        [ if not model.apiariesLoaded then
-                                            jsLoadApiaries user.uid
-
-                                          else
-                                            Cmd.none
-                                        , if not model.queenRearingLoaded then
-                                            jsLoadQueenRearing user.uid
-
-                                          else
-                                            Cmd.none
-                                        ]
-
-                                LoggedOut ->
-                                    Cmd.none
-
-                        HiveListView { apiaryId } ->
-                            jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
-
-                        UlikListView { apiaryId } ->
-                            jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
-
-                        HiveDetailView { apiaryId, hiveId } ->
-                            jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
-
-                        UlikDetailView { apiaryId } ->
-                            if apiaryId /= "" then
-                                jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
-
-                            else
-                                Cmd.none
-
-                        _ ->
-                            Cmd.none
-
-                nextHives =
-                    case state of
-                        HiveDetailView { apiaryId, hiveId } ->
-                            if List.any (\h -> h.id == hiveId) model.hives then
-                                model.hives
-
-                            else
-                                model.apiaries
-                                    |> List.filter (\a -> a.id == apiaryId)
-                                    |> List.head
-                                    |> Maybe.map .hives
-                                    |> Maybe.withDefault model.hives
-
-                        _ ->
-                            model.hives
-
-                nextUliki =
-                    case state of
-                        UlikDetailView { apiaryId, ulikId } ->
-                            if List.any (\u -> u.id == ulikId) model.uliki then
-                                model.uliki
-
-                            else
-                                model.apiaries
-                                    |> List.filter (\a -> a.id == apiaryId)
-                                    |> List.head
-                                    |> Maybe.map .uliki
-                                    |> Maybe.withDefault model.uliki
-
-                        _ ->
-                            model.uliki
-
-                baseModel =
-                    { model
-                        | apiaries = syncApiaryContents model
-                        , hives = nextHives
-                        , uliki = nextUliki
-                        , viewState = state
-                        , expandedHiveSections = []
-                        , apiaryFilter = nextFilter
-                        , newApiaryType = nextFilter
-                        , ulikFilter = "all"
-                        , ulikActionRequiredOnly = False
-                        , menuExpanded = False
-                        , previousPrimaryView =
-                            if state == SettingsView then
-                                Just model.viewState
-
-                            else
-                                Nothing
-
-                        , todoReturnView = todoReturn
-                    }
-            in
-            case state of
-                TodoView ->
-                    ( refreshTodo baseModel
-                    , cmds
-                    )
-
-                _ ->
-                    ( baseModel, cmds )
+                [] ->
+                    applyNavigation KeepHistory fallback model
 
         OpenPerformance tab selectedApiary ->
             ( { model
@@ -2685,9 +2739,14 @@ updateModel msg model =
                 , performanceTab = if tab == "series" then "series" else "apiaries"
                 , performancePeriod = "last90"
                 , performanceApiaryId = selectedApiary
-                , performanceReturnView = Just model.viewState
                 , performanceCacheKey = ""
                 , menuExpanded = False
+                , viewHistory =
+                    if model.viewState == PerformanceView then
+                        model.viewHistory
+
+                    else
+                        recordHistory model
               }
             , Cmd.none
             )
@@ -4198,7 +4257,7 @@ updateModel msg model =
                                 "Trutowisko"
 
                     ( updatedModel, navCmd ) =
-                        update (NavigateTo (UlikListView { apiaryId = sourceApiaryId, apiaryName = apiaryName })) { model | showMoveUlikModal = Nothing, moveUlikTargetApiaryId = "" }
+                        applyNavigation ReplaceCurrent (UlikListView { apiaryId = sourceApiaryId, apiaryName = apiaryName }) { model | showMoveUlikModal = Nothing, moveUlikTargetApiaryId = "" }
                 in
                 ( updatedModel
                 , Cmd.batch

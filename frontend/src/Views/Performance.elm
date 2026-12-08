@@ -8,6 +8,7 @@ import Html.Lazy
 import Performance as Metrics
 import Types.Core exposing (..)
 import I18n exposing (Translations)
+import Ui.Components as Ui
 
 
 performanceView : Translations -> Model -> Html Msg
@@ -85,7 +86,7 @@ body _ model =
     div [ class "space-y-5", attribute "data-testid" "performance-view" ]
         [ div [ class "flex flex-wrap items-center justify-between gap-3", attribute "aria-busy" (if not model.apiariesLoaded && model.performanceTab == "apiaries" then "true" else "false") ]
             [ div [ class "flex flex-wrap items-center gap-3" ]
-                [ button [ type_ "button", onClick (NavigateTo (Maybe.withDefault ApiariesView model.performanceReturnView)), class "min-h-11 rounded border border-slate-300 px-3 py-2 text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:text-white dark:hover:bg-slate-800", attribute "aria-label" (if english then "Back" else "Powrót") ] [ text (if english then "← Back" else "← Powrót") ]
+                [ Ui.backButton [] (NavigateBack ApiariesView) (if english then "← Back" else "← Powrót")
                 , h2 [ class "text-2xl font-semibold text-slate-900 dark:text-white" ] [ text (if english then "Performance" else "Wydajność") ]
                 ]
             , div [ class "flex flex-wrap items-end gap-3" ] (periodControl :: exportButton)

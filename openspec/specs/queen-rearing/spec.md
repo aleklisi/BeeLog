@@ -4,7 +4,7 @@
 
 Defines the currently implemented queen-rearing module: its settings, resources, batch workflow, schedule display, and next-action urgency.
 
-The separate OpenSpec changes for calendar, filtering, outcome analytics, action alerts, and Google Calendar export describe proposed or in-progress work and are not part of this implemented baseline.
+The separate OpenSpec changes for calendar, filtering, outcome analytics, and action alerts describe proposed or in-progress work and are not part of this implemented baseline.
 
 ## Requirements
 

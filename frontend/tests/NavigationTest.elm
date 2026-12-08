@@ -1,0 +1,171 @@
+module NavigationTest exposing (suite)
+
+import Expect
+import Main exposing (Flags, init, update)
+import Test exposing (..)
+import Types.Core exposing (..)
+
+
+baseFlags : Flags
+baseFlags =
+    { darkMode = False
+    , language = "pl"
+    , initialHash = ""
+    , initialPath = "/"
+    , baseUrl = "https://example.test/"
+    , consentDecided = True
+    , consentAnalytics = False
+    }
+
+
+baseModel : Model
+baseModel =
+    Tuple.first (init baseFlags)
+
+
+signedInModel : Model
+signedInModel =
+    Tuple.first (update (AuthStateUpdated { uid = "user-1", email = "user@example.test" }) baseModel)
+
+
+navigate : ViewState -> Model -> Model
+navigate state model =
+    Tuple.first (update (NavigateTo state) model)
+
+
+goBack : ViewState -> Model -> Model
+goBack fallback model =
+    Tuple.first (update (NavigateBack fallback) model)
+
+
+ulikList : ViewState
+ulikList =
+    UlikListView { apiaryId = "apiary-1", apiaryName = "Trutowisko" }
+
+
+ulikDetail : ViewState
+ulikDetail =
+    UlikDetailView { apiaryId = "apiary-1", ulikId = "ulik-1", ulikName = "Ulik 1" }
+
+
+suite : Test
+suite =
+    describe "contextual back navigation"
+        [ describe "forward navigation"
+            [ test "records the view being left" <|
+                \_ ->
+                    let
+                        model =
+                            navigate MatingApiariesView signedInModel
+                    in
+                    Expect.equal [ ApiariesView ] model.viewHistory
+            , test "records a projection before opening a detail" <|
+                \_ ->
+                    let
+                        model =
+                            signedInModel
+                                |> navigate MatingApiariesView
+                                |> navigate ulikList
+                                |> navigate ulikDetail
+                    in
+                    Expect.equal [ ulikList, MatingApiariesView, ApiariesView ] model.viewHistory
+            , test "does not duplicate the current view" <|
+                \_ ->
+                    let
+                        model =
+                            signedInModel
+                                |> navigate MatingApiariesView
+                                |> navigate MatingApiariesView
+                    in
+                    Expect.equal [ ApiariesView ] model.viewHistory
+            , test "caps the history at 20 entries" <|
+                \_ ->
+                    let
+                        model =
+                            List.range 1 25
+                                |> List.foldl
+                                    (\index current ->
+                                        navigate
+                                            (HiveDetailView { apiaryId = "apiary-1", hiveId = "hive-" ++ String.fromInt index, hiveName = "Hive" })
+                                            current
+                                    )
+                                    signedInModel
+                    in
+                    Expect.equal 20 (List.length model.viewHistory)
+            ]
+        , describe "back navigation"
+            [ test "pops the most recent view without recording the current one" <|
+                \_ ->
+                    let
+                        beforeBack =
+                            signedInModel
+                                |> navigate MatingApiariesView
+                                |> navigate ulikList
+                                |> navigate ulikDetail
+
+                        afterBack =
+                            goBack ApiariesView beforeBack
+
+                        afterSecondBack =
+                            goBack ApiariesView afterBack
+                    in
+                    Expect.equal
+                        [ ( ulikList, [ MatingApiariesView, ApiariesView ] )
+                        , ( MatingApiariesView, [ ApiariesView ] )
+                        ]
+                        [ ( afterBack.viewState, afterBack.viewHistory )
+                        , ( afterSecondBack.viewState, afterSecondBack.viewHistory )
+                        ]
+            , test "returns to the detail's projection after opening it from a projection" <|
+                \_ ->
+                    let
+                        model =
+                            signedInModel
+                                |> navigate MatingApiariesView
+                                |> navigate ulikList
+                                |> navigate ulikDetail
+                                |> goBack ApiariesView
+                    in
+                    Expect.equal ulikList model.viewState
+            , test "uses the context fallback when history is empty" <|
+                \_ ->
+                    let
+                        model =
+                            goBack ApiariesView signedInModel
+                    in
+                    Expect.equal ( ApiariesView, [] ) ( model.viewState, model.viewHistory )
+            ]
+        , describe "history exclusions and resets"
+            [ test "does not record the login view" <|
+                \_ ->
+                    Expect.equal [] (navigate ApiariesView baseModel).viewHistory
+            , test "does not record public views" <|
+                \_ ->
+                    let
+                        model =
+                            { signedInModel | viewState = PublicProfileView "beekeeper" }
+                    in
+                    Expect.equal [] (navigate ApiariesView model).viewHistory
+            , test "clears the history on sign-in" <|
+                \_ ->
+                    let
+                        model =
+                            { baseModel | viewHistory = [ ulikList, ApiariesView ] }
+                    in
+                    Expect.equal [] (Tuple.first (update (AuthStateUpdated { uid = "user-1", email = "user@example.test" }) model)).viewHistory
+            , test "clears the history on sign-out" <|
+                \_ ->
+                    let
+                        model =
+                            { signedInModel | viewHistory = [ ulikList, ApiariesView ] }
+                    in
+                    Expect.equal [] (Tuple.first (update ClickLogout model)).viewHistory
+            , test "clears the history when a module is disabled" <|
+                \_ ->
+                    let
+                        model =
+                            { signedInModel | viewHistory = [ ulikList, ApiariesView ] }
+                    in
+                    Expect.equal [] (Tuple.first (update ToggleEnableTrutowiska model)).viewHistory
+            ]
+        ]

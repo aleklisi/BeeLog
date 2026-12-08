@@ -12,7 +12,8 @@ Brak jednego, aktualnego miejsca z dokumentacją architektury, modelu danych, pr
 - Rozdzielenie odpowiedzialności: `docs/` opisuje obecne zachowanie, `openspec/specs/` pozostaje źródłem prawdy dla wymagań, `README.md` daje zwięzły przegląd i linkuje do `docs/`, a `CHANGELOG.md` przechowuje historię zmian.
 - Dodanie skryptu `scripts/check-docs-links.mjs` weryfikującego wyłącznie linki wewnętrzne oraz celu `make docs_check`.
 - Zdefiniowanie zasady utrzymania dokumentacji: zmiana zachowania, konfiguracji lub struktury wymaga aktualizacji `docs/` w tym samym zadaniu.
-- Brak zmian w kodzie aplikacji — zmiana obejmuje wyłącznie dokumentację, skrypt walidacyjny i `Makefile`.
+- Dopisanie do `AGENTS.md` reguły, że agent AI implementujący funkcję lub inną istotną zmianę aktualizuje `docs/` w tym samym zadaniu i uruchamia `make docs_check`.
+- Brak zmian w kodzie aplikacji — zmiana obejmuje wyłącznie dokumentację, skrypt walidacyjny, `Makefile` i `AGENTS.md`.
 
 ## Decisions
 
@@ -32,12 +33,13 @@ Brak jednego, aktualnego miejsca z dokumentacją architektury, modelu danych, pr
 8. **Model danych:** `docs/data-model.md` opisuje kolekcje `pasieczyska`, `hives` (z podkolekcją `notes`), `users` (z podkolekcjami zasobów hodowlanych), `breederQueens`, `starterColonies`, `finisherColonies`, `breedingFrames`, `rearingBatches` oraz `users/{uid}/rearingSequences`. Dla każdej kolekcji: przeznaczenie, najważniejsze pola, klucz właściciela (`adminId` lub `userId`), relacje i odesłanie do `firestore.rules`. Dokument nie powiela pełnej treści reguł — wskazuje plik i opisuje model uprawnień.
 9. **Dokumenty funkcji:** każdy plik w `docs/features/` ma stałe sekcje: „Cel”, „Kto i kiedy używa”, „Przepływ użytkownika”, „Kluczowe stany i dane”, „Tryb ciemny i mobile”, „Ograniczenia i przypadki brzegowe”, „Powiązane specyfikacje OpenSpec”. Sekcje mogą być krótkie, ale nie mogą być pominięte.
 10. **Funkcje planowane:** `docs/features/planned-features.md` opisuje wyłącznie funkcje jeszcze niezaimplementowane, wyraźnie oznaczone jako planowane, z linkiem do odpowiedniej zmiany OpenSpec. Dokumentacja nie może przedstawiać funkcji planowanych jako dostępnych.
-11. **Link z README:** `README.md` otrzymuje sekcję „Dokumentacja” z linkiem do `docs/README.md` oraz kilkoma najważniejszymi linkami bezpośrednimi. Pełna reorganizacja README należy do zmiany `sync-readme-and-ai-readme-rule`; ta zmiana dodaje tylko link, aby uniknąć konfliktu.
+11. **Link z README:** `README.md` otrzymuje sekcję „Dokumentacja” z linkiem do `docs/README.md` oraz kilkoma najważniejszymi linkami bezpośrednimi. Pełna reorganizacja README należy do zakończonej zmiany `readme-sync-and-ai-rule`; ta zmiana dodaje tylko link, aby uniknąć konfliktu.
 12. **Walidacja linków:** nowy skrypt `scripts/check-docs-links.mjs` korzysta wyłącznie z modułów wbudowanych Node (`node:fs`, `node:path`, `node:url`), bez nowych zależności. Skanuje pliki `.md` w `docs/` oraz `README.md`, sprawdza linki względne do plików, ignoruje linki zewnętrzne `http(s)`, `mailto:`, `tel:`, czyste kotwice `#...` oraz linki w blokach kodu. Nie waliduje istnienia sekcji docelowych (kotwic `#...`) — to świadome ograniczenie.
 13. **Make:** cel `docs_check` uruchamia `node scripts/check-docs-links.mjs`, jest dodany do `.PHONY` i opisany w `docs/development.md`. Cel **nie** jest początkowo częścią `test_all`/`all_test`; można go dodać później, gdy dokumentacja się ustabilizuje.
-14. **Utrzymanie:** po każdej zmianie zachowania, konfiguracji, struktury katalogów lub komend należy zaktualizować odpowiedni dokument w `docs/` w tym samym zadaniu. Jeśli zmiana nie wpływa na dokumentację, autor jawnie to potwierdza. Zasada zostanie dopisana do `AGENTS.md` i `README.md` w ramach zmiany `sync-readme-and-ai-readme-rule`; ta zmiana definiuje ją w specyfikacji.
-15. **Zakres:** wyłącznie `docs/`, `scripts/check-docs-links.mjs`, `Makefile` (cel `docs_check`) i minimalny link w `README.md`. Bez zmian w kodzie Elm, regułach Firestore, konfiguracji Firebase/Vite i testach aplikacji.
+14. **Utrzymanie:** po każdej zmianie zachowania, konfiguracji, struktury katalogów lub komend należy zaktualizować odpowiedni dokument w `docs/` w tym samym zadaniu. Jeśli zmiana nie wpływa na dokumentację, autor jawnie to potwierdza. Zasada dla agentów AI zostanie dopisana do `AGENTS.md` w ramach tej zmiany jako sekcja „Documentation maintenance”, spójna z istniejącą sekcją „README maintenance”.
+15. **Zakres:** wyłącznie `docs/`, `scripts/check-docs-links.mjs`, `Makefile` (cel `docs_check`), minimalny link w `README.md` i sekcja o utrzymaniu dokumentacji w `AGENTS.md`. Bez zmian w kodzie Elm, regułach Firestore, konfiguracji Firebase/Vite i testach aplikacji.
 16. **Testy:** `make test_openspec` oraz `make docs_check`. Nie uruchamiamy `make elm_test` ani `make e2e_test`, ponieważ zmiana nie dotyka kodu aplikacji.
+17. **Reguła dla agentów AI:** agent implementujący funkcję lub zmieniający zachowanie, konfigurację, strukturę, komendę albo model danych aktualizuje właściwy dokument w `docs/` w tym samym zadaniu, dopisuje nowy dokument do indeksu i uruchamia `make docs_check`. Przy zmianie bez wpływu na dokumentację agent jawnie potwierdza jej weryfikację w podsumowaniu zadania. Reguła trafia do `AGENTS.md` i jest weryfikowana scenariuszami w `spec.md`.
 
 ## Capabilities
 
@@ -51,8 +53,8 @@ None.
 
 ## Impact
 - Affected specs: `project-documentation-and-features-guide`
-- Affected code: nowy katalog `docs/` (indeks, architektura, development, model danych, deployment, dokumenty funkcji), `scripts/check-docs-links.mjs`, `Makefile` (cel `docs_check`), sekcja „Dokumentacja” w `README.md`.
-- Poza zakresem: kod Elm i JS, `firestore.rules`, `firebase.json`, `vite.config.mjs`, testy `make elm_test` i `make e2e_test`, pełna przebudowa README (należy do `sync-readme-and-ai-readme-rule`), wpis w `CHANGELOG.md` (dodawany przy implementacji zgodnie z regułą repozytorium).
+- Affected code: nowy katalog `docs/` (indeks, architektura, development, model danych, deployment, dokumenty funkcji), `scripts/check-docs-links.mjs`, `Makefile` (cel `docs_check`), sekcja „Dokumentacja” w `README.md`, sekcja o utrzymaniu dokumentacji w `AGENTS.md`.
+- Poza zakresem: kod Elm i JS, `firestore.rules`, `firebase.json`, `vite.config.mjs`, testy `make elm_test` i `make e2e_test`, pełna przebudowa README (należy do `readme-sync-and-ai-rule`), wpis w `CHANGELOG.md` (dodawany przy implementacji zgodnie z regułą repozytorium).
 
 ## Pytania i odpowiedzi
 
@@ -67,3 +69,4 @@ None.
 - Pierwsza wersja dokumentacji nie zawiera zrzutów ekranu.
 - Dokumentacja pozostaje w repozytorium; nie jest publikowana jako osobna witryna.
 - Walidator sprawdza cele plikowe, ale nie kotwice nagłówków.
+- Reguła aktualizacji `docs/` przez agenta AI trafia do `AGENTS.md` w tej zmianie; wyzwalaczem jest każda istotna zmiana (zachowanie, konfiguracja, struktura, komendy, model danych), a przy braku wpływu agent jawnie potwierdza weryfikację dokumentacji.

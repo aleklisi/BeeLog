@@ -199,7 +199,7 @@ Cel `make docs_check` SHALL być dostępny i udokumentowany w `docs/development.
 ---
 
 ### Requirement: Zasada utrzymania aktualności dokumentacji
-Po każdej zmianie zachowania aplikacji, konfiguracji, struktury katalogów, komend lub modelu danych SHALL zostać zaktualizowany odpowiedni dokument w `docs/` w ramach tego samego zadania. Jeżeli zmiana nie wpływa na dokumentację, autor SHALL jawnie potwierdzić, że aktualizacja nie jest potrzebna. Zasada SHALL być spójna z regułą aktualizacji `README.md` i `AGENTS.md` opisaną w zmianie `sync-readme-and-ai-readme-rule`.
+Po każdej zmianie zachowania aplikacji, konfiguracji, struktury katalogów, komend lub modelu danych SHALL zostać zaktualizowany odpowiedni dokument w `docs/` w ramach tego samego zadania. Jeżeli zmiana nie wpływa na dokumentację, autor SHALL jawnie potwierdzić, że aktualizacja nie jest potrzebna. Zasada SHALL być spójna z regułą aktualizacji `README.md` opisaną w specyfikacji `readme-sync-and-ai-rule`.
 
 #### Scenario: Zmiana zachowania funkcji
 - **WHEN** zadanie zmienia zachowanie istniejącej funkcji
@@ -218,12 +218,44 @@ Po każdej zmianie zachowania aplikacji, konfiguracji, struktury katalogów, kom
 
 ---
 
+### Requirement: Obowiązkowa aktualizacja dokumentacji przez agenta AI
+Każde zadanie agenta AI w repozytorium **BeeLog** SHALL kończyć się weryfikacją `docs/`. Zmiana zachowania, konfiguracji, struktury katalogów, komend lub modelu danych SHALL wymagać aktualizacji właściwego dokumentu w `docs/` w tym samym zadaniu. Brak wpływu na `docs/` SHALL wymagać jawnego potwierdzenia weryfikacji w podsumowaniu zadania. `AGENTS.md` SHALL zawierać tę regułę dla agentów AI.
+
+#### Scenario: Agent implementuje nową funkcję
+- **WHEN** agent AI implementuje nową funkcję opisaną w zmianie OpenSpec
+- **THEN** dodaje albo aktualizuje właściwy dokument w `docs/features/`
+- **AND** dopisuje nowy dokument do indeksu `docs/README.md`, jeśli go utworzył
+- **AND** przenosi opis z `docs/features/planned-features.md`, jeśli funkcja była tam oznaczona jako planowana
+- **AND** uruchamia `make docs_check`
+
+#### Scenario: Agent zmienia konfigurację, komendę lub model danych
+- **WHEN** zadanie agenta AI zmienia zmienną środowiskową, cel `make`, port, krok wdrożenia, kolekcję lub pole Firestore
+- **THEN** agent aktualizuje odpowiednio `docs/development.md`, `docs/deployment.md` albo `docs/data-model.md`
+- **AND** dokumentacja nie opisuje starej konfiguracji ani usuniętych pól
+
+#### Scenario: Zmiana bez wpływu na dokumentację
+- **WHEN** zadanie agenta AI ogranicza się do refaktoryzacji wewnętrznej, poprawki testów lub stylu bez wpływu na zachowanie, konfigurację, strukturę, komendy i model danych
+- **THEN** agent weryfikuje `docs/` i pozostawia je bez zbędnych zmian
+- **AND** w podsumowaniu zadania jawnie potwierdza, że dokumentacja została sprawdzona i nie wymaga aktualizacji
+
+#### Scenario: Agent pomija aktualizację dokumentacji
+- **WHEN** zadanie zmieniające zachowanie, konfigurację, strukturę, komendę albo model danych kończy się bez zmian w `docs/` i bez jawnego potwierdzenia braku wpływu
+- **THEN** zadanie nie jest uznawane za ukończone
+- **AND** brakująca aktualizacja dokumentacji jest uzupełniana przed ukończeniem zadania
+
+#### Scenario: Reguła w AGENTS.md
+- **WHEN** agent AI rozpoczyna pracę w repozytorium
+- **THEN** `AGENTS.md` zawiera sekcję o utrzymaniu dokumentacji z obowiązkiem aktualizacji `docs/` w tym samym zadaniu
+- **AND** reguła wskazuje `make docs_check` jako weryfikację linków wewnętrznych
+
+---
+
 ### Requirement: Zakres zmiany ograniczony do dokumentacji i walidacji linków
-Zmiana SHALL obejmować wyłącznie pliki w `docs/`, skrypt `scripts/check-docs-links.mjs`, cel `docs_check` w `Makefile` oraz minimalny link do dokumentacji w `README.md`. Zmiana SHALL NOT modyfikować kodu Elm i JavaScript, reguł `firestore.rules`, konfiguracji Firebase/Vite ani testów aplikacji.
+Zmiana SHALL obejmować wyłącznie pliki w `docs/`, skrypt `scripts/check-docs-links.mjs`, cel `docs_check` w `Makefile`, minimalny link do dokumentacji w `README.md` oraz sekcję o utrzymaniu dokumentacji w `AGENTS.md`. Zmiana SHALL NOT modyfikować kodu Elm i JavaScript, reguł `firestore.rules`, konfiguracji Firebase/Vite ani testów aplikacji.
 
 #### Scenario: Weryfikacja zakresu zmiany
 - **WHEN** autor sprawdza diff przed zakończeniem zadania
-- **THEN** diff zawiera wyłącznie pliki dokumentacji, skrypt walidacji linków, wpis w `Makefile` i link w `README.md`
+- **THEN** diff zawiera wyłącznie pliki dokumentacji, skrypt walidacji linków, wpis w `Makefile`, link w `README.md` i regułę w `AGENTS.md`
 - **AND** nie zawiera zmian w kodzie aplikacji ani w regułach bezpieczeństwa
 
 #### Scenario: Uruchomienie testów zmiany
@@ -234,11 +266,12 @@ Zmiana SHALL obejmować wyłącznie pliki w `docs/`, skrypt `scripts/check-docs-
 ---
 
 ### Requirement: Kryteria akceptacji dokumentacji
-Dokumentacja SHALL być uznana za gotową, gdy: istnieją wszystkie pliki wymienione w strukturze `docs/`, indeks linkuje do każdego z nich, każdy dokument funkcji ma wymagane sekcje, diagramy Mermaid są obecne w `architecture.md`, `make docs_check` przechodzi, `make test_openspec` przechodzi, a `README.md` zawiera działający link do `docs/README.md`.
+Dokumentacja SHALL być uznana za gotową, gdy: istnieją wszystkie pliki wymienione w strukturze `docs/`, indeks linkuje do każdego z nich, każdy dokument funkcji ma wymagane sekcje, diagramy Mermaid są obecne w `architecture.md`, `make docs_check` przechodzi, `make test_openspec` przechodzi, `AGENTS.md` zawiera regułę aktualizacji dokumentacji przez agenta AI, a `README.md` zawiera działający link do `docs/README.md`.
 
 #### Scenario: Odbiór zmiany dokumentacyjnej
 - **WHEN** autor lub recenzent weryfikuje ukończenie zmiany
 - **THEN** wszystkie pliki i sekcje wymagane w specyfikacji istnieją
+- **AND** `AGENTS.md` zawiera wykonywalną regułę aktualizacji `docs/` przez agenta AI
 - **AND** `make docs_check` oraz `make test_openspec` kończą się powodzeniem
 
 #### Scenario: Brakujący dokument funkcji

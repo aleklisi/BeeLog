@@ -360,17 +360,28 @@ app.ports.jsCopyPublicProfileLink?.subscribe(async slug => {
     }
 });
 
+let lastKnownPath = window.location.pathname;
+
 app.ports.jsNavigatePublicPath?.subscribe(path => {
     window.history.pushState({}, '', path);
+    lastKnownPath = window.location.pathname;
     app.ports.pathChanged.send(window.location.pathname);
 });
 
-window.addEventListener('popstate', () => app.ports.pathChanged.send(window.location.pathname));
+const reportPathChange = () => {
+    const path = window.location.pathname;
+    if (path === lastKnownPath) return;
+    lastKnownPath = path;
+    app.ports.pathChanged.send(path);
+};
+
+window.addEventListener('popstate', reportPathChange);
 document.addEventListener('click', event => {
     const link = event.target.closest?.('a[data-public-path]');
     if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     window.history.pushState({}, '', link.dataset.publicPath);
+    lastKnownPath = window.location.pathname;
     app.ports.pathChanged.send(window.location.pathname);
 });
 

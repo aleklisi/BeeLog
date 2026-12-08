@@ -175,7 +175,7 @@ settingsView t user model =
     in
     Ui.card []
         [ Ui.pageHeader
-            [ button [ class "settings-primary-action", onClick (NavigateTo ApiariesView) ] [ text t.back ]
+            [ Ui.backButton [] (NavigateBack ApiariesView) t.back
             , h2 [ style "margin" "0", style "color" headingColor ] [ text t.settings ]
             ]
             []

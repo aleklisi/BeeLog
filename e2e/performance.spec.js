@@ -48,6 +48,23 @@ test('menu entry is always available, filters work, and apiary header preselects
   await page.getByRole('button', { name: 'Powrót' }).click();
 });
 
+test('back from Settings and Performance returns to the projection that opened them', async ({ page }) => {
+  await initialize(page, 'pl', true);
+  await page.locator('[data-testid="apiary-card"][data-apiary-id="mating-performance"] h3').click();
+  await expect(page.getByRole('heading', { name: 'Trutowisko: Performance mating apiary' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Wydajność unasienniania' }).click();
+  await expect(page.getByTestId('performance-view')).toBeVisible();
+  await page.getByRole('button', { name: 'Powrót' }).click();
+  await expect(page.getByRole('heading', { name: 'Trutowisko: Performance mating apiary' })).toBeVisible();
+
+  await page.getByTestId('main-menu-toggle').click();
+  await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
+  await expect(page.getByRole('heading', { name: '⚙️ Ustawienia' })).toBeVisible();
+  await page.getByRole('button', { name: '← Powrót' }).click();
+  await expect(page.getByRole('heading', { name: 'Trutowisko: Performance mating apiary' })).toBeVisible();
+});
+
 test('performance tables and empty states support English, dark mode and narrow screens', async ({ page }) => {
   await initialize(page, 'en');
   await page.setViewportSize({ width: 375, height: 812 });

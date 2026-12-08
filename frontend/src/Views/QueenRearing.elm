@@ -1170,7 +1170,7 @@ queenRearingView t _ model =
         , case detailId of
             Just identifier ->
                 div []
-                    [ actionButton (tr "← Batches" "← Lista serii") (NavigateTo (Maybe.withDefault QueenRearingView model.todoReturnView))
+                    [ Ui.backButton [] (NavigateBack QueenRearingView) (tr "← Batches" "← Lista serii")
                     , case List.filter (\batch -> batch.id == identifier) model.queenRearingData.rearingBatches |> List.head of
                         Just batch ->
                             batchView batch

@@ -2,6 +2,7 @@ module Ui.Components exposing
     ( ButtonRole(..)
     , actionButton
     , actionGroup
+    , backButton
     , buttonClass
     , card
     , compactButton
@@ -137,6 +138,15 @@ actionButton role attrs children =
 compactButton : ButtonRole -> List (Attribute msg) -> List (Html msg) -> Html msg
 compactButton role attrs children =
     button ([ class (compactButtonClass role) ] ++ attrs) children
+
+
+{-| Shared back navigation control. Every in-app back button uses this role so
+the control keeps the same appearance, sizing, and focus treatment across views.
+The visible label (localized per view) also becomes the accessible name.
+-}
+backButton : List (Attribute msg) -> msg -> String -> Html msg
+backButton attrs msg label =
+    actionButton Secondary (type_ "button" :: onClick msg :: attrs) [ text label ]
 
 
 actionGroup : List (Html msg) -> Html msg

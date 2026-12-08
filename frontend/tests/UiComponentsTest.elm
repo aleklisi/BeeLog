@@ -48,6 +48,16 @@ suite =
                         [ Selector.classes [ "ui-btn", "ui-btn-neutral", "ui-btn-sm" ]
                         , Selector.attribute (Attr.attribute "aria-label" "Reorder hive")
                         ]
+        , test "backButton uses the shared secondary role and forwards attributes" <|
+            \() ->
+                backButton [ Attr.attribute "data-testid" "back" ] () "← Powrót"
+                    |> Query.fromHtml
+                    |> Query.has
+                        [ Selector.classes [ "ui-btn", "ui-btn-secondary", "secondary-action" ]
+                        , Selector.attribute (Attr.attribute "type" "button")
+                        , Selector.attribute (Attr.attribute "data-testid" "back")
+                        , Selector.text "← Powrót"
+                        ]
         , test "formActions groups action buttons inside ui-form-actions" <|
             \() ->
                 formActions

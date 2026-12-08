@@ -336,7 +336,7 @@ queenRearingResourcesView t model =
                         ]
             in
             div [ class "mx-auto max-w-5xl space-y-4", attribute "data-testid" "queen-resource-detail-view" ]
-                [ button [ onClick (NavigateTo QueenRearingResourcesView) ] [ text (tr "← Resources" "← Zasoby") ]
+                [ Ui.backButton [] (NavigateBack QueenRearingResourcesView) (tr "← Resources" "← Zasoby")
                 , h2 [ class "text-2xl font-bold" ]
                     [ text
                         (if isBreederQueen then
@@ -460,7 +460,7 @@ queenRearingResourcesView t model =
             div [ class "mx-auto max-w-5xl space-y-4", attribute "data-testid" "queen-rearing-resources-view" ]
                 [ div [ class "mb-2 flex flex-wrap items-center justify-between gap-3" ]
                     [ h2 [ class "m-0 text-2xl font-bold" ] [ text (tr "Queen rearing resources" "Zasoby hodowli matek") ]
-                    , button [ onClick (NavigateTo QueenRearingView) ] [ text (tr "← Queen rearing" "← Hodowla matek") ]
+                    , Ui.backButton [] (NavigateBack QueenRearingView) (tr "← Queen rearing" "← Hodowla matek")
                     ]
                 , card SectionBreederQueens (tr "Breeder queens" "Matki reprodukcyjne") "👑" "breederQueens" (List.length model.queenRearingData.breederQueens) breederRows
                 , card SectionStarters

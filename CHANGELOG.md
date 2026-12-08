@@ -1,5 +1,30 @@
 # Changelog
 
+## [2026-12-08] Odrzucenie zmiany OpenSpec: eksport serii do Google Calendar
+
+- Usunięto niezatwierdzoną zmianę `queen-rearing-google-calendar-export` wraz z jej propozycją, designem, specyfikacją i zadaniami; funkcja nie będzie realizowana.
+- Usunięto wzmiankę o planowanym eksporcie z README i notatki w specyfikacji `queen-rearing`.
+
+## [2026-12-08] Spójny przycisk powrotu
+
+- Ujednolicono wszystkie przyciski powrotu w aplikacji przez wspólny komponent `Ui.backButton` (rola drugorzędna) w widokach Settings, Performance, Todo, pasieczysk, uli, trutowisk, dostępności matek i hodowli matek.
+- Dodano test jednostkowy komponentu oraz zaktualizowano test E2E kolorów akcji w Settings.
+
+## [2026-12-08] Archiwizacja OpenSpec: kontekstowa nawigacja powrotna
+
+- Zsynchronizowano wymagania `main-navigation` z historią nawigacji i kontekstowymi przyciskami powrotu.
+- Dodano testy jednostkowe historii nawigacji oraz test E2E powrotu z Settings i Performance do projekcji; zaktualizowano README.
+
+## [2026-12-08] Naprawa testów nawigacji powrotnej
+
+- Zaktualizowano testy E2E do nowej nawigacji kontekstowej (powrót do ostatnio odwiedzonego widoku) oraz poprawiono skanowanie NFC serii hodowlanej, aby zapisywało bieżący widok w historii.
+- Zmieniono obsługę `popstate`, aby zmiana samego hasha nie przełączała aplikacji na publiczny landing przed obsługą linku NFC.
+
+## [2026-12-07] Reguła aktualizacji dokumentacji przez agenta AI w projekcie docs
+
+- Dodano do zmiany `project-documentation-and-features-guide` wymaganie „Obowiązkowa aktualizacja dokumentacji przez agenta AI” wraz ze scenariuszami i zadaniami.
+- Rozszerzono zakres zmiany o sekcję „Documentation maintenance” w `AGENTS.md` oraz zaktualizowano decyzje, notatki i design.
+
 ## [2026-12-07] Archiwizacja OpenSpec: komasowanie mateczników serii
 
 - Zsynchronizowano `openspec/specs/queen-rearing/spec.md` oraz dodano nową specyfikację `openspec/specs/queen-rearing/combining/spec.md`.

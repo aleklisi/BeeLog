@@ -223,6 +223,9 @@ test('calculates demand on mating apiaries list and sorts mating hives in detail
   await results.getByTestId('zapotrzebowanie-result-item').filter({ hasText: 'Ulik PUNC' }).click();
   await expect(page.getByRole('heading', { name: 'Ulik Weselny: Ulik PUNC' })).toBeVisible();
   await page.getByRole('button', { name: '← Powrót' }).click();
+  // Back returns to the previous view (the Mating Apiaries list), not the projection.
+  await expect(page.getByRole('heading', { name: 'Trutowiska' })).toBeVisible();
+  await page.getByTestId('apiary-card').filter({ hasText: 'Trutowisko zapotrzebowania' }).click();
   await expect(page.getByRole('heading', { name: 'Trutowisko: Trutowisko zapotrzebowania' })).toBeVisible();
   await expect(page.getByTestId('trutowsk-section-toggle-zapotrzebowanie')).toHaveCount(0);
 

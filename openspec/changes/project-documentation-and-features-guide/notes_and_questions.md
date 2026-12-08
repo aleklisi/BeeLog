@@ -14,9 +14,10 @@
 - **Funkcje planowane:** tylko w `planned-features.md`, wyraźnie oznaczone, z linkiem do zmiany OpenSpec; nigdy jako dostępne.
 - **Walidacja linków:** `scripts/check-docs-links.mjs` (tylko Node built-in), skanuje `docs/**/*.md` i `README.md`, sprawdza linki względne, ignoruje `http(s)`, `mailto:`, `tel:`, czyste kotwice i linki w blokach kodu; błąd → kod `1` z plikiem, linią i celem.
 - **Make:** nowy cel `docs_check` w `.PHONY`, opisany w `docs/development.md`; **nie** wchodzi początkowo do `test_all`/`all_test`.
-- **README:** tylko minimalna sekcja „Dokumentacja” z linkiem do `docs/README.md`; pełna przebudowa należy do zmiany `sync-readme-and-ai-readme-rule`.
+- **README:** tylko minimalna sekcja „Dokumentacja” z linkiem do `docs/README.md`; pełna przebudowa należy do zakończonej zmiany `readme-sync-and-ai-rule`.
 - **Utrzymanie:** zmiana zachowania/konfiguracji/struktury/komend → aktualizacja `docs/` w tym samym zadaniu; brak wpływu → jawne potwierdzenie.
-- **Zakres:** tylko `docs/`, `scripts/check-docs-links.mjs`, `Makefile`, link w `README.md`. Bez kodu Elm/JS, reguł Firestore, konfiguracji Firebase/Vite i testów aplikacji.
+- **Reguła dla agentów AI:** `AGENTS.md` zawiera sekcję „Documentation maintenance”: agent implementujący funkcję lub zmieniający zachowanie, konfigurację, strukturę, komendę albo model danych aktualizuje `docs/` w tym samym zadaniu, dopisuje nowe dokumenty do indeksu i uruchamia `make docs_check`; przy braku wpływu jawnie potwierdza weryfikację w podsumowaniu.
+- **Zakres:** tylko `docs/`, `scripts/check-docs-links.mjs`, `Makefile`, link w `README.md` i sekcja w `AGENTS.md`. Bez kodu Elm/JS, reguł Firestore, konfiguracji Firebase/Vite i testów aplikacji.
 - **Testy:** `make test_openspec` + `make docs_check`; bez `elm_test` i `e2e_test`.
 
 ## Pytania rozstrzygnięte
@@ -25,6 +26,7 @@
 - **Czy dokumentacja ma zawierać zrzuty ekranu?** Rekomendacja: nie w pierwszej wersji — szybciej się starzeją i wymagają binariów. Właściciel: zespół. Wpływ: mniejsza liczba rozjazdów, ale mniejsza poglądowość. Status: nieblokujące.
 - **Czy `docs/` ma być publikowane poza repozytorium (np. GitHub Pages)?** Poza zakresem; na razie dokumentacja żyje w repo i na GitHubie. Właściciel: zespół. Wpływ: brak wpływu na implementację. Status: nieblokujące.
 - **Czy walidować kotwice `#sekcja` w linkach?** Świadomie nie w pierwszej wersji — generowanie slugów dla polskich znaków jest kruche. Właściciel: zespół. Wpływ: literówka w kotwicy nie zostanie wykryta. Status: nieblokujące.
+- **Gdzie zapisać regułę dla agentów AI i co ma ją wyzwalać?** Reguła trafia do `spec.md` jako osobne wymaganie oraz do `AGENTS.md` jako sekcja „Documentation maintenance”. Wyzwalaczem jest każda istotna zmiana: zachowanie, konfiguracja, struktura katalogów, komendy i model danych; przy braku wpływu agent jawnie potwierdza weryfikację. Właściciel: zespół. Wpływ: rozszerza zakres zmiany o `AGENTS.md`. Status: rozstrzygnięte.
 
 ## Przyjęte rozstrzygnięcia
 
@@ -32,6 +34,7 @@
 - Pierwsza wersja dokumentacji nie zawiera zrzutów ekranu.
 - Dokumentacja pozostaje w repozytorium; nie jest publikowana jako osobna witryna.
 - Walidator sprawdza cele plikowe, ale nie kotwice nagłówków.
+- Reguła aktualizacji `docs/` przez agenta AI jest osobnym wymaganiem w `spec.md` i sekcją w `AGENTS.md`; obowiązuje przy każdej istotnej zmianie.
 
 ## Uwagi implementacyjne
 
@@ -46,7 +49,8 @@
 5. Dodać `planned-features.md` z linkami do zmian OpenSpec.
 6. Dodać skrypt linków i cel `make docs_check`.
 7. Dodać sekcję „Dokumentacja” w `README.md`.
-8. Uruchomić `make docs_check` i `make test_openspec`.
+8. Dodać sekcję „Documentation maintenance” w `AGENTS.md` z regułą aktualizacji `docs/` przez agenta AI.
+9. Uruchomić `make docs_check` i `make test_openspec`.
 
 ### Skrypt `scripts/check-docs-links.mjs` — algorytm
 
@@ -84,11 +88,11 @@ docs_check:
 - `features/analytics.md`: Firebase Analytics, zdarzenia, zgody, tryb E2E.
 - `features/planned-features.md`: udostępnianie pasiek, katalog „Nasze pasieki”, eksport CSV, raporty, izolacja środowisk.
 
-### Koordynacja z `sync-readme-and-ai-readme-rule`
+### Koordynacja z `readme-sync-and-ai-rule`
 
 - Ta zmiana dodaje wyłącznie sekcję „Dokumentacja” z linkiem; nie przebudowuje README.
 - Zmiana README ma pierwszeństwo przy pełnej reorganizacji; konflikt rozstrzygać na korzyść spójnego, jednego linku do `docs/`.
-- Zasada utrzymania dokumentacji jest zdefiniowana tutaj, a jej treść w `AGENTS.md`/`README.md` należy do zmiany README.
+- Zasada utrzymania dokumentacji jest zdefiniowana tutaj; sekcję o utrzymaniu dokumentacji dopisujemy do `AGENTS.md` w tej zmianie, obok istniejącej sekcji „README maintenance”.
 
 ### Pułapki
 

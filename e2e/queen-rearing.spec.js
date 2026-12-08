@@ -119,6 +119,8 @@ test('queen rearing completes a batch directly and completes a zero-acceptance b
     await expect(page.getByText('2', { exact: true })).toBeVisible();
     await expect(page.getByText('3', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: '← Hodowla matek' }).click();
+    // Back returns to the batch detail that opened the resources, not straight to the list.
+    await page.getByRole('button', { name: '← Lista serii' }).click();
 
     await page.getByRole('button', { name: 'Utwórz zaplanowaną serię' }).click();
     const plannedBatches = () => page.locator('[data-testid^="qr-batch-"]').filter({ hasText: 'Zaplanowana' });
@@ -418,6 +420,8 @@ test('queen-rearing resources edit safely, protect active assignments, and delet
     await expect(starterRow).toBeVisible();
 
     await page.getByRole('button', { name: '← Hodowla matek' }).click();
+    // Back returns to the conflicting batch detail that opened the resources.
+    await page.getByRole('button', { name: '← Lista serii' }).click();
     await page.getByTestId(batchTestId).click();
     await page.getByTestId(batchTestId).getByTitle('Usuń serię').click();
     await expect(page.getByTestId(batchTestId)).toHaveCount(0);

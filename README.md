@@ -64,16 +64,11 @@ CI w GitHub Actions sprawdza specyfikacje, testy Elm, budowanie, testy E2E i pok
 - **Pasieki weselne:** śledzenie etapów ulików, terminów, alertów i filtrowanie, sortowanie ulików po dacie wygryzienia matki, sekcja „Zapotrzebowanie” oraz jedna zwijana sekcja ustawień ulika — [specyfikacja](openspec/specs/mating-apiaries/spec.md), [zapotrzebowanie](openspec/specs/trutowsk-zapotrzebowanie/spec.md).
 - **Hodowla matek:** zasoby, serie, harmonogram, kalendarz, komasowanie mateczników z tego samego dnia z klikalnymi powiązaniami serii ([specyfikacja komasowania](openspec/specs/queen-rearing/combining/spec.md)) oraz notatki serii, dzienna dostępność matek poszczególnych linii, eksport do Trello oraz pobieranie serii, zasobów i dostępności do CSV — [specyfikacja](openspec/specs/queen-rearing/spec.md), [dostępność matek](openspec/specs/queen-line-daily-availability/spec.md).
 - **Analiza wydajności:** porównanie pasieczysk weselnych i serii hodowlanych z filtrami okresu, częściowymi metrykami notatek oraz eksportem CSV — [specyfikacja](openspec/specs/apiary-and-series-performance/spec.md).
+- **Nawigacja powrotna:** przyciski powrotu mają spójny wygląd we wszystkich widokach i prowadzą do ostatnio odwiedzonego widoku, a po wejściu z linku NFC lub głębokiego linku wracają do pasieki, w której obiekt aktualnie się znajduje — [specyfikacja](openspec/specs/main-navigation/spec.md).
 - **Widok To-Do:** automatycznie generowana lista pilnych zadań i problemów dla uli towarowych, ulików weselnych i serii hodowlanych z licznikiem w menu i nawigacją powrotną — [specyfikacja](openspec/specs/todo-view-issues-navigation/spec.md).
 - **Profil publiczny pszczelarza:** edytowalna strona pod własnym slugiem oraz katalog opublikowanych profili — [specyfikacja](openspec/changes/apiary-public-page-and-directory/specs/apiary-public-page-and-directory/spec.md).
 - **Praca w terenie:** stałe linki pasiek zapisywane na tagach NFC oraz dyktowanie notatek w przeglądarkach obsługujących te funkcje — [specyfikacja NFC](openspec/specs/nfc-and-data/spec.md), [specyfikacja linku NFC pasieki](openspec/specs/apiary-nfc-link/spec.md).
 - **Ustawienia i konto:** język polski lub angielski, moduły, zgody prywatności i usuwanie konta — [ustawienia](openspec/specs/settings-and-user/spec.md), [prywatność](openspec/specs/privacy-and-consent/spec.md), [usuwanie konta](openspec/specs/account-deletion/spec.md).
-
-### Planowane funkcje
-
-Poniższe zmiany są w toku planowania lub implementacji i nie są deklarowane jako dostępne:
-
-- **Eksport kalendarza hodowli do Google Calendar:** [zmiana OpenSpec](openspec/changes/queen-rearing-google-calendar-export/).
 
 ## Dokumentacja
 

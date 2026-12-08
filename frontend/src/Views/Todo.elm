@@ -46,7 +46,7 @@ todoView t model =
     in
     div [ attribute "data-testid" "todo-view" ]
         [ Ui.pageHeader
-            [ Ui.actionButton Ui.Secondary [ onClick (NavigateTo ApiariesView), attribute "aria-label" t.back ] [ text t.back ]
+            [ Ui.backButton [] (NavigateBack ApiariesView) t.back
             , h2 [ style "margin" "0", style "color" headingColor ] [ text (todoTitle english) ]
             ]
             []

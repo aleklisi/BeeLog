@@ -6,6 +6,7 @@ import Html.Events exposing (..)
 import I18n exposing (Translations)
 import QueenRearing.Domain as Domain
 import Types.Core exposing (Model, Msg(..), QueenRearingSubView(..))
+import Ui.Components as Ui
 
 
 queenAvailabilityView : Translations -> Model -> Html Msg
@@ -354,13 +355,10 @@ queenAvailabilityView t model =
                     [ text (tText "Expected/planned virgin (N) and mated (UNC) queens by day and breeding line (without mortality tracking). Max range: 120 days." "Planowana/oczekiwana liczba matek nieunasiennionych (N) i unasiennionych (UNC) w podziale na dzień i linię (bez śledzenia śmiertelności). Maks. zakres: 120 dni.") ]
                 ]
             , div [ class "flex flex-wrap items-center gap-2" ]
-                [ button
-                    [ type_ "button"
-                    , onClick (SetQueenRearingSubView QRSubViewList)
-                    , attribute "data-testid" "qr-availability-back"
-                    , class secondaryBtnClass
-                    ]
-                    [ text (tText "← Batch list" "← Lista serii") ]
+                [ Ui.backButton
+                    [ attribute "data-testid" "qr-availability-back" ]
+                    (SetQueenRearingSubView QRSubViewList)
+                    (tText "← Batch list" "← Lista serii")
                 , button
                     [ type_ "button"
                     , onClick ExportQueenRearingAvailability
