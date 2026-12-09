@@ -589,6 +589,78 @@ textarea {
     }
 }
 
+/* ==========================================================================
+   Public directory map
+   ========================================================================== */
+
+#public-directory-map {
+    position: relative;
+    z-index: 0;
+    width: 100%;
+    height: 20rem;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    border-radius: 0.5rem;
+    background-color: #f1f5f9;
+}
+
+#public-directory-map .leaflet-container {
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+}
+
+.apiary-map-div-icon {
+    background: transparent;
+    border: none;
+}
+
+.apiary-map-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 9999px;
+    background-color: #f59e0b;
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.45);
+    font-size: 0.85rem;
+    line-height: 1;
+}
+
+.apiary-map-popup {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.apiary-map-popup a {
+    font-weight: 600;
+    color: #15803d;
+}
+
+.dark #public-directory-map {
+    border-color: #334155;
+    background-color: #1e293b;
+}
+
+.dark #public-directory-map .leaflet-control-attribution {
+    background: rgba(15, 23, 42, 0.85);
+    color: #e2e8f0;
+}
+
+.dark #public-directory-map .leaflet-control-attribution a {
+    color: #93c5fd;
+}
+
+@media (min-width: 640px) {
+    #public-directory-map {
+        height: 24rem;
+    }
+}
+
 @media (min-width: 768px) {
     .ui-card {
         padding: 1.25rem;

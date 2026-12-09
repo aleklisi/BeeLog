@@ -6,6 +6,7 @@ import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import I18n exposing (Translations, translationsFor)
+import ApiaryMap
 import Json.Decode as Decode exposing (Value)
 import Json.Encode as Encode
 import QueenRearing.Domain as QueenDomain
@@ -162,6 +163,9 @@ init flags =
       , publicDirectory = []
       , publicDirectoryLoading = False
       , publicDirectoryError = Nothing
+      , publicDirectoryMapLocations = []
+      , publicDirectoryMapPending = 0
+      , publicDirectoryMapFailed = 0
       , publicProfilePhotoInput = ""
       , publicProfilePhotoChanged = False
       , publicProfileMarkdownHtml = ""
@@ -294,7 +298,7 @@ init flags =
                 jsLoadPublicProfile slug
 
             Just PublicDirectoryView ->
-                jsLoadPublicDirectory ()
+                Cmd.batch [ jsInitApiaryMap (), jsLoadPublicDirectory () ]
 
             _ ->
                 Cmd.none
@@ -633,6 +637,18 @@ port jsLoadPublicProfile : String -> Cmd msg
 port jsLoadPublicDirectory : () -> Cmd msg
 
 
+port jsInitApiaryMap : () -> Cmd msg
+
+
+port jsUpdateApiaryMap : List { slug : String, displayName : String, addressText : String, lat : Float, lng : Float } -> Cmd msg
+
+
+port jsClearApiaryMap : () -> Cmd msg
+
+
+port jsGeocodeApiaryAddresses : List { slug : String, displayName : String, addressText : String } -> Cmd msg
+
+
 port jsSavePublicProfile : { uid : String, oldSlug : String, slug : String, displayName : String, descriptionMarkdown : String, photoDataUrl : String, addressText : String, phone : String, published : Bool } -> Cmd msg
 
 
@@ -696,6 +712,9 @@ port ownerPublicProfileReceived : (Value -> msg) -> Sub msg
 
 
 port publicDirectoryReceived : (Value -> msg) -> Sub msg
+
+
+port apiaryMapLocationsReceived : (Value -> msg) -> Sub msg
 
 
 port publicProfilePhotoReceived : (Value -> msg) -> Sub msg
@@ -1246,26 +1265,33 @@ updateModel msg model =
             in
             case PublicRoutes.resolve path of
                 Just PublicDirectoryView ->
-                    ( { model | viewState = PublicDirectoryView, publicDirectoryLoading = True, publicDirectoryError = Nothing }
+                    ( { model
+                        | viewState = PublicDirectoryView
+                        , publicDirectoryLoading = True
+                        , publicDirectoryError = Nothing
+                        , publicDirectoryMapLocations = []
+                        , publicDirectoryMapPending = 0
+                        , publicDirectoryMapFailed = 0
+                      }
                     , jsLoadPublicDirectory ()
                     )
 
                 Just (PublicProfileView slug) ->
                     ( { model | viewState = PublicProfileView slug, publicProfileLoading = True, publicProfileError = Nothing }
-                    , jsLoadPublicProfile slug
+                    , Cmd.batch [ jsClearApiaryMap (), jsLoadPublicProfile slug ]
                     )
 
                 Just PublicLandingView ->
-                    ( { model | viewState = PublicLandingView }, Cmd.none )
+                    ( { model | viewState = PublicLandingView }, jsClearApiaryMap () )
 
                 Just LoginView ->
-                    ( { model | viewState = LoginView }, Cmd.none )
+                    ( { model | viewState = LoginView }, jsClearApiaryMap () )
 
                 Just _ ->
-                    ( { model | viewState = PublicLandingView }, Cmd.none )
+                    ( { model | viewState = PublicLandingView }, jsClearApiaryMap () )
 
                 Nothing ->
-                    ( { model | viewState = PublicLandingView }, Cmd.none )
+                    ( { model | viewState = PublicLandingView }, jsClearApiaryMap () )
 
         NavigatePublicPath path ->
             ( model, jsNavigatePublicPath path )
@@ -1305,10 +1331,44 @@ updateModel msg model =
         PublicDirectoryReceived result ->
             case result of
                 Ok profiles ->
-                    ( { model | publicDirectory = profiles, publicDirectoryLoading = False, publicDirectoryError = Nothing }, Cmd.none )
+                    let
+                        candidates =
+                            ApiaryMap.candidatesFromProfiles profiles
+
+                        geocodeCmd =
+                            if List.isEmpty candidates then
+                                Cmd.batch [ jsInitApiaryMap (), jsUpdateApiaryMap [] ]
+
+                            else
+                                Cmd.batch [ jsInitApiaryMap (), jsGeocodeApiaryAddresses candidates ]
+                    in
+                    ( { model
+                        | publicDirectory = profiles
+                        , publicDirectoryLoading = False
+                        , publicDirectoryError = Nothing
+                        , publicDirectoryMapLocations = []
+                        , publicDirectoryMapPending = List.length candidates
+                        , publicDirectoryMapFailed = 0
+                      }
+                    , geocodeCmd
+                    )
 
                 Err error ->
                     ( { model | publicDirectoryLoading = False, publicDirectoryError = Just error }, Cmd.none )
+
+        ApiaryMapLocationsReceived result ->
+            case result of
+                Ok snapshot ->
+                    ( { model
+                        | publicDirectoryMapLocations = snapshot.locations
+                        , publicDirectoryMapPending = snapshot.pending
+                        , publicDirectoryMapFailed = snapshot.failed
+                      }
+                    , jsUpdateApiaryMap snapshot.locations
+                    )
+
+                Err _ ->
+                    ( model, Cmd.none )
 
         PublicProfileInput field value ->
             let
@@ -4662,6 +4722,16 @@ subscriptions _ =
                 in
                 PublicDirectoryReceived decoded
             )
+        , apiaryMapLocationsReceived
+            (\value ->
+                let
+                    decoded =
+                        case Decode.decodeValue (Decode.field "error" Decode.string) value of
+                            Ok error -> Err error
+                            Err _ -> Decode.decodeValue ApiaryMap.decodeSnapshot value |> Result.mapError Decode.errorToString
+                in
+                ApiaryMapLocationsReceived decoded
+            )
         , publicProfilePhotoReceived
             (\value ->
                 case Decode.decodeValue (Decode.field "error" Decode.string) value of
@@ -4904,26 +4974,61 @@ publicDirectoryView model =
                     ]
                 ]
 
-        statusContent =
-            if model.publicDirectoryLoading then
-                p [ attribute "role" "status", attribute "aria-live" "polite" ] [ text (if english then "Loading apiaries…" else "Ładowanie pasiek…") ]
+        loadingContent =
+            p [ attribute "role" "status", attribute "aria-live" "polite" ] [ text (if english then "Loading apiaries…" else "Ładowanie pasiek…") ]
 
-            else
-                case model.publicDirectoryError of
-                    Just error ->
-                        div [ attribute "role" "alert" ] [ p [] [ text error ], button [ class "min-h-11 rounded-md border px-4 py-2", onClick (PathChanged "/nasze-pasieki") ] [ text (if english then "Retry" else "Ponów") ] ]
+        errorContent error =
+            div [ attribute "role" "alert" ] [ p [] [ text error ], button [ class "min-h-11 rounded-md border px-4 py-2", onClick (PathChanged "/nasze-pasieki") ] [ text (if english then "Retry" else "Ponów") ] ]
 
-                    Nothing ->
-                        if List.isEmpty model.publicDirectory then
-                            p [ class "rounded-lg bg-slate-100 p-6 text-center dark:bg-slate-800", attribute "data-testid" "public-directory-empty" ] [ text (if english then "No published apiary profiles yet. Please check back later." else "Nie ma jeszcze opublikowanych profili. Zajrzyj ponownie później.") ]
+        emptyContent =
+            p [ class "rounded-lg bg-slate-100 p-6 text-center dark:bg-slate-800", attribute "data-testid" "public-directory-empty" ] [ text (if english then "No published apiary profiles yet. Please check back later." else "Nie ma jeszcze opublikowanych profili. Zajrzyj ponownie później.") ]
 
-                        else
-                            div [ class "grid gap-3 lg:grid-cols-2", attribute "data-testid" "public-directory-list" ] (List.map profileCard model.publicDirectory)
+        directoryList =
+            div [ class "grid gap-3 lg:grid-cols-2", attribute "data-testid" "public-directory-list" ] (List.map profileCard model.publicDirectory)
+
+        mapTotal =
+            List.length model.publicDirectoryMapLocations + model.publicDirectoryMapPending + model.publicDirectoryMapFailed
+
+        mapPanel =
+            div [ class "flex flex-col gap-2", attribute "data-testid" "public-directory-map-panel" ]
+                [ h2 [ class "m-0 text-xl font-semibold" ] [ text (if english then "Apiaries on the map" else "Pasieki na mapie") ]
+                , div
+                    [ id "public-directory-map"
+                    , attribute "role" "region"
+                    , attribute "aria-label" (if english then "Map of apiary locations" else "Mapa lokalizacji pasiek")
+                    , tabindex 0
+                    , attribute "data-testid" "public-directory-map"
+                    ]
+                    []
+                , p [ class "m-0 text-sm text-slate-700 dark:text-slate-300", attribute "aria-live" "polite", attribute "data-testid" "public-directory-map-status" ]
+                    [ text (ApiaryMap.statusText { english = english, total = mapTotal, located = List.length model.publicDirectoryMapLocations, pending = model.publicDirectoryMapPending, failed = model.publicDirectoryMapFailed }) ]
+                , p [ class "m-0 text-xs text-slate-500 dark:text-slate-400", attribute "data-testid" "public-directory-map-geocoding-note" ]
+                    [ text (if english then "Addresses are geocoded with OpenStreetMap/Nominatim and cached in your browser." else "Adresy są geokodowane przez OpenStreetMap/Nominatim i zapisywane w pamięci przeglądarki.") ]
+                , p [ class "m-0 text-xs text-slate-500 dark:text-slate-400" ]
+                    [ text (if english then "Map data: " else "Dane mapy: ")
+                    , a [ href "https://www.openstreetmap.org/copyright", target "_blank", rel "noopener noreferrer", class "underline", attribute "data-testid" "public-directory-map-attribution" ] [ text "© OpenStreetMap contributors" ]
+                    ]
+                ]
+
+        loadedContent =
+            div [ class "flex flex-col gap-5" ]
+                [ mapPanel
+                , if List.isEmpty model.publicDirectory then emptyContent else directoryList
+                ]
     in
     div [ class "mx-auto flex max-w-5xl flex-col gap-5 py-5", attribute "data-testid" "public-directory-page" ]
         [ h1 [ class "text-3xl font-bold" ] [ text (if english then "Our apiaries" else "Nasze pasieki") ]
         , p [ class "m-0" ] [ text (if english then "Discover published beekeeper profiles." else "Poznaj opublikowane profile pszczelarzy.") ]
-        , statusContent
+        , if model.publicDirectoryLoading then
+            loadingContent
+
+          else
+            case model.publicDirectoryError of
+                Just error ->
+                    errorContent error
+
+                Nothing ->
+                    loadedContent
         ]
 
 

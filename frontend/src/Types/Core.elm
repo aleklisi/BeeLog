@@ -23,6 +23,22 @@ type alias PublicProfile =
     }
 
 
+type alias ApiaryMapLocation =
+    { slug : String
+    , displayName : String
+    , addressText : String
+    , lat : Float
+    , lng : Float
+    }
+
+
+type alias ApiaryMapSnapshot =
+    { locations : List ApiaryMapLocation
+    , pending : Int
+    , failed : Int
+    }
+
+
 type Language
     = PL
     | EN
@@ -289,6 +305,9 @@ type alias Model =
     , publicDirectory : List PublicProfile
     , publicDirectoryLoading : Bool
     , publicDirectoryError : Maybe String
+    , publicDirectoryMapLocations : List ApiaryMapLocation
+    , publicDirectoryMapPending : Int
+    , publicDirectoryMapFailed : Int
     , publicProfilePhotoInput : String
     , publicProfilePhotoChanged : Bool
     , publicProfileMarkdownHtml : String
@@ -430,6 +449,7 @@ type Msg
     | PathChanged String
     | PublicProfileReceived (Result String (Maybe PublicProfile))
     | PublicDirectoryReceived (Result String (List PublicProfile))
+    | ApiaryMapLocationsReceived (Result String ApiaryMapSnapshot)
     | OwnerProfileReceived (Result String (Maybe PublicProfile))
     | PublicProfileInput String String
     | PublicProfilePublishedChanged Bool
