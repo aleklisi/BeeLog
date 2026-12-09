@@ -31,7 +31,7 @@ BeeLog SHALL przechowywać publiczny profil pszczelarza w kolekcji Cloud Firesto
 ---
 
 ### Requirement: Walidacja i unikalność sluga
-Slug SHALL być definiowany przez użytkownika, SHALL być globalnie unikalny poprzez identyfikator dokumentu i SHALL spełniać reguły formatu oraz listę slugów zarezerwowanych. Zmiana sluga SHALL zwolnić stary slug, SHALL NOT tworzyć przekierowania i SHALL wymagać potwierdzenia z ostrzeżeniem o utracie dotychczasowego linku NFC/QR.
+Slug SHALL być definiowany przez użytkownika, SHALL być globalnie unikalny poprzez identyfikator dokumentu i SHALL spełniać reguły formatu oraz listę slugów zarezerwowanych. Zmiana sluga SHALL zwolnić stary slug, SHALL NOT tworzyć przekierowania i SHALL wymagać potwierdzenia z ostrzeżeniem o utracie dotychczasowego linku NFC.
 
 #### Scenario: Akceptacja poprawnego sluga
 - **WHEN** użytkownik wpisuje slug `pasieka-lisiecka-2026`
@@ -256,7 +256,7 @@ Ustawienia SHALL zawierać piątą sekcję „Publiczny profil pszczelarza”, d
 
 #### Scenario: Ostrzeżenie o zmianie sluga
 - **WHEN** właściciel zmienia slug na inny
-- **THEN** aplikacja wyświetla ostrzeżenie, że stary link, tag NFC i kod QR przestaną działać
+- **THEN** aplikacja wyświetla ostrzeżenie, że stary link i tag NFC przestaną działać
 - **AND** zapisuje zmianę dopiero po potwierdzeniu
 
 ---

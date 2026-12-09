@@ -3,7 +3,7 @@
 ## Decyzje (potwierdzone)
 
 - **Katalog:** nowy `docs/` z plikami `README.md`, `architecture.md`, `development.md`, `data-model.md`, `deployment.md` oraz `features/`.
-- **Pliki funkcji:** `apiaries.md`, `commercial-hives.md`, `mating-apiaries.md`, `queen-rearing.md`, `nfc-and-qr.md`, `settings.md`, `analytics.md`, `planned-features.md`. Nazwy plików po angielsku, `kebab-case`, bez diakrytyków; treść po polsku.
+- **Pliki funkcji:** `apiaries.md`, `commercial-hives.md`, `mating-apiaries.md`, `queen-rearing.md`, `nfc-and-links.md`, `settings.md`, `analytics.md`, `planned-features.md`. Nazwy plików po angielsku, `kebab-case`, bez diakrytyków; treść po polsku.
 - **Język:** polski, terminologia spójna z `README.md`; nazwy techniczne, komendy, pola i identyfikatory w oryginale.
 - **Indeks:** `docs/README.md` linkuje do każdego dokumentu z jednozdaniowym opisem; nowy plik wymaga dopisania do indeksu.
 - **Źródła prawdy:** `docs/` = obecne zachowanie; `openspec/specs/` = wymagania; `README.md` = zwięzły przegląd; `CHANGELOG.md` = historia. Bez kopiowania wymagań i wpisów changeloga.
@@ -83,7 +83,7 @@ docs_check:
 - `features/commercial-hives.md`: struktura ula, korpusy, ramki, matka, krata, historia przeglądów, notatki głosowe.
 - `features/mating-apiaries.md`: stany `(B)`, `(M)`, `(N)`, `(UNC)`, terminy +10 dni (1–30), alerty, filtry, drag-and-drop.
 - `features/queen-rearing.md`: zasoby, serie `YYYY/NN`, etapy, rezerwacje, priorytety, eksport (jeśli dostępny).
-- `features/nfc-and-qr.md`: Web NFC, linki NFC, dynamiczne QR i strona publiczna — z rozróżnieniem stanu obecnego i planowanego.
+- `features/nfc-and-links.md`: Web NFC, linki NFC i strona publiczna — z rozróżnieniem stanu obecnego i planowanego.
 - `features/settings.md`: sekcje ustawień, i18n, tryb ciemny, usuwanie konta, prywatność/zgody.
 - `features/analytics.md`: Firebase Analytics, zdarzenia, zgody, tryb E2E.
 - `features/planned-features.md`: udostępnianie pasiek, katalog „Nasze pasieki”, eksport CSV, raporty, izolacja środowisk.

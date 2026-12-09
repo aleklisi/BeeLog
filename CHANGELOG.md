@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026-12-09] Usunięcie kodów QR
+
+- Usunięto funkcję dynamicznych kodów QR: widok „Kody QR”, sekcje QR w ustawieniach zasobów, porty Elm/JS, reguły Firestore `qrMappings` oraz zależność `qrcode`.
+- Usunięto zmianę OpenSpec `dynamic-qr-to-nfc-links` oraz wzmianki o kodach QR ze specyfikacji i dokumentacji; linki NFC pozostają bez zmian.
+
 ## [2026-12-08] Odrzucenie zmiany OpenSpec: eksport serii do Google Calendar
 
 - Usunięto niezatwierdzoną zmianę `queen-rearing-google-calendar-export` wraz z jej propozycją, designem, specyfikacją i zadaniami; funkcja nie będzie realizowana.

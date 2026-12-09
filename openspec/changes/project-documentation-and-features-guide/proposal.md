@@ -1,13 +1,13 @@
 # Proposal
 
 ## Why
-Aplikacja BeeLog (PWA w Elm MVU + Vite + Firebase) rozwija się o kolejne moduły i funkcje: pasieczyska i ule, trutowiska i uliki weselne, hodowlę matek, tagi NFC, dyktowanie głosowe, drag-and-drop, ustawienia, analitykę, a także planowane funkcje, takie jak dynamiczne kody QR, publiczna strona pasieki `/nazwa_pasieki`, katalog „Nasze pasieki”, udostępnianie pasieczysk, eksport CSV czy raporty. Wiedza o tym, jak aplikacja działa, jest dziś rozproszona między `README.md`, `AGENTS.md`, `CHANGELOG.md`, kod Elm/JS, reguły Firestore i specyfikacje OpenSpec.
+Aplikacja BeeLog (PWA w Elm MVU + Vite + Firebase) rozwija się o kolejne moduły i funkcje: pasieczyska i ule, trutowiska i uliki weselne, hodowlę matek, tagi NFC, dyktowanie głosowe, drag-and-drop, ustawienia, analitykę, a także planowane funkcje, takie jak publiczna strona pasieki `/nazwa_pasieki`, katalog „Nasze pasieki”, udostępnianie pasieczysk, eksport CSV czy raporty. Wiedza o tym, jak aplikacja działa, jest dziś rozproszona między `README.md`, `AGENTS.md`, `CHANGELOG.md`, kod Elm/JS, reguły Firestore i specyfikacje OpenSpec.
 
 Brak jednego, aktualnego miejsca z dokumentacją architektury, modelu danych, procesu developmentu i opisu funkcji powoduje, że nowe osoby oraz agenci AI muszą odtwarzać kontekst z kodu, a `README.md` nie może rosnąć w nieskończoność. Potrzebujemy katalogu `docs/` jako źródła wiedzy o **obecnym zachowaniu** systemu, z odesłaniem do OpenSpec jako źródła wymagań.
 
 ## What Changes
 - Utworzenie katalogu `docs/` z indeksem oraz dokumentami: `architecture.md`, `development.md`, `data-model.md`, `deployment.md` i `features/*.md`.
-- Dodanie dokumentacji funkcji z podziałem na moduły: pasieki i ule towarowe, trutowiska i uliki weselne, hodowla matek, NFC/QR, ustawienia i konto, analityka oraz funkcje planowane.
+- Dodanie dokumentacji funkcji z podziałem na moduły: pasieki i ule towarowe, trutowiska i uliki weselne, hodowla matek, NFC i linki, ustawienia i konto, analityka oraz funkcje planowane.
 - Uzupełnienie dokumentacji o diagramy Mermaid (architektura i przepływ danych), które GitHub renderuje bez dodatkowych narzędzi.
 - Rozdzielenie odpowiedzialności: `docs/` opisuje obecne zachowanie, `openspec/specs/` pozostaje źródłem prawdy dla wymagań, `README.md` daje zwięzły przegląd i linkuje do `docs/`, a `CHANGELOG.md` przechowuje historię zmian.
 - Dodanie skryptu `scripts/check-docs-links.mjs` weryfikującego wyłącznie linki wewnętrzne oraz celu `make docs_check`.
@@ -24,7 +24,7 @@ Brak jednego, aktualnego miejsca z dokumentacją architektury, modelu danych, pr
    - `docs/data-model.md` — kolekcje Firestore, właścicielstwo, relacje, reguły,
    - `docs/deployment.md` — build, hosting, Firebase, CI,
    - `docs/features/` — dokumenty funkcji.
-2. **Pliki funkcji:** `docs/features/apiaries.md`, `commercial-hives.md`, `mating-apiaries.md`, `queen-rearing.md`, `nfc-and-qr.md`, `settings.md`, `analytics.md`, `planned-features.md`. Nazwy plików w `kebab-case`, po angielsku i bez znaków diakrytycznych (stabilne linki); treść po polsku.
+2. **Pliki funkcji:** `docs/features/apiaries.md`, `commercial-hives.md`, `mating-apiaries.md`, `queen-rearing.md`, `nfc-and-links.md`, `settings.md`, `analytics.md`, `planned-features.md`. Nazwy plików w `kebab-case`, po angielsku i bez znaków diakrytycznych (stabilne linki); treść po polsku.
 3. **Język i styl:** cała treść po polsku, spójna terminologicznie z `README.md` (np. „pasieczysko”, „ulik weselny”, „trutowisko”, „korpus”, „półnadstawka”, „kraty odgrodowe”). Nazwy techniczne, komendy, pola i identyfikatory pozostają w oryginalnym brzmieniu.
 4. **Źródło prawdy:** `openspec/specs/` definiuje wymagania; `docs/` opisuje, jak system działa obecnie; `README.md` to zwięzły przegląd; `CHANGELOG.md` to historia. Dokumentacja nie kopiuje treści wymagań ze specyfikacji, tylko linkuje do właściwego pliku w `openspec/specs/<domena>/spec.md`.
 5. **Indeks:** `docs/README.md` zawiera krótki opis projektu, listę wszystkich dokumentów z jednozdaniowym opisem oraz sekcję „Jak czytać tę dokumentację” (od ogółu do szczegółu). Każdy nowy plik w `docs/` musi być dodany do indeksu.

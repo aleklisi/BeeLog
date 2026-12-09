@@ -80,7 +80,7 @@ Repozytorium **BeeLog** SHALL zawierać katalog `docs/` z indeksem, dokumentami 
 ---
 
 ### Requirement: Dokumentacja funkcji z ustaloną strukturą
-Każdy plik w `docs/features/` SHALL opisywać jedną funkcję lub spójny moduł i SHALL zawierać sekcje: „Cel”, „Kto i kiedy używa”, „Przepływ użytkownika”, „Kluczowe stany i dane”, „Tryb ciemny i mobile”, „Ograniczenia i przypadki brzegowe” oraz „Powiązane specyfikacje OpenSpec”. Zakres SHALL obejmować co najmniej: pasieki i ule towarowe, trutowiska i uliki weselne, hodowlę matek, NFC/QR, ustawienia i konto, analitykę oraz funkcje planowane.
+Każdy plik w `docs/features/` SHALL opisywać jedną funkcję lub spójny moduł i SHALL zawierać sekcje: „Cel”, „Kto i kiedy używa”, „Przepływ użytkownika”, „Kluczowe stany i dane”, „Tryb ciemny i mobile”, „Ograniczenia i przypadki brzegowe” oraz „Powiązane specyfikacje OpenSpec”. Zakres SHALL obejmować co najmniej: pasieki i ule towarowe, trutowiska i uliki weselne, hodowlę matek, NFC i linki, ustawienia i konto, analitykę oraz funkcje planowane.
 
 #### Scenario: Sprawdzenie działania wybranej funkcji
 - **WHEN** użytkownik, współtwórca lub agent AI szuka informacji o działaniu konkretnej funkcji
