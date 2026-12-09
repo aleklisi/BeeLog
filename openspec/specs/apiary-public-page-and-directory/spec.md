@@ -147,7 +147,7 @@ Zdjęcie profilowe SHALL być przetwarzane po stronie klienta przed zapisem: ska
 ---
 
 ### Requirement: Katalog „Nasze pasieki” — lista profili
-Aplikacja SHALL udostępniać publiczny katalog pod `/nasze-pasieki` bez logowania. Katalog SHALL pobierać wyłącznie profile z `published == true`, SHALL sortować je po `updatedAt` malejąco i SHALL ograniczać zapytanie do maksymalnie 100 profili. Każda pozycja SHALL prezentować nazwę, zdjęcie (jeśli istnieje), opis w skrócie, adres tekstowy oraz link do `/{slug}`. Katalog SHALL wyświetlać stan pusty, gdy nie ma opublikowanych profili.
+Aplikacja SHALL udostępniać publiczny katalog pod `/nasze-pasieki` bez logowania. Katalog SHALL pobierać wyłącznie profile z `published == true`, SHALL sortować je po `updatedAt` malejąco i SHALL ograniczać zapytanie do maksymalnie 100 profili. Każda pozycja SHALL prezentować nazwę, zdjęcie (jeśli istnieje), opis w skrócie, adres tekstowy oraz link do `/{slug}`. Katalog SHALL wyświetlać stan pusty, gdy nie ma opublikowanych profili. Nad listą SHALL być mapa pasiek (`apiary-map-from-address`).
 
 #### Scenario: Lista opublikowanych profili
 - **WHEN** odwiedzający otwiera `/nasze-pasieki` i istnieją opublikowane profile
@@ -166,6 +166,11 @@ Aplikacja SHALL udostępniać publiczny katalog pod `/nasze-pasieki` bez logowan
 #### Scenario: Pusty katalog
 - **WHEN** nie ma żadnego opublikowanego profilu
 - **THEN** katalog wyświetla przyjazny stan pusty z informacją, że można tu wrócić później
+
+#### Scenario: Mapa nad listą profili
+- **WHEN** katalog wyświetla opublikowane profile
+- **THEN** nad listą widoczna jest mapa pasiek z markerami dla geokodowanych adresów
+- **AND** profile bez możliwej lokalizacji pozostają na liście bez markera
 
 ---
 

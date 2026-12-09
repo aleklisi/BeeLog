@@ -1,5 +1,12 @@
 # Changelog
 
+## [2026-12-09] Mapa pasiek w katalogu publicznym
+
+- Dodano nad listą katalogu „Nasze pasieki” mapę Leaflet/OpenStreetMap z markerami dla profili mających adres, dymkami z linkiem do profilu, atrybucją OSM i komunikatami stanu PL/EN.
+- Adresy są geokodowane po stronie klienta przez Nominatim sekwencyjnie (maks. 1 zapytanie na sekundę), z progresywnymi markerami i wersjonowanym cache w `localStorage` (sukces 30 dni, brak wyniku 1 dzień).
+- Dodano tryb deterministyczny dla testów E2E, testy jednostkowe `ApiaryMap`, testy E2E mapy oraz style responsywne i ciemny motyw.
+- Zsynchronizowano wymagania do `openspec/specs/` i zarchiwizowano zmianę `apiary-map-from-address`.
+
 ## [2026-12-09] Usunięcie kodów QR
 
 - Usunięto funkcję dynamicznych kodów QR: widok „Kody QR”, sekcje QR w ustawieniach zasobów, porty Elm/JS, reguły Firestore `qrMappings` oraz zależność `qrcode`.

@@ -12,6 +12,7 @@ BeeLog pomaga rejestrować przeglądy, zarządzać pasiekami towarowymi i weseln
 
 - **Interfejs:** Elm 0.19.1, JavaScript, Tailwind CSS.
 - **Budowanie:** Vite 8 i `vite-plugin-elm`.
+- **Mapy:** Leaflet z kafelkami i geokodowaniem OpenStreetMap/Nominatim.
 - **Dane i logowanie:** Firebase Authentication, Cloud Firestore i Firebase Analytics.
 - **Weryfikacja:** testy Elm, testy E2E Playwright i walidacja OpenSpec.
 
@@ -66,7 +67,7 @@ CI w GitHub Actions sprawdza specyfikacje, testy Elm, budowanie, testy E2E i pok
 - **Analiza wydajności:** porównanie pasieczysk weselnych i serii hodowlanych z filtrami okresu, częściowymi metrykami notatek oraz eksportem CSV — [specyfikacja](openspec/specs/apiary-and-series-performance/spec.md).
 - **Nawigacja powrotna:** przyciski powrotu mają spójny wygląd we wszystkich widokach i prowadzą do ostatnio odwiedzonego widoku, a po wejściu z linku NFC lub głębokiego linku wracają do pasieki, w której obiekt aktualnie się znajduje — [specyfikacja](openspec/specs/main-navigation/spec.md).
 - **Widok To-Do:** automatycznie generowana lista pilnych zadań i problemów dla uli towarowych, ulików weselnych i serii hodowlanych z licznikiem w menu i nawigacją powrotną — [specyfikacja](openspec/specs/todo-view-issues-navigation/spec.md).
-- **Profil publiczny pszczelarza:** edytowalna strona pod własnym slugiem oraz katalog opublikowanych profili — [specyfikacja](openspec/changes/apiary-public-page-and-directory/specs/apiary-public-page-and-directory/spec.md).
+- **Profil publiczny pszczelarza:** edytowalna strona pod własnym slugiem oraz katalog opublikowanych profili z mapą pasiek, której lokalizacje są geokodowane z adresów przez OpenStreetMap/Nominatim i zapisywane w pamięci przeglądarki — [specyfikacja profilu](openspec/changes/apiary-public-page-and-directory/specs/apiary-public-page-and-directory/spec.md), [mapa pasiek](openspec/specs/apiary-map-from-address/spec.md).
 - **Praca w terenie:** stałe linki pasiek zapisywane na tagach NFC oraz dyktowanie notatek w przeglądarkach obsługujących te funkcje — [specyfikacja NFC](openspec/specs/nfc-and-data/spec.md), [specyfikacja linku NFC pasieki](openspec/specs/apiary-nfc-link/spec.md).
 - **Ustawienia i konto:** język polski lub angielski, moduły, zgody prywatności i usuwanie konta — [ustawienia](openspec/specs/settings-and-user/spec.md), [prywatność](openspec/specs/privacy-and-consent/spec.md), [usuwanie konta](openspec/specs/account-deletion/spec.md).
 

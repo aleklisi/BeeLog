@@ -85,8 +85,20 @@ test('directory map shows markers for apiaries with an address without network c
   await expect.poll(() => page.evaluate(() => (window.__E2E_MAP__?.markers || []).length)).toBe(2);
   expect(nominatimRequests).toBe(0);
 
+  const cachedEntries = await page.evaluate(() => {
+    const raw = localStorage.getItem('beelog_geocode_cache_v1');
+    return raw ? Object.values(JSON.parse(raw)) : [];
+  });
+  expect(cachedEntries).toHaveLength(2);
+  expect(cachedEntries.every(entry => entry.found === true)).toBeTruthy();
+
   await page.getByTestId('public-directory-map-mark').first().click();
   await expect(page.locator('.leaflet-popup-content a')).toHaveAttribute('href', /^\/(map-one|map-two)$/);
+
+  await page.reload();
+  await expect(page.getByTestId('public-directory-map-mark')).toHaveCount(2);
+  await expect(page.getByTestId('public-directory-map-status')).toContainText('Na mapie: 2 z 2 pasiek');
+  expect(nominatimRequests).toBe(0);
 });
 
 test('directory map stays visible with a message when no apiary has an address', async ({ page }) => {

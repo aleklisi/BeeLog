@@ -3,7 +3,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Katalog „Nasze pasieki” — lista profili
-Aplikacja SHALL udostępniać publiczny katalog pod `/nasze-pasieki` bez logowania. Katalog SHALL pobierać wyłącznie profile z `published == true`, SHALL sortować je po `updatedAt` malejąco i SHALL ograniczać zapytanie do maksymalnie 100 profili. Każda pozycja SHALL prezentować nazwę, zdjęcie (jeśli istnieje), opis w skrócie, adres tekstowy oraz link do `/{slug}`. Katalog SHALL wyświetlać stan pusty, gdy nie ma opublikowanych profili. Katalog SHALL wyświetlać nad listą mapę pasiek opisaną w specyfikacji `apiary-map-from-address`.
+Aplikacja SHALL udostępniać publiczny katalog pod `/nasze-pasieki` bez logowania. Katalog SHALL pobierać wyłącznie profile z `published == true`, SHALL sortować je po `updatedAt` malejąco i SHALL ograniczać zapytanie do maksymalnie 100 profili. Każda pozycja SHALL prezentować nazwę, zdjęcie (jeśli istnieje), opis w skrócie, adres tekstowy oraz link do `/{slug}`. Katalog SHALL wyświetlać stan pusty, gdy nie ma opublikowanych profili. Nad listą SHALL być mapa pasiek (`apiary-map-from-address`).
 
 #### Scenario: Lista opublikowanych profili
 - **WHEN** odwiedzający otwiera `/nasze-pasieki` i istnieją opublikowane profile
