@@ -34,7 +34,7 @@ jobs:
         # gitignored i nie trafia do CI. Zmienne procesu Vite wygrywaja z plikami .env.
         env:
           VITE_FIREBASE_ENV: prod
-          VITE_FIREBASE_API_KEY_PROD: ${{ vars.VITE_FIREBASE_API_KEY_PROD }}
+          VITE_FIREBASE_API_KEY_PROD: ${{ secrets.VITE_FIREBASE_API_KEY_PROD }}
           VITE_FIREBASE_AUTH_DOMAIN_PROD: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN_PROD }}
           VITE_FIREBASE_PROJECT_ID_PROD: ${{ vars.VITE_FIREBASE_PROJECT_ID_PROD }}
           VITE_FIREBASE_STORAGE_BUCKET_PROD: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET_PROD }}

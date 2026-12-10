@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-10] VITE_FIREBASE_API_KEY_PROD z GitHub Secrets, nie Vars
+
+- Poprawiono `.github/workflows/deploy-prod.yml`: `VITE_FIREBASE_API_KEY_PROD` pobierane jest teraz z `${{ secrets.VITE_FIREBASE_API_KEY_PROD }}` zamiast `${{ vars.VITE_FIREBASE_API_KEY_PROD }}`, zgodnie z tym gdzie zmienną faktycznie przechowuje GitHub.
+
 ## [2026-12-10] Automatyczne wdrożenie na dev przy każdym pushu po zielnych testach
 
 - Dodano workflow `deploy-dev.yml`: wyzwalany przy każdym pushu, uruchamia testy Elm i E2E (workflow_call do `elm-tests.yml` i `e2e.yml`), a dopiero po ich sukcesie buduje aplikację dev (`npm run build`) i wdraża ją na `beelog-4ec14` przez `firebase deploy --project beelog-4ec14` z tajemnicą `FIREBASE_SERVICE_ACCOUNT_BEE_LOG` oraz zmiennymi `VITE_FIREBASE_*` (bez sufiksu `_PROD`).
