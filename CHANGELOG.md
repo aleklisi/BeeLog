@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-10] Naprawa akcji Elm na Node.js 24 w GitHub Actions
+
+- Ustawiono `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true` na poziomie jobu w workflowach `elm-tests`, `build`, `coverage` i `e2e`, aby akcja `jorelali/setup-elm@v6` (Node 20) działała na Node.js 24 i zniknął komunikat o deprecymacji Node 20.
+
 ## [2026-12-10] Fix permission-denied when toggling mating apiaries in settings
 
 - Zmieniono regułę `allow update` dla `/users/{userId}` w `firestore.rules`: aktualizacja ustawień użytkownika (np. włączenie trutowisk/hodowli matek) jest teraz dozwolona gdy pole `publicProfileSlug` nie jest zmieniane w żądaniu; `validProfilePointerChange()` stosowane jest tylko gdy pole jest obecne w zapisie. Poprawia odrzucanie zapisu z `firestore/permission-denied` ("Brak uprawnień do wykonania tej operacji") dla użytkowników z opublikowanym profilem publicznym.
