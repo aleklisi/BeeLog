@@ -1256,3 +1256,7 @@
 
 - `firebase-hosting-merge.yml` i `firebase-hosting-pull-request.yml` (auto-generowane przez Firebase CLI) wykonywały `npm run build` bez setup Node/Elm i `npm ci`, więc na runnerze padały po 1 s błędem `vite: not found`.
 - Oba workflowy mają teraz te same kroki wstępne co `build.yml` (Node 24, Elm 0.19.1, cache `~/.elm`, `npm ci`) oraz kanoniczny build prod z `deploy-prod.yml`: zmienne `VITE_FIREBASE_*_PROD` z repo variables i `npm run build:prod`.
+
+## [2026-12-10] Usunięcie zduplikowanych workflowów deployujących prod
+
+- Usunięto autogenerowane `firebase-hosting-merge.yml` i `firebase-hosting-pull-request.yml`, które po pushu na `main` wyścigały się z `deploy-prod.yml` (inny sekret konta serwisowego, sam hosting bez testów). Jedynym deployem prod jest teraz `deploy-prod.yml` (pełny deploy: hosting, reguły Firestore i indeksy, po `make test_all`); preview deploye na PR-y zostały usunięte wraz z nimi.
