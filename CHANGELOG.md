@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-10] Automatyczne wdrożenie na dev przy każdym pushu po zielnych testach
+
+- Dodano workflow `deploy-dev.yml`: wyzwalany przy każdym pushu, uruchamia testy Elm i E2E (workflow_call do `elm-tests.yml` i `e2e.yml`), a dopiero po ich sukcesie buduje aplikację dev (`npm run build`) i wdraża ją na `beelog-4ec14` przez `firebase deploy --project beelog-4ec14` z tajemnicą `FIREBASE_SERVICE_ACCOUNT_BEE_LOG` oraz zmiennymi `VITE_FIREBASE_*` (bez sufiksu `_PROD`).
+
 ## [2026-12-10] Naprawa akcji Elm na Node.js 24 w GitHub Actions
 
 - Ustawiono `FORCE_JAVASCRIPT_ACTIONS_TO_NODE24=true` na poziomie jobu w workflowach `elm-tests`, `build`, `coverage` i `e2e`, aby akcja `jorelali/setup-elm@v6` (Node 20) działała na Node.js 24 i zniknął komunikat o deprecymacji Node 20.
