@@ -634,7 +634,15 @@ port jsCopyText : String -> Cmd msg
 port jsCopyPublicProfileLink : String -> Cmd msg
 
 
-port jsSaveApiaryOrders : List Apiary -> Cmd msg
+encodeApiaryForOrder : Apiary -> Encode.Value
+encodeApiaryForOrder apiary =
+    Encode.object
+        [ ( "id", Encode.string apiary.id )
+        , ( "order", Encode.int apiary.order )
+        ]
+
+
+port jsSaveApiaryOrders : Value -> Cmd msg
 
 
 port jsSaveHiveOrders : { apiaryId : String, hives : List Hive } -> Cmd msg
@@ -6312,7 +6320,7 @@ reorderDraggedItem collection apiaryId targetId after model =
                             ( { model | draggedOrderItem = Nothing }, Cmd.none )
 
                         else
-                            ( { model | apiaries = merged, draggedOrderItem = Nothing, suppressCardClick = True }, jsSaveApiaryOrders merged )
+                            ( { model | apiaries = merged, draggedOrderItem = Nothing, suppressCardClick = True }, jsSaveApiaryOrders (Encode.list encodeApiaryForOrder merged) )
 
                     CommercialHives ->
                         let

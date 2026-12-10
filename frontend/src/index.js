@@ -314,8 +314,6 @@ async function measureWriteLatency() {
     return Math.round((performance.now() - started) * 100) / 100;
 }
 
-app.ports.jsSetActiveView?.subscribe((keys) => setActiveViewKeys(keys));
-
 window.__beelogReleaseListeners = releaseAllSubscriptions;
 window.__beelogRecomputeApiaryCounters = recomputeApiaryCounters;
 
@@ -426,6 +424,7 @@ const app = Elm.Main.init({
     }
 });
 window.app = app;
+app.ports.jsSetActiveView?.subscribe((keys) => setActiveViewKeys(keys));
 renderGoogleSignInButton();
 
 const profileErrorText = error => {
@@ -2447,11 +2446,13 @@ function apiarySummaryPayload(apiaryId, data, summary, uliki, hives, baseUrl) {
 app.ports.jsLoadApiaries.subscribe(async (uid) => {
     if (window.__E2E__) {
         const state = getE2EState();
-        const apiaries = (state.apiaries || []).map(a => {
-            let uliki = a.uliki || (state.uliki && state.uliki[a.id]) || [];
-            let hives = a.hives || (state.hives && state.hives[a.id]) || [];
-            return { ...a, uliki: uliki, hives: hives };
-        });
+        const apiaries = (state.apiaries || [])
+            .map(a => {
+                let uliki = a.uliki || (state.uliki && state.uliki[a.id]) || [];
+                let hives = a.hives || (state.hives && state.hives[a.id]) || [];
+                return { ...a, uliki: uliki, hives: hives };
+            })
+            .sort((a, b) => (a.order || 0) - (b.order || 0));
         app.ports.apiariesReceived.send(apiaries);
         return;
     }
@@ -2518,9 +2519,12 @@ app.ports.jsLoadApiariesDetails.subscribe(async () => {
 app.ports.jsSaveApiaryOrders.subscribe(async (apiaries) => {
     if (window.__E2E__) {
         const state = getE2EState();
-        state.apiaries = apiaries;
+        const orderMap = new Map(apiaries.map(a => [a.id, a.order]));
+        state.apiaries = state.apiaries.map(apiary => ({
+            ...apiary,
+            order: orderMap.has(apiary.id) ? orderMap.get(apiary.id) : apiary.order
+        }));
         saveE2EState(state);
-        app.ports.apiariesReceived.send(state.apiaries);
         return;
     }
     try {

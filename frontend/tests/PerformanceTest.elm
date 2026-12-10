@@ -1,5 +1,6 @@
 module PerformanceTest exposing (suite)
 
+import Dict
 import Expect
 import Performance exposing (Period(..))
 import QueenRearing.Domain as Domain

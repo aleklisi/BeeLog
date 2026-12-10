@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026-12-10] Fix apiary order persistence in E2E tests
+
+- Fixed `jsSaveApiaryOrders` in `frontend/src/index.js` to merge order updates with existing apiary data instead of replacing it, preserving name, apiaryType, adminId, and other fields
+- Fixed `jsLoadApiaries` in E2E mode to sort apiaries by order field, matching production Firestore `orderBy("order")` behavior
+- Both fixes ensure drag-and-drop reordering persists correctly across page reloads in E2E tests
+
+## [2026-12-10] Fix e2e test initialization error
+
+- Fixed `ReferenceError: Cannot access 'app' before initialization` in `frontend/src/index.js:317` by moving the `app.ports.jsSetActiveView` subscription after Elm app initialization
+
 ## [2026-12-10] Zasada aktualizacji kolejki speców dla agentów
 
 - Dodano obowiązkową zasadę w `AGENTS.md`: po dodaniu lub zmianie speca, po jego zaimplementowaniu (całkowitym/częściowym) lub zarchiwizowaniu agent musi w tym samym zadaniu zaktualizować kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (przegląd, zależności, kolejność/fazy, ścieżka krytyczna).
