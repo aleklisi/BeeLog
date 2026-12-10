@@ -120,7 +120,8 @@ service cloud.firestore {
             && existsAfter(profileRef(request.resource.data.publicProfileSlug))
             && !exists(profileRef(request.resource.data.publicProfileSlug))));
       allow update: if request.auth != null && request.auth.uid == userId
-        && validProfilePointerChange();
+        && ( !('publicProfileSlug' in request.resource.data)
+          || validProfilePointerChange() );
       allow delete: if request.auth != null && request.auth.uid == userId;
 
       match /{subcollection}/{documentId} {

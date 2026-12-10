@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-10] Fix permission-denied when toggling mating apiaries in settings
+
+- Zmieniono regułę `allow update` dla `/users/{userId}` w `firestore.rules`: aktualizacja ustawień użytkownika (np. włączenie trutowisk/hodowli matek) jest teraz dozwolona gdy pole `publicProfileSlug` nie jest zmieniane w żądaniu; `validProfilePointerChange()` stosowane jest tylko gdy pole jest obecne w zapisie. Poprawia odrzucanie zapisu z `firestore/permission-denied` ("Brak uprawnień do wykonania tej operacji") dla użytkowników z opublikowanym profilem publicznym.
+
 ## [2026-12-10] Fix apiary order persistence in E2E tests
 
 - Fixed `jsSaveApiaryOrders` in `frontend/src/index.js` to merge order updates with existing apiary data instead of replacing it, preserving name, apiaryType, adminId, and other fields
