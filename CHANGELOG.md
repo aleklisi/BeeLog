@@ -1278,3 +1278,8 @@
 ## [2026-12-10] Fix openspec placeholder Purpose
 
 - Replaced TBD placeholder Purpose in spec/monitorowanie-warrozy with a real description.
+
+## [2026-12-10] Deploy prod czeka na testy Elm i E2E przed wdrożeniem
+
+- `deploy-prod.yml` rozbite na joby `elm-tests` i `e2e` (reusable workflows) oraz `deploy` z `needs: [elm-tests, e2e]` — wdrożenie na `bee-log-prod` następuje dopiero po przejściu obu jobów testowych.
+- Zaktualizowano opis wdrażania w `README.md`.

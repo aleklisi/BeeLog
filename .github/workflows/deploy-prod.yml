@@ -9,7 +9,14 @@ permissions:
   contents: read
 
 jobs:
+  elm-tests:
+    uses: ./.github/workflows/elm-tests.yml
+
+  e2e:
+    uses: ./.github/workflows/e2e.yml
+
   deploy:
+    needs: [elm-tests, e2e]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -17,20 +24,10 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - uses: jorelali/setup-elm@v6
-        with:
-          elm-version: 0.19.1
-      - uses: actions/cache@v5
-        with:
-          path: ~/.elm
-          key: ${{ runner.os }}-elm-${{ hashFiles('frontend/elm.json') }}
-          restore-keys: ${{ runner.os }}-elm-
       - uses: google-github-actions/auth@v3
         with:
           credentials_json: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_PROD }}'
       - run: npm ci
-      - name: Run full test suite
-        run: make test_all
       - name: Build production app
         # Wartosci _PROD z repo variables (Settings > Secrets and variables >
         # Actions > Variables) - odpowiednik lokalnego .env.prod, ktory jest
