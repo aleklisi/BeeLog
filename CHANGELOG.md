@@ -1270,3 +1270,7 @@
 ## [2026-12-10] Usunięcie zduplikowanych workflowów deployujących prod
 
 - Usunięto autogenerowane `firebase-hosting-merge.yml` i `firebase-hosting-pull-request.yml`, które po pushu na `main` wyścigały się z `deploy-prod.yml` (inny sekret konta serwisowego, sam hosting bez testów). Jedynym deployem prod jest teraz `deploy-prod.yml` (pełny deploy: hosting, reguły Firestore i indeksy, po `make test_all`); preview deploye na PR-y zostały usunięte wraz z nimi.
+
+## [2026-12-10] Fix openspec placeholder Purpose
+
+- Replaced TBD placeholder Purpose in spec/monitorowanie-warrozy with a real description.

@@ -1,7 +1,7 @@
 # monitorowanie-warrozy Specification
 
 ## Purpose
-TBD - created by archiving change monitorowanie-warrozy-ule-towarowe. Update Purpose after archive.
+Umożliwia włączenie i konfigurację monitorowania warrozy w ustawieniach pasieczysk towarowych, w tym wybór metody monitorowania (test pudrowy, naturalny osyp).
 
 ## Requirements
 
