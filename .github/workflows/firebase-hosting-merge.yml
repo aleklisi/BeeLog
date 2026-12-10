@@ -10,8 +10,35 @@ jobs:
   build_and_deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: VITE_FIREBASE_ENV=prod npm run build
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+      - uses: jorelali/setup-elm@v6
+        with:
+          elm-version: 0.19.1
+      - uses: actions/cache@v5
+        with:
+          path: ~/.elm
+          key: ${{ runner.os }}-elm-${{ hashFiles('frontend/elm.json') }}
+          restore-keys: ${{ runner.os }}-elm-
+      - run: npm ci
+      - name: Build production app
+        env:
+          VITE_FIREBASE_ENV: prod
+          VITE_FIREBASE_API_KEY_PROD: ${{ vars.VITE_FIREBASE_API_KEY_PROD }}
+          VITE_FIREBASE_AUTH_DOMAIN_PROD: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN_PROD }}
+          VITE_FIREBASE_PROJECT_ID_PROD: ${{ vars.VITE_FIREBASE_PROJECT_ID_PROD }}
+          VITE_FIREBASE_STORAGE_BUCKET_PROD: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET_PROD }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID_PROD: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID_PROD }}
+          VITE_FIREBASE_APP_ID_PROD: ${{ vars.VITE_FIREBASE_APP_ID_PROD }}
+          VITE_FIREBASE_MEASUREMENT_ID_PROD: ${{ vars.VITE_FIREBASE_MEASUREMENT_ID_PROD }}
+          VITE_GOOGLE_CLIENT_ID_PROD: ${{ vars.VITE_GOOGLE_CLIENT_ID_PROD }}
+        run: |
+          test -n "$VITE_FIREBASE_API_KEY_PROD" && test -n "$VITE_GOOGLE_CLIENT_ID_PROD" || { echo "::error::Brak repo variables VITE_FIREBASE_API_KEY_PROD / VITE_GOOGLE_CLIENT_ID_PROD - ustaw je wg README (Konfiguracja srodowiska)."; exit 1; }
+          npm run build:prod
+          grep -rq "$VITE_FIREBASE_API_KEY_PROD" dist || { echo "::error::dist/ nie zawiera konfiguracji bee-log-prod."; exit 1; }
       - uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: ${{ secrets.GITHUB_TOKEN }}

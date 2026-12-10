@@ -1245,3 +1245,14 @@
 ## [2026-12-10] Skuteczność leczenia warrozy (OpenSpec)
 
 - Dodano nowy OpenSpec change `skutecznosc-leczenia-warrozy` opisujący ocenę skuteczności leczenia na podstawie dwóch pomiarów warrozy (przed i po zabiegu).
+
+## [2026-12-10] Deploy dev/prod z parametrem FIREBASE_ENV
+
+- `make deploy` przyjmuje `FIREBASE_ENV=dev|prod` (domyślnie dev → `beelog-4ec14`); aliasy `make deploy-dev`/`deploy-prod`/`build-dev`/`build-prod` budują przez `vite --mode dev|prod` i wdrażają z explicite `--project`.
+- Dodano fail-fast walidację `.env.prod` (komplet zmiennych `_PROD` i `VITE_GOOGLE_CLIENT_ID_PROD`) oraz weryfikację `dist/` po buildzie; `.env.prod` przepisano z snipetu JS na format zmiennych Vite.
+- `googleClientId` przycisku Google Sign-In pochodzi teraz z env (`VITE_GOOGLE_CLIENT_ID`/`_PROD`) zamiast hardcoded ID projektu dev; `deploy-prod.yml` buduje z repo variables `_PROD`.
+
+## [2026-12-10] Naprawa workflowów firebase-hosting (vite: not found)
+
+- `firebase-hosting-merge.yml` i `firebase-hosting-pull-request.yml` (auto-generowane przez Firebase CLI) wykonywały `npm run build` bez setup Node/Elm i `npm ci`, więc na runnerze padały po 1 s błędem `vite: not found`.
+- Oba workflowy mają teraz te same kroki wstępne co `build.yml` (Node 24, Elm 0.19.1, cache `~/.elm`, `npm ci`) oraz kanoniczny build prod z `deploy-prod.yml`: zmienne `VITE_FIREBASE_*_PROD` z repo variables i `npm run build:prod`.

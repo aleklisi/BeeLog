@@ -2,13 +2,12 @@ import { Elm } from './Main.elm';
 import './styles.css';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { app as firebaseApp, auth, db, getAnalytics, isSupported, logEvent, setAnalyticsCollectionEnabled, setUserProperties, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, limit, getDocs, getCountFromServer, onSnapshot, runTransaction, Timestamp, increment } from '../../src/firebase.js';
+import { app as firebaseApp, auth, db, googleClientId, getAnalytics, isSupported, logEvent, setAnalyticsCollectionEnabled, setUserProperties, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, limit, getDocs, getCountFromServer, onSnapshot, runTransaction, Timestamp, increment } from '../../src/firebase.js';
 import { summaryFromDocument, hasSummaryCounters, deltaForChange, deltaForMove, deltaToIncrements, emptySummary } from './firestore/apiaryCounters.mjs';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential } from 'firebase/auth';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 
-const googleClientId = '463631392264-t76kj0hsba8utbq52privcvhoh9m2qii.apps.googleusercontent.com';
 let isFirebaseAuthenticated = Boolean(auth.currentUser);
 
 function renderGoogleSignInButton() {
@@ -2947,11 +2946,6 @@ app.ports.jsLoadMoreHives.subscribe(async ({ apiaryId }) => {
     }
     advanceChildListPage("hives", apiaryId);
     subscribeChildList("hives", apiaryId);
-});
-
-    } catch (error) {
-        app.ports.operationError.send(error.message);
-    }
 });
 
 app.ports.jsSaveHiveOrders.subscribe(async ({ apiaryId, hives }) => {

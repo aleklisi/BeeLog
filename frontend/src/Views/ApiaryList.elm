@@ -56,7 +56,8 @@ apiariesView t model =
         ]
 
 apiaryCardView : Translations -> Model -> Apiary -> Html Msg
-apiaryCardView t model apiary =    let
+apiaryCardView t model apiary =
+    let
         cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
         textColor = if model.darkMode then "#e0e0e0" else "#333"
         headingColor = if model.darkMode then "#ffffff" else "#2c3e50"

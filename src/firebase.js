@@ -39,6 +39,13 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 const googleProvider = new GoogleAuthProvider();
 
+// Google Identity Services client ID przycisku logowania (frontend/src/index.js).
+// Kazdy projekt Firebase ma wlasny klient OAuth: dev uzywa fallbacku ponizej,
+// prod wymaga VITE_GOOGLE_CLIENT_ID_PROD z konsoli projektu bee-log-prod.
+const googleClientId = isProd
+  ? import.meta.env.VITE_GOOGLE_CLIENT_ID_PROD
+  : import.meta.env.VITE_GOOGLE_CLIENT_ID || "463631392264-t76kj0hsba8utbq52privcvhoh9m2qii.apps.googleusercontent.com";
+
 // Opt-in emulator wiring for the opt-in load tests (`make load_test`).
 // The application never connects to emulators unless the build explicitly
 // requests it, so production behaviour is unchanged.
@@ -61,7 +68,8 @@ export {
   setAnalyticsCollectionEnabled,
   setUserProperties,
   deleteUser,
-  googleProvider, 
+  googleProvider,
+  googleClientId,
   signInWithPopup, 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 

@@ -8,7 +8,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build && cp -r dist/frontend/* dist/ && rm -rf dist/frontend",
+    "build": "vite build --mode dev && cp -r dist/frontend/* dist/ && rm -rf dist/frontend",
+    "build:dev": "vite build --mode dev && cp -r dist/frontend/* dist/ && rm -rf dist/frontend",
+    "build:prod": "vite build --mode prod && cp -r dist/frontend/* dist/ && rm -rf dist/frontend",
     "preview": "vite preview",
     "test:elm": "cd frontend && elm-test",
     "test:e2e": "npx playwright test",
