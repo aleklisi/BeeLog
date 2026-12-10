@@ -1,8 +1,8 @@
 # Changelog
 
-## [2026-12-10] VITE_FIREBASE_API_KEY_PROD z GitHub Secrets, nie Vars
+## [2026-12-10] VITE_FIREBASE_API_KEY_PROD i VITE_GOOGLE_CLIENT_ID_PROD z GitHub Secrets, nie Vars
 
-- Poprawiono `.github/workflows/deploy-prod.yml`: `VITE_FIREBASE_API_KEY_PROD` pobierane jest teraz z `${{ secrets.VITE_FIREBASE_API_KEY_PROD }}` zamiast `${{ vars.VITE_FIREBASE_API_KEY_PROD }}`, zgodnie z tym gdzie zmienną faktycznie przechowuje GitHub.
+- Poprawiono `.github/workflows/deploy-prod.yml`: `VITE_FIREBASE_API_KEY_PROD` oraz `VITE_GOOGLE_CLIENT_ID_PROD` pobierane są teraz z `${{ secrets.* }}` zamiast `${{ vars.* }}`, zgodnie z tym gdzie zmienne faktycznie przechowuje GitHub.
 
 ## [2026-12-10] Automatyczne wdrożenie na dev przy każdym pushu po zielnych testach
 
