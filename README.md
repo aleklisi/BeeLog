@@ -71,6 +71,10 @@ CI w GitHub Actions sprawdza specyfikacje, testy Elm, budowanie, testy E2E i pok
 - **Praca w terenie:** stałe linki pasiek zapisywane na tagach NFC oraz dyktowanie notatek w przeglądarkach obsługujących te funkcje — [specyfikacja NFC](openspec/specs/nfc-and-data/spec.md), [specyfikacja linku NFC pasieki](openspec/specs/apiary-nfc-link/spec.md).
 - **Ustawienia i konto:** język polski lub angielski, moduły, zgody prywatności i usuwanie konta — [ustawienia](openspec/specs/settings-and-user/spec.md), [prywatność](openspec/specs/privacy-and-consent/spec.md), [usuwanie konta](openspec/specs/account-deletion/spec.md).
 
+### Planowane
+
+- **Ramka pracy w uliach towarowych:** flaga „Używa ramki pracy” w ustawieniach ula, podpowiedź kolejnej sekcji w cyklu 1–2–3, notatka z tagiem „Ramka pracy” po wycięciu oraz alert To-Do po ponad 7 dniach bez wycięcia — [zmiana OpenSpec](openspec/changes/commercial-hive-work-frame/proposal.md).
+
 ## Dokumentacja
 
 Szczegóły wymagań i scenariusze znajdują się w [specyfikacjach OpenSpec](openspec/specs/). Katalog `docs/` nie jest obecnie częścią repozytorium; [historia zmian](CHANGELOG.md) jest prowadzona osobno.

@@ -33,3 +33,7 @@ test-results/
 
 # Local TODO / ideas scratch pad
 TODO_SCRATCH/
+
+SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md
+
+.agents/skills/

@@ -2,7 +2,8 @@ import { Elm } from './Main.elm';
 import './styles.css';
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
-import { app as firebaseApp, auth, db, getAnalytics, isSupported, logEvent, setAnalyticsCollectionEnabled, setUserProperties, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, limit, getDocs, onSnapshot, runTransaction, Timestamp } from '../../src/firebase.js';
+import { app as firebaseApp, auth, db, getAnalytics, isSupported, logEvent, setAnalyticsCollectionEnabled, setUserProperties, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, limit, getDocs, getCountFromServer, onSnapshot, runTransaction, Timestamp, increment } from '../../src/firebase.js';
+import { summaryFromDocument, hasSummaryCounters, deltaForChange, deltaForMove, deltaToIncrements, emptySummary } from './firestore/apiaryCounters.mjs';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential } from 'firebase/auth';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
@@ -64,6 +65,271 @@ function saveE2EState(state) {
         localStorage.setItem('__E2E_STATE__', JSON.stringify(state));
     }
 }
+
+// ---------------------------------------------------------------------------
+// List pagination, listener lifecycle and opt-in measurement helpers
+// ---------------------------------------------------------------------------
+
+const configuredPageSize = Number(localStorage.getItem('beelog_listPageSize'));
+const listPageSize = Number.isFinite(configuredPageSize) && configuredPageSize >= 50 && configuredPageSize <= 100
+    ? Math.floor(configuredPageSize)
+    : 50;
+
+// The load-test harness sets this flag (through addInitScript) before the app
+// boots. It only enables read/write accounting and a debug sign-in hook.
+const loadTestMode = localStorage.getItem('beelog_loadTest') === 'true';
+// Baseline comparison keeps the historical "load every child document up
+// front" behaviour, so the same harness can measure before/after numbers.
+const legacyLoadTestMode = loadTestMode && localStorage.getItem('beelog_loadTestLegacy') === 'true';
+
+const loadTestMetrics = {
+    reads: 0,
+    writes: 0,
+    listLoads: []
+};
+window.__beelogLoadTestMetrics = loadTestMetrics;
+
+function trackReads(count) {
+    if (loadTestMode && Number.isFinite(count)) loadTestMetrics.reads += count;
+}
+
+function trackWrite(count = 1) {
+    if (loadTestMode) loadTestMetrics.writes += count;
+}
+
+function beginListLoad(key) {
+    if (!loadTestMode) return null;
+    const entry = { key, startedAt: performance.now(), reads: loadTestMetrics.reads, finishedAt: null };
+    loadTestMetrics.listLoads.push(entry);
+    return entry;
+}
+
+function finishListLoad(entry, itemCount) {
+    if (!entry) return;
+    entry.finishedAt = performance.now();
+    entry.durationMs = Math.round((entry.finishedAt - entry.startedAt) * 100) / 100;
+    entry.reads = loadTestMetrics.reads - entry.reads;
+    entry.items = itemCount;
+}
+
+// Map of queryKey -> unsubscribe. Keeping one entry per logical query avoids
+// duplicate listeners, and view changes release everything that is not needed.
+const activeSubscriptions = new Map();
+let activeViewKeys = [];
+
+function releaseSubscription(key) {
+    const unsubscribe = activeSubscriptions.get(key);
+    if (unsubscribe) {
+        activeSubscriptions.delete(key);
+        try { unsubscribe(); } catch (e) {}
+    }
+}
+
+function releaseAllSubscriptions() {
+    Array.from(activeSubscriptions.keys()).forEach(releaseSubscription);
+}
+
+function setActiveViewKeys(keys) {
+    activeViewKeys = Array.isArray(keys) ? keys : [];
+    Array.from(activeSubscriptions.keys()).forEach((key) => {
+        if (!activeViewKeys.includes(key)) releaseSubscription(key);
+    });
+}
+
+function subscribe(key, start, handler) {
+    if (activeSubscriptions.has(key)) return;
+    const unsubscribe = start(handler);
+    if (typeof unsubscribe === 'function') {
+        activeSubscriptions.set(key, unsubscribe);
+    }
+}
+
+function currentUid() {
+    return auth.currentUser ? auth.currentUser.uid : "";
+}
+
+// ---------------------------------------------------------------------------
+// Denormalized child ownership and transactional counters
+// ---------------------------------------------------------------------------
+
+function statsUpdate(deltas) {
+    const result = {};
+    Object.keys(deltas || {}).forEach((apiaryId) => {
+        const delta = deltas[apiaryId];
+        if (!delta) return;
+        const increments = deltaToIncrements(delta);
+        if (Object.keys(increments).length === 0) return;
+        const update = { updatedAt: Timestamp.now(), summaryVersion: 1 };
+        Object.keys(increments).forEach((path) => {
+            update[path] = increment(increments[path]);
+        });
+        result[apiaryId] = update;
+    });
+    return result;
+}
+
+async function createApiaryChild(apiaryId, buildFields) {
+    return runTransaction(db, async (transaction) => {
+        const apiaryRef = doc(db, "pasieczyska", apiaryId);
+        const apiarySnap = await transaction.get(apiaryRef);
+        if (!apiarySnap.exists()) throw new Error("Apiary not found");
+        const apiary = apiarySnap.data();
+        const apiaryType = apiary.apiaryType || "towarowe";
+        const isMating = apiaryType === "trutowisko";
+        const childRef = doc(collection(db, "hives"));
+        const fields = buildFields({
+            id: childRef.id,
+            apiaryId: apiaryId,
+            adminId: apiary.adminId || currentUid(),
+            order: isMating ? (apiary.ulikCount || 0) : (apiary.hiveCount || 0)
+        });
+        transaction.set(childRef, fields);
+        const update = statsUpdate({ [apiaryId]: deltaForChange(apiaryType, null, fields) })[apiaryId];
+        if (update) transaction.update(apiaryRef, update);
+        trackWrite(2);
+        return { id: childRef.id, fields };
+    });
+}
+
+async function deleteApiaryChild(childId) {
+    return runTransaction(db, async (transaction) => {
+        const childRef = doc(db, "hives", childId);
+        const childSnap = await transaction.get(childRef);
+        if (!childSnap.exists()) return;
+        const before = childSnap.data();
+        const apiaryId = before.apiaryId;
+        if (!apiaryId) {
+            transaction.delete(childRef);
+            trackWrite(1);
+            return;
+        }
+        const apiaryRef = doc(db, "pasieczyska", apiaryId);
+        const apiarySnap = await transaction.get(apiaryRef);
+        const apiaryType = apiarySnap.exists() ? (apiarySnap.data().apiaryType || "towarowe") : "towarowe";
+        transaction.delete(childRef);
+        if (apiarySnap.exists()) {
+            const update = statsUpdate({ [apiaryId]: deltaForChange(apiaryType, before, null) })[apiaryId];
+            if (update) transaction.update(apiaryRef, update);
+        }
+        trackWrite(2);
+    });
+}
+
+async function updateApiaryChild(childId, fields) {
+    return runTransaction(db, async (transaction) => {
+        const childRef = doc(db, "hives", childId);
+        const childSnap = await transaction.get(childRef);
+        if (!childSnap.exists()) return;
+        const before = childSnap.data();
+        const sourceApiaryId = before.apiaryId;
+        const targetApiaryId = fields.apiaryId || sourceApiaryId;
+        if (!sourceApiaryId) {
+            transaction.update(childRef, fields);
+            trackWrite(1);
+            return;
+        }
+        const sourceRef = doc(db, "pasieczyska", sourceApiaryId);
+        const sourceSnap = await transaction.get(sourceRef);
+        const sourceType = sourceSnap.exists() ? (sourceSnap.data().apiaryType || "towarowe") : "towarowe";
+        const after = { ...before, ...fields };
+        transaction.update(childRef, fields);
+        if (targetApiaryId === sourceApiaryId) {
+            const update = statsUpdate({ [sourceApiaryId]: deltaForChange(sourceType, before, after) })[sourceApiaryId];
+            if (update) transaction.update(sourceRef, update);
+        } else {
+            const targetRef = doc(db, "pasieczyska", targetApiaryId);
+            const targetSnap = await transaction.get(targetRef);
+            const targetType = targetSnap.exists() ? (targetSnap.data().apiaryType || "towarowe") : sourceType;
+            const delta = deltaForMove(sourceType, targetType, before);
+            const sourceUpdate = statsUpdate({ [sourceApiaryId]: delta.source })[sourceApiaryId];
+            const targetUpdate = statsUpdate({ [targetApiaryId]: delta.target })[targetApiaryId];
+            if (sourceUpdate) transaction.update(sourceRef, sourceUpdate);
+            if (targetUpdate && targetSnap.exists()) transaction.update(targetRef, targetUpdate);
+        }
+        trackWrite(2);
+    });
+}
+
+async function recomputeApiaryCounters(apiaryId) {
+    const apiarySnap = await getDoc(doc(db, "pasieczyska", apiaryId));
+    trackReads(1);
+    if (!apiarySnap.exists()) throw new Error("Apiary not found");
+    const apiaryType = apiarySnap.data().apiaryType || "towarowe";
+    const baseUrl = window.location.href.split('#')[0];
+    const children = await fetchChildrenForApiary(apiaryId, apiaryType, baseUrl);
+    const summary = summarizeChildren(apiaryType, children.uliki, children.hives);
+    await updateDoc(doc(db, "pasieczyska", apiaryId), {
+        hiveCount: summary.hiveCount,
+        ulikCount: summary.ulikCount,
+        ulikStateCounts: summary.ulikStateCounts,
+        frameTypeCounts: summary.frameTypeCounts,
+        summaryVersion: 1,
+        updatedAt: Timestamp.now()
+    });
+    trackWrite(1);
+    return summary;
+}
+
+// Full history lives in the `history` subcollection; the document keeps a
+// bounded buffer for list and detail reads. Only entries that have not been
+// seen before are written, keyed deterministically so retries are idempotent.
+const writtenHistoryKeys = new Map();
+
+function historyKey(entry) {
+    const raw = [entry.timestamp, entry.prevState, entry.state, entry.description, entry.number].join("|");
+    let hash = 0;
+    for (let i = 0; i < raw.length; i++) hash = ((hash << 5) - hash + raw.charCodeAt(i)) | 0;
+    return "h-" + Math.abs(hash).toString(36);
+}
+
+function takeNewHistoryEntries(hiveId, history) {
+    if (!Array.isArray(history)) return [];
+    const keys = history.map(historyKey);
+    const seen = writtenHistoryKeys.get(hiveId);
+    if (!seen) {
+        writtenHistoryKeys.set(hiveId, new Set(keys));
+        return history.slice(0, 1);
+    }
+    const fresh = history.filter((entry, index) => !seen.has(keys[index]));
+    keys.forEach(key => seen.add(key));
+    return fresh;
+}
+
+async function persistHistory(hiveId, history) {
+    const fresh = takeNewHistoryEntries(hiveId, history);
+    await Promise.all(fresh.map(entry => setDoc(doc(db, "hives", hiveId, "history", historyKey(entry)), {
+        ...entry,
+        recordedAt: Timestamp.now()
+    }, { merge: true })));
+    trackWrite(fresh.length);
+}
+
+async function measureWriteLatency() {
+    const uid = currentUid();
+    const snapshot = await getDocs(query(collection(db, "hives"), where("adminId", "==", uid), limit(1)));
+    trackReads(snapshot.size);
+    if (snapshot.empty) return null;
+    const started = performance.now();
+    await updateDoc(snapshot.docs[0].ref, { loadTestWriteAt: Timestamp.now() });
+    trackWrite(1);
+    return Math.round((performance.now() - started) * 100) / 100;
+}
+
+app.ports.jsSetActiveView?.subscribe((keys) => setActiveViewKeys(keys));
+
+window.__beelogReleaseListeners = releaseAllSubscriptions;
+window.__beelogRecomputeApiaryCounters = recomputeApiaryCounters;
+
+if (import.meta.env.VITE_USE_EMULATOR === "true") {
+    window.__beelogEmulatorSignIn = (email, password) => signInWithEmailAndPassword(auth, email, password);
+    window.__beelogLoadTest = {
+        metrics: () => loadTestMetrics,
+        measureWrite: measureWriteLatency,
+        recompute: recomputeApiaryCounters
+    };
+}
+
+
 
 const savedDarkMode = localStorage.getItem('beelog_darkMode') === 'true';
 const savedLanguage = localStorage.getItem('beelog_language') === 'en' ? 'en' : 'pl';
@@ -955,6 +1221,7 @@ onAuthStateChanged(auth, (user) => {
             email: user.email || ""
         });
     } else {
+        releaseAllSubscriptions();
         queenRearingUnsubscribers.forEach(unsubscribe => unsubscribe());
         queenRearingUnsubscribers = [];
         queenRearingUid = null;
@@ -969,6 +1236,7 @@ onAuthStateChanged(auth, (user) => {
 
 // Outgoing port handlers from Elm
 app.ports.jsLogout.subscribe(async () => {
+    releaseAllSubscriptions();
     try {
         await signOut(auth);
     } catch (error) {
@@ -1004,6 +1272,7 @@ app.ports.jsDeleteAccount.subscribe(async (confirmation) => {
         }
         const user = auth.currentUser;
         if (!user) throw new Error('No authenticated user.');
+        releaseAllSubscriptions();
 
         const removeCollection = async (collectionRef) => {
             const snapshot = await getDocs(collectionRef);
@@ -2075,6 +2344,107 @@ app.ports.jsDeleteRearingBatch?.subscribe(async ({ uid, batchId }) => {
     }
 });
 
+function mapUlikDoc(docSnap, apiaryId, baseUrl) {
+    const data = docSnap.data();
+    return {
+        id: docSnap.id,
+        apiaryId: apiaryId,
+        name: data.name || "",
+        hiveType: data.hiveType || "Mini plus",
+        hasQueen: !!data.hasQueen,
+        queen: data.queen || { breedLine: "", hasOpalit: false, color: "", number: "" },
+        state: data.state || "bezmatek",
+        expectedHatchDate: data.expectedHatchDate || "",
+        expectedMatingDate: data.expectedMatingDate || "",
+        queenIntroducedAt: data.queenIntroducedAt || null,
+        nfcLink: data.nfcLink || data.nfcTagId || (baseUrl + '#ulik/' + apiaryId + '/' + docSnap.id),
+        order: data.order !== undefined ? data.order : 0,
+        history: data.history || []
+    };
+}
+
+function mapHiveDoc(docSnap, apiaryId, baseUrl) {
+    const data = docSnap.data();
+    return {
+        id: docSnap.id,
+        apiaryId: apiaryId,
+        name: data.name || "",
+        hiveType: data.hiveType || "korpusowy",
+        frameType: data.frameType || "Wielkopolska",
+        broodFrameType: data.broodFrameType || "Wielkopolska",
+        broodFrameCount: data.broodFrameCount !== undefined ? data.broodFrameCount : 10,
+        maxBroodFrames: data.maxBroodFrames !== undefined ? data.maxBroodFrames : 24,
+        hasSuper: data.hasSuper === true || data.hasSuper === 'true',
+        superFrameType: data.superFrameType || "Wielkopolska 1/2",
+        superCount: data.superCount !== undefined ? data.superCount : 1,
+        superFrameCount: data.superFrameCount !== undefined ? data.superFrameCount : 10,
+        maxSuperFrames: data.maxSuperFrames !== undefined ? data.maxSuperFrames : 18,
+        nfcLink: data.nfcLink || data.nfcTagId || (baseUrl + '#hive/' + apiaryId + '/' + docSnap.id),
+        queen: data.queen || { hasOpalit: false, color: "biały", number: "" },
+        pollenTrap: data.pollenTrap || "brak",
+        order: data.order !== undefined ? data.order : 0,
+        korpusy: data.korpusy || [{ id: "1", hasQueen: false, hasExcluderAbove: false, hasFoilAbove: false, hasOpenEntrance: false }]
+    };
+}
+
+function summarizeChildren(apiaryType, uliki, hives) {
+    const summary = emptySummary();
+    if (apiaryType === "trutowisko") {
+        summary.ulikCount = uliki.length;
+        uliki.forEach(ulik => {
+            const state = ulik.state || "bezmatek";
+            summary.ulikStateCounts[state] = (summary.ulikStateCounts[state] || 0) + 1;
+        });
+    } else {
+        summary.hiveCount = hives.length;
+        hives.forEach(hive => {
+            const frameType = hive.frameType || "Wielkopolska";
+            summary.frameTypeCounts[frameType] = (summary.frameTypeCounts[frameType] || 0) + 1;
+        });
+    }
+    return summary;
+}
+
+async function fetchChildrenForApiary(apiaryId, apiaryType, baseUrl) {
+    const hivesSnap = await getDocs(query(collection(db, "hives"), where("apiaryId", "==", apiaryId)));
+    trackReads(hivesSnap.size);
+    const uliki = [];
+    const hives = [];
+    hivesSnap.forEach(hDoc => {
+        if (apiaryType === "trutowisko") uliki.push(mapUlikDoc(hDoc, apiaryId, baseUrl));
+        else hives.push(mapHiveDoc(hDoc, apiaryId, baseUrl));
+    });
+    return { uliki, hives };
+}
+
+function persistSummary(apiaryId, summary) {
+    updateDoc(doc(db, "pasieczyska", apiaryId), {
+        hiveCount: summary.hiveCount,
+        ulikCount: summary.ulikCount,
+        ulikStateCounts: summary.ulikStateCounts,
+        frameTypeCounts: summary.frameTypeCounts,
+        summaryVersion: 1,
+        updatedAt: Timestamp.now()
+    }).catch(() => {});
+}
+
+function apiarySummaryPayload(apiaryId, data, summary, uliki, hives, baseUrl) {
+    return {
+        id: apiaryId,
+        name: data.name || "",
+        apiaryType: data.apiaryType || "towarowe",
+        adminId: data.adminId || "",
+        nfcLink: data.nfcLink || "",
+        order: data.order !== undefined ? data.order : 0,
+        hiveCount: summary.hiveCount,
+        ulikCount: summary.ulikCount,
+        ulikStateCounts: summary.ulikStateCounts,
+        frameTypeCounts: summary.frameTypeCounts,
+        uliki: uliki || [],
+        hives: hives || []
+    };
+}
+
 app.ports.jsLoadApiaries.subscribe(async (uid) => {
     if (window.__E2E__) {
         const state = getE2EState();
@@ -2087,80 +2457,64 @@ app.ports.jsLoadApiaries.subscribe(async (uid) => {
         return;
     }
     try {
-        const q = query(collection(db, "pasieczyska"), where("adminId", "==", uid));
-        onSnapshot(q, async (snapshot) => {
+        const q = query(collection(db, "pasieczyska"), where("adminId", "==", uid), orderBy("order"));
+        subscribe("apiaries", handler => onSnapshot(q, async (snapshot) => {
+            const load = beginListLoad("apiaries");
+            const baseUrl = window.location.href.split('#')[0];
             const apiaries = await Promise.all(snapshot.docs.map(async (docSnap) => {
                 const data = docSnap.data();
                 const apiaryId = docSnap.id;
-                    const apiaryType = data.apiaryType || "towarowe";
-                    const baseUrl = window.location.href.split('#')[0];
-                    let uliki = [];
-                    let hives = [];
+                const apiaryType = data.apiaryType || "towarowe";
+                let uliki = [];
+                let hives = [];
+                let summary = summaryFromDocument(data);
+                if (legacyLoadTestMode || !hasSummaryCounters(data)) {
                     try {
-                        const hivesQuery = query(collection(db, "hives"), where("apiaryId", "==", apiaryId));
-                        const hivesSnap = await getDocs(hivesQuery);
-                        hivesSnap.forEach(hDoc => {
-                            const hData = hDoc.data();
-                            if (apiaryType === "trutowisko") {
-                                uliki.push({
-                                    id: hDoc.id,
-                                    apiaryId: apiaryId,
-                                    name: hData.name || "",
-                                    hiveType: hData.hiveType || "Mini plus",
-                                    hasQueen: !!hData.hasQueen,
-                                    queen: hData.queen || { breedLine: "", hasOpalit: false, color: "", number: "" },
-                                    state: hData.state || "bezmatek",
-                                    expectedHatchDate: hData.expectedHatchDate || "",
-                                    expectedMatingDate: hData.expectedMatingDate || "",
-                                    queenIntroducedAt: hData.queenIntroducedAt || null,
-                                    nfcLink: hData.nfcLink || hData.nfcTagId || (baseUrl + '#ulik/' + apiaryId + '/' + hDoc.id),
-                                    order: hData.order !== undefined ? hData.order : 0,
-                                    history: hData.history || []
-                                });
-                            } else {
-                                hives.push({
-                                    id: hDoc.id,
-                                    apiaryId: apiaryId,
-                                    name: hData.name || "",
-                                    hiveType: hData.hiveType || "korpusowy",
-                                    frameType: hData.frameType || "Wielkopolska",
-                                    broodFrameType: hData.broodFrameType || "Wielkopolska",
-                                    broodFrameCount: hData.broodFrameCount !== undefined ? hData.broodFrameCount : 10,
-                                    maxBroodFrames: hData.maxBroodFrames !== undefined ? hData.maxBroodFrames : 24,
-                                    hasSuper: hData.hasSuper === true || hData.hasSuper === 'true',
-                                    superFrameType: hData.superFrameType || "Wielkopolska 1/2",
-                                    superCount: hData.superCount !== undefined ? hData.superCount : 1,
-                                    superFrameCount: hData.superFrameCount !== undefined ? hData.superFrameCount : 10,
-                                    maxSuperFrames: hData.maxSuperFrames !== undefined ? hData.maxSuperFrames : 18,
-                                    nfcLink: hData.nfcLink || hData.nfcTagId || (baseUrl + '#hive/' + apiaryId + '/' + hDoc.id),
-                                    queen: hData.queen || { hasOpalit: false, color: "biały", number: "" },
-                                    pollenTrap: hData.pollenTrap || "brak",
-                                    order: hData.order !== undefined ? hData.order : 0,
-                                    korpusy: hData.korpusy || [{ id: "1", hasQueen: false, hasExcluderAbove: false, hasFoilAbove: false, hasOpenEntrance: false }]
-                                });
-                            }
-                        });
+                        const children = await fetchChildrenForApiary(apiaryId, apiaryType, baseUrl);
+                        uliki = children.uliki;
+                        hives = children.hives;
+                        summary = summarizeChildren(apiaryType, uliki, hives);
+                        if (!legacyLoadTestMode) persistSummary(apiaryId, summary);
                     } catch (err) {
                         console.error("Error loading hives/uliki for apiary", apiaryId, err);
                     }
-                    return {
-                        id: apiaryId,
-                        name: data.name || "",
-                        apiaryType: apiaryType,
-                        adminId: data.adminId || "",
-                        nfcLink: data.nfcLink || "",
-                        order: data.order !== undefined ? data.order : 0,
-                        uliki: uliki,
-                        hives: hives
-                    };
+                }
+                trackReads(1);
+                return apiarySummaryPayload(apiaryId, data, summary, uliki, hives, baseUrl);
             }));
             apiaries.sort((a, b) => a.order - b.order);
+            finishListLoad(load, apiaries.length);
             app.ports.apiariesReceived.send(apiaries);
-        });
+        }));
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
 });
+
+// Full child documents are only needed by analysis views (Todo, Performance),
+// never by the apiary list. The port is intentionally opt-in.
+app.ports.jsLoadApiariesDetails.subscribe(async () => {
+    if (window.__E2E__) return;
+    try {
+        const uid = currentUid();
+        if (!uid) return;
+        const apiariesSnap = await getDocs(query(collection(db, "pasieczyska"), where("adminId", "==", uid), orderBy("order")));
+        trackReads(apiariesSnap.size);
+        const baseUrl = window.location.href.split('#')[0];
+        const apiaries = await Promise.all(apiariesSnap.docs.map(async (docSnap) => {
+            const data = docSnap.data();
+            const apiaryType = data.apiaryType || "towarowe";
+            const children = await fetchChildrenForApiary(docSnap.id, apiaryType, baseUrl);
+            const summary = hasSummaryCounters(data) ? summaryFromDocument(data) : summarizeChildren(apiaryType, children.uliki, children.hives);
+            return apiarySummaryPayload(docSnap.id, data, summary, children.uliki, children.hives, baseUrl);
+        }));
+        apiaries.sort((a, b) => a.order - b.order);
+        app.ports.apiariesReceived.send(apiaries);
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
 
 app.ports.jsSaveApiaryOrders.subscribe(async (apiaries) => {
     if (window.__E2E__) {
@@ -2207,6 +2561,58 @@ app.ports.jsCreateApiary.subscribe(async ({ name, apiaryType, uid }) => {
     }
 });
 
+const childListPages = new Map();
+
+function resetChildListPage(kind, apiaryId) {
+    childListPages.set(`${kind}:${apiaryId}`, 1);
+}
+
+function advanceChildListPage(kind, apiaryId) {
+    const key = `${kind}:${apiaryId}`;
+    childListPages.set(key, (childListPages.get(key) || 1) + 1);
+}
+
+function currentChildListPage(kind, apiaryId) {
+    return childListPages.get(`${kind}:${apiaryId}`) || 1;
+}
+
+function e2ePageFor(key, items) {
+    const pages = childListPages.get(key) || 1;
+    const visible = items.slice(0, pages * listPageSize);
+    return { visible, hasMore: items.length > visible.length };
+}
+
+async function sendChildListHasMore(kind, apiaryId, loadedCount) {
+    try {
+        const counter = await getCountFromServer(query(collection(db, "hives"), where("apiaryId", "==", apiaryId)));
+        trackReads(1);
+        const port = kind === "uliki" ? app.ports.ulikiHasMore : app.ports.hivesHasMore;
+        port?.send(counter.data().count > loadedCount);
+    } catch (error) {
+        const port = kind === "uliki" ? app.ports.ulikiHasMore : app.ports.hivesHasMore;
+        port?.send(false);
+    }
+}
+
+function subscribeChildList(kind, apiaryId) {
+    const key = `${kind}:${apiaryId}`;
+    const baseUrl = window.location.href.split('#')[0];
+    releaseSubscription(key);
+    const receive = kind === "uliki" ? app.ports.ulikiReceived : app.ports.hivesReceived;
+    const mapper = kind === "uliki" ? mapUlikDoc : mapHiveDoc;
+    const limitClause = legacyLoadTestMode ? [] : [limit(listPageSize * currentChildListPage(kind, apiaryId))];
+    const q = query(collection(db, "hives"), where("apiaryId", "==", apiaryId), orderBy("order"), ...limitClause);
+    subscribe(key, handler => onSnapshot(q, async (snapshot) => {
+        const load = beginListLoad(key);
+        trackReads(snapshot.size);
+        const items = snapshot.docs.map(docSnap => mapper(docSnap, apiaryId, baseUrl));
+        items.sort((a, b) => a.order - b.order);
+        receive.send(items);
+        finishListLoad(load, items.length);
+        if (!legacyLoadTestMode) await sendChildListHasMore(kind, apiaryId, items.length);
+    }));
+}
+
 app.ports.jsLoadUliki.subscribe(async ({ apiaryId, deepLinkId }) => {
     const baseUrl = window.location.href.split('#')[0];
     if (window.__E2E__) {
@@ -2227,13 +2633,17 @@ app.ports.jsLoadUliki.subscribe(async ({ apiaryId, deepLinkId }) => {
                 window.location.hash = '#ulik/' + targetApiaryId + '/' + deepLinkId;
             }
         }
-        app.ports.ulikiReceived.send(state.uliki[targetApiaryId] || []);
+        resetChildListPage("uliki", targetApiaryId);
+        const page = e2ePageFor(`uliki:${targetApiaryId}`, state.uliki[targetApiaryId] || []);
+        app.ports.ulikiReceived.send(page.visible);
+        app.ports.ulikiHasMore?.send(page.hasMore);
         return;
     }
     try {
         let targetApiaryId = apiaryId;
         if (deepLinkId) {
             const hSnap = await getDoc(doc(db, "hives", deepLinkId));
+            trackReads(1);
             if (hSnap.exists()) {
                 targetApiaryId = hSnap.data().apiaryId || apiaryId;
             }
@@ -2241,34 +2651,26 @@ app.ports.jsLoadUliki.subscribe(async ({ apiaryId, deepLinkId }) => {
                 window.location.hash = '#ulik/' + targetApiaryId + '/' + deepLinkId;
             }
         }
-        const q = query(collection(db, "hives"), where("apiaryId", "==", targetApiaryId));
-        onSnapshot(q, (snapshot) => {
-            const uliki = [];
-            snapshot.forEach((docSnap) => {
-                const data = docSnap.data();
-                uliki.push({
-                    id: docSnap.id,
-                    apiaryId: data.apiaryId || targetApiaryId,
-                    name: data.name || "",
-                    hiveType: data.hiveType || "Mini plus",
-                    hasQueen: !!data.hasQueen,
-                    queen: data.queen || { breedLine: "", hasOpalit: false, color: "", number: "" },
-                    state: data.state || "bezmatek",
-                    expectedHatchDate: data.expectedHatchDate || "",
-                    expectedMatingDate: data.expectedMatingDate || "",
-                    queenIntroducedAt: data.queenIntroducedAt || null,
-                    nfcLink: data.nfcLink || data.nfcTagId || "",
-                    order: data.order !== undefined ? data.order : 0,
-                    history: data.history || []
-                });
-            });
-            uliki.sort((a, b) => a.order - b.order);
-            app.ports.ulikiReceived.send(uliki);
-        });
+        resetChildListPage("uliki", targetApiaryId);
+        subscribeChildList("uliki", targetApiaryId);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
 });
+
+app.ports.jsLoadMoreUliki.subscribe(async ({ apiaryId }) => {
+    if (window.__E2E__) {
+        const state = getE2EState();
+        advanceChildListPage("uliki", apiaryId);
+        const page = e2ePageFor(`uliki:${apiaryId}`, (state.uliki && state.uliki[apiaryId]) || []);
+        app.ports.ulikiReceived.send(page.visible);
+        app.ports.ulikiHasMore?.send(page.hasMore);
+        return;
+    }
+    advanceChildListPage("uliki", apiaryId);
+    subscribeChildList("uliki", apiaryId);
+});
+
 
 app.ports.jsSaveUlikOrders.subscribe(async ({ apiaryId, uliki }) => {
     if (window.__E2E__) {
@@ -2316,11 +2718,9 @@ app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType }) => {
         return;
     }
     try {
-        const newDocRef = doc(collection(db, "hives"));
-        const ulikId = newDocRef.id;
-        const nfcLink = baseUrl + '#ulik/' + apiaryId + '/' + ulikId;
-        await setDoc(newDocRef, {
-            apiaryId: apiaryId,
+        await createApiaryChild(apiaryId, (base) => ({
+            apiaryId: base.apiaryId,
+            adminId: base.adminId,
             name: name,
             hiveType: hiveType || "Mini plus",
             hasQueen: false,
@@ -2329,10 +2729,10 @@ app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType }) => {
             expectedHatchDate: "",
             expectedMatingDate: "",
             queenIntroducedAt: null,
-            nfcLink: nfcLink,
-            order: 0,
+            nfcLink: baseUrl + '#ulik/' + apiaryId + '/' + base.id,
+            order: base.order,
             history: []
-        });
+        }));
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2366,9 +2766,7 @@ app.ports.jsUpdateUlik.subscribe(async ({ apiaryId, ulikId, field, value }) => {
         if (field === 'hasOpalit' || field === 'hasQueen') {
             val = value === true || value === "true";
         }
-        const docRef = doc(db, "hives", ulikId);
-        await updateDoc(docRef, { [field]: val });
-    } catch (error) {
+        await updateApiaryChild(ulikId, { [field]: val });    } catch (error) {
         app.ports.operationError.send(error.message);
     }
 });
@@ -2389,8 +2787,13 @@ app.ports.jsUpdateUlikFull.subscribe(async ({ apiaryId, ulikId, fields }) => {
         return;
     }
     try {
-        const docRef = doc(db, "hives", ulikId);
-        await updateDoc(docRef, fields);
+        if (Array.isArray(fields.history)) {
+            await persistHistory(ulikId, fields.history);
+            const { history, ...rest } = fields;
+            if (Object.keys(rest).length > 0) await updateApiaryChild(ulikId, rest);
+        } else {
+            await updateApiaryChild(ulikId, fields);
+        }
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2425,7 +2828,7 @@ app.ports.jsDeleteUlik.subscribe(async ({ apiaryId, ulikId }) => {
         return;
     }
     try {
-        await deleteDoc(doc(db, "hives", ulikId));
+        await deleteApiaryChild(ulikId);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2450,8 +2853,7 @@ app.ports.jsMoveUlik.subscribe(async ({ sourceApiaryId, targetApiaryId, ulikId }
         return;
     }
     try {
-        const docRef = doc(db, "hives", ulikId);
-        await updateDoc(docRef, { apiaryId: targetApiaryId });
+        await updateApiaryChild(ulikId, { apiaryId: targetApiaryId });
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2509,13 +2911,17 @@ app.ports.jsLoadHives.subscribe(async ({ apiaryId, deepLinkId }) => {
                 window.location.hash = '#hive/' + targetApiaryId + '/' + deepLinkId;
             }
         }
-        app.ports.hivesReceived.send(state.hives[targetApiaryId] || []);
+        resetChildListPage("hives", targetApiaryId);
+        const page = e2ePageFor(`hives:${targetApiaryId}`, state.hives[targetApiaryId] || []);
+        app.ports.hivesReceived.send(page.visible);
+        app.ports.hivesHasMore?.send(page.hasMore);
         return;
     }
     try {
         let targetApiaryId = apiaryId;
         if (deepLinkId) {
             const hSnap = await getDoc(doc(db, "hives", deepLinkId));
+            trackReads(1);
             if (hSnap.exists()) {
                 targetApiaryId = hSnap.data().apiaryId || apiaryId;
             }
@@ -2523,35 +2929,26 @@ app.ports.jsLoadHives.subscribe(async ({ apiaryId, deepLinkId }) => {
                 window.location.hash = '#hive/' + targetApiaryId + '/' + deepLinkId;
             }
         }
-        const q = query(collection(db, "hives"), where("apiaryId", "==", targetApiaryId));
-        onSnapshot(q, (snapshot) => {
-            const hives = [];
-            snapshot.forEach((docSnap) => {
-                const data = docSnap.data();
-                hives.push({
-                    id: docSnap.id,
-                    apiaryId: targetApiaryId,
-                    name: data.name || "",
-                    hiveType: data.hiveType || "korpusowy",
-                    frameType: data.frameType || "Wielkopolska",
-                    broodFrameType: data.broodFrameType || "Wielkopolska",
-                    broodFrameCount: data.broodFrameCount !== undefined ? data.broodFrameCount : 10,
-                    maxBroodFrames: data.maxBroodFrames !== undefined ? data.maxBroodFrames : 24,
-                    hasSuper: data.hasSuper === true || data.hasSuper === 'true',
-                    superFrameType: data.superFrameType || "Wielkopolska 1/2",
-                    superCount: data.superCount !== undefined ? data.superCount : 1,
-                    superFrameCount: data.superFrameCount !== undefined ? data.superFrameCount : 10,
-                    maxSuperFrames: data.maxSuperFrames !== undefined ? data.maxSuperFrames : 18,
-                    nfcLink: data.nfcLink || data.nfcTagId || "",
-                    queen: data.queen || { hasOpalit: false, color: "biały", number: "" },
-                    pollenTrap: data.pollenTrap || "brak",
-                    order: data.order !== undefined ? data.order : 0,
-                    korpusy: data.korpusy || [{ id: "1", hasQueen: false, hasExcluderAbove: false, hasFoilAbove: false, hasOpenEntrance: false }]
-                });
-            });
-            hives.sort((a, b) => a.order - b.order);
-            app.ports.hivesReceived.send(hives);
-        });
+        resetChildListPage("hives", targetApiaryId);
+        subscribeChildList("hives", targetApiaryId);
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+app.ports.jsLoadMoreHives.subscribe(async ({ apiaryId }) => {
+    if (window.__E2E__) {
+        const state = getE2EState();
+        advanceChildListPage("hives", apiaryId);
+        const page = e2ePageFor(`hives:${apiaryId}`, (state.hives && state.hives[apiaryId]) || []);
+        app.ports.hivesReceived.send(page.visible);
+        app.ports.hivesHasMore?.send(page.hasMore);
+        return;
+    }
+    advanceChildListPage("hives", apiaryId);
+    subscribeChildList("hives", apiaryId);
+});
+
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2618,11 +3015,9 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
         return;
     }
     try {
-        const newDocRef = doc(collection(db, "hives"));
-        const hiveId = newDocRef.id;
-        const nfcLink = baseUrl + '#hive/' + apiaryId + '/' + hiveId;
-        await setDoc(newDocRef, {
-            apiaryId: apiaryId,
+        await createApiaryChild(apiaryId, (base) => ({
+            apiaryId: base.apiaryId,
+            adminId: base.adminId,
             name: name,
             hiveType: hType,
             frameType: fType,
@@ -2634,12 +3029,12 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             superCount: sCount,
             superFrameCount: sFCount,
             maxSuperFrames: maxS,
-            nfcLink: nfcLink,
+            nfcLink: baseUrl + '#hive/' + apiaryId + '/' + base.id,
             queen: { hasOpalit: false, color: "biały", number: "" },
             pollenTrap: "brak",
-            order: 0,
+            order: base.order,
             korpusy: korpusyVal
-        });
+        }));
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2662,8 +3057,7 @@ if (app.ports.jsUpdateHiveFull) {
             return;
         }
         try {
-            const docRef = doc(db, "hives", hiveId);
-            await updateDoc(docRef, fields);
+            await updateApiaryChild(hiveId, fields);
         } catch (error) {
             app.ports.operationError.send(error.message);
         }
@@ -2733,8 +3127,7 @@ app.ports.jsUpdateHive.subscribe(async ({ apiaryId, hiveId, field, value }) => {
         return;
     }
     try {
-        const docRef = doc(db, "hives", hiveId);
-        await updateDoc(docRef, { [field]: parsedVal });
+        await updateApiaryChild(hiveId, { [field]: parsedVal });
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2806,60 +3199,95 @@ app.ports.jsStopSpeechRecognition.subscribe(() => {
 app.ports.jsLoadNotes.subscribe(async ({ apiaryId, hiveId }) => {
     if (window.__E2E__) {
         const state = getE2EState();
-        app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] || [] });
+        resetChildListPage("notes", hiveId);
+        const page = e2ePageFor(`notes:${hiveId}`, state.notes[hiveId] || []);
+        app.ports.notesReceived.send({ apiaryId, hiveId, notes: page.visible });
+        app.ports.notesHasMore?.send(page.hasMore);
         return;
     }
     try {
-        const q = collection(db, "hives", hiveId, "notes");
-        onSnapshot(q, (snapshot) => {
-            const notes = [];
-            snapshot.forEach((docSnap) => {
-                const data = docSnap.data();
-                const ts = data.timestamp;
-                let dateObj = null;
-                let rawTimestamp = 0;
-                if (ts) {
-                    if (typeof ts.toDate === 'function') {
-                        dateObj = ts.toDate();
-                        rawTimestamp = dateObj.getTime();
-                    } else if (ts.seconds) {
-                        rawTimestamp = ts.seconds * 1000;
-                        dateObj = new Date(rawTimestamp);
-                    } else {
-                        dateObj = new Date(ts);
-                        rawTimestamp = dateObj.getTime();
-                        if (isNaN(rawTimestamp)) {
-                            rawTimestamp = 0;
-                        }
-                    }
-                }
-                notes.push({
-                    id: docSnap.id,
-                    text: data.text || "",
-                    authorId: data.authorId || "",
-                    authorEmail: data.authorEmail || "",
-                    timestamp: dateObj ? dateObj.toLocaleString() : (typeof ts === 'string' ? ts : ""),
-                    rawTimestamp: rawTimestamp,
-                    timestampEpoch: rawTimestamp,
-                    timestampDate: dateObj && !isNaN(dateObj.getTime()) ? [dateObj.getFullYear(), String(dateObj.getMonth() + 1).padStart(2, '0'), String(dateObj.getDate()).padStart(2, '0')].join('-') : ""
-                });
-            });
-            notes.sort((a, b) => b.rawTimestamp - a.rawTimestamp);
-            const cleanedNotes = notes.map(n => ({
-                id: n.id,
-                text: n.text,
-                authorId: n.authorId,
-                authorEmail: n.authorEmail,
-                timestamp: n.timestamp,
-                timestampEpoch: n.timestampEpoch,
-                timestampDate: n.timestampDate
-            }));
-            app.ports.notesReceived.send({ apiaryId, hiveId, notes: cleanedNotes });
-        });
+        resetChildListPage("notes", hiveId);
+        subscribeNotes(apiaryId, hiveId);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
 });
+
+app.ports.jsLoadMoreNotes.subscribe(async ({ apiaryId, hiveId }) => {
+    if (window.__E2E__) {
+        const state = getE2EState();
+        advanceChildListPage("notes", hiveId);
+        const page = e2ePageFor(`notes:${hiveId}`, state.notes[hiveId] || []);
+        app.ports.notesReceived.send({ apiaryId, hiveId, notes: page.visible });
+        app.ports.notesHasMore?.send(page.hasMore);
+        return;
+    }
+    advanceChildListPage("notes", hiveId);
+    subscribeNotes(apiaryId, hiveId);
+});
+
+function subscribeNotes(apiaryId, hiveId) {
+    const key = `notes:${hiveId}`;
+    releaseSubscription(key);
+    const limitClause = [limit(listPageSize * currentChildListPage("notes", hiveId))];
+    const q = query(collection(db, "hives", hiveId, "notes"), ...limitClause);
+    subscribe(key, handler => onSnapshot(q, async (snapshot) => {
+        const load = beginListLoad(key);
+        trackReads(snapshot.size);
+        const notes = [];
+        snapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            const ts = data.timestamp;
+            let dateObj = null;
+            let rawTimestamp = 0;
+            if (ts) {
+                if (typeof ts.toDate === 'function') {
+                    dateObj = ts.toDate();
+                    rawTimestamp = dateObj.getTime();
+                } else if (ts.seconds) {
+                    rawTimestamp = ts.seconds * 1000;
+                    dateObj = new Date(rawTimestamp);
+                } else {
+                    dateObj = new Date(ts);
+                    rawTimestamp = dateObj.getTime();
+                    if (isNaN(rawTimestamp)) {
+                        rawTimestamp = 0;
+                    }
+                }
+            }
+            notes.push({
+                id: docSnap.id,
+                text: data.text || "",
+                authorId: data.authorId || "",
+                authorEmail: data.authorEmail || "",
+                timestamp: dateObj ? dateObj.toLocaleString() : (typeof ts === 'string' ? ts : ""),
+                rawTimestamp: rawTimestamp,
+                timestampEpoch: rawTimestamp,
+                timestampDate: dateObj && !isNaN(dateObj.getTime()) ? [dateObj.getFullYear(), String(dateObj.getMonth() + 1).padStart(2, '0'), String(dateObj.getDate()).padStart(2, '0')].join('-') : ""
+            });
+        });
+        notes.sort((a, b) => b.rawTimestamp - a.rawTimestamp);
+        const cleanedNotes = notes.map(n => ({
+            id: n.id,
+            text: n.text,
+            authorId: n.authorId,
+            authorEmail: n.authorEmail,
+            timestamp: n.timestamp,
+            timestampEpoch: n.timestampEpoch,
+            timestampDate: n.timestampDate
+        }));
+        app.ports.notesReceived.send({ apiaryId, hiveId, notes: cleanedNotes });
+        finishListLoad(load, cleanedNotes.length);
+        try {
+            const counter = await getCountFromServer(collection(db, "hives", hiveId, "notes"));
+            trackReads(1);
+            app.ports.notesHasMore?.send(counter.data().count > cleanedNotes.length);
+        } catch (error) {
+            app.ports.notesHasMore?.send(false);
+        }
+    }));
+}
+
 
 app.ports.jsSaveNote.subscribe(async ({ apiaryId, hiveId, text, authorId, authorEmail }) => {
     if (window.__E2E__) {
@@ -2884,8 +3312,11 @@ app.ports.jsSaveNote.subscribe(async ({ apiaryId, hiveId, text, authorId, author
             text: text,
             authorId: authorId,
             authorEmail: authorEmail,
+            apiaryId: apiaryId,
+            adminId: authorId,
             timestamp: new Date()
         });
+        trackWrite(1);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2921,8 +3352,7 @@ app.ports.jsDeleteHive.subscribe(async ({ apiaryId, hiveId }) => {
         return;
     }
     try {
-        const docRef = doc(db, "hives", hiveId);
-        await deleteDoc(docRef);
+        await deleteApiaryChild(hiveId);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }

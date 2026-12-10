@@ -40,6 +40,12 @@ hiveListView t user info model =
             ]
         , div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
             (List.map (hiveCardView t info.apiaryId model) (List.filter (\hive -> hive.apiaryId == info.apiaryId) model.hives))
+        , if model.hivesHasMore then
+            div [ style "display" "flex", style "justify-content" "center", style "margin-top" "15px" ]
+                [ Ui.actionButton Ui.Secondary [ onClick LoadMoreHives, attribute "data-testid" "load-more-hives" ] [ text (t.localize "Pokaż więcej") ] ]
+
+          else
+            text ""
         ]
 
 hiveCardView : Translations -> String -> Model -> Hive -> Html Msg

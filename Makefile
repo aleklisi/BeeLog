@@ -1,6 +1,7 @@
-.PHONY: elm_test e2e_test rules_test test_openspec test_all all_test build deploy
+.PHONY: elm_test e2e_test rules_test test_openspec test_all all_test build build-dev build-prod deploy deploy-dev deploy-prod
 
 PLAYWRIGHT_ARGS ?=
+FIREBASE_ENV ?= dev
 
 elm_test:
 	cd frontend && elm-test
@@ -22,5 +23,17 @@ build:
 	npm run build
 
 deploy: all_test build
-	npx firebase deploy
+	npx firebase deploy --non-interactive --project beelog-4ec14
+
+deploy-dev: all_test build-dev
+	npx firebase deploy --non-interactive --project beelog-4ec14
+
+deploy-prod: all_test build-prod
+	npx firebase deploy --non-interactive --project bee-log-prod
+
+build-dev:
+	VITE_FIREBASE_ENV=dev npm run build
+
+build-prod:
+	VITE_FIREBASE_ENV=prod npm run build
 

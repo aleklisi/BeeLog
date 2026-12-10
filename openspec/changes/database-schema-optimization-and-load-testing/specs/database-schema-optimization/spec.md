@@ -34,10 +34,6 @@ Dokumenty pasieczysk, uli i ulików SHALL przechowywać wyłącznie pola potrzeb
 - **WHEN** użytkownik otwiera szczegóły ula lub ulika
 - **THEN** aplikacja pobiera szczegóły i historię wyłącznie dla wybranego elementu lub w ograniczonym zakresie
 
-#### Scenario: Ograniczony bufor historii
-- **WHEN** historia jest przechowywana w dokumencie zamiast w podkolekcji
-- **THEN** dokument zawiera ograniczoną liczbę ostatnich wpisów (N), a starsze wpisy są dostępne w podkolekcji lub poza domyślnym widokiem
-
 ---
 
 ### Requirement: Denormalizacja pól dostępu na dokumentach dzieci
@@ -59,60 +55,37 @@ Dokumenty uli, ulików i innych danych powiązanych z pasieczyskiem SHALL przech
 
 ---
 
-### Requirement: Paginacja i wirtualizacja dużych list
-Listy zawierające więcej niż 100 elementów SHALL korzystać z paginacji (`limit` + `startAfter`) lub wirtualizacji renderowania. Aplikacja SHALL NOT pobierać wszystkich uli, ulików ani notatek jednego pasieczyska w jednym zapytaniu. Domyślny rozmiar strony SHALL wynosić od 50 do 100 elementów i SHALL być konfigurowalny.
-
-#### Scenario: Lista powyżej 100 uli
-- **WHEN** pasieczysko zawiera 200 ulików Mini Plus
-- **THEN** aplikacja pobiera pierwszą stronę o rozmiarze 50–100 elementów
-- **AND** kolejne elementy są doładowywane po przewinięciu lub kliknięciu „Pokaż więcej”
-
-#### Scenario: Brak pełnego pobrania notatek
-- **WHEN** użytkownik otwiera widok ula z wieloma notatkami
-- **THEN** aplikacja pobiera ograniczoną liczbę notatek lub stronę wyników
-- **AND** nie pobiera wszystkich notatek wszystkich uli pasieczyska
-
-#### Scenario: Stabilna kolejność paginacji
-- **WHEN** lista jest paginowana
-- **THEN** zapytanie używa deterministycznego sortowania (np. `order` + identyfikator dokumentu)
-- **AND** kolejne strony nie duplikują ani nie pomijają elementów
-
----
-
-### Requirement: Zarządzanie listenerami czasu rzeczywistego
-Aplikacja SHALL utrzymywać listenery `onSnapshot` wyłącznie dla aktualnie widocznego widoku i potrzebnego zakresu danych. Listenery SHALL być odsubskrybowane przy zmianie widoku, wylogowaniu i usunięciu konta. Aplikacja SHALL NOT tworzyć zduplikowanych listenerów dla tego samego zapytania.
-
-#### Scenario: Listener tylko dla widocznego widoku
-- **WHEN** użytkownik przechodzi z listy pasieczysk do szczegółów ula
-- **THEN** listener listy pasieczysk zostaje odsubskrybowany, a aktywny jest listener szczegółów
-
-#### Scenario: Sprzątanie przy wylogowaniu
-- **WHEN** użytkownik się wylogowuje
-- **THEN** wszystkie aktywne listenery Firestore zostają odsubskrybowane
-- **AND** aplikacja nie odbiera dalszych aktualizacji dla poprzedniego użytkownika
-
-#### Scenario: Brak duplikatów
-- **WHEN** ten sam widok jest otwierany ponownie
-- **THEN** aplikacja nie tworzy drugiego listenera dla identycznego zapytania
-- **AND** liczba aktywnych subskrypcji pozostaje ograniczona
-
----
-
 ### Requirement: Indeksy złożone i collection group
-Projekt SHALL zawierać w `firestore.indexes.json` indeksy wymagane przez zoptymalizowane zapytania, w szczególności: `apiaryId ASC + order ASC` dla uli, `userId ASC + status ASC` dla kolekcji hodowlanych (pole właściciela w tych kolekcjach to `userId`; równoważne `ownerUid` w nowszych modelach) oraz collection group `email ASC` dla współpracowników. Zapytania SHALL być projektowane tak, aby korzystały z indeksów i nie wymagały pełnego skanowania kolekcji.
+Projekt SHALL zawierać w `firestore.indexes.json` indeksy wymagane przez zapytania aplikacji. Indeksy SHALL być wersjonowane i SHALL obejmować zapytania listowe uli, ulików i pasieczysk. Zapytania SHALL korzystać z indeksów i SHALL NOT wymagać pełnego skanowania kolekcji.
 
 #### Scenario: Indeks dla listy uli pasieczyska
 - **WHEN** aplikacja pobiera ule posortowane po `order` w ramach `apiaryId`
 - **THEN** zapytanie korzysta z indeksu `apiaryId + order`
 - **AND** nie powoduje błędu braku indeksu ani pełnego skanowania
 
-#### Scenario: Indeks dla kolekcji hodowlanych
-- **WHEN** aplikacja filtruje kolekcje hodowlane po `userId` (lub równoważnym `ownerUid`) i `status`
-- **THEN** odpowiedni indeks złożony istnieje w konfiguracji
+#### Scenario: Indeks dla listy pasieczysk
+- **WHEN** aplikacja pobiera pasieczyska użytkownika posortowane po `order`
+- **THEN** zapytanie korzysta z indeksu `adminId + order`
 
-#### Scenario: Indeks collection group dla współpracowników
-- **WHEN** aplikacja odpytuje collection group `collaborators` po `email`
-- **THEN** indeks collection group jest zadeklarowany w `firestore.indexes.json`
+#### Scenario: Zachowanie istniejących indeksów
+- **WHEN** wdrażana jest konfiguracja indeksów
+- **THEN** indeksy `publicProfiles(published, updatedAt)` i `rearingBatches(userId, breederQueenId)` pozostają w `firestore.indexes.json`
+- **AND** żadne istniejące zapytanie nie traci swojego indeksu
+
+#### Scenario: Indeksy spoza zakresu
+- **WHEN** specyfikacja udostępniania pasieczysk wprowadzi kolekcję współpracowników
+- **THEN** indeks collection group `email` jest dodawany w tamtej zmianie
+- **AND** niniejsza zmiana nie deklaruje indeksów dla nieistniejących zapytań
+
+---
+
+### Requirement: Zakres podzielony na specyfikacje Q1–Q10
+Zmiana SHALL realizować zapytania i operacje Q1–Q10 w osobnych specyfikacjach `q1-apiary-list-query` … `q10-queen-rearing-legacy-migration`. Inwentarz w `design.md` SHALL pozostać źródłem prawdy dla lokalizacji i stanu kodu. Zapytania jednostkowe i już ograniczone SHALL pozostać bez zmian.
+
+#### Scenario: Zapytania poza zakresem pozostają bez zmian
+- **WHEN** aplikacja odczytuje profil publiczny, katalog profili lub dokument po identyfikatorze deep linku
+- **THEN** te zapytania pozostają ograniczone i nie są przebudowywane w tej zmianie
+- **AND** ich koszt jest raportowany jako pojedyncze odczyty, nie pełne skanowanie
 
 ---
 
@@ -190,14 +163,16 @@ Generator SHALL obsługiwać co najmniej dwa dokładnie zdefiniowane profile: (a
 ---
 
 ### Requirement: Metryki i progi wydajnościowe
-Test wydajnościowy SHALL mierzyć First Contentful Paint, czas renderowania listy, czas przełączania widoków, opóźnienie zapisu oraz liczbę odczytów i zapisów Firestore raportowaną przez emulator. Progi na sprzęcie klasy średniej SHALL wynosić: FCP < 2,5 s, render listy < 2 s, mniej niż 50 odczytów na jedno wejście w listę oraz brak pełnego skanowania kolekcji. Przekroczenie progu SHALL być traktowane jako błąd testu lub wymagać udokumentowanego wyjątku.
+Test wydajnościowy SHALL mierzyć First Contentful Paint, czas renderowania listy, czas przełączania widoków, opóźnienie zapisu oraz liczbę odczytów i zapisów Firestore. Progi SHALL wynosić: FCP < 2,5 s, render listy < 2 s, narzut odczytów poza dokumentami strony < 10 na wejście w listę oraz brak pełnego skanowania kolekcji. Przekroczenie progu SHALL być traktowane jako błąd testu lub wymagać udokumentowanego wyjątku.
 
 #### Scenario: Pomiar metryk
 - **WHEN** uruchamiany jest scenariusz wydajnościowy
 - **THEN** raport zawiera FCP, czas renderowania listy, czas przełączania widoków, opóźnienie zapisu oraz liczbę odczytów/zapisów
+- **AND** raport rozdziela odczyty dokumentów strony od narzutu (agregacje, `get()` w regułach, liczniki)
+- **AND** dokumenty strony są oczekiwanym kosztem i nie wliczają się do progu narzutu
 
-#### Scenario: Przekroczenie progu odczytów
-- **WHEN** jedno wejście w listę generuje 50 lub więcej odczytów
+#### Scenario: Przekroczenie progu narzutu
+- **WHEN** jedno wejście w listę generuje 10 lub więcej odczytów narzutu poza dokumentami strony
 - **THEN** test kończy się błędem lub wymaga jawnego, udokumentowanego wyjątku
 
 #### Scenario: Wykrycie pełnego skanowania

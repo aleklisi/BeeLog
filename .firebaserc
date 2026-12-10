@@ -1,5 +1,8 @@
 {
   "projects": {
-    "default": "beelog-4ec14"
-  }
+    "default": "bee-log-prod",
+    "production": "bee-log-prod"
+  },
+  "targets": {},
+  "etags": {}
 }

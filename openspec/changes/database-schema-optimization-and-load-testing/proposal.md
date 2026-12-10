@@ -32,25 +32,39 @@ Wraz ze wzrostem liczby pasieczysk, uli towarowych, ulików weselnych oraz serii
 13. **Brak migracji produkcji.** Zmiana nie modyfikuje danych produkcyjnych. Wdrożenie optymalizacji wymaga osobnego planu i zgody; skrypt migracyjny jest tylko artefaktem.
 14. **Ryzyka.** Głównym ryzykiem jest niespójność danych denormalizowanych oraz różnica między emulatorem a produkcją (wydajność, indeksy, limity). Mitygacja: walidacja przy zapisie, testy spójności i porównania wyłącznie w tym samym emulatorowym środowisku; staging i pomiary produkcyjne pozostają poza zakresem.
 15. **Testy.** Testy jednostkowe dekoderów i logiki liczników, testy reguł dla nowych pól dostępu oraz testy E2E na danych z generatora.
+16. **Budżet odczytów liczy narzut, nie stronę.** Próg odnosi się do odczytów spoza dokumentów strony (agregacje, `get()` w regułach, liczniki) i wynosi < 10 na wejście w listę listPage. Strona 50 dokumentów to 50 oczekiwanych odczytów, więc próg „< 50 łącznie” byłby nieosiągalny po usunięciu `get()` z reguł. Źródło: inwentarz zapytań i analiza kosztu reguł w `notes_and_questions.md`.
+17. **Pełna historia ulików nie jest zapisywana w podkolekcji.** Historia zostaje wyłącznie jako ograniczony bufor w dokumencie (limit `maxUlikHistoryLimit`, domyślnie 40). Podkolekcja `hives/{id}/history` nie ma konsumenta w kodzie, a jej zapisy kosztują 1 zapis na wpis. Zmiana usuwa te zapisy i koryguje wymaganie w spec.
+18. **Paginacja kursorem `startAfter`.** Pierwsza strona jest listenerem `onSnapshot` z `limit(pageSize)`, kolejne strony są pobierane jednorazowym `getDocs(startAfter(lastDoc))` i doklejane do modelu. Rosnący `limit(50 × page)` jest odrzucony, bo ponownie pobiera cały prefiks (200 ulików = 500 odczytów).
+19. **Zakres zapytań jest zweryfikowany i podzielony na Q1–Q10.** Optymalizujemy wyłącznie zapytania z inwentarza w `design.md`, opisane w osobnych specyfikacjach `q1-apiary-list-query` … `q10-queen-rearing-legacy-migration`: listę pasieczysk (Q1), widoki analityczne (Q2), paginację uli/ulików i notatek (Q3, Q5), liczniki `hasMore` (Q4, Q6), zapisy kolejności (Q7), historię ulików (Q8), listenery hodowli matek (Q9) i migrację legacy (Q10). Zapytania jednostkowe i już ograniczone (`getDoc` po ID, katalog profili publicznych z `limit(100)`) oraz jednorazowe skanowanie przy usuwaniu konta pozostają poza zakresem. Źródło: analiza `frontend/src/index.js` i `firestore.rules` z 2026-12-10; brak nowych decyzji produktowych.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `database-schema-optimization`: Firestore schema/query optimization and reproducible load testing.
+- `database-schema-optimization`: cross-cutting Firestore schema, counters, indexes, baseline and load-testing requirements.
+- `database-schema-optimization/q1-apiary-list-query`: apiary list without child reads or read-path writes.
+- `database-schema-optimization/q2-analysis-views-query`: bounded reads for Todo and Performance views.
+- `database-schema-optimization/q3-hive-list-pagination`: cursor pagination for hive and ulik lists.
+- `database-schema-optimization/q4-hive-list-has-more`: `hasMore` from counters or page size.
+- `database-schema-optimization/q5-notes-pagination`: deterministic cursor pagination for notes.
+- `database-schema-optimization/q6-notes-has-more`: notes `hasMore` from page size.
+- `database-schema-optimization/q7-order-persistence`: writes only for changed order positions.
+- `database-schema-optimization/q8-ulik-history-storage`: history only in the bounded document buffer.
+- `database-schema-optimization/q9-queen-rearing-listeners`: queen-rearing listeners registered and released per view.
+- `database-schema-optimization/q10-queen-rearing-legacy-migration`: legacy migration outside the view path.
 
 ### Modified Capabilities
 
 None.
 
 ## Impact
-- Affected specs: `database-schema-optimization`
+- Affected specs: `database-schema-optimization` (cross-cutting) and `database-schema-optimization/q1-…` … `q10-…` (one capability per query).
 - Affected code: `frontend/src/index.js` (zapytania, paginacja, listenery, liczniki), `frontend/src/Main.elm` i `frontend/src/Types/` (dekodery, model podsumowań), `src/firebase.js`, `firestore.rules`, `firestore.indexes.json`, `scripts/load-test/`, `scripts/firestore-rules-test.mjs`, `Makefile`, dokumentacja schematu i wydajności, testy `make test_openspec`, `make elm_test`, `make e2e_test`, `make rules_test`, `make load_test`.
 - Poza zakresem: migracja danych produkcyjnych, zmiana dostawcy bazy, Cloud Functions, cache poza Firestore, przepisanie całej architektury na model zagnieżdżony.
 
 ## Pytania i odpowiedzi
 
-1. Historię ulików przechowujemy jako ograniczony bufor ostatnich 20–40 wpisów oraz pełną historię w podkolekcji; dokładną wielkość bufora wybieramy po baseline na podstawie rozmiaru dokumentu i wzorca odczytów.
+1. Historię ulików przechowujemy jako ograniczony bufor ostatnich 20–40 wpisów oraz pełną historię w podkolekcji; dokładną wielkość bufora wybieramy po baseline na podstawie rozmiaru dokumentu i wzorca odczytów. **Zaktualizowane decyzją 17:** pełna historia w podkolekcji nie jest zapisywana, zostaje wyłącznie bufor w dokumencie.
 2. Notatki pozostają w istniejącej podkolekcji; nie dublujemy ich w dokumencie ula.
 3. `hiveCount`/`ulikCount` pozostają licznikami wewnętrznymi i nie dodają nowej prezentacji w UI.
 4. Środowisko porównawcze to Chromium z 4× CPU slowdown i ograniczeniem 4G; dokładną konfigurację zapisujemy w raporcie.

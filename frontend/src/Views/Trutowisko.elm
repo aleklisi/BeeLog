@@ -178,6 +178,12 @@ ulikListView t user info model =
           else
             div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
                 (List.map (ulikCardView t info.apiaryId model) filteredUliki)
+        , if model.ulikiHasMore then
+            div [ style "display" "flex", style "justify-content" "center", style "margin-top" "15px" ]
+                [ Ui.actionButton Ui.Secondary [ onClick LoadMoreUliki, attribute "data-testid" "load-more-uliki" ] [ text (t.localize "Pokaż więcej") ] ]
+
+          else
+            text ""
         ]
 
 ulikTimelineView : Translations -> Model -> UlikWeselny -> Html Msg

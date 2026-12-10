@@ -2,6 +2,7 @@ module Types.Decoders exposing (..)
 
 import Json.Decode as Decode
 import Json.Encode as Encode
+import Dict
 import Types.Core exposing (..)
 
 andMap : Decode.Decoder a -> Decode.Decoder (a -> b) -> Decode.Decoder b
@@ -179,9 +180,20 @@ decodeApiaries =
             |> andMap (Decode.field "adminId" Decode.string)
             |> andMap (Decode.field "nfcLink" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             |> andMap (Decode.field "order" Decode.int |> Decode.maybe |> Decode.map (Maybe.withDefault 0))
+            |> andMap (decodeIntField "hiveCount" 0)
+            |> andMap (decodeIntField "ulikCount" 0)
+            |> andMap (decodeIntMap "ulikStateCounts")
+            |> andMap (decodeIntMap "frameTypeCounts")
             |> andMap (Decode.field "uliki" decodeUliki |> Decode.maybe |> Decode.map (Maybe.withDefault []))
             |> andMap (Decode.field "hives" decodeHives |> Decode.maybe |> Decode.map (Maybe.withDefault []))
         )
+
+
+decodeIntMap : String -> Decode.Decoder (Dict.Dict String Int)
+decodeIntMap fieldName =
+    Decode.field fieldName (Decode.dict Decode.int)
+        |> Decode.maybe
+        |> Decode.map (Maybe.withDefault Dict.empty)
 
 decodeNotes : Decode.Decoder (List Note)
 decodeNotes =

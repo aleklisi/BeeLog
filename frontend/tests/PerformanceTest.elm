@@ -242,6 +242,10 @@ matingApiary uliki =
     , adminId = "user"
     , nfcLink = ""
     , order = 0
+    , hiveCount = 0
+    , ulikCount = List.length uliki
+    , ulikStateCounts = Dict.empty
+    , frameTypeCounts = Dict.empty
     , uliki = uliki
     , hives = []
     }

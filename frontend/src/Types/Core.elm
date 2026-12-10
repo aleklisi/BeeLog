@@ -168,6 +168,10 @@ type alias Apiary =
     , adminId : String
     , nfcLink : String
     , order : Int
+    , hiveCount : Int
+    , ulikCount : Int
+    , ulikStateCounts : Dict String Int
+    , frameTypeCounts : Dict String Int
     , uliki : List UlikWeselny
     , hives : List Hive
     }
@@ -279,6 +283,9 @@ type alias Model =
     , apiaries : List Apiary
     , apiariesLoaded : Bool
     , hives : List Hive
+    , hivesHasMore : Bool
+    , ulikiHasMore : Bool
+    , notesHasMore : Bool
     , draggedKorpusId : Maybe String
     , draggedOrderItem : Maybe { collection : OrderCollection, apiaryId : String, id : String }
     , suppressCardClick : Bool
@@ -520,6 +527,13 @@ type Msg
     | CurrentEpochReceived Int
     | UserSettingsReceived (Result String UserSettings)
     | LoadApiariesData String
+    | LoadApiariesDetails
+    | HivesHasMoreChanged Bool
+    | UlikiHasMoreChanged Bool
+    | NotesHasMoreChanged Bool
+    | LoadMoreHives
+    | LoadMoreUliki
+    | LoadMoreNotes
     | ApiariesDecoded (Result String (List Apiary))
     | NavigateTo ViewState
     | NavigateBack ViewState

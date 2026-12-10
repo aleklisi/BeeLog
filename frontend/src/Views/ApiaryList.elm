@@ -4,6 +4,7 @@ import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Json.Decode as Decode
+import Dict
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
@@ -55,8 +56,7 @@ apiariesView t model =
         ]
 
 apiaryCardView : Translations -> Model -> Apiary -> Html Msg
-apiaryCardView t model apiary =
-    let
+apiaryCardView t model apiary =    let
         cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
         textColor = if model.darkMode then "#e0e0e0" else "#333"
         headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
@@ -75,36 +75,69 @@ apiaryCardView t model apiary =
             else
                 []
 
-        bezmatekCount = List.length (List.filter (\u -> getUlikState u == Bezmatek) apiary.uliki)
-        matecznikCount = List.length (List.filter (\u -> getUlikState u == ZMatecznikiem) apiary.uliki)
-        pustyUlikCount = List.length (List.filter (\u -> getUlikState u == PustyUlik) apiary.uliki)
-        nieunasiennionaCount = List.length (List.filter (\u -> getUlikState u == MatkaWygryziona) apiary.uliki)
-        unasiennionaCount = List.length (List.filter (\u -> getUlikState u == MatkaCzerwi) apiary.uliki)
-        pnuCount = List.length (List.filter (\u -> getUlikState u == PotentiallyUnmated) apiary.uliki)
-        puncCount = List.length (List.filter (\u -> getUlikState u == PotentiallyMatedLaying) apiary.uliki)
-        totalUlikiCount = List.length apiary.uliki
+        stateCount state =
+            if Dict.isEmpty apiary.ulikStateCounts then
+                List.length (List.filter (\u -> getUlikState u == state) apiary.uliki)
 
-        totalHivesCount = List.length apiary.hives
+            else
+                Dict.get (ulikStateKey state) apiary.ulikStateCounts |> Maybe.withDefault 0
+
+        bezmatekCount = stateCount Bezmatek
+        matecznikCount = stateCount ZMatecznikiem
+        pustyUlikCount = stateCount PustyUlik
+        nieunasiennionaCount = stateCount MatkaWygryziona
+        unasiennionaCount = stateCount MatkaCzerwi
+        pnuCount = stateCount PotentiallyUnmated
+        puncCount = stateCount PotentiallyMatedLaying
+        totalUlikiCount =
+            if apiary.ulikCount > 0 || not (Dict.isEmpty apiary.ulikStateCounts) then
+                apiary.ulikCount
+
+            else
+                List.length apiary.uliki
+
+        totalHivesCount =
+            if apiary.hiveCount > 0 || not (Dict.isEmpty apiary.frameTypeCounts) then
+                apiary.hiveCount
+
+            else
+                List.length apiary.hives
+
         frameTypeCounts =
-            List.map
-                (\ft ->
-                    ( ft, List.length (List.filter (\h -> h.frameType == ft) apiary.hives) )
-                )
-                model.frameTypes
-            |> List.filter (\(ft, count) -> count > 0)
+            if Dict.isEmpty apiary.frameTypeCounts then
+                List.map
+                    (\ft ->
+                        ( ft, List.length (List.filter (\h -> h.frameType == ft) apiary.hives) )
+                    )
+                    model.frameTypes
+                    |> List.filter (\( _, count ) -> count > 0)
+
+            else
+                List.filterMap
+                    (\ft ->
+                        Dict.get ft apiary.frameTypeCounts
+                            |> Maybe.andThen (\count -> if count > 0 then Just ( ft, count ) else Nothing)
+                    )
+                    model.frameTypes
 
         otherFrameTypes =
-            apiary.hives
-            |> List.map .frameType
-            |> List.filter (\ft -> not (List.member ft model.frameTypes))
-            |> List.foldl (\ft acc -> if List.member ft acc then acc else acc ++ [ft]) []
+            if Dict.isEmpty apiary.frameTypeCounts then
+                apiary.hives
+                    |> List.map .frameType
+                    |> List.filter (\ft -> not (List.member ft model.frameTypes))
+                    |> List.foldl (\ft acc -> if List.member ft acc then acc else acc ++ [ ft ]) []
+
+            else
+                Dict.keys apiary.frameTypeCounts
+                    |> List.filter (\ft -> not (List.member ft model.frameTypes))
 
         extraCounts =
             List.map
                 (\ft ->
-                    ( ft, List.length (List.filter (\h -> h.frameType == ft) apiary.hives) )
+                    ( ft, Dict.get ft apiary.frameTypeCounts |> Maybe.withDefault 0 )
                 )
                 otherFrameTypes
+                |> List.filter (\( _, count ) -> count > 0)
 
         allHivesTypeCounts = frameTypeCounts ++ extraCounts
         isDragging =
@@ -188,3 +221,28 @@ apiaryCardView t model apiary =
                     ]
             ]
         ]
+
+
+ulikStateKey : UlikState -> String
+ulikStateKey state =
+    case state of
+        Bezmatek ->
+            "bezmatek"
+
+        ZMatecznikiem ->
+            "z_matecznikiem"
+
+        MatkaWygryziona ->
+            "matka_wygryziona"
+
+        MatkaCzerwi ->
+            "matka_czerwi"
+
+        PustyUlik ->
+            "pusty_ulik"
+
+        PotentiallyUnmated ->
+            "pnu"
+
+        PotentiallyMatedLaying ->
+            "punc"

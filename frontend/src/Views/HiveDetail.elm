@@ -244,6 +244,12 @@ hiveDetailView t user info model =
                     ]
                 , div []
                     (List.map (noteItemView t actualApiaryId info.hiveId model) model.notes)
+                , if model.notesHasMore then
+                    div [ class "ui-action-group", style "margin-top" "10px" ]
+                        [ Ui.actionButton Ui.Secondary [ onClick LoadMoreNotes, attribute "data-testid" "load-more-notes" ] [ text (t.localize "Pokaż więcej") ] ]
+
+                  else
+                    text ""
                 ]
         _ ->
             div [] [ text (if t.hive == "Hive" then "Loading hive..." else "Ładowanie ula...") ]

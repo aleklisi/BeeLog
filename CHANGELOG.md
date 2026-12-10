@@ -1,5 +1,57 @@
 # Changelog
 
+## [2026-12-10] Zasada aktualizacji kolejki speców dla agentów
+
+- Dodano obowiązkową zasadę w `AGENTS.md`: po dodaniu lub zmianie speca, po jego zaimplementowaniu (całkowitym/częściowym) lub zarchiwizowaniu agent musi w tym samym zadaniu zaktualizować kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (przegląd, zależności, kolejność/fazy, ścieżka krytyczna).
+- Zasadę odzwierciedlono w `AGENTS_WORKFLOW.md` (krok przy kończeniu zadania, tabela własności plików) oraz w nagłówku pliku kolejki.
+
+## [2026-12-10] Ramka pracy w uliach towarowych (OpenSpec)
+
+- Dodano zmianę OpenSpec `commercial-hive-work-frame` z propozycją, projektem, zadaniami, specyfikacjami i notatkami z review „Grill me”.
+- Zmiana przewiduje flagę „Używa ramki pracy” per ul towarowy, cykl sekcji 1–2–3 z podpowiedzią kolejnej, zapis wycięcia jako notatki z tagiem „Ramka pracy” oraz krytyczny alert To-Do po ponad 7 dniach bez wycięcia.
+- Wszystkie artefakty przechodzą `openspec validate --all --strict`.
+
+## [2026-12-10] Nowy OpenSpec: akcje w ulu towarowym
+
+- Dodano zmianę OpenSpec `akcje-ule-towarowe` z propozycją, designem, zadaniami, specyfikacją i notatkami/pytaniami dla działań pasiecznych w ulu towarowym: odkład bez matki, odkład z matką, zsyaniec, ścinanie mateczników i miodobranie.
+- Odkład bez matki, odkład z matką i miodobranie otwierają popup z pytaniem o liczbę ramek; zsyaniec i ścinanie mateczników zapisują notatkę bezpośrednio bez popupu. Każda akcja tworzy jedną notatkę w `hives/{hiveId}/notes` ze znacznikiem `[BeeLog akcja ula]` i kluczami `[AKCJA]`, `[DATA]`, `[RAMEK]` (gdy dotyczy), `[AUTOR]`.
+- Wszystkie artefakty przechodzą `openspec validate --all --strict`.
+
+## [2026-12-10] OpenSpec: tagowanie notatek uli
+
+- Uzupełniono pustą zmianę `commercial-hive-note-tagging` o propozycję, design, zadania, specyfikacje i notatki z review „Grill me”.
+- Zakres obejmuje stałą listę tagów i tagi własne, limit 5 tagów na notatkę, zapis tagów w istniejących notatkach oraz filtr listy po jednym tagu dla wszystkich uli.
+- Dodano wymaganie UI/UX dla edytora tagów, chipów, filtra, dostępności i trybu ciemnego; bez nowych kolekcji, reguł i indeksów Firestore.
+
+## [2026-12-10] Nowy OpenSpec: wykres monitorowania warrozy w pasiece
+
+- Dodano zmianę OpenSpec `varroa-monitoring-chart` z propozycją, designem, zadaniami, specyfikacjami i notatkami z review „Grill me”.
+- Zakres obejmuje globalny i per-ul opt-in, metodę pomiaru wspólną dla pasieki (naturalny osyp lub test pudrowy), obliczanie wyniku, zapis pomiaru jako notatki oraz podwidok z wykresem, wykładniczymi trendami, pasmem 3–4 tygodni i filtrującą legendą.
+- Uwspólniono zakres ze starszą propozycją `monitorowanie-warrozy-ule-towarowe`: jej metody i obliczenia są częścią nowej zmiany, a stara propozycja jest oznaczona jako zastąpiona.
+
+## [2026-12-10] Monitorowanie warrozy w uliach towarowych
+
+- Otwarto zmianę OpenSpec `monitorowanie-warrozy-ule-towarowe` z propozycją, projektem, zadaniami, specyfikacją i notatkami/pytaniami dla monitorowania roztoczy warrozy w uliach towarowych.
+- Zmiana przewiduje tick „Włącz monitorowanie warrozy” w ustawieniach pasieczysk towarowych, wybór metody (test pudrowy, naturalny osyp) oraz zakładkę „Monitorowanie warrozy” w karcie ula z formularzem dostosowanym do metody i zapisem wyniku jako notatka ula.
+- Wszystkie artefakty przechodzą `openspec validate --all --strict`.
+
+## [2026-12-10] Seria speców UI/UX wszystkich widoków
+
+- Dodano otwierającą zmianę OpenSpec `ui-ux-improvement-all-views` z propozycją, projektem, zadaniami i wynikami review „Grill me” dla poprawy UI i UX każdego widoku na telefonie i laptopie.
+- Dodano 14 speców UI/UX per widok w `openspec/specs/ui-ux-*/` (strona startowa, pasieki, ule, uliki, hodowla matek, zasoby, wydajność, zadania, ustawienia, katalog i profil publiczny), każdy z analizą stanu obecnego i wymaganiami ze scenariuszami WHEN/THEN/AND.
+- Wszystkie nowe specy i zmiana przechodzą `openspec validate --all --strict`.
+
+## [2026-12-10] Specyfikacja oceny hodowlanej uli towarowych
+
+- Dodano zmianę OpenSpec `commercial-hive-breeding-evaluation` z formularzem 23 pytań, zapisem wyniku jako normalnej notatki ula oraz eksportem CSV dla bieżącego ula i wszystkich uli w ocenie.
+- Ustalono domyślnie wyłączone flagi globalną i per ul, stały format notatki do parsowania oraz zakresy i zasady eksportu.
+
+## [2026-12-10] Zakres optymalizacji zapytań Firestore
+
+- Zweryfikowano w kodzie zapytania wymagające optymalizacji i opisano je jako Q1–Q10 w specyfikacji zmiany `database-schema-optimization-and-load-testing`.
+- Podzielono wymagania Q1–Q10 na 10 osobnych specyfikacji `q1-apiary-list-query` … `q10-queen-rearing-legacy-migration`, każda z pomysłami implementacyjnymi.
+- Zaktualizowano inwentarz, decyzje i zadania, aby wykluczyć pełną historię w podkolekcji oraz zapytania już ograniczone.
+
 ## [2026-12-09] Mapa pasiek w katalogu publicznym
 
 - Dodano nad listą katalogu „Nasze pasieki” mapę Leaflet/OpenStreetMap z markerami dla profili mających adres, dymkami z linkiem do profilu, atrybucją OSM i komunikatami stanu PL/EN.
@@ -1189,3 +1241,7 @@
 ## [2026-12-05] Archive deploy-after-green-ci OpenSpec change
 
 - Marked task 2.2 complete, synced spec delta to main specs, and archived the change.
+
+## [2026-12-10] Skuteczność leczenia warrozy (OpenSpec)
+
+- Dodano nowy OpenSpec change `skutecznosc-leczenia-warrozy` opisujący ocenę skuteczności leczenia na podstawie dwóch pomiarów warrozy (przed i po zabiegu).

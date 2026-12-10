@@ -115,7 +115,8 @@ tasks:
    git push origin feature/<your-name>-T<id>-<title>
    gh pr create --title "T<id>: <title>" --body "Closes task T<id>"
    ```
-4. **Update `.agent-assignments.yaml`:**
+4. **Update the spec implementation queue** (`SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`) in the same task if the task added, changed, implemented (wholly/partly), or archived a spec — see the mandatory rule in `AGENTS.md` (§ “OpenSpec — spec implementation queue”). Update the overview table, dependencies, order/phases (renumber if needed), critical path, and “blocks / blocked by” notes; never leave an implemented spec queued as still pending.
+5. **Update `.agent-assignments.yaml`:**
    - `status: review`
    - `pr: <pr-url>`
    - Commit & push this update
@@ -185,6 +186,7 @@ git checkout origin/main -- openspec/changes/<feature>/design.md \
 | `openspec/changes/<feature>/tasks.md` | **All agents** (append only) | Coordinate via `.agent-assignments.yaml` |
 | `openspec/changes/<feature>/design.md` | **All agents** (propose via PR) | Review in PR |
 | `openspec/changes/<feature>/specs/**` | **All agents** (propose via PR) | Review in PR |
+| `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (spec queue) | **Agent adding/changing/implementing the spec** (same task) | Mandatory update per `AGENTS.md`; keep order/dependencies/critical path consistent |
 | `openspec/changes/<feature>/.agent-assignments.yaml` | **Assigned agent only** | Single writer per task |
 | Implementation files (`src/**`, `frontend/**`) | **Assigned agent only** | No overlap - tasks partition work |
 | `package.json`, `package-lock.json` | **Main repo owner only** | Agents don't touch |
@@ -294,6 +296,26 @@ gh pr create --title "T<id>: <title>" --body "Closes task T<id>."
 - **Coordination** = `.agent-assignments.yaml` (single source of truth)
 - **Integration** = PR reviews (GitHub)
 - **Conflict prevention** = Each agent owns distinct implementation files per task breakdown
+
+---
+
+## 13. Firebase environments & deployment
+
+Dwa środowiska Firebase:
+- **dev** (`beelog-4ec14`): `VITE_FIREBASE_ENV=dev`, domyślne. Agent może deployować dev po przetestowaniu feature na自己的 branchu: `make deploy-dev`.
+- **prod** (`bee-log-prod`): `VITE_FIREBASE_ENV=prod`. Wdrażany automatycznie tylko po merge PR do `main` przez GitHub Actions workflow `deploy-prod.yml` (requires `FIREBASE_SERVICE_ACCOUNT_PROD` secret). Agent nie deployuje na prod ręcznie.
+
+Make targets:
+- `make build-dev` — buduje z `VITE_FIREBASE_ENV=dev`
+- `make build-prod` — buduje z `VITE_FIREBASE_ENV=prod`
+- `make deploy-dev` — testy + build dev + `firebase deploy --project beelog-4ec14`
+- `make deploy-prod` — testy + build prod + `firebase deploy --project bee-log-prod`
+
+## 14. Branch & PR rules
+
+- `feature/<agent>-T<id>-<tytul>` dla każdego taska z openspec.
+- Nie commituj bezpośrednio na `main`. Wszystko przez PR.
+- Merge PR do `main` uruchamia `deploy-prod.yml` — kod z prod zawsze na `main`.
 
 ---
 

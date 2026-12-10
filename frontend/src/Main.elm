@@ -137,6 +137,9 @@ init flags =
       , apiaries = []
       , apiariesLoaded = False
       , hives = []
+      , hivesHasMore = False
+      , ulikiHasMore = False
+      , notesHasMore = False
       , draggedKorpusId = Nothing
       , draggedOrderItem = Nothing
       , suppressCardClick = False
@@ -539,6 +542,21 @@ port accountDeletionResult : (Value -> msg) -> Sub msg
 port jsLoadApiaries : String -> Cmd msg
 
 
+port jsLoadApiariesDetails : () -> Cmd msg
+
+
+port jsSetActiveView : List String -> Cmd msg
+
+
+port jsLoadMoreHives : { apiaryId : String } -> Cmd msg
+
+
+port jsLoadMoreUliki : { apiaryId : String } -> Cmd msg
+
+
+port jsLoadMoreNotes : { apiaryId : String, hiveId : String } -> Cmd msg
+
+
 port jsCreateApiary : { name : String, apiaryType : String, uid : String } -> Cmd msg
 
 
@@ -761,6 +779,15 @@ port ulikiReceived : (Value -> msg) -> Sub msg
 
 
 port notesReceived : (Value -> msg) -> Sub msg
+
+
+port hivesHasMore : (Bool -> msg) -> Sub msg
+
+
+port ulikiHasMore : (Bool -> msg) -> Sub msg
+
+
+port notesHasMore : (Bool -> msg) -> Sub msg
 
 
 port speechRecognized : (String -> msg) -> Sub msg
@@ -1099,15 +1126,26 @@ applyNavigation historyMode state model =
 
         cmds =
             case state of
+                ApiariesView ->
+                    apiariesViewCommands
+
+                MatingApiariesView ->
+                    apiariesViewCommands
+
+                CommercialApiariesView ->
+                    apiariesViewCommands
+
                 TodoView ->
                     case model.authState of
                         LoggedIn user ->
                             Cmd.batch
-                                [ if not model.apiariesLoaded then
+                                [ jsSetActiveView [ "apiaries-details" ]
+                                , if not model.apiariesLoaded then
                                     jsLoadApiaries user.uid
 
                                   else
                                     Cmd.none
+                                , jsLoadApiariesDetails ()
                                 , if not model.queenRearingLoaded then
                                     jsLoadQueenRearing user.uid
 
@@ -1119,23 +1157,53 @@ applyNavigation historyMode state model =
                             Cmd.none
 
                 HiveListView { apiaryId } ->
-                    jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
+                    Cmd.batch
+                        [ jsSetActiveView [ "hives:" ++ apiaryId ]
+                        , jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
+                        ]
 
                 UlikListView { apiaryId } ->
-                    jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+                    Cmd.batch
+                        [ jsSetActiveView [ "uliki:" ++ apiaryId ]
+                        , jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+                        ]
 
                 HiveDetailView { apiaryId, hiveId } ->
-                    jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
+                    Cmd.batch
+                        [ jsSetActiveView [ "notes:" ++ hiveId ]
+                        , jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
+                        ]
 
                 UlikDetailView { apiaryId } ->
                     if apiaryId /= "" then
-                        jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+                        Cmd.batch
+                            [ jsSetActiveView [ "uliki:" ++ apiaryId ]
+                            , jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+                            ]
 
                     else
                         Cmd.none
 
+                PerformanceView ->
+                    Cmd.batch
+                        [ jsSetActiveView [ "apiaries-details" ]
+                        , jsLoadApiariesDetails ()
+                        ]
+
                 _ ->
-                    Cmd.none
+                    jsSetActiveView []
+
+        apiariesViewCommands =
+            case model.authState of
+                LoggedIn user ->
+                    Cmd.batch
+                        [ jsSetActiveView [ "apiaries" ]
+                        , jsLoadApiaries user.uid
+                        ]
+
+                LoggedOut ->
+                    jsSetActiveView []
+
 
         nextHives =
             case state of
@@ -1799,6 +1867,42 @@ updateModel msg model =
 
         LoadApiariesData uid ->
             ( model, jsLoadApiaries uid )
+
+        LoadApiariesDetails ->
+            ( model, jsLoadApiariesDetails () )
+
+        HivesHasMoreChanged hasMore ->
+            ( { model | hivesHasMore = hasMore }, Cmd.none )
+
+        UlikiHasMoreChanged hasMore ->
+            ( { model | ulikiHasMore = hasMore }, Cmd.none )
+
+        NotesHasMoreChanged hasMore ->
+            ( { model | notesHasMore = hasMore }, Cmd.none )
+
+        LoadMoreHives ->
+            case model.viewState of
+                HiveListView { apiaryId } ->
+                    ( model, jsLoadMoreHives { apiaryId = apiaryId } )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        LoadMoreUliki ->
+            case model.viewState of
+                UlikListView { apiaryId } ->
+                    ( model, jsLoadMoreUliki { apiaryId = apiaryId } )
+
+                _ ->
+                    ( model, Cmd.none )
+
+        LoadMoreNotes ->
+            case model.viewState of
+                HiveDetailView { apiaryId, hiveId } ->
+                    ( model, jsLoadMoreNotes { apiaryId = apiaryId, hiveId = hiveId } )
+
+                _ ->
+                    ( model, Cmd.none )
 
         UserSettingsReceived result ->
             case result of
@@ -2808,7 +2912,10 @@ updateModel msg model =
                     else
                         recordHistory model
               }
-            , Cmd.none
+            , Cmd.batch
+                [ jsSetActiveView [ "apiaries-details" ]
+                , jsLoadApiariesDetails ()
+                ]
             )
 
         SetPerformanceTab tab ->
@@ -4669,6 +4776,9 @@ subscriptions _ =
         , hivesReceived (\val -> HivesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeHives val)))
         , ulikiReceived (\val -> UlikiDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeUliki val)))
         , notesReceived (\val -> NotesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeNotesEnvelope val)))
+        , hivesHasMore HivesHasMoreChanged
+        , ulikiHasMore UlikiHasMoreChanged
+        , notesHasMore NotesHasMoreChanged
         , speechRecognized SpeechResultReceived
         , speechRecognitionEnded (\_ -> SpeechRecognitionEnded)
         , operationError HandleError
