@@ -250,14 +250,14 @@ ulikDetailView t user info model =
                                   select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.breedLine" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
                                     (List.map (\bl -> option [ value bl, selected (ulik.queen.breedLine == bl) ] [ text bl ]) allBreedLines)
                                 , label [] [ text (t.localize "Obecność Opalitka:") ]
-                                , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.hasOpalit" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                                , select [ attribute "data-testid" "ulik-queen-has-opalit", onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.hasOpalit" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
                                     [ option [ value "true", selected ulik.queen.hasOpalit ] [ text (t.localize "Tak (Opalitka)") ]
                                     , option [ value "false", selected (not ulik.queen.hasOpalit) ] [ text (t.localize "Nie") ]
                                     ]
                                 , if ulik.queen.hasOpalit then
                                     div []
                                         [ label [] [ text (t.localize "Kolor Opalitka:") ]
-                                        , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.color" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                                        , select [ attribute "data-testid" "ulik-queen-color", onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.color" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
                                             [ option [ value "Biały", selected (ulik.queen.color == "Biały") ] [ text (t.localize "Biały") ]
                                             , option [ value "Żółty", selected (ulik.queen.color == "Żółty") ] [ text (t.localize "Żółty") ]
                                             , option [ value "Czerwony", selected (ulik.queen.color == "Czerwony") ] [ text (t.localize "Czerwony") ]
@@ -265,7 +265,7 @@ ulikDetailView t user info model =
                                             , option [ value "Niebieski", selected (ulik.queen.color == "Niebieski") ] [ text (t.localize "Niebieski") ]
                                             ]
                                         , label [] [ text (t.localize "Numer Opalitka:") ]
-                                        , input [ type_ "text", value ulik.queen.number, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.number" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
+                                        , input [ attribute "data-testid" "ulik-queen-number", type_ "text", value ulik.queen.number, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.number" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
                                         ]
                                   else
                                     text (t.localize "")

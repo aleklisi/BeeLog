@@ -1,0 +1,258 @@
+module Navigation exposing (maxNavigationHistory, NavigationHistoryMode(..), isRecordableView, recordHistory, applyNavigation)
+
+import List exposing (..)
+import Maybe exposing (..)
+import Ports exposing (..)
+import Types.Core exposing (..)
+import ModelSync exposing (syncApiaryContents, refreshTodo)
+
+maxNavigationHistory : Int
+maxNavigationHistory =
+    20
+
+
+type NavigationHistoryMode
+    = RecordView
+    | KeepHistory
+    | ReplaceCurrent
+
+
+isRecordableView : ViewState -> Bool
+isRecordableView state =
+    case state of
+        LoginView ->
+            False
+
+        PublicLandingView ->
+            False
+
+        PublicProfileView _ ->
+            False
+
+        PublicDirectoryView ->
+            False
+
+        _ ->
+            True
+
+
+recordHistory : Model -> List ViewState
+recordHistory model =
+    if isRecordableView model.viewState then
+        List.take maxNavigationHistory (model.viewState :: model.viewHistory)
+
+    else
+        model.viewHistory
+
+
+applyNavigation : NavigationHistoryMode -> ViewState -> Model -> ( Model, Cmd Msg )
+applyNavigation historyMode state model =
+    let
+        nextFilter =
+            case state of
+                MatingApiariesView ->
+                    "trutowisko"
+
+                CommercialApiariesView ->
+                    "towarowe"
+
+                _ ->
+                    model.apiaryFilter
+
+        nextHistory =
+            case historyMode of
+                RecordView ->
+                    if state == model.viewState then
+                        model.viewHistory
+
+                    else
+                        recordHistory model
+
+                KeepHistory ->
+                    model.viewHistory
+
+                ReplaceCurrent ->
+                    List.drop 1 model.viewHistory
+
+        cmds =
+            case state of
+                ApiariesView ->
+                    apiariesViewCommands
+
+                MatingApiariesView ->
+                    apiariesViewCommands
+
+                CommercialApiariesView ->
+                    apiariesViewCommands
+
+                TodoView ->
+                    case model.authState of
+                        LoggedIn user ->
+                            Cmd.batch
+                                [ jsSetActiveView [ "apiaries-details" ]
+                                , if not model.apiariesLoaded then
+                                    jsLoadApiaries user.uid
+
+                                  else
+                                    Cmd.none
+                                , jsLoadApiariesDetails ()
+                                , if not model.queenRearingLoaded then
+                                    jsLoadQueenRearing user.uid
+
+                                  else
+                                    Cmd.none
+                                ]
+
+                        LoggedOut ->
+                            Cmd.none
+
+                HiveListView { apiaryId } ->
+                    Cmd.batch
+                        [ jsSetActiveView [ "hives:" ++ apiaryId ]
+                        , jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
+                        ]
+
+                UlikListView { apiaryId } ->
+                    Cmd.batch
+                        [ jsSetActiveView [ "uliki:" ++ apiaryId ]
+                        , jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+                        ]
+
+                HiveDetailView { apiaryId, hiveId } ->
+                    Cmd.batch
+                        [ jsSetActiveView [ "notes:" ++ hiveId, "hives:" ++ apiaryId ]
+                        , jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
+                        , jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
+                        ]
+
+                UlikDetailView { apiaryId } ->
+                    if apiaryId /= "" then
+                        Cmd.batch
+                            [ jsSetActiveView [ "uliki:" ++ apiaryId ]
+                            , jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+                            ]
+
+                    else
+                        Cmd.none
+
+                PerformanceView ->
+                    Cmd.batch
+                        [ jsSetActiveView [ "apiaries-details" ]
+                        , jsLoadApiariesDetails ()
+                        ]
+
+                _ ->
+                    jsSetActiveView []
+
+        apiariesViewCommands =
+            case model.authState of
+                LoggedIn user ->
+                    Cmd.batch
+                        [ jsSetActiveView [ "apiaries" ]
+                        , jsLoadApiaries user.uid
+                        ]
+
+                LoggedOut ->
+                    jsSetActiveView []
+
+        syncedApiaries =
+            syncApiaryContents model
+
+        cachedHives apiaryId =
+            syncedApiaries
+                |> List.filter (\a -> a.id == apiaryId)
+                |> List.head
+                |> Maybe.map .hives
+                |> Maybe.withDefault []
+
+        cachedUliki apiaryId =
+            syncedApiaries
+                |> List.filter (\a -> a.id == apiaryId)
+                |> List.head
+                |> Maybe.map .uliki
+                |> Maybe.withDefault []
+
+        nextHives =
+            case state of
+                HiveListView { apiaryId } ->
+                    cachedHives apiaryId
+
+                HiveDetailView { apiaryId, hiveId } ->
+                    cachedHives apiaryId
+                        |> List.filter (\h -> h.id == hiveId)
+
+                _ ->
+                    []
+
+        nextUliki =
+            case state of
+                UlikListView { apiaryId } ->
+                    cachedUliki apiaryId
+
+                UlikDetailView { apiaryId, ulikId } ->
+                    cachedUliki apiaryId
+                        |> List.filter (\u -> u.id == ulikId)
+
+                _ ->
+                    []
+
+        nextHivesHasMore =
+            case ( state, model.viewState ) of
+                ( HiveListView { apiaryId }, HiveListView current ) ->
+                    apiaryId == current.apiaryId && model.hivesHasMore
+
+                ( HiveListView { apiaryId }, HiveDetailView current ) ->
+                    apiaryId == current.apiaryId && model.hivesHasMore
+
+                _ ->
+                    False
+
+        nextUlikiHasMore =
+            case ( state, model.viewState ) of
+                ( UlikListView { apiaryId }, UlikListView current ) ->
+                    apiaryId == current.apiaryId && model.ulikiHasMore
+
+                ( UlikListView { apiaryId }, UlikDetailView current ) ->
+                    apiaryId == current.apiaryId && model.ulikiHasMore
+
+                _ ->
+                    False
+
+        baseModel =
+            { model
+                | apiaries = syncedApiaries
+                , hives = nextHives
+                , uliki = nextUliki
+                , hivesHasMore = nextHivesHasMore
+                , ulikiHasMore = nextUlikiHasMore
+                , viewState = state
+                , expandedHiveSections = []
+                , noteTagFilter = Nothing
+                , noteTagPickerNoteId = Nothing
+                , workFrameCutDate = ""
+                , workFrameSelectedSection = 0
+                , workFrameError = Nothing
+                , workFrameSaving = False
+                , apiaryFilter = nextFilter
+                , newApiaryType = nextFilter
+                , ulikFilter = "all"
+                , ulikActionRequiredOnly = False
+                , menuExpanded = False
+                , previousPrimaryView =
+                    if state == SettingsView then
+                        Just model.viewState
+
+                    else
+                        Nothing
+                , viewHistory = nextHistory
+                , performanceCacheKey = ""
+            }
+    in
+    case state of
+        TodoView ->
+            ( refreshTodo baseModel
+            , cmds
+            )
+
+        _ ->
+            ( baseModel, cmds )

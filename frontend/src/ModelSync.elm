@@ -1,0 +1,337 @@
+module ModelSync exposing (isPublicView, savePublicProfile, syncApiaryContents, refreshTodo, applyUlikStateDelta, evaluateModelUliki, openApiaryDeepLink, saveSettings)
+
+import Basics exposing (max)
+import Dict exposing (..)
+import List exposing (..)
+import Maybe exposing (Maybe, withDefault)
+import Ports exposing (..)
+import String exposing (..)
+import Todo.Rules as TodoRules
+import Tuple exposing (..)
+import Types.Core exposing (..)
+import PublicProfile exposing (validSlug)
+import Types.Helpers exposing (evaluateUlikDateTransitions)
+import Hive.Snapshot exposing (encodeUlikFields)
+
+isPublicView : ViewState -> Bool
+isPublicView viewState =
+    case viewState of
+        PublicLandingView ->
+            True
+
+        PublicDirectoryView ->
+            True
+
+        PublicProfileView _ ->
+            True
+
+        _ ->
+            False
+
+
+saveSettings : User -> Model -> Cmd Msg
+saveSettings user model =
+    jsSaveUserSettings
+        { uid = user.uid
+        , email = user.email
+        , frameTypes = model.frameTypes
+        , ulikTypes = model.ulikTypes
+        , breedLines = model.breedLines
+        , darkMode = model.darkMode
+        , language = languageToString model.language
+        , hatchingToMatingDays = model.hatchingToMatingDays
+        , maxUlikHistoryLimit = model.maxUlikHistoryLimit
+        , enableTrutowiska = model.enableTrutowiska
+        , enablePasieczyskaTowarowe = model.enablePasieczyskaTowarowe
+        , enableQueenRearing = model.enableQueenRearing
+        , defaultGraftCount = model.defaultGraftCount
+        , starterDurationDays = model.starterDurationDays
+        , isolationDay = model.isolationDay
+        , emergenceDay = model.emergenceDay
+        , trelloApiKey = model.trelloApiKey
+        , trelloToken = model.trelloToken
+        , trelloBoardUrl = model.trelloBoardUrl
+        , trelloBoardId = model.trelloBoardId
+        , trelloListId = model.trelloListId
+        , trelloListStarterId = model.trelloListStarterId
+        , trelloListFinisherId = model.trelloListFinisherId
+        , trelloListIncubatorId = model.trelloListIncubatorId
+        , trelloListCompletedId = model.trelloListCompletedId
+        }
+
+
+savePublicProfile : Model -> Bool -> ( Model, Cmd Msg )
+savePublicProfile model confirmedSlugChange =
+    let
+        oldSlug =
+            model.publicProfile |> Maybe.map .slug |> Maybe.withDefault ""
+
+        slug =
+            String.trim model.publicProfileSlugInput
+
+        error text =
+            ( { model | publicProfileError = Just text, confirmPublicProfileSlugChange = False }, Cmd.none )
+
+        english =
+            model.language == EN
+    in
+    if oldSlug /= "" && oldSlug /= slug && not confirmedSlugChange then
+        ( { model | confirmPublicProfileSlugChange = True, publicProfileError = Nothing }, Cmd.none )
+
+    else if not (validSlug slug) then
+        error (if english then "Use 3–40 lowercase letters, numbers, or single hyphens. This address is reserved or invalid." else "Użyj 3–40 małych liter, cyfr lub pojedynczych myślników. Ten adres jest zarezerwowany albo nieprawidłowy.")
+
+    else if model.publicProfilePublishedInput && String.trim model.publicProfileNameInput == "" then
+        error (if english then "A display name is required to publish." else "Nazwa wyświetlana jest wymagana do publikacji.")
+
+    else if String.length model.publicProfileDescriptionInput > 2000 then
+        error (if english then "The description may contain at most 2,000 characters." else "Opis może mieć maksymalnie 2000 znaków.")
+
+    else
+        case model.authState of
+            LoggedIn user ->
+                ( { model | publicProfileLoading = True, publicProfileError = Nothing, confirmPublicProfileSlugChange = False }
+                , jsSavePublicProfile
+                    { uid = user.uid
+                    , oldSlug = oldSlug
+                    , slug = slug
+                    , displayName = String.trim model.publicProfileNameInput
+                    , descriptionMarkdown = model.publicProfileDescriptionInput
+                    , photoDataUrl = if model.publicProfilePhotoChanged then model.publicProfilePhotoInput else model.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""
+                    , addressText = String.trim model.publicProfileAddressInput
+                    , phone = String.trim model.publicProfilePhoneInput
+                    , published = model.publicProfilePublishedInput
+                    }
+                )
+
+            LoggedOut ->
+                error (if english then "Sign in to manage your public profile." else "Zaloguj się, aby zarządzać profilem publicznym.")
+
+
+openApiaryDeepLink : String -> Model -> ( Model, Cmd Msg )
+openApiaryDeepLink apiaryId model =
+    case List.filter (\apiary -> apiary.id == apiaryId) model.apiaries |> List.head of
+        Just apiary ->
+            let
+                nextView =
+                    if apiary.apiaryType == "trutowisko" then
+                        UlikListView { apiaryId = apiary.id, apiaryName = apiary.name }
+
+                    else
+                        HiveListView { apiaryId = apiary.id, apiaryName = apiary.name }
+
+                nextModel =
+                    { model
+                        | pendingDeepLink = Nothing
+                        , viewState = nextView
+                        , hives = if apiary.apiaryType == "trutowisko" then [] else apiary.hives
+                        , uliki = if apiary.apiaryType == "trutowisko" then apiary.uliki else []
+                        , hivesHasMore = False
+                        , ulikiHasMore = False
+                        , errorMessage = Nothing
+                    }
+
+                ( activeKeys, loadCmd ) =
+                    if apiary.apiaryType == "trutowisko" then
+                        ( [ "uliki:" ++ apiary.id ], jsLoadUliki { apiaryId = apiary.id, deepLinkId = "" } )
+
+                    else
+                        ( [ "hives:" ++ apiary.id ], jsLoadHives { apiaryId = apiary.id, deepLinkId = "" } )
+            in
+            ( refreshTodo nextModel
+            , Cmd.batch [ jsSetActiveView activeKeys, loadCmd ]
+            )
+
+        Nothing ->
+            ( { model | pendingDeepLink = Nothing, errorMessage = Just (if model.language == EN then "Apiary not found." else "Nie znaleziono pasieczyska.") }, Cmd.none )
+
+
+evaluateModelUliki : Model -> ( Model, Cmd Msg )
+evaluateModelUliki model =
+    if model.currentDate == "" then
+        ( model, Cmd.none )
+
+    else
+        let
+            resolveApiaryId u =
+                if u.apiaryId /= "" then
+                    u.apiaryId
+
+                else
+                    case model.viewState of
+                        UlikListView info ->
+                            info.apiaryId
+
+                        UlikDetailView info ->
+                            info.apiaryId
+
+                        _ ->
+                            ""
+
+            results =
+                List.map (\u -> evaluateUlikDateTransitions model.currentDate model.maxUlikHistoryLimit u) model.uliki
+
+            anyChanged =
+                List.any Tuple.second results
+
+            evaluatedUliki =
+                List.map Tuple.first results
+
+            persistCmds =
+                List.filterMap
+                    (\( u, changed ) ->
+                        let
+                            aid =
+                                resolveApiaryId u
+                        in
+                        if changed && aid /= "" then
+                            Just (jsUpdateUlikFull { apiaryId = aid, ulikId = u.id, fields = encodeUlikFields u })
+
+                        else
+                            Nothing
+                    )
+                    results
+        in
+        if anyChanged then
+            let
+                nextModel =
+                    { model | uliki = evaluatedUliki }
+
+                updatedApiaries =
+                    syncApiaryContents nextModel
+            in
+            ( { nextModel | apiaries = updatedApiaries }, Cmd.batch persistCmds )
+
+        else
+            ( model, Cmd.none )
+
+
+applyUlikStateDelta : String -> String -> String -> List Apiary -> List Apiary
+applyUlikStateDelta apiaryId previousState nextState apiaries =
+    let
+        change state amount counts =
+            Dict.update state
+                (\current -> Just (max 0 (withDefault 0 current + amount)))
+                counts
+    in
+    List.map
+        (\apiary ->
+            if apiary.id == apiaryId && previousState /= nextState && not (Dict.isEmpty apiary.ulikStateCounts) then
+                { apiary
+                    | ulikStateCounts =
+                        change nextState 1 (change previousState -1 apiary.ulikStateCounts)
+                }
+
+            else
+                apiary
+        )
+        apiaries
+
+
+refreshTodo : Model -> Model
+refreshTodo model =
+    let
+        res =
+            TodoRules.todoResult
+                { apiaries = model.apiaries
+                , hives = model.hives
+                , notesByHive = model.notesByHive
+                , uliki = model.uliki
+                , currentDate = model.currentDate
+                , currentEpoch = model.currentEpoch
+                , queenRearingData = model.queenRearingData
+                , language = model.language
+                }
+    in
+    { model
+        | todoItems = res.items
+        , todoTotalCount = res.totalCount
+        , todoUrgentCount = res.urgentCount
+        , todoLoaded = True
+    }
+
+
+syncApiaryContents : Model -> List Apiary
+syncApiaryContents model =
+    let
+        mergeHives existing updated =
+            let
+                replaced =
+                    List.map
+                        (\hive ->
+                            updated
+                                |> List.filter (\candidate -> candidate.id == hive.id)
+                                |> List.head
+                                |> Maybe.withDefault hive
+                        )
+                        existing
+
+                additions =
+                    List.filter (\hive -> not (List.any (\cached -> cached.id == hive.id) existing)) updated
+            in
+            replaced ++ additions
+
+        mergeUliki existing updated =
+            let
+                replaced =
+                    List.map
+                        (\ulik ->
+                            updated
+                                |> List.filter (\candidate -> candidate.id == ulik.id)
+                                |> List.head
+                                |> Maybe.withDefault ulik
+                        )
+                        existing
+
+                additions =
+                    List.filter (\ulik -> not (List.any (\cached -> cached.id == ulik.id) existing)) updated
+            in
+            replaced ++ additions
+    in
+    case model.viewState of
+        HiveListView info ->
+            List.map
+                (\apiary ->
+                    if apiary.id == info.apiaryId then
+                        { apiary | hives = model.hives }
+
+                    else
+                        apiary
+                )
+                model.apiaries
+
+        HiveDetailView info ->
+            List.map
+                (\apiary ->
+                    if apiary.id == info.apiaryId then
+                        { apiary | hives = mergeHives apiary.hives model.hives }
+
+                    else
+                        apiary
+                )
+                model.apiaries
+
+        UlikListView info ->
+            List.map
+                (\apiary ->
+                    if apiary.id == info.apiaryId then
+                        { apiary | uliki = model.uliki }
+
+                    else
+                        apiary
+                )
+                model.apiaries
+
+        UlikDetailView info ->
+            List.map
+                (\apiary ->
+                    if apiary.id == info.apiaryId then
+                        { apiary | uliki = mergeUliki apiary.uliki model.uliki }
+
+                    else
+                        apiary
+                )
+                model.apiaries
+
+        _ ->
+            model.apiaries

@@ -1,5 +1,44 @@
 # Changelog
 
+## [2026-12-11] OpenSpec: refactor modelu według widoków
+
+- Dodano zmianę `refactor-model-by-views` (proposal/design/spec/tasks + grill-me): zachowujący zachowanie refactor płaskiego `Model` Elm (167 pól w `Types/Core.elm`) na 13 nazwanych plastrów `shell`/`data`/`config` + per widok/obszar, z pełną mapą własności pól, decyzjami grill-me (plastry zagnieżdżone, wspólny cache `data`, start po fazach 0–3 splitu modułu `Main`) oraz fazami migracji per plaster z bramkami `make elm_test`/`make e2e_test`; zaktualizowano lokalną kolejkę specyfikacji.
+
+## [2026-12-11] OpenSpec: podział testów E2E na widoki
+
+- Dodano zmianę `split-e2e-tests-by-view` (proposal/design/spec/tasks + grill-me): podział 18 plików E2E na pliki per widok (`ViewState`/podwidoki hodowli matek) w `e2e/views/<grupa>/` + `cross-cutting/` + współdzielone `helpers/`, powiązanie testów ze scenariuszami OpenSpec adnotacjami i macierzą pokrycia w `e2e/README.md` oraz reguła dopisywania testów E2E przy zmianach widoków.
+- Zaproponowano katalog dodatkowych scenariuszy NEW-01…NEW-26: P0 (walidacja formularzy, wylogowanie, nieznane trasy i zimne wejścia NFC, stany puste, propagacja progów ustawień i metody hodowli), P1 (Escape/fokus, paginacja, responsive PL/EN/dark per widok, To-Do per źródło reguły) i P2 bramkowane aktywnymi zmianami funkcjonalnymi; zaktualizowano kolejkę specyfikacji (plik lokalny, ignorowany przez git).
+
+## [2026-12-11] Rozszerzenie speca refactoru o pozostałe duże moduły
+
+- Rozszerzono zmianę `refactor-main-module-split` o fazy 5–11 opisujące wszystkie wcześniej sugerowane refactorinngi: podział `QueenRearing/Domain.elm`, `Views/QueenRearing.elm`, `Views/HiveDetail.elm`, `Todo/Rules.elm`, `I18n.elm`, `frontend/src/index.js` oraz (bramkowaną osobną zgodą) `Types/Core.elm` — z mapami funkcji→moduł w `design.md`, wymaganiami i scenariuszami w `spec.md` oraz zadaniami w `tasks.md`; zaktualizowano też lokalną kolejkę specyfikacji.
+
+## [2026-12-11] Nowy ul widoczny od razu po dodaniu
+
+- Po zatwierdzeniu formularza nowy ul jest dołączany do aktywnego wyniku listy, także gdy wypada poza pełną stronę; bieżące stronicowanie pozostaje bez zmian.
+- Dodano test E2E z pełną pierwszą stroną uli.
+
+## [2026-12-11] Usunięty ul znika od razu z listy
+
+- Po usunięciu ula odśwież aktywny wynik listy i usuń lokalnie dołączony wpis, bez zmieniania stronicowania.
+- Rozszerzono test E2E o usunięcie ula spoza pełnej pierwszej strony.
+
+## [2026-12-11] Synchronizacja danych ula i ulika po powrocie
+
+- Nawigacja po edycji szczegółów korzysta ze zsynchronizowanej kopii pasieczyska, zachowując pozostałe ule i uliki.
+- Dodawanie i usuwanie ulików poza limitem strony aktualizuje listę bez zmiany stronicowania; dodano testy powrotu po edycji matki ula i ulika.
+- Zresetowano stan stronicowania przy zmianie pasieczyska i poprawiono hydratację widoku po deep linku.
+
+## [2026-12-11] OpenSpec: refactor modułu Main
+
+- Dodano zmianę `refactor-main-module-split` (proposal/design/spec/tasks + grill-me): fazowy, zachowujący zachowanie podział `frontend/src/Main.elm` (7001 linii) na `Ports`, moduły widoków `Views/*`, handlery `Update/*` oraz helpery `Navigation`/`Analytics`/`ModelSync`/`Hive.*`/`Ordering`, z budżetami linii i bramkami `make elm_test`/`make e2e_test` per faza.
+- Wskazano kolejnych kandydatów na krótsze moduły jako osobne zmiany: `QueenRearing/Domain.elm` (2523 linie), `Views/QueenRearing.elm` (1647) i `frontend/src/index.js` (3459); zaktualizowano kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik lokalny, ignorowany przez git).
+
+## [2026-12-11] Synchronizacja zmian między widokami uli i ulików
+
+- Synchronizuj snapshoty i lokalne edycje z projekcją pasieczyska, odświeżaj widoki To-Do/Performance oraz czyść stare listy przy nawigacji między pasiekami.
+- Po błędzie zapisu uli lub ulików pokaż komunikat i ponownie wczytaj aktywny zakres; dodano E2E zmiany stanu ulika i powrotu do listy bez przeładowania.
+
 ## [2026-12-11] Korekta tagowania notatek: tylko standardowe, kolory, picker `#`
 
 - Usunięto tagi własne i tag „Inne” oraz edytory tagów z formularza tworzenia i edycji notatki; dostępne jest pięć tagów standardowych, każdy z własnym kolorem (Warroza czerwony, Karmienie ciemnozielony, Matka jasnoniebieski, Przegląd żółty, Leczenie niebieski).

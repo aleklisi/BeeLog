@@ -20,6 +20,7 @@ module Performance exposing
     , filterByIntroductionDate
     , inseminationMetrics
     , periodStart
+    , periodFromString
     , seriesMetrics
     )
 
@@ -613,3 +614,12 @@ periodName english period today =
         Last90 -> if english then "Last 90 days" else "Ostatnie 90 dni"
         CurrentSeason -> (if english then "Season " else "Sezon ") ++ String.left 4 today
         AllTime -> if english then "All time" else "Cały czas"
+
+
+periodFromString : String -> Period
+periodFromString value =
+    case value of
+        "last30" -> Last30
+        "currentSeason" -> CurrentSeason
+        "allTime" -> AllTime
+        _ -> Last90

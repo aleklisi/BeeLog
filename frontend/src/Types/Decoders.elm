@@ -251,3 +251,42 @@ decodeUserSettings =
 optionalSetting : String -> Decode.Decoder a -> a -> Decode.Decoder a
 optionalSetting name decoder fallback =
     Decode.oneOf [ Decode.field name decoder, Decode.succeed fallback ]
+
+
+type alias OrderDrop =
+    { collection : OrderCollection
+    , apiaryId : String
+    , draggedId : String
+    , targetId : String
+    , after : Bool
+    }
+
+
+decodeOrderCollection : Decode.Decoder OrderCollection
+decodeOrderCollection =
+    Decode.string
+        |> Decode.andThen
+            (\value ->
+                case value of
+                    "apiaries" ->
+                        Decode.succeed Apiaries
+
+                    "commercial-hives" ->
+                        Decode.succeed CommercialHives
+
+                    "mating-hives" ->
+                        Decode.succeed MatingHives
+
+                    _ ->
+                        Decode.fail "Unknown order collection"
+            )
+
+
+decodeOrderDrop : Decode.Decoder OrderDrop
+decodeOrderDrop =
+    Decode.map5 OrderDrop
+        (Decode.field "collection" decodeOrderCollection)
+        (Decode.field "apiaryId" Decode.string)
+        (Decode.field "draggedId" Decode.string)
+        (Decode.field "targetId" Decode.string)
+        (Decode.field "after" Decode.bool)

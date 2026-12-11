@@ -2579,6 +2579,27 @@ app.ports.jsCreateApiary.subscribe(async ({ name, apiaryType, uid }) => {
 });
 
 const childListPages = new Map();
+const pendingCreatedChildren = new Map();
+
+function includePendingCreatedChildren(kind, apiaryId, items) {
+    const key = `${kind}:${apiaryId}`;
+    const pending = pendingCreatedChildren.get(key);
+    if (!pending) return items;
+    const visibleIds = new Set(items.map(item => item.id));
+    for (const id of visibleIds) pending.delete(id);
+    const combined = [...items, ...pending.values()];
+    combined.sort((a, b) => a.order - b.order);
+    if (pending.size === 0) pendingCreatedChildren.delete(key);
+    return combined;
+}
+
+function removePendingCreatedChild(kind, apiaryId, childId) {
+    const key = `${kind}:${apiaryId}`;
+    const pending = pendingCreatedChildren.get(key);
+    if (!pending) return;
+    pending.delete(childId);
+    if (pending.size === 0) pendingCreatedChildren.delete(key);
+}
 
 function resetChildListPage(kind, apiaryId) {
     childListPages.set(`${kind}:${apiaryId}`, 1);
@@ -2622,10 +2643,11 @@ function subscribeChildList(kind, apiaryId) {
     subscribe(key, handler => onSnapshot(q, async (snapshot) => {
         const load = beginListLoad(key);
         trackReads(snapshot.size);
-        const items = snapshot.docs.map(docSnap => mapper(docSnap, apiaryId, baseUrl));
+        let items = snapshot.docs.map(docSnap => mapper(docSnap, apiaryId, baseUrl));
+        items = includePendingCreatedChildren(kind, apiaryId, items);
         items.sort((a, b) => a.order - b.order);
         receive.send(items);
-        finishListLoad(load, items.length);
+        finishListLoad(load, snapshot.size);
         if (!legacyLoadTestMode) await sendChildListHasMore(kind, apiaryId, items.length);
     }));
 }
@@ -2731,11 +2753,18 @@ app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType }) => {
             history: []
         });
         saveE2EState(state);
-        app.ports.ulikiReceived.send(state.uliki[apiaryId]);
+        const page = e2ePageFor(`uliki:${apiaryId}`, state.uliki[apiaryId]);
+        const key = `uliki:${apiaryId}`;
+        const pending = pendingCreatedChildren.get(key) || new Map();
+        pending.set(ulikId, state.uliki[apiaryId][state.uliki[apiaryId].length - 1]);
+        pendingCreatedChildren.set(key, pending);
+        const visible = includePendingCreatedChildren("uliki", apiaryId, page.visible);
+        app.ports.ulikiReceived.send(visible);
+        app.ports.ulikiHasMore?.send(state.uliki[apiaryId].length > visible.length);
         return;
     }
     try {
-        await createApiaryChild(apiaryId, (base) => ({
+        const created = await createApiaryChild(apiaryId, (base) => ({
             apiaryId: base.apiaryId,
             adminId: base.adminId,
             name: name,
@@ -2750,6 +2779,11 @@ app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType }) => {
             order: base.order,
             history: []
         }));
+        const key = `uliki:${apiaryId}`;
+        const pending = pendingCreatedChildren.get(key) || new Map();
+        pending.set(created.id, mapUlikDoc({ id: created.id, data: () => created.fields }, apiaryId, baseUrl));
+        pendingCreatedChildren.set(key, pending);
+        subscribeChildList("uliki", apiaryId);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2774,7 +2808,6 @@ app.ports.jsUpdateUlik.subscribe(async ({ apiaryId, ulikId, field, value }) => {
                 return u;
             });
             saveE2EState(state);
-            app.ports.ulikiReceived.send(state.uliki[apiaryId]);
         }
         return;
     }
@@ -2840,12 +2873,18 @@ app.ports.jsDeleteUlik.subscribe(async ({ apiaryId, ulikId }) => {
         if (state.uliki && state.uliki[apiaryId]) {
             state.uliki[apiaryId] = state.uliki[apiaryId].filter(u => u.id !== ulikId);
             saveE2EState(state);
-            app.ports.ulikiReceived.send(state.uliki[apiaryId]);
+            removePendingCreatedChild("uliki", apiaryId, ulikId);
+            const page = e2ePageFor(`uliki:${apiaryId}`, state.uliki[apiaryId]);
+            const visible = includePendingCreatedChildren("uliki", apiaryId, page.visible);
+            app.ports.ulikiReceived.send(visible);
+            app.ports.ulikiHasMore?.send(state.uliki[apiaryId].length > visible.length);
         }
         return;
     }
     try {
         await deleteApiaryChild(ulikId);
+        removePendingCreatedChild("uliki", apiaryId, ulikId);
+        subscribeChildList("uliki", apiaryId);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -3027,11 +3066,18 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             lastWorkFrameCutDate: ""
         });
         saveE2EState(state);
-        app.ports.hivesReceived.send(state.hives[apiaryId]);
+        const page = e2ePageFor(`hives:${apiaryId}`, state.hives[apiaryId]);
+        const key = `hives:${apiaryId}`;
+        const pending = pendingCreatedChildren.get(key) || new Map();
+        pending.set(hiveId, state.hives[apiaryId][state.hives[apiaryId].length - 1]);
+        pendingCreatedChildren.set(key, pending);
+        const visible = includePendingCreatedChildren("hives", apiaryId, page.visible);
+        app.ports.hivesReceived.send(visible);
+        app.ports.hivesHasMore?.send(state.hives[apiaryId].length > visible.length);
         return;
     }
     try {
-        await createApiaryChild(apiaryId, (base) => ({
+        const created = await createApiaryChild(apiaryId, (base) => ({
             apiaryId: base.apiaryId,
             adminId: base.adminId,
             name: name,
@@ -3055,6 +3101,14 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             lastWorkFrameSection: 0,
             lastWorkFrameCutDate: ""
         }));
+        const key = `hives:${apiaryId}`;
+        const pending = pendingCreatedChildren.get(key) || new Map();
+        pending.set(created.id, mapHiveDoc({ id: created.id, data: () => created.fields }, apiaryId, baseUrl));
+        pendingCreatedChildren.set(key, pending);
+        // The ordered query may not include a newly appended hive when the
+        // current page is full. Keep that created hive visible alongside the
+        // current result without changing the user's pagination state.
+        subscribeChildList("hives", apiaryId);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -3143,7 +3197,6 @@ app.ports.jsUpdateHive.subscribe(async ({ apiaryId, hiveId, field, value }) => {
                 return h;
             });
             saveE2EState(state);
-            app.ports.hivesReceived.send(state.hives[apiaryId]);
         }
         return;
     }
@@ -3423,12 +3476,21 @@ app.ports.jsDeleteHive.subscribe(async ({ apiaryId, hiveId }) => {
             state.hives[apiaryId] = state.hives[apiaryId].filter(h => h.id !== hiveId);
             delete state.notes[hiveId];
             saveE2EState(state);
-            app.ports.hivesReceived.send(state.hives[apiaryId]);
+            removePendingCreatedChild("hives", apiaryId, hiveId);
+            const page = e2ePageFor(`hives:${apiaryId}`, state.hives[apiaryId]);
+            const visible = includePendingCreatedChildren("hives", apiaryId, page.visible);
+            app.ports.hivesReceived.send(visible);
+            app.ports.hivesHasMore?.send(state.hives[apiaryId].length > visible.length);
         }
         return;
     }
     try {
         await deleteApiaryChild(hiveId);
+        removePendingCreatedChild("hives", apiaryId, hiveId);
+        // A hive appended beyond a full query page is held locally until it
+        // enters the Firestore result. Rebind so deleting it refreshes that
+        // local list entry immediately, without changing the page size.
+        subscribeChildList("hives", apiaryId);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }

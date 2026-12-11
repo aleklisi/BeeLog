@@ -1,0 +1,415 @@
+module Views.Modals exposing (modalsView)
+
+import Html exposing (..)
+import Html.Attributes exposing (..)
+import Html.Events exposing (..)
+import I18n exposing (Translations)
+import Ui.Components as Ui
+import Types.Core exposing (..)
+
+modalsView : Translations -> Model -> Html Msg
+modalsView t model =
+    let
+        cardBg =
+            if model.darkMode then
+                "#1e1e1e"
+
+            else
+                "white"
+
+        textColor =
+            if model.darkMode then
+                "#e0e0e0"
+
+            else
+                "#333"
+
+        headingColor =
+            if model.darkMode then
+                "#ffffff"
+
+            else
+                "#2c3e50"
+
+        inputBg =
+            if model.darkMode then
+                "#2a2a2a"
+
+            else
+                "white"
+
+        inputColor =
+            if model.darkMode then
+                "#e0e0e0"
+
+            else
+                "#333"
+
+        inputBorder =
+            if model.darkMode then
+                "1px solid #444"
+
+            else
+                "1px solid #ccc"
+
+        typeScoped =
+            model.viewState == MatingApiariesView || model.viewState == CommercialApiariesView
+    in
+    div []
+        [ if model.showNewApiaryModal then
+            Ui.modalView []
+                [ h3 [ style "color" headingColor ] [ text (t.localize "Nowe Pasieczysko") ]
+                , Ui.fieldLabel (t.localize "Nazwa pasieczyska:")
+                , input [ class Ui.inputClass, type_ "text", placeholder (t.localize "Nazwa pasieczyska"), value model.newApiaryName, onInput UpdateNewApiaryName, style "margin-bottom" "10px" ] []
+                , if typeScoped then
+                    text (t.localize "")
+
+                  else
+                    Ui.fieldLabel (t.localize "Typ pasieczyska:")
+                , if typeScoped then
+                    text (t.localize "")
+
+                  else
+                    select
+                        [ class Ui.selectClass
+                        , value
+                            (if model.enablePasieczyskaTowarowe && (model.newApiaryType == "towarowe" || not model.enableTrutowiska) then
+                                "towarowe"
+
+                             else
+                                "trutowisko"
+                            )
+                        , onInput UpdateNewApiaryType
+                        , style "margin-bottom" "15px"
+                        ]
+                        ((if model.enablePasieczyskaTowarowe then
+                            [ option [ value "towarowe" ] [ text (t.localize "Pasieczysko towarowe") ] ]
+
+                          else
+                            []
+                         )
+                            ++ (if model.enableTrutowiska then
+                                    [ option [ value "trutowisko" ] [ text (t.localize "Trutowisko (uliki weselne)") ] ]
+
+                                else
+                                    []
+                               )
+                        )
+                , Ui.formActions
+                    [ Ui.actionButton Ui.Secondary [ onClick CloseNewApiaryModal ] [ text (t.localize "Anuluj") ]
+                    , Ui.actionButton Ui.Save [ onClick SubmitCreateApiary ] [ text (t.localize "Zapisz") ]
+                    ]
+                ]
+
+          else
+            text (t.localize "")
+        , case model.showEditApiaryModal of
+            Just apiary ->
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Edytuj Nazwę Pasieczyska") ]
+                    , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, style "margin-bottom" "15px" ] []
+                    , label [ style "display" "block", style "margin-bottom" "6px" ] [ text (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska") ]
+                    , input [ class Ui.inputClass, type_ "text", value (model.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska"), style "margin-bottom" "10px" ] []
+                    , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "margin-bottom" "12px" ]
+                        ([ Ui.actionButton Ui.Nfc [ onClick CopyApiaryNfcLink ] [ text (if t.isEnglish then "📋 Copy NFC link" else "📋 Kopiuj link do NFC") ]
+                         ]
+                            ++ (if model.webNfcSupported then
+                                    [ Ui.actionButton Ui.Nfc
+                                        [ onClick WriteApiaryNfcLink
+                                        , attribute "data-testid" "apiary-nfc-write"
+                                        , disabled (model.nfcOperation /= "")
+                                        , attribute "aria-disabled" (if model.nfcOperation /= "" then "true" else "false")
+                                        , attribute "aria-busy" (if model.nfcOperation == "writing" then "true" else "false")
+                                        ]
+                                        [ text (if model.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
+                                    ]
+                                else
+                                    []
+                               )
+                        )
+                    , if model.webNfcSupported then text "" else p [ style "font-size" "13px" ] [ text (if t.isEnglish then "This browser does not support Web NFC. You can copy the link manually." else "Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie.") ]
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseEditApiaryModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Save [ onClick SubmitUpdateApiary ] [ text (t.localize "Zapisz") ]
+                        ]
+                    ]
+
+            Nothing ->
+                text (t.localize "")
+        , case model.showDeleteApiaryModal of
+            Just apiary ->
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń Pasieczysko") ]
+                    , p [] [ text (t.localize "Czy na pewno chcesz usunąć pasieczysko \"" ++ apiary.name ++ t.localize "\" wraz ze wszystkimi ulami i notatkami?") ]
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseDeleteApiaryModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Destructive [ onClick (SubmitDeleteApiary apiary.id) ] [ text (t.localize "Potwierdź usunięcie") ]
+                        ]
+                    ]
+
+            Nothing ->
+                text (t.localize "")
+        , if model.showNewHiveModal then
+            div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center", style "z-index" "1000" ]
+                [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "450px", style "max-height" "90vh", style "overflow-y" "auto", style "color" textColor ]
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Nowy Ul") ]
+                    , label [] [ text (t.localize "Nazwa / Numer ula:") ]
+                    , input [ type_ "text", placeholder (t.localize "np. Ul #04"), value model.newHiveName, onInput UpdateNewHiveName, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                    , label [] [ text (t.localize "Typ ula:") ]
+                    , select [ value model.newHiveType, onInput UpdateNewHiveType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+                        [ option [ value "korpusowy", selected (model.newHiveType == "korpusowy") ] [ text (t.localize "Ul korpusowy") ]
+                        , option [ value "lezak", selected (model.newHiveType == "lezak") ] [ text (t.localize "Ul leżak") ]
+                        , option [ value "kombinowany", selected (model.newHiveType == "kombinowany") ] [ text (t.localize "Ul kombinowany") ]
+                        ]
+                    , if model.newHiveType == "korpusowy" then
+                        div []
+                            [ label [] [ text (t.localize "Typ ramki:") ]
+                            , select [ value model.newHiveFrameType, onInput UpdateNewHiveFrameType, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+                                (List.map (\ft -> option [ value ft, selected (model.newHiveFrameType == ft) ] [ text ft ]) model.frameTypes)
+                            ]
+
+                          else if model.newHiveType == "lezak" then
+                            div []
+                                [ label [] [ text (t.localize "Typ ramki gniazdowej:") ]
+                                , select [ value model.newHiveBroodFrameType, onInput UpdateNewHiveBroodFrameType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+                                    (List.map (\ft -> option [ value ft, selected (model.newHiveBroodFrameType == ft) ] [ text ft ]) model.frameTypes)
+                                , label [] [ text (t.localize "Maksymalna liczba ramek w gnieździe:") ]
+                                , input [ type_ "number", value (String.fromInt model.newHiveMaxBroodFrames), onInput (\val -> UpdateNewHiveMaxBroodFrames (Maybe.withDefault 24 (String.toInt val))), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                , label [] [ text (t.localize "Początkowa liczba ramek w gnieździe:") ]
+                                , input [ type_ "number", value (String.fromInt model.newHiveBroodFrameCount), onInput (\val -> UpdateNewHiveBroodFrameCount (Maybe.withDefault 10 (String.toInt val))), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                , label [ style "margin-bottom" "10px", style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "font-weight" "bold" ]
+                                    [ input [ type_ "checkbox", checked model.newHiveHasSuper, onCheck UpdateNewHiveHasSuper, id "newHiveHasSuperCheck" ] []
+                                    , span [] [ text (t.localize "Czy posiada nadstawkę?") ]
+                                    ]
+                                , if model.newHiveHasSuper then
+                                    div [ style "padding-left" "10px", style "border-left" "3px solid #3498db", style "margin-bottom" "15px" ]
+                                        [ label [] [ text (t.localize "Typ ramki nadstawkowej (nadstawki):") ]
+                                        , select [ value model.newHiveSuperFrameType, onInput UpdateNewHiveSuperFrameType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+                                            (List.map (\ft -> option [ value ft, selected (model.newHiveSuperFrameType == ft) ] [ text ft ]) model.frameTypes)
+                                        , label [] [ text (t.localize "Maksymalna liczba ramek w nadstawce:") ]
+                                        , input [ type_ "number", value (String.fromInt model.newHiveMaxSuperFrames), onInput (\val -> UpdateNewHiveMaxSuperFrames (Maybe.withDefault 18 (String.toInt val))), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                        , label [] [ text (t.localize "Początkowa liczba ramek w nadstawce:") ]
+                                        , input [ type_ "number", value (String.fromInt model.newHiveSuperFrameCount), onInput (\val -> UpdateNewHiveSuperFrameCount (Maybe.withDefault 10 (String.toInt val))), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                        ]
+
+                                  else
+                                    text (t.localize "")
+                                ]
+
+                          else
+                            div []
+                                [ label [] [ text (t.localize "Typ ramki gniazdowej:") ]
+                                , select [ value model.newHiveBroodFrameType, onInput UpdateNewHiveBroodFrameType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+                                    (List.map (\ft -> option [ value ft, selected (model.newHiveBroodFrameType == ft) ] [ text ft ]) model.frameTypes)
+                                , label [] [ text (t.localize "Liczba ramek gniazdowych:") ]
+                                , input [ type_ "number", value (String.fromInt model.newHiveBroodFrameCount), onInput (\val -> UpdateNewHiveBroodFrameCount (Maybe.withDefault 10 (String.toInt val))), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                , label [] [ text (t.localize "Typ ramki nadstawkowej (nadstawki):") ]
+                                , select [ value model.newHiveSuperFrameType, onInput UpdateNewHiveSuperFrameType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+                                    (List.map (\ft -> option [ value ft, selected (model.newHiveSuperFrameType == ft) ] [ text ft ]) model.frameTypes)
+                                , label [] [ text (t.localize "Początkowa liczba nadstawek:") ]
+                                , input [ type_ "number", attribute "min" "0", value (String.fromInt model.newHiveSuperCount), onInput (\val -> UpdateNewHiveSuperCount (Basics.max 0 (Maybe.withDefault 0 (String.toInt val)))), style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                ]
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseNewHiveModal ] [ text (t.localize "Anuluj") ]
+                        , case model.viewState of
+                            HiveListView info ->
+                                Ui.actionButton Ui.Save [ onClick (SubmitCreateHive info.apiaryId) ] [ text (t.localize "Zapisz") ]
+
+                            _ ->
+                                text (t.localize "")
+                        ]
+                    ]
+                ]
+
+          else
+            text (t.localize "")
+        , if model.showNewUlikModal then
+            Ui.modalView []
+                [ h3 [ style "color" headingColor ] [ text (t.localize "Nowy Ulik Weselny") ]
+                , Ui.fieldLabel (t.localize "Nazwa / Numer uliku:")
+                , input [ class Ui.inputClass, type_ "text", placeholder (t.localize "np. Ulik #01"), value model.newUlikName, onInput UpdateNewUlikName, style "margin-bottom" "10px" ] []
+                , Ui.fieldLabel (t.localize "Typ ula:")
+                , select [ class Ui.selectClass, value model.newUlikHiveType, onInput UpdateNewUlikHiveType, style "margin-bottom" "15px" ]
+                    (List.map (\ut -> option [ value ut, selected (model.newUlikHiveType == ut) ] [ text ut ]) model.ulikTypes)
+                , Ui.formActions
+                    [ Ui.actionButton Ui.Secondary [ onClick CloseNewUlikModal ] [ text (t.localize "Anuluj") ]
+                    , case model.viewState of
+                        UlikListView info ->
+                            Ui.actionButton Ui.Save [ onClick (SubmitCreateUlik info.apiaryId) ] [ text (t.localize "Zapisz") ]
+
+                        _ ->
+                            text (t.localize "")
+                    ]
+                ]
+
+          else
+            text (t.localize "")
+        , case model.showRenameHiveModal of
+            Just info ->
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Zmień nazwę ula") ]
+                    , input [ class Ui.inputClass, type_ "text", value model.renameHiveInput, onInput UpdateRenameHiveInput, style "margin-bottom" "15px" ] []
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseRenameHiveModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Save [ onClick (SubmitRenameHive info.apiaryId info.hiveId) ] [ text (t.localize "Zapisz") ]
+                        ]
+                    ]
+
+            Nothing ->
+                text (t.localize "")
+        , case model.showDeleteHiveModal of
+            Just info ->
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń ul") ]
+                    , p [] [ text (t.localize "Czy na pewno chcesz usunąć ul \"" ++ info.hiveName ++ t.localize "\" wraz ze wszystkimi notatkami?") ]
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseDeleteHiveModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Destructive [ attribute "data-testid" "confirm-delete-hive", onClick (SubmitDeleteHive info.apiaryId info.hiveId) ] [ text (t.localize "Potwierdź usunięcie") ]
+                        ]
+                    ]
+
+            Nothing ->
+                text (t.localize "")
+        , case model.showRenameUlikModal of
+            Just info ->
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Zmień nazwę uliku") ]
+                    , input [ class Ui.inputClass, type_ "text", value model.renameUlikInput, onInput UpdateRenameUlikInput, style "margin-bottom" "15px" ] []
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseRenameUlikModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Save [ onClick (SubmitRenameUlik info.apiaryId info.ulikId) ] [ text (t.localize "Zapisz") ]
+                        ]
+                    ]
+
+            Nothing ->
+                text (t.localize "")
+        , case model.showDeleteUlikModal of
+            Just info ->
+                Ui.modalView []
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń ulik weselny") ]
+                    , p [] [ text (t.localize "Czy na pewno chcesz usunąć ulik \"" ++ info.ulikName ++ t.localize "\" wraz ze wszystkimi notatkami?") ]
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseDeleteUlikModal ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Destructive [ onClick (SubmitDeleteUlik info.apiaryId info.ulikId) ] [ text (t.localize "Potwierdź usunięcie") ]
+                        ]
+                    ]
+
+            Nothing ->
+                text (t.localize "")
+        , case model.showMoveUlikModal of
+            Just info ->
+                let
+                    otherTrutowiska =
+                        List.filter (\a -> a.apiaryType == "trutowisko" && a.id /= info.sourceApiaryId) model.apiaries
+
+                    defaultTargetId =
+                        case otherTrutowiska of
+                            a :: _ ->
+                                a.id
+
+                            [] ->
+                                ""
+
+                    targetId =
+                        if model.moveUlikTargetApiaryId == "" then
+                            defaultTargetId
+
+                        else
+                            model.moveUlikTargetApiaryId
+                in
+                div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center", style "z-index" "1000" ]
+                    [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "max-width" "90%", style "color" textColor ]
+                        [ h3 [ style "color" headingColor ] [ text (t.localize "Przenieś ulik: " ++ info.ulikName) ]
+                        , p [] [ text (t.localize "Wybierz docelowe trutowisko:") ]
+                        , if List.isEmpty otherTrutowiska then
+                            p [ style "color" "#e74c3c" ] [ text (t.localize "Brak innych trutowisk do wyboru.") ]
+
+                          else
+                            select [ onInput SelectMoveUlikTargetApiary, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+                                (List.map (\a -> option [ value a.id, selected (targetId == a.id) ] [ text a.name ]) otherTrutowiska)
+                        , Ui.formActions
+                            [ Ui.actionButton Ui.Secondary [ onClick CloseMoveUlikModal ] [ text (t.localize "Anuluj") ]
+                            , if not (List.isEmpty otherTrutowiska) then
+                                button [ class "ui-btn save-action move-action", attribute "data-testid" "submit-move-mating-hive", onClick (SubmitMoveUlik info.sourceApiaryId info.ulikId targetId) ] [ text (t.localize "Przenieś") ]
+
+                              else
+                                text (t.localize "")
+                            ]
+                        ]
+                    ]
+
+            Nothing ->
+                text (t.localize "")
+        , case model.activeUlikModal of
+            Just info ->
+                div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center" ]
+                    [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "color" textColor ]
+                        [ h3 [ style "color" headingColor ]
+                            [ text
+                                (case info.modalType of
+                                    ModalPoddajMatecznik ->
+                                        "Poddaj Matecznik (M)"
+
+                                    ModalPoddajMatkeNieunasiennioną ->
+                                        "Poddaj Matkę Nieunasiennioną (N)"
+
+                                    ModalZaopalitkuj ->
+                                        "Zaopalitkuj Matkę Pszczelą"
+                                )
+                            ]
+                        , if info.modalType == ModalPoddajMatecznik || info.modalType == ModalPoddajMatkeNieunasiennioną then
+                            div []
+                                [ label [] [ text (t.localize "Rasa i linia matki:") ]
+                                , select [ onInput UpdateModalBreedLine, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+                                    (List.map (\bl -> option [ value bl, selected (model.modalBreedLine == bl) ] [ text bl ]) model.breedLines)
+                                , label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
+                                , input [ type_ "date", value model.modalHatchDate, onInput UpdateModalHatchDate, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                , if info.modalType == ModalPoddajMatecznik then
+                                    div []
+                                        [ label [] [ text (t.localize "Data podłożenia matki:") ]
+                                        , input [ type_ "date", value model.modalIntroducedDate, onInput UpdateModalIntroducedDate, attribute "data-testid" "modal-queen-introduced-at", style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                        ]
+
+                                  else
+                                    text (t.localize "")
+                                ]
+
+                          else
+                            text (t.localize "")
+                        , if info.modalType == ModalPoddajMatkeNieunasiennioną then
+                            div []
+                                [ label [] [ text (t.localize "Czy opalitkowana?") ]
+                                , select [ onInput UpdateModalIsOpalitkovana, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+                                    [ option [ value "Nie", selected (model.modalIsOpalitkovana == "Nie") ] [ text (t.localize "Nie") ]
+                                    , option [ value "Tak", selected (model.modalIsOpalitkovana == "Tak") ] [ text (t.localize "Tak") ]
+                                    ]
+                                ]
+
+                          else
+                            text (t.localize "")
+                        , if info.modalType == ModalZaopalitkuj || (info.modalType == ModalPoddajMatkeNieunasiennioną && model.modalIsOpalitkovana == "Tak") then
+                            div []
+                                [ label [] [ text (t.localize "Kolor Opalitka:") ]
+                                , select [ onInput UpdateModalOpalitColor, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+                                    [ option [ value "Biały", selected (model.modalOpalitColor == "Biały") ] [ text (t.localize "Biały") ]
+                                    , option [ value "Żółty", selected (model.modalOpalitColor == "Żółty") ] [ text (t.localize "Żółty") ]
+                                    , option [ value "Czerwony", selected (model.modalOpalitColor == "Czerwony") ] [ text (t.localize "Czerwony") ]
+                                    , option [ value "Zielony", selected (model.modalOpalitColor == "Zielony") ] [ text (t.localize "Zielony") ]
+                                    , option [ value "Niebieski", selected (model.modalOpalitColor == "Niebieski") ] [ text (t.localize "Niebieski") ]
+                                    ]
+                                , label [] [ text (t.localize "Numer Opalitka:") ]
+                                , input [ type_ "text", placeholder (t.localize "np. 42"), value model.modalOpalitNumber, onInput UpdateModalOpalitNumber, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                                ]
+
+                          else
+                            text (t.localize "")
+                        , Ui.formActions
+                            [ Ui.actionButton Ui.Secondary [ onClick CloseUlikModal ] [ text (t.localize "Anuluj") ]
+                            , Ui.actionButton Ui.Save [ onClick (SubmitUlikModal info.apiaryId info.ulikId info.modalType) ] [ text (t.localize "Zapisz") ]
+                            ]
+                        ]
+                    ]
+
+            Nothing ->
+                text (t.localize "")
+        ]

@@ -1,7 +1,7 @@
 module OrderTest exposing (suite)
 
 import Expect
-import Main exposing (moveById, normalizeOrder, replaceVisibleItems)
+import Ordering exposing (moveById, normalizeOrder, replaceVisibleItems)
 import Test exposing (..)
 
 

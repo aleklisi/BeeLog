@@ -1,8 +1,9 @@
 module ApiaryTest exposing (suite)
 
 import Expect
+import Hive.Korpus exposing (addKorpusAbove, addKorpusBelow, deleteKorpus, toggleKorpusEntrance, toggleKorpusExcluder, toggleKorpusFoil, toggleKorpusQueen)
 import Json.Decode as Decode
-import Main exposing (addKorpusAbove, addKorpusBelow, deleteKorpus, init, toggleKorpusEntrance, toggleKorpusExcluder, toggleKorpusFoil, toggleKorpusQueen, update)
+import Main exposing (init, update)
 import Test exposing (..)
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)

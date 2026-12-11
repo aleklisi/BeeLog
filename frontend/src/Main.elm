@@ -1,4 +1,4 @@
-port module Main exposing (Flags, addKorpusAbove, addKorpusBelow, deleteKorpus, init, main, moveById, normalizeOrder, replaceVisibleItems, toggleKorpusEntrance, toggleKorpusExcluder, toggleKorpusFoil, toggleKorpusQueen, update)
+module Main exposing (Flags, init, main, update)
 
 import Browser
 import Dict
@@ -30,18 +30,26 @@ import Views.Settings exposing (settingsView)
 import Views.Todo exposing (todoView)
 import Views.Trutowisko exposing (ulikAttentionReasons, ulikListView)
 import Views.UlikDetail exposing (ulikDetailView)
+import Views.Header exposing (headerView)
+import Views.Notifications exposing (notificationsView)
+import Views.Login exposing (loginView)
+import Views.PrivacyPolicy exposing (privacyPolicyView)
+import Views.ConsentBanner exposing (consentBannerView)
+import Views.PublicProfile exposing (publicProfileView)
+import Views.PublicDirectory exposing (publicDirectoryView)
+import Views.Modals exposing (modalsView)
+import ModelSync exposing (..)
+import Navigation exposing (applyNavigation, recordHistory, NavigationHistoryMode(..))
+import Analytics exposing (..)
+import Ordering exposing (..)
+import Hive.Korpus exposing (..)
+import Hive.Snapshot exposing (..)
 import Ui.Components as Ui
 import Todo.Rules as TodoRules
 import Notes.Tags as NoteTags
+import Ports exposing (..)
 
 
-type alias OrderDrop =
-    { collection : OrderCollection
-    , apiaryId : String
-    , draggedId : String
-    , targetId : String
-    , after : Bool
-    }
 
 
 main : Program Flags Model Msg
@@ -316,538 +324,160 @@ init flags =
     )
 
 
-isPublicView : ViewState -> Bool
-isPublicView viewState =
-    case viewState of
-        PublicLandingView ->
-            True
-
-        PublicDirectoryView ->
-            True
-
-        PublicProfileView _ ->
-            True
-
-        _ ->
-            False
-
-
-savePublicProfile : Model -> Bool -> ( Model, Cmd Msg )
-savePublicProfile model confirmedSlugChange =
+applyHiveFrameTypeDelta : String -> String -> String -> List Apiary -> List Apiary
+applyHiveFrameTypeDelta apiaryId previousFrameType nextFrameType apiaries =
     let
-        oldSlug =
-            model.publicProfile |> Maybe.map .slug |> Maybe.withDefault ""
+        change frameType amount counts =
+            if frameType == "" then
+                counts
 
-        slug =
-            String.trim model.publicProfileSlugInput
-
-        error text =
-            ( { model | publicProfileError = Just text, confirmPublicProfileSlugChange = False }, Cmd.none )
-
-        english =
-            model.language == EN
+            else
+                Dict.update frameType
+                    (\current -> Just (Basics.max 0 (Maybe.withDefault 0 current + amount)))
+                    counts
     in
-    if oldSlug /= "" && oldSlug /= slug && not confirmedSlugChange then
-        ( { model | confirmPublicProfileSlugChange = True, publicProfileError = Nothing }, Cmd.none )
-
-    else if not (PublicProfile.validSlug slug) then
-        error (if english then "Use 3–40 lowercase letters, numbers, or single hyphens. This address is reserved or invalid." else "Użyj 3–40 małych liter, cyfr lub pojedynczych myślników. Ten adres jest zarezerwowany albo nieprawidłowy.")
-
-    else if model.publicProfilePublishedInput && String.trim model.publicProfileNameInput == "" then
-        error (if english then "A display name is required to publish." else "Nazwa wyświetlana jest wymagana do publikacji.")
-
-    else if String.length model.publicProfileDescriptionInput > 2000 then
-        error (if english then "The description may contain at most 2,000 characters." else "Opis może mieć maksymalnie 2000 znaków.")
-
-    else
-        case model.authState of
-            LoggedIn user ->
-                ( { model | publicProfileLoading = True, publicProfileError = Nothing, confirmPublicProfileSlugChange = False }
-                , jsSavePublicProfile
-                    { uid = user.uid
-                    , oldSlug = oldSlug
-                    , slug = slug
-                    , displayName = String.trim model.publicProfileNameInput
-                    , descriptionMarkdown = model.publicProfileDescriptionInput
-                    , photoDataUrl = if model.publicProfilePhotoChanged then model.publicProfilePhotoInput else model.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""
-                    , addressText = String.trim model.publicProfileAddressInput
-                    , phone = String.trim model.publicProfilePhoneInput
-                    , published = model.publicProfilePublishedInput
-                    }
-                )
-
-            LoggedOut ->
-                error (if english then "Sign in to manage your public profile." else "Zaloguj się, aby zarządzać profilem publicznym.")
-
-
-syncApiaryContents : Model -> List Apiary
-syncApiaryContents model =
-    case model.viewState of
-        HiveListView info ->
-            List.map
-                (\apiary ->
-                    if apiary.id == info.apiaryId then
-                        { apiary | hives = model.hives }
-
-                    else
-                        apiary
-                )
-                model.apiaries
-
-        HiveDetailView info ->
-            List.map
-                (\apiary ->
-                    if apiary.id == info.apiaryId then
-                        { apiary | hives = model.hives }
-
-                    else
-                        apiary
-                )
-                model.apiaries
-
-        UlikListView info ->
-            List.map
-                (\apiary ->
-                    if apiary.id == info.apiaryId then
-                        { apiary | uliki = model.uliki }
-
-                    else
-                        apiary
-                )
-                model.apiaries
-
-        UlikDetailView info ->
-            List.map
-                (\apiary ->
-                    if apiary.id == info.apiaryId then
-                        { apiary | uliki = model.uliki }
-
-                    else
-                        apiary
-                )
-                model.apiaries
-
-        _ ->
-            model.apiaries
-
-
-refreshTodo : Model -> Model
-refreshTodo model =
-    let
-        res =
-            TodoRules.todoResult
-                { apiaries = model.apiaries
-                , hives = model.hives
-                , notesByHive = model.notesByHive
-                , uliki = model.uliki
-                , currentDate = model.currentDate
-                , currentEpoch = model.currentEpoch
-                , queenRearingData = model.queenRearingData
-                , language = model.language
+    List.map
+        (\apiary ->
+            if apiary.id == apiaryId && previousFrameType /= nextFrameType && not (Dict.isEmpty apiary.frameTypeCounts) then
+                { apiary
+                    | frameTypeCounts =
+                        change nextFrameType 1 (change previousFrameType -1 apiary.frameTypeCounts)
                 }
-    in
-    { model
-        | todoItems = res.items
-        , todoTotalCount = res.totalCount
-        , todoUrgentCount = res.urgentCount
-        , todoLoaded = True
-    }
 
+            else
+                apiary
+        )
+        apiaries
 
-evaluateModelUliki : Model -> ( Model, Cmd Msg )
-evaluateModelUliki model =
-    if model.currentDate == "" then
-        ( model, Cmd.none )
 
-    else
-        let
-            resolveApiaryId u =
-                if u.apiaryId /= "" then
-                    u.apiaryId
 
-                else
-                    case model.viewState of
-                        UlikListView info ->
-                            info.apiaryId
 
-                        UlikDetailView info ->
-                            info.apiaryId
 
-                        _ ->
-                            ""
 
-            results =
-                List.map (\u -> evaluateUlikDateTransitions model.currentDate model.maxUlikHistoryLimit u) model.uliki
 
-            anyChanged =
-                List.any Tuple.second results
 
-            evaluatedUliki =
-                List.map Tuple.first results
 
-            persistCmds =
-                List.filterMap
-                    (\( u, changed ) ->
-                        let
-                            aid =
-                                resolveApiaryId u
-                        in
-                        if changed && aid /= "" then
-                            Just (jsUpdateUlikFull { apiaryId = aid, ulikId = u.id, fields = encodeUlikFields u })
 
-                        else
-                            Nothing
-                    )
-                    results
-        in
-        if anyChanged then
-            let
-                nextModel =
-                    { model | uliki = evaluatedUliki }
 
-                updatedApiaries =
-                    syncApiaryContents nextModel
-            in
-            ( { nextModel | apiaries = updatedApiaries }, Cmd.batch persistCmds )
 
-        else
-            ( model, Cmd.none )
 
 
 
--- PORTS (OUT)
 
 
-openApiaryDeepLink : String -> Model -> ( Model, Cmd Msg )
-openApiaryDeepLink apiaryId model =
-    case List.filter (\apiary -> apiary.id == apiaryId) model.apiaries |> List.head of
-        Just apiary ->
-            ( { model
-                | pendingDeepLink = Nothing
-                , viewState = if apiary.apiaryType == "trutowisko" then UlikListView { apiaryId = apiary.id, apiaryName = apiary.name } else HiveListView { apiaryId = apiary.id, apiaryName = apiary.name }
-                , errorMessage = Nothing
-              }
-            , if apiary.apiaryType == "trutowisko" then jsLoadUliki { apiaryId = apiary.id, deepLinkId = "" } else jsLoadHives { apiaryId = apiary.id, deepLinkId = "" }
-            )
 
-        Nothing ->
-            ( { model | pendingDeepLink = Nothing, errorMessage = Just (if model.language == EN then "Apiary not found." else "Nie znaleziono pasieczyska.") }, Cmd.none )
 
 
-port jsLogout : () -> Cmd msg
 
 
-port jsDeleteAccount : String -> Cmd msg
 
 
-port jsSaveConsent : { necessary : Bool, analytics : Bool } -> Cmd msg
 
 
-port accountDeletionResult : (Value -> msg) -> Sub msg
 
 
-port jsLoadApiaries : String -> Cmd msg
 
 
-port jsLoadApiariesDetails : () -> Cmd msg
 
 
-port jsSetActiveView : List String -> Cmd msg
 
 
-port jsLoadMoreHives : { apiaryId : String } -> Cmd msg
 
 
-port jsLoadMoreUliki : { apiaryId : String } -> Cmd msg
 
 
-port jsLoadMoreNotes : { apiaryId : String, hiveId : String } -> Cmd msg
 
 
-port jsCreateApiary : { name : String, apiaryType : String, uid : String } -> Cmd msg
 
 
-port jsUpdateApiary : { apiaryId : String, name : String } -> Cmd msg
 
 
 
 
-port jsWriteNfc : String -> Cmd msg
 
 
-port jsDeleteApiary : { apiaryId : String } -> Cmd msg
 
 
-port jsLoadHives : { apiaryId : String, deepLinkId : String } -> Cmd msg
 
 
-port jsCreateHive : { apiaryId : String, name : String, hiveType : String, frameType : String, broodFrameType : String, broodFrameCount : Int, maxBroodFrames : Int, hasSuper : Bool, superFrameType : String, superCount : Int, superFrameCount : Int, maxSuperFrames : Int } -> Cmd msg
 
 
-port jsUpdateHive : { apiaryId : String, hiveId : String, field : String, value : String } -> Cmd msg
 
 
-port jsUpdateHiveFull : { apiaryId : String, hiveId : String, fields : Value } -> Cmd msg
 
 
-port jsLoadUliki : { apiaryId : String, deepLinkId : String } -> Cmd msg
 
 
-port jsCreateUlik : { apiaryId : String, name : String, hiveType : String } -> Cmd msg
 
 
-port jsUpdateUlik : { apiaryId : String, ulikId : String, field : String, value : String } -> Cmd msg
 
 
-port jsUpdateUlikFull : { apiaryId : String, ulikId : String, fields : Value } -> Cmd msg
 
 
-port jsUpdateUlikName : { apiaryId : String, ulikId : String, newName : String } -> Cmd msg
 
 
-port jsDeleteUlik : { apiaryId : String, ulikId : String } -> Cmd msg
 
 
-port jsMoveUlik : { sourceApiaryId : String, targetApiaryId : String, ulikId : String } -> Cmd msg
 
 
-port jsStartSpeechRecognition : () -> Cmd msg
 
 
-port jsStopSpeechRecognition : () -> Cmd msg
 
 
-port jsLoadNotes : { apiaryId : String, hiveId : String } -> Cmd msg
 
 
-port jsSaveNote : { apiaryId : String, hiveId : String, text : String, authorId : String, authorEmail : String, tags : List String } -> Cmd msg
 
 
-port jsUpdateNote : { apiaryId : String, hiveId : String, noteId : String, text : String, tags : List String } -> Cmd msg
 
 
-port jsDeleteNote : { apiaryId : String, hiveId : String, noteId : String } -> Cmd msg
 
 
-port jsCutWorkFrameSection : { apiaryId : String, hiveId : String, text : String, authorId : String, authorEmail : String, tags : List String, section : Int, cutDate : String } -> Cmd msg
 
 
-port workFrameCutSaved : ({ apiaryId : String, hiveId : String, section : Int, cutDate : String } -> msg) -> Sub msg
 
 
-port jsUpdateHiveName : { apiaryId : String, hiveId : String, newName : String } -> Cmd msg
 
 
-port jsDeleteHive : { apiaryId : String, hiveId : String } -> Cmd msg
 
 
-port jsCopyText : String -> Cmd msg
 
 
-port jsCopyPublicProfileLink : String -> Cmd msg
 
 
-encodeApiaryForOrder : Apiary -> Encode.Value
-encodeApiaryForOrder apiary =
-    Encode.object
-        [ ( "id", Encode.string apiary.id )
-        , ( "order", Encode.int apiary.order )
-        ]
 
 
-port jsSaveApiaryOrders : Value -> Cmd msg
 
 
-port jsSaveHiveOrders : { apiaryId : String, hives : List Hive } -> Cmd msg
 
 
-port jsSaveUlikOrders : { apiaryId : String, uliki : List UlikWeselny } -> Cmd msg
 
 
-port jsLoadUserSettings : { uid : String, email : String } -> Cmd msg
 
 
-port jsLoadOwnerPublicProfile : String -> Cmd msg
 
 
-port jsLoadPublicProfile : String -> Cmd msg
 
 
-port jsLoadPublicDirectory : () -> Cmd msg
 
 
-port jsInitApiaryMap : () -> Cmd msg
 
 
-port jsUpdateApiaryMap : List { slug : String, displayName : String, addressText : String, lat : Float, lng : Float } -> Cmd msg
 
 
-port jsClearApiaryMap : () -> Cmd msg
 
 
-port jsGeocodeApiaryAddresses : List { slug : String, displayName : String, addressText : String } -> Cmd msg
 
 
-port jsSavePublicProfile : { uid : String, oldSlug : String, slug : String, displayName : String, descriptionMarkdown : String, photoDataUrl : String, addressText : String, phone : String, published : Bool } -> Cmd msg
 
 
-port jsDeletePublicProfile : { uid : String, slug : String } -> Cmd msg
 
 
-port jsNavigatePublicPath : String -> Cmd msg
 
 
-port jsRenderPublicMarkdown : String -> Cmd msg
 
 
 
 
-port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
-
-
-port jsFetchTrelloBoards : { apiKey : String, token : String } -> Cmd msg
-
-
-port jsFetchTrelloLists : { apiKey : String, token : String, boardId : String } -> Cmd msg
-
-
-port jsExportBatchToTrello : { uid : String, apiKey : String, token : String, boardId : String, existingCardId : Maybe String, payload : Value } -> Cmd msg
-
-
-port jsLoadQueenRearing : String -> Cmd msg
-
-
-port jsDownloadCsv : { fileName : String, content : String } -> Cmd msg
-
-
-port jsCreateQueenResource : { uid : String, kind : String, fields : Value } -> Cmd msg
-
-
-port jsUpdateQueenResource : { uid : String, kind : String, id : String, fields : Value } -> Cmd msg
-
-
-port jsDeleteQueenResource : { uid : String, kind : String, id : String } -> Cmd msg
-
-
-port jsCreatePlannedRearingBatch : { uid : String, year : String, fields : Value } -> Cmd msg
-
-
-port jsStartRearingBatch : { uid : String, batchId : String, starterId : String, breederQueenId : String, breedingFrameId : String, graftCount : Int, graftedAt : String, timeZone : String, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, schedule : Value } -> Cmd msg
-
-
-port jsAssignRearingBatchResources : { uid : String, batchId : String, starterId : String, finisherId : String, breedingFrameId : String, graftedAt : String, schedule : Value } -> Cmd msg
-
-
-port hashChanged : (String -> msg) -> Sub msg
-
-
-port pathChanged : (String -> msg) -> Sub msg
-
-
-port publicProfileReceived : (Value -> msg) -> Sub msg
-
-
-port ownerPublicProfileReceived : (Value -> msg) -> Sub msg
-
-
-port publicDirectoryReceived : (Value -> msg) -> Sub msg
-
-
-port apiaryMapLocationsReceived : (Value -> msg) -> Sub msg
-
-
-port publicProfilePhotoReceived : (Value -> msg) -> Sub msg
-
-
-port webNfcSupportReceived : (Bool -> msg) -> Sub msg
-
-
-port nfcOperationReceived : (String -> msg) -> Sub msg
-
-
-port jsTransitionRearingBatch : { uid : String, batchId : String, action : String, colonyId : String, count : Int, incubatorBar : String } -> Cmd msg
-
-
-port jsDeleteRearingBatch : { uid : String, batchId : String } -> Cmd msg
-
-
-port jsCombineBatches : { uid : String, sourceBatchId : String, targetBatchId : String, newGraftCount : Int, newAcceptedCount : Int, newCombinedFrom : List QR.CombineRef, newCombinedInto : QR.CombineRef } -> Cmd msg
-
-
-port jsUpdateBatchNotes : { uid : String, batchId : String, notes : String } -> Cmd msg
-
-
-port jsTrackAnalyticsEvent : { eventName : String, params : Value } -> Cmd msg
-
-
-port jsSetAnalyticsUserProperties : { appLanguage : String, usesQueenRearing : String, usesMatingHives : String, usesCommercialHives : String } -> Cmd msg
-
-
-
--- PORTS (IN)
-
-
-port authStateChanged : ({ uid : String, email : String } -> msg) -> Sub msg
-
-
-port apiariesReceived : (Value -> msg) -> Sub msg
-
-
-port hivesReceived : (Value -> msg) -> Sub msg
-
-
-port ulikiReceived : (Value -> msg) -> Sub msg
-
-
-port notesReceived : (Value -> msg) -> Sub msg
-
-
-port hivesHasMore : (Bool -> msg) -> Sub msg
-
-
-port ulikiHasMore : (Bool -> msg) -> Sub msg
-
-
-port notesHasMore : (Bool -> msg) -> Sub msg
-
-
-port speechRecognized : (String -> msg) -> Sub msg
-
-
-port speechRecognitionEnded : (() -> msg) -> Sub msg
-
-
-port operationError : (String -> msg) -> Sub msg
-
-
-port successMessageReceived : (String -> msg) -> Sub msg
-
-
-port todayReceived : (String -> msg) -> Sub msg
-
-
-port currentEpochReceived : (Int -> msg) -> Sub msg
-
-
-port userSettingsReceived : (Value -> msg) -> Sub msg
-
-
-port queenRearingReceived : (Value -> msg) -> Sub msg
-
-
-port korpusDropReceived : (Value -> msg) -> Sub msg
-
-
-port orderDropReceived : (Value -> msg) -> Sub msg
-
-
-port trelloBoardsReceived : (Value -> msg) -> Sub msg
-
-
-port trelloListsReceived : (Value -> msg) -> Sub msg
-
-
-port trelloExportCompleted : (Value -> msg) -> Sub msg
 
 
 
@@ -855,444 +485,82 @@ port trelloExportCompleted : (Value -> msg) -> Sub msg
 -- HELPER
 
 
-saveSettings : User -> Model -> Cmd Msg
-saveSettings user model =
-    jsSaveUserSettings
-        { uid = user.uid
-        , email = user.email
-        , frameTypes = model.frameTypes
-        , ulikTypes = model.ulikTypes
-        , breedLines = model.breedLines
-        , darkMode = model.darkMode
-        , language = languageToString model.language
-        , hatchingToMatingDays = model.hatchingToMatingDays
-        , maxUlikHistoryLimit = model.maxUlikHistoryLimit
-        , enableTrutowiska = model.enableTrutowiska
-        , enablePasieczyskaTowarowe = model.enablePasieczyskaTowarowe
-        , enableQueenRearing = model.enableQueenRearing
-        , defaultGraftCount = model.defaultGraftCount
-        , starterDurationDays = model.starterDurationDays
-        , isolationDay = model.isolationDay
-        , emergenceDay = model.emergenceDay
-        , trelloApiKey = model.trelloApiKey
-        , trelloToken = model.trelloToken
-        , trelloBoardUrl = model.trelloBoardUrl
-        , trelloBoardId = model.trelloBoardId
-        , trelloListId = model.trelloListId
-        , trelloListStarterId = model.trelloListStarterId
-        , trelloListFinisherId = model.trelloListFinisherId
-        , trelloListIncubatorId = model.trelloListIncubatorId
-        , trelloListCompletedId = model.trelloListCompletedId
-        }
-
-
 queenFormValue : String -> Model -> String
 queenFormValue key model =
     Dict.get key model.queenRearingForm |> Maybe.withDefault ""
 
 
+queenResourceFields : String -> Bool -> Model -> Encode.Value
+queenResourceFields kind _ model =
+    let
+        breedLine =
+            queenFormValue "breederQueens.breedLine" model
+
+        ( breed, line ) =
+            case String.trim breedLine of
+                "" ->
+                    ( "", "" )
+
+                bl ->
+                    case String.split " " bl of
+                        [ b ] ->
+                            ( b, "" )
+
+                        b :: ls ->
+                            ( b, String.join " " ls )
+
+                        _ ->
+                            ( "", "" )
+
+        pairs =
+            case kind of
+                "breederQueens" ->
+                    [ ( "breed", breed )
+                    , ( "line", line )
+                    , ( "markingColor", queenFormValue "breederQueens.markingColor" model )
+                    , ( "markingCode", queenFormValue "breederQueens.markingCode" model )
+                    , ( "hiveNumber", queenFormValue "breederQueens.hiveNumber" model )
+                    ]
+
+                "breedingFrames" ->
+                    [ ( "number", queenFormValue "breedingFrames.number" model )
+                    , ( "larvaeCount", queenFormValue "breedingFrames.larvaeCount" model )
+                    , ( "nfcTagId", queenFormValue "breedingFrames.nfcTagId" model )
+                    ]
+
+                _ ->
+                    [ ( "hiveNumber", queenFormValue (kind ++ ".hiveNumber") model )
+                    , ( "name", queenFormValue (kind ++ ".name") model )
+                    ]
+
+        encodeValue value =
+            case String.toInt value of
+                Just n ->
+                    Encode.int n
+
+                Nothing ->
+                    Encode.string value
+    in
+    Encode.object (List.map (\( k, v ) -> ( k, encodeValue v )) pairs)
+
+
 clearQueenResourceForm : String -> Dict.Dict String String -> Dict.Dict String String
 clearQueenResourceForm kind form =
-    List.foldl (\key -> Dict.remove (kind ++ "." ++ key)) form [ "name", "hiveNumber", "breedLine", "markingColor", "markingCode", "number", "larvaeCount", "nfcTagId" ]
+    case kind of
+        "breederQueens" ->
+            Dict.remove "breederQueens.breedLine"
+                ( Dict.remove "breederQueens.markingColor"
+                ( Dict.remove "breederQueens.markingCode"
+                ( Dict.remove "breederQueens.hiveNumber" form ) ))
 
-
-queenResourceFields : String -> Bool -> Model -> Value
-queenResourceFields kind isEditing model =
-    let
-        field key =
-            Encode.string (queenFormValue (kind ++ "." ++ key) model)
-
-        hiveNumber =
-            queenFormValue (kind ++ ".hiveNumber") model |> String.toInt |> Maybe.withDefault 0
-
-        larvaeCount =
-            queenFormValue (kind ++ ".larvaeCount") model |> String.toInt |> Maybe.withDefault 0
-
-        identifying =
-            [ ( "hiveNumber", Encode.int hiveNumber ) ]
-
-        breedParts =
-            String.words (queenFormValue (kind ++ ".breedLine") model)
-
-        breed =
-            List.head breedParts |> Maybe.withDefault (queenFormValue (kind ++ ".breed") model)
-
-        line =
-            String.join " " (List.drop 1 breedParts)
-                |> (\selected ->
-                        if selected == "" then
-                            queenFormValue (kind ++ ".line") model
-
-                        else
-                            selected
-                   )
-    in
-    if kind == "breedingFrames" then
-        Encode.object
-            [ ( "number", Encode.string (String.trim (queenFormValue (kind ++ ".number") model)) )
-            , ( "larvaeCount", Encode.int larvaeCount )
-            , ( "nfcTagId", Encode.string (String.trim (queenFormValue (kind ++ ".nfcTagId") model)) )
-            ]
-
-    else if kind == "breederQueens" then
-        Encode.object
-            (identifying
-                ++ [ ( "breed", Encode.string breed )
-                   , ( "line", Encode.string line )
-                   , ( "markingColor", field "markingColor" )
-                   , ( "markingCode", field "markingCode" )
-                   ]
-                ++ (if isEditing then
-                        []
-
-                    else
-                        [ ( "active", Encode.bool True ) ]
-                   )
-            )
-
-    else if isEditing then
-        Encode.object (identifying ++ [ ( "name", field "name" ) ])
-
-    else
-        Encode.object
-            (identifying
-                ++ [ ( "name", field "name" ) ]
-                ++ [ ( "availability", Encode.string "PUSTY" )
-                   , ( "completedSeries", Encode.int 0 )
-                   , ( "activeBatchId", Encode.null )
-                   ]
-            )
-
-
-
--- UPDATE
-
-
-viewSectionInfo : ViewState -> Maybe { section : String, screenName : String }
-viewSectionInfo vs =
-    case vs of
-        QueenRearingView ->
-            Just { section = "queen_rearing", screenName = "queen_rearing" }
-
-        QueenRearingBatchView _ ->
-            Just { section = "queen_rearing", screenName = "queen_rearing_batch_detail" }
-
-        QueenRearingResourcesView ->
-            Just { section = "queen_rearing", screenName = "queen_rearing_resources" }
-
-        QueenResourceDetailView _ ->
-            Just { section = "queen_rearing", screenName = "queen_rearing_resource_detail" }
-
-        MatingApiariesView ->
-            Just { section = "mating_hives", screenName = "mating_apiaries" }
-
-        UlikListView _ ->
-            Just { section = "mating_hives", screenName = "mating_hive_list" }
-
-        UlikDetailView _ ->
-            Just { section = "mating_hives", screenName = "mating_hive_detail" }
-
-        CommercialApiariesView ->
-            Just { section = "commercial_hives", screenName = "commercial_apiaries" }
-
-        HiveListView _ ->
-            Just { section = "commercial_hives", screenName = "commercial_hive_list" }
-
-        HiveDetailView _ ->
-            Just { section = "commercial_hives", screenName = "commercial_hive_detail" }
-
-        SettingsView ->
-            Just { section = "settings", screenName = "settings" }
-
-        PerformanceView ->
-            Nothing
-
-        TodoView ->
-            Just { section = "todo", screenName = "todo" }
-
-        PublicProfileView _ ->
-            Nothing
-
-        PublicDirectoryView ->
-            Nothing
-
-        PublicLandingView ->
-            Nothing
-
-
-        ApiariesView ->
-            Just { section = "commercial_hives", screenName = "apiaries" }
-
-        LoginView ->
-            Nothing
-
-
-trackSectionViewCmd : String -> String -> Cmd Msg
-trackSectionViewCmd section screenName =
-    jsTrackAnalyticsEvent
-        { eventName = "app_section_view"
-        , params =
-            Encode.object
-                [ ( "section", Encode.string section )
-                , ( "screen_name", Encode.string screenName )
-                ]
-        }
-
-
-trackFeatureUsedCmd : String -> String -> Cmd Msg
-trackFeatureUsedCmd section action =
-    jsTrackAnalyticsEvent
-        { eventName = "feature_used"
-        , params =
-            Encode.object
-                [ ( "section", Encode.string section )
-                , ( "action", Encode.string action )
-                ]
-        }
-
-
-analyticsUserPropertiesCmd : Model -> Cmd Msg
-analyticsUserPropertiesCmd m =
-    let
-        boolStr b =
-            if b then
-                "true"
-
-            else
-                "false"
-
-        langStr =
-            case m.language of
-                EN ->
-                    "en"
-
-                PL ->
-                    "pl"
-    in
-    jsSetAnalyticsUserProperties
-        { appLanguage = langStr
-        , usesQueenRearing = boolStr m.enableQueenRearing
-        , usesMatingHives = boolStr m.enableTrutowiska
-        , usesCommercialHives = boolStr m.enablePasieczyskaTowarowe
-        }
-
-
-maxNavigationHistory : Int
-maxNavigationHistory =
-    20
-
-
-type NavigationHistoryMode
-    = RecordView
-    | KeepHistory
-    | ReplaceCurrent
-
-
-isRecordableView : ViewState -> Bool
-isRecordableView state =
-    case state of
-        LoginView ->
-            False
-
-        PublicLandingView ->
-            False
-
-        PublicProfileView _ ->
-            False
-
-        PublicDirectoryView ->
-            False
+        "breedingFrames" ->
+            Dict.remove "breedingFrames.number"
+                ( Dict.remove "breedingFrames.larvaeCount"
+                ( Dict.remove "breedingFrames.nfcTagId" form ))
 
         _ ->
-            True
-
-
-recordHistory : Model -> List ViewState
-recordHistory model =
-    if isRecordableView model.viewState then
-        List.take maxNavigationHistory (model.viewState :: model.viewHistory)
-
-    else
-        model.viewHistory
-
-
-applyNavigation : NavigationHistoryMode -> ViewState -> Model -> ( Model, Cmd Msg )
-applyNavigation historyMode state model =
-    let
-        nextFilter =
-            case state of
-                MatingApiariesView ->
-                    "trutowisko"
-
-                CommercialApiariesView ->
-                    "towarowe"
-
-                _ ->
-                    model.apiaryFilter
-
-        nextHistory =
-            case historyMode of
-                RecordView ->
-                    if state == model.viewState then
-                        model.viewHistory
-
-                    else
-                        recordHistory model
-
-                KeepHistory ->
-                    model.viewHistory
-
-                ReplaceCurrent ->
-                    List.drop 1 model.viewHistory
-
-        cmds =
-            case state of
-                ApiariesView ->
-                    apiariesViewCommands
-
-                MatingApiariesView ->
-                    apiariesViewCommands
-
-                CommercialApiariesView ->
-                    apiariesViewCommands
-
-                TodoView ->
-                    case model.authState of
-                        LoggedIn user ->
-                            Cmd.batch
-                                [ jsSetActiveView [ "apiaries-details" ]
-                                , if not model.apiariesLoaded then
-                                    jsLoadApiaries user.uid
-
-                                  else
-                                    Cmd.none
-                                , jsLoadApiariesDetails ()
-                                , if not model.queenRearingLoaded then
-                                    jsLoadQueenRearing user.uid
-
-                                  else
-                                    Cmd.none
-                                ]
-
-                        LoggedOut ->
-                            Cmd.none
-
-                HiveListView { apiaryId } ->
-                    Cmd.batch
-                        [ jsSetActiveView [ "hives:" ++ apiaryId ]
-                        , jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
-                        ]
-
-                UlikListView { apiaryId } ->
-                    Cmd.batch
-                        [ jsSetActiveView [ "uliki:" ++ apiaryId ]
-                        , jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
-                        ]
-
-                HiveDetailView { apiaryId, hiveId } ->
-                    Cmd.batch
-                        [ jsSetActiveView [ "notes:" ++ hiveId ]
-                        , jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
-                        ]
-
-                UlikDetailView { apiaryId } ->
-                    if apiaryId /= "" then
-                        Cmd.batch
-                            [ jsSetActiveView [ "uliki:" ++ apiaryId ]
-                            , jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
-                            ]
-
-                    else
-                        Cmd.none
-
-                PerformanceView ->
-                    Cmd.batch
-                        [ jsSetActiveView [ "apiaries-details" ]
-                        , jsLoadApiariesDetails ()
-                        ]
-
-                _ ->
-                    jsSetActiveView []
-
-        apiariesViewCommands =
-            case model.authState of
-                LoggedIn user ->
-                    Cmd.batch
-                        [ jsSetActiveView [ "apiaries" ]
-                        , jsLoadApiaries user.uid
-                        ]
-
-                LoggedOut ->
-                    jsSetActiveView []
-
-
-        nextHives =
-            case state of
-                HiveDetailView { apiaryId, hiveId } ->
-                    if List.any (\h -> h.id == hiveId) model.hives then
-                        model.hives
-
-                    else
-                        model.apiaries
-                            |> List.filter (\a -> a.id == apiaryId)
-                            |> List.head
-                            |> Maybe.map .hives
-                            |> Maybe.withDefault model.hives
-
-                _ ->
-                    model.hives
-
-        nextUliki =
-            case state of
-                UlikDetailView { apiaryId, ulikId } ->
-                    if List.any (\u -> u.id == ulikId) model.uliki then
-                        model.uliki
-
-                    else
-                        model.apiaries
-                            |> List.filter (\a -> a.id == apiaryId)
-                            |> List.head
-                            |> Maybe.map .uliki
-                            |> Maybe.withDefault model.uliki
-
-                _ ->
-                    model.uliki
-
-        baseModel =
-            { model
-                | apiaries = syncApiaryContents model
-                , hives = nextHives
-                , uliki = nextUliki
-                , viewState = state
-                , expandedHiveSections = []
-                , noteTagFilter = Nothing
-                , noteTagPickerNoteId = Nothing
-                , workFrameCutDate = ""
-                , workFrameSelectedSection = 0
-                , workFrameError = Nothing
-                , workFrameSaving = False
-                , apiaryFilter = nextFilter
-                , newApiaryType = nextFilter
-                , ulikFilter = "all"
-                , ulikActionRequiredOnly = False
-                , menuExpanded = False
-                , previousPrimaryView =
-                    if state == SettingsView then
-                        Just model.viewState
-
-                    else
-                        Nothing
-                , viewHistory = nextHistory
-            }
-    in
-    case state of
-        TodoView ->
-            ( refreshTodo baseModel
-            , cmds
-            )
-
-        _ ->
-            ( baseModel, cmds )
+            Dict.remove (kind ++ ".hiveNumber")
+                ( Dict.remove (kind ++ ".name") form )
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -2959,7 +2227,7 @@ updateModel msg model =
 
         ExportPerformanceCsv ->
             let
-                period = periodFromString model.performancePeriod
+                period = Performance.periodFromString model.performancePeriod
                 english = model.language == EN
                 csvData =
                     if model.performanceTab == "series" then
@@ -3290,8 +2558,32 @@ updateModel msg model =
             case result of
                 Ok list ->
                     let
+                        targetApiaryId =
+                            case List.head list of
+                                Just hive ->
+                                    hive.apiaryId
+
+                                Nothing ->
+                                    case model.viewState of
+                                        HiveListView info ->
+                                            info.apiaryId
+
+                                        HiveDetailView info ->
+                                            info.apiaryId
+
+                                        _ ->
+                                            ""
+
                         updatedApiaries =
-                            syncApiaryContents { model | hives = list }
+                            List.map
+                                (\apiary ->
+                                    if apiary.id == targetApiaryId then
+                                        { apiary | hives = list }
+
+                                    else
+                                        apiary
+                                )
+                                model.apiaries
 
                         ( updatedModel, extraCmd ) =
                             case model.pendingDeepLink of
@@ -3315,12 +2607,12 @@ updateModel msg model =
                                                 Nothing ->
                                                     apiaryId
                                     in
-                                    ( { model | hives = list, apiaries = updatedApiaries, pendingDeepLink = Nothing, noteTagFilter = Nothing, noteTagPickerNoteId = Nothing, viewState = HiveDetailView { apiaryId = actualApiaryId, hiveId = hiveId, hiveName = hiveName } }
+                                    ( { model | hives = list, apiaries = updatedApiaries, performanceCacheKey = "", pendingDeepLink = Nothing, noteTagFilter = Nothing, noteTagPickerNoteId = Nothing, viewState = HiveDetailView { apiaryId = actualApiaryId, hiveId = hiveId, hiveName = hiveName } }
                                     , jsLoadNotes { apiaryId = actualApiaryId, hiveId = hiveId }
                                     )
 
                                 _ ->
-                                    ( { model | hives = list, apiaries = updatedApiaries }, Cmd.none )
+                                    ( { model | hives = list, apiaries = updatedApiaries, performanceCacheKey = "" }, Cmd.none )
                     in
                     ( refreshTodo updatedModel, extraCmd )
 
@@ -3331,8 +2623,32 @@ updateModel msg model =
             case result of
                 Ok list ->
                     let
+                        targetApiaryId =
+                            case List.head list of
+                                Just ulik ->
+                                    ulik.apiaryId
+
+                                Nothing ->
+                                    case model.viewState of
+                                        UlikListView info ->
+                                            info.apiaryId
+
+                                        UlikDetailView info ->
+                                            info.apiaryId
+
+                                        _ ->
+                                            ""
+
                         updatedApiaries =
-                            syncApiaryContents { model | uliki = list }
+                            List.map
+                                (\apiary ->
+                                    if apiary.id == targetApiaryId then
+                                        { apiary | uliki = list }
+
+                                    else
+                                        apiary
+                                )
+                                model.apiaries
 
                         ( updatedModel, extraCmd ) =
                             case model.pendingDeepLink of
@@ -3356,12 +2672,12 @@ updateModel msg model =
                                                 Nothing ->
                                                     apiaryId
                                     in
-                                    ( { model | uliki = list, apiaries = updatedApiaries, pendingDeepLink = Nothing, viewState = UlikDetailView { apiaryId = actualApiaryId, ulikId = ulikId, ulikName = ulikName } }
+                                    ( { model | uliki = list, apiaries = updatedApiaries, performanceCacheKey = "", pendingDeepLink = Nothing, viewState = UlikDetailView { apiaryId = actualApiaryId, ulikId = ulikId, ulikName = ulikName } }
                                     , Cmd.none
                                     )
 
                                 _ ->
-                                    ( { model | uliki = list, apiaries = updatedApiaries }, Cmd.none )
+                                    ( { model | uliki = list, apiaries = updatedApiaries, performanceCacheKey = "" }, Cmd.none )
 
                         ( evaluatedModel, autoCmd ) =
                             evaluateModelUliki updatedModel
@@ -3542,8 +2858,30 @@ updateModel msg model =
 
                 updatedHives =
                     List.map updateHiveRecord model.hives
+
+                previousFrameType =
+                    model.hives
+                        |> List.filter (\h -> h.id == hiveId)
+                        |> List.head
+                        |> Maybe.map .frameType
+                        |> Maybe.withDefault ""
+
+                updatedFrameType =
+                    updatedHives
+                        |> List.filter (\h -> h.id == hiveId)
+                        |> List.head
+                        |> Maybe.map .frameType
+                        |> Maybe.withDefault previousFrameType
+
             in
-            ( { model | hives = updatedHives }, jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = field, value = value } )
+            ( refreshTodo
+                { model
+                    | hives = updatedHives
+                    , apiaries = applyHiveFrameTypeDelta apiaryId previousFrameType updatedFrameType (syncApiaryContents { model | hives = updatedHives })
+                    , performanceCacheKey = ""
+                }
+            , jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = field, value = value }
+            )
 
         AddKorpusAbove apiaryId hiveId korpusId ->
             let
@@ -3912,8 +3250,15 @@ updateModel msg model =
                     else
                         [ jsUpdateUlik { apiaryId = apiaryId, ulikId = ulikId, field = field, value = value }
                         ]
+
+                updatedModel =
+                    { model | uliki = updatedUliki, apiaries = syncApiaryContents { model | uliki = updatedUliki }, performanceCacheKey = "" }
             in
-            ( { model | uliki = updatedUliki }, Cmd.batch (trackFeatureUsedCmd "mating_hives" "update_queen_status" :: cmds) )
+            let
+                ( evaluatedModel, autoCmd ) =
+                    evaluateModelUliki updatedModel
+            in
+            ( refreshTodo evaluatedModel, Cmd.batch (trackFeatureUsedCmd "mating_hives" "update_queen_status" :: cmds ++ [ autoCmd ]) )
 
         UpdateUlikQueenIntroducedAt apiaryId ulikId maybeDate ->
             let
@@ -4008,7 +3353,7 @@ updateModel msg model =
                             Nothing ->
                                 []
                 in
-                ( { model | uliki = updatedUliki, ulikIntroDateError = Nothing }, Cmd.batch cmds )
+                ( refreshTodo { model | uliki = updatedUliki, apiaries = syncApiaryContents { model | uliki = updatedUliki }, performanceCacheKey = "", ulikIntroDateError = Nothing }, Cmd.batch cmds )
 
         OpenUlikModal apiaryId ulikId modalType ->
             ( { model
@@ -4242,7 +3587,7 @@ updateModel msg model =
                                 )
                                 model.uliki
                     in
-                    ( { model | uliki = updatedUliki, activeUlikModal = Nothing }
+                    ( refreshTodo { model | uliki = updatedUliki, apiaries = applyUlikStateDelta apiaryId u.state updatedUlik.state (syncApiaryContents { model | uliki = updatedUliki }), performanceCacheKey = "", activeUlikModal = Nothing }
                     , Cmd.batch
                         [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlik }
                         , trackFeatureUsedCmd "mating_hives" "update_queen_status"
@@ -4281,7 +3626,7 @@ updateModel msg model =
                                 )
                                 model.uliki
                     in
-                    ( { model | uliki = updatedUliki }
+                    ( refreshTodo { model | uliki = updatedUliki, apiaries = applyUlikStateDelta apiaryId u.state updatedUlik.state (syncApiaryContents { model | uliki = updatedUliki }), performanceCacheKey = "" }
                     , Cmd.batch
                         [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlik }
                         , trackFeatureUsedCmd "mating_hives" "update_queen_status"
@@ -4294,7 +3639,7 @@ updateModel msg model =
         NotesDecoded result ->
             case result of
                 Ok loaded ->
-                    ( refreshTodo { model | notes = loaded.notes, notesByHive = Dict.insert loaded.hiveId loaded.notes model.notesByHive }, Cmd.none )
+                    ( refreshTodo { model | notes = loaded.notes, notesByHive = Dict.insert loaded.hiveId loaded.notes model.notesByHive, performanceCacheKey = "" }, Cmd.none )
 
                 Err err ->
                     ( { model | errorMessage = Just ("Błąd dekodowania notatek: " ++ err) }, Cmd.none )
@@ -4482,6 +3827,8 @@ updateModel msg model =
                     ( refreshTodo
                         { model
                             | hives = updatedHives
+                            , apiaries = syncApiaryContents { model | hives = updatedHives }
+                            , performanceCacheKey = ""
                             , workFrameCutDate = ""
                             , workFrameSelectedSection = 0
                             , workFrameError = Nothing
@@ -4602,6 +3949,8 @@ updateModel msg model =
             ( refreshTodo
                 { model
                     | hives = updatedHives
+                    , apiaries = syncApiaryContents { model | hives = updatedHives }
+                    , performanceCacheKey = ""
                     , workFrameCutDate = ""
                     , workFrameSelectedSection = 0
                     , workFrameError = Nothing
@@ -4726,7 +4075,7 @@ updateModel msg model =
                         )
                         model.hives
             in
-            ( { model | hives = updatedHives }, jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "pollenTrap", value = trap } )
+            ( refreshTodo { model | hives = updatedHives, apiaries = syncApiaryContents { model | hives = updatedHives }, performanceCacheKey = "" }, jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "pollenTrap", value = trap } )
 
         CopyText text ->
             ( model, jsCopyText text )
@@ -4756,6 +4105,24 @@ updateModel msg model =
             )
 
         HandleError err ->
+            let
+                recoveryCmd =
+                    case model.viewState of
+                        HiveListView { apiaryId } ->
+                            jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
+
+                        HiveDetailView { apiaryId, hiveId } ->
+                            jsLoadHives { apiaryId = apiaryId, deepLinkId = hiveId }
+
+                        UlikListView { apiaryId } ->
+                            jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+
+                        UlikDetailView { apiaryId, ulikId } ->
+                            jsLoadUliki { apiaryId = apiaryId, deepLinkId = ulikId }
+
+                        _ ->
+                            Cmd.none
+            in
             ( { model
                 | nfcOperation = ""
                 , workFrameSaving = False
@@ -4770,7 +4137,7 @@ updateModel msg model =
                         err
                     )
               }
-            , Cmd.none
+            , recoveryCmd
             )
 
         SuccessMessageReceived successText ->
@@ -5194,6 +4561,8 @@ subscriptions _ =
 
 
 
+
+
 -- VIEW
 
 
@@ -5202,1691 +4571,82 @@ view model =
     let
         t =
             translationsFor model.language
-
-        bgColor =
-            if model.darkMode then
-                "#121212"
-
-            else
-                "#f0fdf4"
-
-        textColor =
-            if model.darkMode then
-                "#e0e0e0"
-
-            else
-                "#333333"
     in
-    div [ style "padding" "20px", style "max-width" "800px", style "margin" "0 auto", style "background-color" bgColor, style "color" textColor, style "min-height" "100vh", style "position" "relative" ]
-        [ headerView t model
-        , notificationsView t model
+    div [ style "padding" "20px", style "max-width" "800px", style "margin" "0 auto", style "background-color" (if model.darkMode then "#121212" else "#f0fdf4"), style "color" (if model.darkMode then "#e0e0e0" else "#333333"), style "min-height" "100vh", style "position" "relative" ]
+        [ Views.Header.headerView t model
+        , Views.Notifications.notificationsView t model
         , case model.authState of
             LoggedOut ->
                 case model.viewState of
                     PublicLandingView ->
-                        landingView (model.language == EN) model.darkMode
+                        Views.Landing.landingView (model.language == EN) model.darkMode
 
                     PublicProfileView slug ->
-                        publicProfileView model slug
+                        Views.PublicProfile.publicProfileView model slug
 
                     PublicDirectoryView ->
-                        publicDirectoryView model
+                        Views.PublicDirectory.publicDirectoryView model
 
                     _ ->
-                        loginView t model
+                        Views.Login.loginView t model
 
             LoggedIn user ->
                 case model.viewState of
                     LoginView ->
-                        apiariesView t model
+                        Views.ApiaryList.apiariesView t model
 
                     PublicLandingView ->
-                        apiariesView t model
+                        Views.ApiaryList.apiariesView t model
 
                     ApiariesView ->
-                        apiariesView t model
+                        Views.ApiaryList.apiariesView t model
 
                     MatingApiariesView ->
-                        apiariesView t model
+                        Views.ApiaryList.apiariesView t model
 
                     CommercialApiariesView ->
-                        apiariesView t model
+                        Views.ApiaryList.apiariesView t model
 
                     TodoView ->
-                        todoView t model
+                        Views.Todo.todoView t model
 
                     QueenRearingView ->
-                        queenRearingView t user model
+                        Views.QueenRearing.queenRearingView t user model
 
                     QueenRearingBatchView _ ->
-                        queenRearingView t user model
+                        Views.QueenRearing.queenRearingView t user model
 
                     QueenRearingResourcesView ->
-                        queenRearingResourcesView t model
+                        Views.QueenRearingResources.queenRearingResourcesView t model
 
                     QueenResourceDetailView info ->
-                        queenRearingResourcesView t model
+                        Views.QueenRearingResources.queenRearingResourcesView t model
 
                     HiveListView info ->
-                        hiveListView t user info model
+                        Views.PasieczyskoTowarowe.hiveListView t user info model
 
                     HiveDetailView info ->
-                        hiveDetailView t user info model
+                        Views.HiveDetail.hiveDetailView t user info model
 
                     UlikListView info ->
-                        ulikListView t user info model
+                        Views.Trutowisko.ulikListView t user info model
 
                     UlikDetailView info ->
-                        ulikDetailView t user info model
+                        Views.UlikDetail.ulikDetailView t user info model
 
                     SettingsView ->
-                        settingsView t user model
+                        Views.Settings.settingsView t user model
 
                     PublicProfileView slug ->
-                        publicProfileView model slug
+                        Views.PublicProfile.publicProfileView model slug
 
                     PublicDirectoryView ->
-                        publicDirectoryView model
+                        Views.PublicDirectory.publicDirectoryView model
 
                     PerformanceView ->
-                        performanceView t model
+                        Views.Performance.performanceView t model
 
-        , modalsView t model
-        , privacyPolicyView t model
-        , consentBannerView t model
+        , Views.Modals.modalsView t model
+        , Views.PrivacyPolicy.privacyPolicyView t model
+        , Views.ConsentBanner.consentBannerView t model
         ]
-
-
-publicProfileView : Model -> String -> Html Msg
-publicProfileView model slug =
-    let
-        english = model.language == EN
-
-        linkToDirectory =
-            a [ href "/nasze-pasieki", attribute "data-public-path" "/nasze-pasieki", class "text-blue-700 underline dark:text-blue-300" ]
-                [ text (if english then "Browse apiaries" else "Zobacz katalog pasiek") ]
-
-        missing =
-            div [ class "rounded-xl border border-slate-300 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900", attribute "data-testid" "public-profile-not-found" ]
-                [ h1 [ class "text-2xl font-bold" ] [ text (if english then "Profile not found" else "Nie znaleziono profilu") ]
-                , p [] [ text (if english then "This profile is unavailable or has not been published." else "Ten profil jest niedostępny lub nie został opublikowany.") ]
-                , linkToDirectory
-                ]
-    in
-    div [ class "mx-auto flex max-w-3xl flex-col gap-5 py-5", attribute "data-testid" "public-profile-page" ]
-        [ a [ href "/nasze-pasieki", attribute "data-public-path" "/nasze-pasieki", class "text-sm text-blue-700 underline dark:text-blue-300" ] [ text (if english then "Our apiaries" else "Nasze pasieki") ]
-        , if model.publicProfileLoading then
-            p [ attribute "role" "status", attribute "aria-live" "polite" ] [ text (if english then "Loading profile…" else "Ładowanie profilu…") ]
-          else
-            case model.publicProfileError of
-                Just error ->
-                    div [ attribute "role" "alert", class "rounded-lg bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200" ]
-                        [ p [] [ text error ]
-                        , button [ class "min-h-11 rounded-md border px-4 py-2", onClick (PathChanged ("/" ++ slug)) ] [ text (if english then "Retry" else "Ponów") ]
-                        ]
-
-                Nothing ->
-                    case model.publicProfile of
-                        Just profile ->
-                            article [ class "overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900" ]
-                                [ if profile.photoDataUrl /= "" then
-                                    img [ src profile.photoDataUrl, alt (if english then "Photo of " ++ profile.displayName else "Zdjęcie: " ++ profile.displayName), class "max-h-96 w-full object-cover" ] []
-                                  else text ""
-                                , div [ class "flex flex-col gap-4 p-5 sm:p-8" ]
-                                    [ h1 [ class "text-3xl font-bold" ] [ text profile.displayName ]
-                                    , if profile.addressText /= "" then p [ class "m-0" ] [ text profile.addressText ] else text ""
-                                    , if profile.phone /= "" then p [ class "m-0" ] [ a [ href ("tel:" ++ profile.phone), class "min-h-11 inline-flex items-center text-blue-700 underline dark:text-blue-300" ] [ text profile.phone ] ] else text ""
-                                    , Html.node "div" [ class "public-profile-markdown leading-7", property "innerHTML" (Encode.string model.publicProfileMarkdownHtml) ] []
-                                    , linkToDirectory
-                                    ]
-                                ]
-
-                        Nothing ->
-                            missing
-        ]
-
-
-publicDirectoryView : Model -> Html Msg
-publicDirectoryView model =
-    let
-        english = model.language == EN
-
-        excerpt description =
-            let
-                plain = description |> String.replace "#" "" |> String.replace "*" "" |> String.replace "`" ""
-            in
-            if String.length plain > 180 then String.left 180 plain ++ "…" else plain
-
-        profileCard profile =
-            a [ href ("/" ++ profile.slug), attribute "data-public-path" ("/" ++ profile.slug), class "flex min-h-28 gap-4 rounded-lg border border-slate-200 bg-white p-4 text-inherit no-underline shadow-sm hover:border-blue-400 dark:border-slate-700 dark:bg-slate-900", attribute "data-testid" "public-directory-card" ]
-                [ if profile.photoDataUrl /= "" then img [ src profile.photoDataUrl, alt "", class "size-20 shrink-0 rounded-lg object-cover" ] [] else text ""
-                , div [ class "min-w-0" ]
-                    [ h2 [ class "mb-1 mt-0 text-lg font-semibold text-slate-900 dark:text-slate-100" ] [ text profile.displayName ]
-                    , p [ class "my-1 text-sm text-slate-700 dark:text-slate-300" ] [ text (excerpt profile.descriptionMarkdown) ]
-                    , if profile.addressText /= "" then p [ class "my-1 text-sm text-slate-600 dark:text-slate-400" ] [ text profile.addressText ] else text ""
-                    ]
-                ]
-
-        loadingContent =
-            p [ attribute "role" "status", attribute "aria-live" "polite" ] [ text (if english then "Loading apiaries…" else "Ładowanie pasiek…") ]
-
-        errorContent error =
-            div [ attribute "role" "alert" ] [ p [] [ text error ], button [ class "min-h-11 rounded-md border px-4 py-2", onClick (PathChanged "/nasze-pasieki") ] [ text (if english then "Retry" else "Ponów") ] ]
-
-        emptyContent =
-            p [ class "rounded-lg bg-slate-100 p-6 text-center dark:bg-slate-800", attribute "data-testid" "public-directory-empty" ] [ text (if english then "No published apiary profiles yet. Please check back later." else "Nie ma jeszcze opublikowanych profili. Zajrzyj ponownie później.") ]
-
-        directoryList =
-            div [ class "grid gap-3 lg:grid-cols-2", attribute "data-testid" "public-directory-list" ] (List.map profileCard model.publicDirectory)
-
-        mapTotal =
-            List.length model.publicDirectoryMapLocations + model.publicDirectoryMapPending + model.publicDirectoryMapFailed
-
-        mapPanel =
-            div [ class "flex flex-col gap-2", attribute "data-testid" "public-directory-map-panel" ]
-                [ h2 [ class "m-0 text-xl font-semibold" ] [ text (if english then "Apiaries on the map" else "Pasieki na mapie") ]
-                , div
-                    [ id "public-directory-map"
-                    , attribute "role" "region"
-                    , attribute "aria-label" (if english then "Map of apiary locations" else "Mapa lokalizacji pasiek")
-                    , tabindex 0
-                    , attribute "data-testid" "public-directory-map"
-                    ]
-                    []
-                , p [ class "m-0 text-sm text-slate-700 dark:text-slate-300", attribute "aria-live" "polite", attribute "data-testid" "public-directory-map-status" ]
-                    [ text (ApiaryMap.statusText { english = english, total = mapTotal, located = List.length model.publicDirectoryMapLocations, pending = model.publicDirectoryMapPending, failed = model.publicDirectoryMapFailed }) ]
-                , p [ class "m-0 text-xs text-slate-500 dark:text-slate-400", attribute "data-testid" "public-directory-map-geocoding-note" ]
-                    [ text (if english then "Addresses are geocoded with OpenStreetMap/Nominatim and cached in your browser." else "Adresy są geokodowane przez OpenStreetMap/Nominatim i zapisywane w pamięci przeglądarki.") ]
-                , p [ class "m-0 text-xs text-slate-500 dark:text-slate-400" ]
-                    [ text (if english then "Map data: " else "Dane mapy: ")
-                    , a [ href "https://www.openstreetmap.org/copyright", target "_blank", rel "noopener noreferrer", class "underline", attribute "data-testid" "public-directory-map-attribution" ] [ text "© OpenStreetMap contributors" ]
-                    ]
-                ]
-
-        loadedContent =
-            div [ class "flex flex-col gap-5" ]
-                [ mapPanel
-                , if List.isEmpty model.publicDirectory then emptyContent else directoryList
-                ]
-    in
-    div [ class "mx-auto flex max-w-5xl flex-col gap-5 py-5", attribute "data-testid" "public-directory-page" ]
-        [ h1 [ class "text-3xl font-bold" ] [ text (if english then "Our apiaries" else "Nasze pasieki") ]
-        , p [ class "m-0" ] [ text (if english then "Discover published beekeeper profiles." else "Poznaj opublikowane profile pszczelarzy.") ]
-        , if model.publicDirectoryLoading then
-            loadingContent
-
-          else
-            case model.publicDirectoryError of
-                Just error ->
-                    errorContent error
-
-                Nothing ->
-                    loadedContent
-        ]
-
-
-publicHeaderView : Translations -> Model -> Html Msg
-publicHeaderView t model =
-    let
-        english = model.language == EN
-
-        isLoginPage =
-            model.viewState == LoginView
-
-        isPublicProfile =
-            case model.viewState of
-                PublicProfileView _ ->
-                    True
-
-                _ ->
-                    False
-
-        activeTab =
-            case model.viewState of
-                PublicLandingView ->
-                    "about"
-
-                PublicDirectoryView ->
-                    "directory"
-
-                PublicProfileView _ ->
-                    "directory"
-
-                _ ->
-                    "about"
-
-        tabClass active =
-            if active then
-                "font-semibold underline decoration-2 underline-offset-2"
-
-            else
-                "font-normal"
-
-        brandColor =
-            if model.darkMode then
-                "#ffffff"
-
-            else
-                "#2c3e50"
-
-        tabColor =
-            if model.darkMode then
-                "#e0e0e0"
-
-            else
-                "#333333"
-
-        activeTabColor =
-            if model.darkMode then
-                "#86efac"
-
-            else
-                "#15803d"
-
-        loginButtonBg =
-            if model.darkMode then
-                "#15803d"
-
-            else
-                "#166534"
-
-        loginButtonHover =
-            if model.darkMode then
-                "#16a34a"
-
-            else
-                "#14532d"
-    in
-    div [ style "display" "flex", style "align-items" "center", style "justify-content" "space-between", style "gap" "16px", style "flex-wrap" "wrap", style "min-height" "48px", style "padding-bottom" "10px", style "margin-bottom" "20px", style "border-bottom" "1px solid #ddd", class "dark:border-slate-700" ]
-        [ a [ href "/", attribute "data-public-path" "/", style "text-decoration" "none", style "color" brandColor, style "font-size" "1.5rem", style "font-weight" "700" ] [ text "BeeLog 🐝" ]
-        , if isLoginPage then
-            a [ href "/", attribute "data-public-path" "/", class "text-sm underline", style "color" activeTabColor ] [ text (if english then "Back to landing" else "Powrót na stronę startową") ]
-
-          else
-            nav [ attribute "aria-label" (if english then "Public navigation" else "Nawigacja publiczna"), style "display" "flex", style "gap" "24px", style "flex-wrap" "wrap", style "flex" "1", style "justify-content" "center" ]
-                [ a [ href "/", attribute "data-public-path" "/", class (tabClass (activeTab == "about")), style "color" (if activeTab == "about" then activeTabColor else tabColor), style "text-decoration" "none", attribute "aria-current" (if activeTab == "about" then "page" else "false") ] [ text (if english then "About" else "O projekcie") ]
-                , a [ href "/nasze-pasieki", attribute "data-public-path" "/nasze-pasieki", class (tabClass (activeTab == "directory")), style "color" (if activeTab == "directory" then activeTabColor else tabColor), style "text-decoration" "none", attribute "aria-current" (if activeTab == "directory" then "page" else "false") ] [ text (if english then "Our apiaries" else "Nasze pasieki") ]
-                ]
-        , if isLoginPage then
-            text ""
-
-          else
-            a [ href "/login", attribute "data-public-path" "/login", style "display" "inline-flex", style "align-items" "center", style "justify-content" "center", style "min-height" "44px", style "min-width" "44px", style "padding" "0 16px", style "border-radius" "6px", style "font-weight" "600", style "font-size" "0.875rem", style "text-decoration" "none", style "color" "#ffffff", style "background-color" loginButtonBg, style "white-space" "nowrap", attribute "data-testid" "public-login-button" ] [ text (if english then "Sign in" else "Zaloguj się") ]
-        ]
-
-
-headerView : Translations -> Model -> Html Msg
-headerView t model =
-    let
-        menuItem emoji label action =
-            button
-                [ class "ui-btn-menu-item"
-                , onClick action
-                ]
-                [ text (emoji ++ label) ]
-
-        topRow attrs children =
-            div ([ style "display" "flex", style "align-items" "center", style "gap" "12px" ] ++ attrs) children
-    in
-    div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "border-bottom" "1px solid #ddd", style "padding-bottom" "10px", style "margin-bottom" "20px" ]
-        [ case model.authState of
-            LoggedIn user ->
-                topRow []
-                    [ div [ style "position" "relative" ]
-                        [ Ui.compactButton Ui.Neutral
-                            [ onClick ToggleMainMenu
-                            , attribute "aria-label" t.menu
-                            , attribute "aria-expanded"
-                                (if model.menuExpanded then
-                                    "true"
-
-                                 else
-                                    "false"
-                                )
-                            , attribute "aria-controls" "main-navigation"
-                            , attribute "data-testid" "main-menu-toggle"
-                            , style "font-size" "20px"
-                            ]
-                            [ text (t.localize "☰") ]
-                        , if model.menuExpanded then
-                            nav
-                                [ id "main-navigation"
-                                , attribute "aria-label" t.mainNavigation
-                                , style "position" "absolute"
-                                , style "left" "0"
-                                , style "top" "44px"
-                                , style "z-index" "5"
-                                , style "min-width" "220px"
-                                , style "padding" "8px"
-                                , style "background"
-                                    (if model.darkMode then
-                                        "#2d2d2d"
-
-                                     else
-                                        "white"
-                                    )
-                                , style "box-shadow" "0 2px 8px #0004"
-                                , style "border-radius" "6px"
-                                ]
-                                [ if model.enableQueenRearing then
-                                    menuItem "👑 " t.queenRearing (NavigateTo QueenRearingView)
-
-                                  else
-                                    text (t.localize "")
-                                , if model.enableTrutowiska then
-                                    menuItem "🐝 " t.matingApiaries (NavigateTo MatingApiariesView)
-
-                                  else
-                                    text (t.localize "")
-                                , if model.enablePasieczyskaTowarowe then
-                                    menuItem "🏢 " t.commercialApiaries (NavigateTo CommercialApiariesView)
-
-                                  else
-                                    text (t.localize "")
-                                , let
-                                      urgentCount =
-                                          if model.todoLoaded then
-                                              model.todoUrgentCount
-
-                                          else
-                                              (TodoRules.todoResult
-                                                  { apiaries = model.apiaries
-                                                  , hives = model.hives
-                                                  , notesByHive = model.notesByHive
-                                                  , uliki = model.uliki
-                                                  , currentDate = model.currentDate
-                                                  , currentEpoch = model.currentEpoch
-                                                  , queenRearingData = model.queenRearingData
-                                                  , language = model.language
-                                                  }
-                                              ).urgentCount
-
-                                      badgeLabel =
-                                          if urgentCount > 99 then
-                                              "99+"
-
-                                          else
-                                              String.fromInt urgentCount
-
-                                      badge =
-                                          if urgentCount == 0 then
-                                              text ""
-
-                                          else
-                                              span
-                                                  [ attribute "data-testid" "menu-todo-badge"
-                                                  , style "display" "inline-block"
-                                                  , style "min-width" "18px"
-                                                  , style "height" "18px"
-                                                  , style "padding" "0 4px"
-                                                  , style "border-radius" "9px"
-                                                  , style "background" "#e74c3c"
-                                                  , style "color" "#ffffff"
-                                                  , style "font-size" "11px"
-                                                  , style "font-weight" "700"
-                                                  , style "text-align" "center"
-                                                  , style "line-height" "18px"
-                                                  , style "margin-left" "6px"
-                                                  ]
-                                                  [ text badgeLabel ]
-
-                                      badgeAria =
-                                          if urgentCount == 0 then
-                                              ""
-
-                                          else
-                                              " (" ++ String.fromInt urgentCount ++ " " ++ (if model.language == EN then "urgent" else "pilne") ++ ")"
-                                  in
-                                  button
-                                      [ class "ui-btn-menu-item"
-                                      , onClick (NavigateTo TodoView)
-                                      , attribute "aria-label" (t.toDo ++ badgeAria)
-                                      , attribute "data-testid" "menu-todo"
-                                      ]
-                                      [ text "📋 "
-                                      , text t.toDo
-                                      , badge
-                                      ]
-                                , menuItem "📊 " (if model.language == EN then "Performance" else "Wydajność") (OpenPerformance "apiaries" Nothing)
-                                , menuItem "" t.settings (NavigateTo SettingsView)
-                                , menuItem "🚪 " t.logout ClickLogout
-                                ]
-
-                          else
-                            text (t.localize "")
-                        ]
-                    , span
-                        [ style "font-size" "14px"
-                        , style "color"
-                            (if model.darkMode then
-                                "#b0b0b0"
-
-                             else
-                                "#666"
-                            )
-                        ]
-                        [ text user.email ]
-                    ]
-
-            LoggedOut ->
-                publicHeaderView t model
-        ]
-
-
-notificationsView : Translations -> Model -> Html Msg
-notificationsView t model =
-    div []
-        [ case model.errorMessage of
-            Just err ->
-                div [ class "ui-banner-error", attribute "role" "alert" ]
-                    [ span [] [ text (t.localize err) ]
-                    , Ui.compactButton Ui.Neutral [ onClick ClearMessages, attribute "aria-label" (t.localize "Zamknij") ] [ text (t.localize "✕") ]
-                    ]
-
-            Nothing ->
-                text (t.localize "")
-        , case model.successMessage of
-            Just succ ->
-                div [ class "ui-banner-success", attribute "role" "status" ]
-                    [ span [] [ text (t.localize succ) ]
-                    , Ui.compactButton Ui.Neutral [ onClick ClearMessages, attribute "aria-label" (t.localize "Zamknij") ] [ text (t.localize "✕") ]
-                    ]
-
-            Nothing ->
-                text (t.localize "")
-        ]
-
-
-loginView : Translations -> Model -> Html Msg
-loginView t model =
-    let
-        cardBg =
-            if model.darkMode then
-                "#1e1e1e"
-
-            else
-                "white"
-
-        textColor =
-            if model.darkMode then
-                "#e0e0e0"
-
-            else
-                "#333333"
-
-        headingColor =
-            if model.darkMode then
-                "#ffffff"
-
-            else
-                "#2c3e50"
-    in
-    div [ style "text-align" "center", style "padding" "40px", style "background" cardBg, style "color" textColor, style "border-radius" "8px", style "box-shadow" "0 2px 4px rgba(0,0,0,0.1)" ]
-        [ h2 [ style "color" headingColor ] [ text t.loginTitle ]
-        , p
-            [ style "color"
-                (if model.darkMode then
-                    "#b0b0b0"
-
-                 else
-                    "#666"
-                )
-            , style "margin-bottom" "30px"
-            ]
-            [ text t.loginDescription ]
-        , div [ id "google-signin-button", style "display" "flex", style "justify-content" "center", style "margin" "4px" ] []
-        , p [] [ button [ class "ui-btn-link", onClick OpenPrivacyPolicy, attribute "data-testid" "login-privacy-policy", style "margin-top" "16px" ] [ text (t.localize "Polityka prywatności") ] ]
-        ]
-
-
-privacyPolicyView : Translations -> Model -> Html Msg
-privacyPolicyView t model =
-    if not model.showPrivacyPolicy then
-        text ""
-
-    else
-        let
-            titleText =
-                if t.isEnglish then
-                    "Privacy policy and storage choices"
-
-                else
-                    "Polityka prywatności i pamięć przeglądarki"
-
-            sections =
-                if t.isEnglish then
-                    [ ( "Controller and contact", "BeeLog is operated by the project operator. Contact the operator through the BeeLog project repository: github.com/aleklisi/BeeLog." )
-                    , ( "Data and purposes", "Google account identifier and email are used to sign you in and associate your apiaries, hives, notes and settings with your account. The app stores the records you enter and uses them to provide beekeeping management features." )
-                    , ( "Legal bases", "Account and requested app features are processed to provide the service (GDPR Article 6(1)(b)); service security and reliability may rely on legitimate interests (Article 6(1)(f)). Optional analytics or diagnostics are off unless you enable them (Article 6(1)(a), where consent is required)." )
-                    , ( "Cookies and browser storage", "BeeLog does not use advertising cookies. Firebase Authentication stores sign-in state in browser-managed storage. Local storage keeps your language, theme and this privacy choice. These are needed for sign-in or to remember your preferences. Optional analytics/diagnostics remain off by default." )
-                    , ( "Retention and processors", "Account data is kept while your account is active. You can request deletion from Settings; the app deletes account data through Firebase services. Google Firebase provides authentication and cloud database services and processes data under its service terms. Provider backups and security logs may have separate limited retention." )
-                    , ( "Your rights", "Depending on the applicable conditions, you may request access, correction, erasure, restriction, portability or object to processing. You may withdraw consent at any time for future processing. You may complain to the President of the Polish Personal Data Protection Office (PUODO). Use the repository contact above to submit a privacy request." )
-                    ]
-
-                else
-                    [ ( "Administrator i kontakt", "BeeLog jest prowadzony przez operatora projektu. Skontaktuj się z operatorem przez repozytorium projektu BeeLog: github.com/aleklisi/BeeLog." )
-                    , ( "Dane i cele", "Identyfikator i adres e-mail konta Google służą do logowania oraz przypisania pasieczysk, uli, notatek i ustawień do konta. Aplikacja przechowuje wprowadzone przez Ciebie dane, aby udostępniać funkcje zarządzania pasieką." )
-                    , ( "Podstawy prawne", "Konto i żądane funkcje aplikacji są przetwarzane w celu świadczenia usługi (art. 6 ust. 1 lit. b RODO); bezpieczeństwo i niezawodność mogą opierać się na prawnie uzasadnionym interesie (art. 6 ust. 1 lit. f). Opcjonalna analityka lub diagnostyka jest wyłączona, dopóki jej nie włączysz (art. 6 ust. 1 lit. a, gdy zgoda jest wymagana)." )
-                    , ( "Pliki cookie i pamięć przeglądarki", "BeeLog nie używa reklamowych plików cookie. Firebase Authentication zapisuje stan logowania w pamięci zarządzanej przez przeglądarkę. Pamięć lokalna przechowuje język, motyw i tę decyzję prywatności. Są one potrzebne do logowania lub zapamiętania preferencji. Opcjonalna analityka/diagnostyka jest domyślnie wyłączona." )
-                    , ( "Retencja i podmioty przetwarzające", "Dane konta są przechowywane, gdy konto jest aktywne. Usunięcie konta możesz zlecić w Ustawieniach; aplikacja usuwa dane konta za pośrednictwem usług Firebase. Google Firebase dostarcza uwierzytelnianie i bazę danych w chmurze oraz przetwarza dane zgodnie z warunkami swoich usług. Kopie zapasowe i logi bezpieczeństwa dostawcy mogą mieć odrębny, ograniczony okres przechowywania." )
-                    , ( "Twoje prawa", "Na warunkach określonych w przepisach możesz żądać dostępu do danych, ich sprostowania, usunięcia, ograniczenia przetwarzania lub przeniesienia oraz wnieść sprzeciw. Zgodę możesz wycofać na przyszłość. Możesz złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych (PUODO). Wniosek dotyczący prywatności zgłoś przez podane wyżej repozytorium." )
-                    ]
-
-            renderSection ( heading, body ) =
-                section [] [ h3 [ style "margin-bottom" "4px" ] [ text heading ], p [ style "margin-top" "0", style "line-height" "1.5" ] [ text body ] ]
-        in
-        div [ style "position" "fixed", style "inset" "0", style "z-index" "2000", style "display" "grid", style "place-items" "center", style "padding" "16px", style "background" "rgba(0,0,0,.6)", attribute "data-testid" "privacy-policy-modal" ]
-            [ div
-                [ attribute "role" "dialog"
-                , attribute "aria-modal" "true"
-                , attribute "aria-labelledby" "privacy-policy-title"
-                , style "position" "relative"
-                , style "background"
-                    (if model.darkMode then
-                        "#1e1e1e"
-
-                     else
-                        "white"
-                    )
-                , style "color"
-                    (if model.darkMode then
-                        "#eee"
-
-                     else
-                        "#222"
-                    )
-                , style "padding" "24px"
-                , style "border-radius" "8px"
-                , style "width" "min(720px, 94vw)"
-                , style "max-height" "88vh"
-                , style "overflow-y" "auto"
-                ]
-                [ button
-                    [ class "secondary-action"
-                    , onClick ClosePrivacyPolicy
-                    , attribute "data-testid" "close-privacy-policy"
-                    , attribute "aria-label"
-                        (if t.isEnglish then
-                            "Close policy"
-
-                         else
-                            "Zamknij politykę"
-                        )
-                    , style "float" "right"
-                    ]
-                    [ text "✕" ]
-                , h2 [ id "privacy-policy-title" ] [ text titleText ]
-                , p []
-                    [ text
-                        (if t.isEnglish then
-                            "Last updated: 20 November 2026."
-
-                         else
-                            "Aktualizacja: 20 listopada 2026 r."
-                        )
-                    ]
-                , div [] (List.map renderSection sections)
-                , button [ class "secondary-action", onClick ClosePrivacyPolicy, attribute "data-testid" "close-privacy-policy-btn" ]
-                    [ text
-                        (if t.isEnglish then
-                            "Close"
-
-                         else
-                            "Zamknij"
-                        )
-                    ]
-                ]
-            ]
-
-
-consentBannerView : Translations -> Model -> Html Msg
-consentBannerView t model =
-    if model.consentDecided then
-        text ""
-
-    else
-        div
-            [ style "position" "fixed"
-            , style "left" "0"
-            , style "right" "0"
-            , style "bottom" "0"
-            , style "z-index" "1500"
-            , style "padding" "16px"
-            , style "background"
-                (if model.darkMode then
-                    "#202a35"
-
-                 else
-                    "#fff"
-                )
-            , style "color"
-                (if model.darkMode then
-                    "#f1f5f9"
-
-                 else
-                    "#1f2937"
-                )
-            , style "box-shadow" "0 -2px 12px #0003"
-            , attribute "data-testid" "consent-banner"
-            ]
-            [ div [ style "max-width" "800px", style "margin" "0 auto" ]
-                [ p [ style "margin-top" "0" ]
-                    [ text
-                        (if t.isEnglish then
-                            "BeeLog uses essential browser storage for sign-in and preferences. Optional diagnostics and analytics are off by default."
-
-                         else
-                            "BeeLog korzysta z niezbędnej pamięci przeglądarki do logowania i zapamiętania ustawień. Opcjonalna diagnostyka i analityka są domyślnie wyłączone."
-                        )
-                    ]
-                , Ui.actionGroup
-                    [ Ui.actionButton Ui.Secondary [ onClick (SetConsent { necessary = True, analytics = False }), attribute "data-testid" "consent-necessary" ]
-                        [ text
-                            (if t.isEnglish then
-                                "Only necessary"
-
-                             else
-                                "Tylko niezbędne"
-                            )
-                        ]
-                    , Ui.actionButton Ui.Primary [ onClick (SetConsent { necessary = True, analytics = True }), attribute "data-testid" "consent-all" ]
-                        [ text
-                            (if t.isEnglish then
-                                "Allow all"
-
-                             else
-                                "Zezwól na wszystkie"
-                            )
-                        ]
-                    , Ui.actionButton Ui.Secondary [ onClick OpenPrivacyPolicy, attribute "data-testid" "consent-privacy-policy" ]
-                        [ text
-                            (if t.isEnglish then
-                                "Privacy policy"
-
-                             else
-                                "Polityka prywatności"
-                            )
-                        ]
-                    ]
-                ]
-            ]
-
-
-modalsView : Translations -> Model -> Html Msg
-modalsView t model =
-    let
-        cardBg =
-            if model.darkMode then
-                "#1e1e1e"
-
-            else
-                "white"
-
-        textColor =
-            if model.darkMode then
-                "#e0e0e0"
-
-            else
-                "#333"
-
-        headingColor =
-            if model.darkMode then
-                "#ffffff"
-
-            else
-                "#2c3e50"
-
-        inputBg =
-            if model.darkMode then
-                "#2a2a2a"
-
-            else
-                "white"
-
-        inputColor =
-            if model.darkMode then
-                "#e0e0e0"
-
-            else
-                "#333"
-
-        inputBorder =
-            if model.darkMode then
-                "1px solid #444"
-
-            else
-                "1px solid #ccc"
-
-        typeScoped =
-            model.viewState == MatingApiariesView || model.viewState == CommercialApiariesView
-    in
-    div []
-        [ if model.showNewApiaryModal then
-            Ui.modalView []
-                [ h3 [ style "color" headingColor ] [ text (t.localize "Nowe Pasieczysko") ]
-                , Ui.fieldLabel (t.localize "Nazwa pasieczyska:")
-                , input [ class Ui.inputClass, type_ "text", placeholder (t.localize "Nazwa pasieczyska"), value model.newApiaryName, onInput UpdateNewApiaryName, style "margin-bottom" "10px" ] []
-                , if typeScoped then
-                    text (t.localize "")
-
-                  else
-                    Ui.fieldLabel (t.localize "Typ pasieczyska:")
-                , if typeScoped then
-                    text (t.localize "")
-
-                  else
-                    select
-                        [ class Ui.selectClass
-                        , value
-                            (if model.enablePasieczyskaTowarowe && (model.newApiaryType == "towarowe" || not model.enableTrutowiska) then
-                                "towarowe"
-
-                             else
-                                "trutowisko"
-                            )
-                        , onInput UpdateNewApiaryType
-                        , style "margin-bottom" "15px"
-                        ]
-                        ((if model.enablePasieczyskaTowarowe then
-                            [ option [ value "towarowe" ] [ text (t.localize "Pasieczysko towarowe") ] ]
-
-                          else
-                            []
-                         )
-                            ++ (if model.enableTrutowiska then
-                                    [ option [ value "trutowisko" ] [ text (t.localize "Trutowisko (uliki weselne)") ] ]
-
-                                else
-                                    []
-                               )
-                        )
-                , Ui.formActions
-                    [ Ui.actionButton Ui.Secondary [ onClick CloseNewApiaryModal ] [ text (t.localize "Anuluj") ]
-                    , Ui.actionButton Ui.Save [ onClick SubmitCreateApiary ] [ text (t.localize "Zapisz") ]
-                    ]
-                ]
-
-          else
-            text (t.localize "")
-        , case model.showEditApiaryModal of
-            Just apiary ->
-                Ui.modalView []
-                    [ h3 [ style "color" headingColor ] [ text (t.localize "Edytuj Nazwę Pasieczyska") ]
-                    , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, style "margin-bottom" "15px" ] []
-                    , label [ style "display" "block", style "margin-bottom" "6px" ] [ text (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska") ]
-                    , input [ class Ui.inputClass, type_ "text", value (model.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska"), style "margin-bottom" "10px" ] []
-                    , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "margin-bottom" "12px" ]
-                        ([ Ui.actionButton Ui.Nfc [ onClick CopyApiaryNfcLink ] [ text (if t.isEnglish then "📋 Copy NFC link" else "📋 Kopiuj link do NFC") ]
-                         ]
-                            ++ (if model.webNfcSupported then
-                                    [ Ui.actionButton Ui.Nfc
-                                        [ onClick WriteApiaryNfcLink
-                                        , attribute "data-testid" "apiary-nfc-write"
-                                        , disabled (model.nfcOperation /= "")
-                                        , attribute "aria-disabled" (if model.nfcOperation /= "" then "true" else "false")
-                                        , attribute "aria-busy" (if model.nfcOperation == "writing" then "true" else "false")
-                                        ]
-                                        [ text (if model.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
-                                    ]
-                                else
-                                    []
-                               )
-                        )
-                    , if model.webNfcSupported then text "" else p [ style "font-size" "13px" ] [ text (if t.isEnglish then "This browser does not support Web NFC. You can copy the link manually." else "Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie.") ]
-                    , Ui.formActions
-                        [ Ui.actionButton Ui.Secondary [ onClick CloseEditApiaryModal ] [ text (t.localize "Anuluj") ]
-                        , Ui.actionButton Ui.Save [ onClick SubmitUpdateApiary ] [ text (t.localize "Zapisz") ]
-                        ]
-                    ]
-
-            Nothing ->
-                text (t.localize "")
-        , case model.showDeleteApiaryModal of
-            Just apiary ->
-                Ui.modalView []
-                    [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń Pasieczysko") ]
-                    , p [] [ text (t.localize "Czy na pewno chcesz usunąć pasieczysko \"" ++ apiary.name ++ t.localize "\" wraz ze wszystkimi ulami i notatkami?") ]
-                    , Ui.formActions
-                        [ Ui.actionButton Ui.Secondary [ onClick CloseDeleteApiaryModal ] [ text (t.localize "Anuluj") ]
-                        , Ui.actionButton Ui.Destructive [ onClick (SubmitDeleteApiary apiary.id) ] [ text (t.localize "Potwierdź usunięcie") ]
-                        ]
-                    ]
-
-            Nothing ->
-                text (t.localize "")
-        , if model.showNewHiveModal then
-            div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center", style "z-index" "1000" ]
-                [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "450px", style "max-height" "90vh", style "overflow-y" "auto", style "color" textColor ]
-                    [ h3 [ style "color" headingColor ] [ text (t.localize "Nowy Ul") ]
-                    , label [] [ text (t.localize "Nazwa / Numer ula:") ]
-                    , input [ type_ "text", placeholder (t.localize "np. Ul #04"), value model.newHiveName, onInput UpdateNewHiveName, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                    , label [] [ text (t.localize "Typ ula:") ]
-                    , select [ value model.newHiveType, onInput UpdateNewHiveType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                        [ option [ value "korpusowy", selected (model.newHiveType == "korpusowy") ] [ text (t.localize "Ul korpusowy") ]
-                        , option [ value "lezak", selected (model.newHiveType == "lezak") ] [ text (t.localize "Ul leżak") ]
-                        , option [ value "kombinowany", selected (model.newHiveType == "kombinowany") ] [ text (t.localize "Ul kombinowany") ]
-                        ]
-                    , if model.newHiveType == "korpusowy" then
-                        div []
-                            [ label [] [ text (t.localize "Typ ramki:") ]
-                            , select [ value model.newHiveFrameType, onInput UpdateNewHiveFrameType, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                                (List.map (\ft -> option [ value ft, selected (model.newHiveFrameType == ft) ] [ text ft ]) model.frameTypes)
-                            ]
-
-                      else if model.newHiveType == "lezak" then
-                        div []
-                            [ label [] [ text (t.localize "Typ ramki gniazdowej:") ]
-                            , select [ value model.newHiveBroodFrameType, onInput UpdateNewHiveBroodFrameType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                                (List.map (\ft -> option [ value ft, selected (model.newHiveBroodFrameType == ft) ] [ text ft ]) model.frameTypes)
-                            , label [] [ text (t.localize "Maksymalna liczba ramek w gnieździe:") ]
-                            , input [ type_ "number", value (String.fromInt model.newHiveMaxBroodFrames), onInput (\val -> UpdateNewHiveMaxBroodFrames (Maybe.withDefault 24 (String.toInt val))), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                            , label [] [ text (t.localize "Początkowa liczba ramek w gnieździe:") ]
-                            , input [ type_ "number", value (String.fromInt model.newHiveBroodFrameCount), onInput (\val -> UpdateNewHiveBroodFrameCount (Maybe.withDefault 10 (String.toInt val))), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                            , label [ style "margin-bottom" "10px", style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "font-weight" "bold" ]
-                                [ input [ type_ "checkbox", checked model.newHiveHasSuper, onCheck UpdateNewHiveHasSuper, id "newHiveHasSuperCheck" ] []
-                                , span [] [ text (t.localize "Czy posiada nadstawkę?") ]
-                                ]
-                            , if model.newHiveHasSuper then
-                                div [ style "padding-left" "10px", style "border-left" "3px solid #3498db", style "margin-bottom" "15px" ]
-                                    [ label [] [ text (t.localize "Typ ramki nadstawkowej (nadstawki):") ]
-                                    , select [ value model.newHiveSuperFrameType, onInput UpdateNewHiveSuperFrameType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                                        (List.map (\ft -> option [ value ft, selected (model.newHiveSuperFrameType == ft) ] [ text ft ]) model.frameTypes)
-                                    , label [] [ text (t.localize "Maksymalna liczba ramek w nadstawce:") ]
-                                    , input [ type_ "number", value (String.fromInt model.newHiveMaxSuperFrames), onInput (\val -> UpdateNewHiveMaxSuperFrames (Maybe.withDefault 18 (String.toInt val))), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                                    , label [] [ text (t.localize "Początkowa liczba ramek w nadstawce:") ]
-                                    , input [ type_ "number", value (String.fromInt model.newHiveSuperFrameCount), onInput (\val -> UpdateNewHiveSuperFrameCount (Maybe.withDefault 10 (String.toInt val))), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                                    ]
-
-                              else
-                                text (t.localize "")
-                            ]
-
-                      else
-                        div []
-                            [ label [] [ text (t.localize "Typ ramki gniazdowej:") ]
-                            , select [ value model.newHiveBroodFrameType, onInput UpdateNewHiveBroodFrameType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                                (List.map (\ft -> option [ value ft, selected (model.newHiveBroodFrameType == ft) ] [ text ft ]) model.frameTypes)
-                            , label [] [ text (t.localize "Liczba ramek gniazdowych:") ]
-                            , input [ type_ "number", value (String.fromInt model.newHiveBroodFrameCount), onInput (\val -> UpdateNewHiveBroodFrameCount (Maybe.withDefault 10 (String.toInt val))), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                            , label [] [ text (t.localize "Typ ramki nadstawkowej (nadstawki):") ]
-                            , select [ value model.newHiveSuperFrameType, onInput UpdateNewHiveSuperFrameType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                                (List.map (\ft -> option [ value ft, selected (model.newHiveSuperFrameType == ft) ] [ text ft ]) model.frameTypes)
-                            , label [] [ text (t.localize "Początkowa liczba nadstawek:") ]
-                            , input [ type_ "number", attribute "min" "0", value (String.fromInt model.newHiveSuperCount), onInput (\val -> UpdateNewHiveSuperCount (Basics.max 0 (Maybe.withDefault 0 (String.toInt val)))), style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                            ]
-                    , Ui.formActions
-                        [ Ui.actionButton Ui.Secondary [ onClick CloseNewHiveModal ] [ text (t.localize "Anuluj") ]
-                        , case model.viewState of
-                            HiveListView info ->
-                                Ui.actionButton Ui.Save [ onClick (SubmitCreateHive info.apiaryId) ] [ text (t.localize "Zapisz") ]
-
-                            _ ->
-                                text (t.localize "")
-                        ]
-                    ]
-                ]
-
-          else
-            text (t.localize "")
-        , if model.showNewUlikModal then
-            Ui.modalView []
-                [ h3 [ style "color" headingColor ] [ text (t.localize "Nowy Ulik Weselny") ]
-                , Ui.fieldLabel (t.localize "Nazwa / Numer uliku:")
-                , input [ class Ui.inputClass, type_ "text", placeholder (t.localize "np. Ulik #01"), value model.newUlikName, onInput UpdateNewUlikName, style "margin-bottom" "10px" ] []
-                , Ui.fieldLabel (t.localize "Typ ula:")
-                , select [ class Ui.selectClass, value model.newUlikHiveType, onInput UpdateNewUlikHiveType, style "margin-bottom" "15px" ]
-                    (List.map (\ut -> option [ value ut, selected (model.newUlikHiveType == ut) ] [ text ut ]) model.ulikTypes)
-                , Ui.formActions
-                    [ Ui.actionButton Ui.Secondary [ onClick CloseNewUlikModal ] [ text (t.localize "Anuluj") ]
-                    , case model.viewState of
-                        UlikListView info ->
-                            Ui.actionButton Ui.Save [ onClick (SubmitCreateUlik info.apiaryId) ] [ text (t.localize "Zapisz") ]
-
-                        _ ->
-                            text (t.localize "")
-                    ]
-                ]
-
-          else
-            text (t.localize "")
-        , case model.showRenameHiveModal of
-            Just info ->
-                Ui.modalView []
-                    [ h3 [ style "color" headingColor ] [ text (t.localize "Zmień nazwę ula") ]
-                    , input [ class Ui.inputClass, type_ "text", value model.renameHiveInput, onInput UpdateRenameHiveInput, style "margin-bottom" "15px" ] []
-                    , Ui.formActions
-                        [ Ui.actionButton Ui.Secondary [ onClick CloseRenameHiveModal ] [ text (t.localize "Anuluj") ]
-                        , Ui.actionButton Ui.Save [ onClick (SubmitRenameHive info.apiaryId info.hiveId) ] [ text (t.localize "Zapisz") ]
-                        ]
-                    ]
-
-            Nothing ->
-                text (t.localize "")
-        , case model.showDeleteHiveModal of
-            Just info ->
-                Ui.modalView []
-                    [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń ul") ]
-                    , p [] [ text (t.localize "Czy na pewno chcesz usunąć ul \"" ++ info.hiveName ++ t.localize "\" wraz ze wszystkimi notatkami?") ]
-                    , Ui.formActions
-                        [ Ui.actionButton Ui.Secondary [ onClick CloseDeleteHiveModal ] [ text (t.localize "Anuluj") ]
-                        , Ui.actionButton Ui.Destructive [ attribute "data-testid" "confirm-delete-hive", onClick (SubmitDeleteHive info.apiaryId info.hiveId) ] [ text (t.localize "Potwierdź usunięcie") ]
-                        ]
-                    ]
-
-            Nothing ->
-                text (t.localize "")
-        , case model.showRenameUlikModal of
-            Just info ->
-                Ui.modalView []
-                    [ h3 [ style "color" headingColor ] [ text (t.localize "Zmień nazwę uliku") ]
-                    , input [ class Ui.inputClass, type_ "text", value model.renameUlikInput, onInput UpdateRenameUlikInput, style "margin-bottom" "15px" ] []
-                    , Ui.formActions
-                        [ Ui.actionButton Ui.Secondary [ onClick CloseRenameUlikModal ] [ text (t.localize "Anuluj") ]
-                        , Ui.actionButton Ui.Save [ onClick (SubmitRenameUlik info.apiaryId info.ulikId) ] [ text (t.localize "Zapisz") ]
-                        ]
-                    ]
-
-            Nothing ->
-                text (t.localize "")
-        , case model.showDeleteUlikModal of
-            Just info ->
-                Ui.modalView []
-                    [ h3 [ style "color" headingColor ] [ text (t.localize "Usuń ulik weselny") ]
-                    , p [] [ text (t.localize "Czy na pewno chcesz usunąć ulik \"" ++ info.ulikName ++ t.localize "\" wraz ze wszystkimi notatkami?") ]
-                    , Ui.formActions
-                        [ Ui.actionButton Ui.Secondary [ onClick CloseDeleteUlikModal ] [ text (t.localize "Anuluj") ]
-                        , Ui.actionButton Ui.Destructive [ onClick (SubmitDeleteUlik info.apiaryId info.ulikId) ] [ text (t.localize "Potwierdź usunięcie") ]
-                        ]
-                    ]
-
-            Nothing ->
-                text (t.localize "")
-        , case model.showMoveUlikModal of
-            Just info ->
-                let
-                    otherTrutowiska =
-                        List.filter (\a -> a.apiaryType == "trutowisko" && a.id /= info.sourceApiaryId) model.apiaries
-
-                    defaultTargetId =
-                        case otherTrutowiska of
-                            a :: _ ->
-                                a.id
-
-                            [] ->
-                                ""
-
-                    targetId =
-                        if model.moveUlikTargetApiaryId == "" then
-                            defaultTargetId
-
-                        else
-                            model.moveUlikTargetApiaryId
-                in
-                div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center", style "z-index" "1000" ]
-                    [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "max-width" "90%", style "color" textColor ]
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Przenieś ulik: " ++ info.ulikName) ]
-                        , p [] [ text (t.localize "Wybierz docelowe trutowisko:") ]
-                        , if List.isEmpty otherTrutowiska then
-                            p [ style "color" "#e74c3c" ] [ text (t.localize "Brak innych trutowisk do wyboru.") ]
-
-                          else
-                            select [ onInput SelectMoveUlikTargetApiary, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                                (List.map (\a -> option [ value a.id, selected (targetId == a.id) ] [ text a.name ]) otherTrutowiska)
-                        , Ui.formActions
-                            [ Ui.actionButton Ui.Secondary [ onClick CloseMoveUlikModal ] [ text (t.localize "Anuluj") ]
-                            , if not (List.isEmpty otherTrutowiska) then
-                                button [ class "ui-btn save-action move-action", attribute "data-testid" "submit-move-mating-hive", onClick (SubmitMoveUlik info.sourceApiaryId info.ulikId targetId) ] [ text (t.localize "Przenieś") ]
-
-                              else
-                                text (t.localize "")
-                            ]
-                        ]
-                    ]
-
-            Nothing ->
-                text (t.localize "")
-        , case model.activeUlikModal of
-            Just info ->
-                div [ style "position" "fixed", style "top" "0", style "left" "0", style "width" "100%", style "height" "100%", style "background" "rgba(0,0,0,0.5)", style "display" "flex", style "justify-content" "center", style "align-items" "center" ]
-                    [ div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "width" "400px", style "color" textColor ]
-                        [ h3 [ style "color" headingColor ]
-                            [ text
-                                (case info.modalType of
-                                    ModalPoddajMatecznik ->
-                                        "Poddaj Matecznik (M)"
-
-                                    ModalPoddajMatkeNieunasiennioną ->
-                                        "Poddaj Matkę Nieunasiennioną (N)"
-
-                                    ModalZaopalitkuj ->
-                                        "Zaopalitkuj Matkę Pszczelą"
-                                )
-                            ]
-                        , if info.modalType == ModalPoddajMatecznik || info.modalType == ModalPoddajMatkeNieunasiennioną then
-                            div []
-                                [ label [] [ text (t.localize "Rasa i linia matki:") ]
-                                , select [ onInput UpdateModalBreedLine, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                                    (List.map (\bl -> option [ value bl, selected (model.modalBreedLine == bl) ] [ text bl ]) model.breedLines)
-                                , label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
-                                , input [ type_ "date", value model.modalHatchDate, onInput UpdateModalHatchDate, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                                , if info.modalType == ModalPoddajMatecznik then
-                                    div []
-                                        [ label [] [ text (t.localize "Data podłożenia matki:") ]
-                                        , input [ type_ "date", value model.modalIntroducedDate, onInput UpdateModalIntroducedDate, attribute "data-testid" "modal-queen-introduced-at", style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                                        ]
-
-                                  else
-                                    text (t.localize "")
-                                ]
-
-                          else
-                            text (t.localize "")
-                        , if info.modalType == ModalPoddajMatkeNieunasiennioną then
-                            div []
-                                [ label [] [ text (t.localize "Czy opalitkowana?") ]
-                                , select [ onInput UpdateModalIsOpalitkovana, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                                    [ option [ value "Nie", selected (model.modalIsOpalitkovana == "Nie") ] [ text (t.localize "Nie") ]
-                                    , option [ value "Tak", selected (model.modalIsOpalitkovana == "Tak") ] [ text (t.localize "Tak") ]
-                                    ]
-                                ]
-
-                          else
-                            text (t.localize "")
-                        , if info.modalType == ModalZaopalitkuj || (info.modalType == ModalPoddajMatkeNieunasiennioną && model.modalIsOpalitkovana == "Tak") then
-                            div []
-                                [ label [] [ text (t.localize "Kolor Opalitka:") ]
-                                , select [ onInput UpdateModalOpalitColor, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
-                                    [ option [ value "Biały", selected (model.modalOpalitColor == "Biały") ] [ text (t.localize "Biały") ]
-                                    , option [ value "Żółty", selected (model.modalOpalitColor == "Żółty") ] [ text (t.localize "Żółty") ]
-                                    , option [ value "Czerwony", selected (model.modalOpalitColor == "Czerwony") ] [ text (t.localize "Czerwony") ]
-                                    , option [ value "Zielony", selected (model.modalOpalitColor == "Zielony") ] [ text (t.localize "Zielony") ]
-                                    , option [ value "Niebieski", selected (model.modalOpalitColor == "Niebieski") ] [ text (t.localize "Niebieski") ]
-                                    ]
-                                , label [] [ text (t.localize "Numer Opalitka:") ]
-                                , input [ type_ "text", placeholder (t.localize "np. 42"), value model.modalOpalitNumber, onInput UpdateModalOpalitNumber, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                                ]
-
-                          else
-                            text (t.localize "")
-                        , Ui.formActions
-                            [ Ui.actionButton Ui.Secondary [ onClick CloseUlikModal ] [ text (t.localize "Anuluj") ]
-                            , Ui.actionButton Ui.Save [ onClick (SubmitUlikModal info.apiaryId info.ulikId info.modalType) ] [ text (t.localize "Zapisz") ]
-                            ]
-                        ]
-                    ]
-
-            Nothing ->
-                text (t.localize "")
-        ]
-
-
-hiveSnapshotText : Hive -> String
-hiveSnapshotText hive =
-    let
-        opalitText =
-            if hive.queen.hasOpalit then
-                "Tak (Kolor: " ++ hive.queen.color ++ ", Nr: " ++ hive.queen.number ++ ")"
-
-            else
-                "Nie"
-
-        pollenText =
-            case hive.pollenTrap of
-                "powałkowy" ->
-                    "Powałkowy"
-
-                "dennicowy" ->
-                    "Dennicowy"
-
-                _ ->
-                    "Brak"
-
-        hiveSpecificText =
-            if hive.hiveType == "lezak" then
-                [ "Gniazdo: " ++ hive.broodFrameType ++ ", " ++ String.fromInt hive.broodFrameCount ++ " / " ++ String.fromInt hive.maxBroodFrames ++ " ramek"
-                , if hive.hasSuper then
-                    "Nadstawka: Tak — " ++ hive.superFrameType ++ ", " ++ String.fromInt hive.superFrameCount ++ " / " ++ String.fromInt hive.maxSuperFrames ++ " ramek"
-
-                  else
-                    "Nadstawka: Nie"
-                ]
-
-            else if hive.hiveType == "kombinowany" then
-                [ "Gniazdo: " ++ hive.broodFrameType ++ ", " ++ String.fromInt hive.broodFrameCount ++ " ramek"
-                , "Nadstawki: " ++ String.fromInt hive.superCount ++ " (ramka: " ++ hive.superFrameType ++ ")"
-                ]
-
-            else if hive.hiveType == "korpusowy" then
-                [ "Typ ramki: " ++ hive.frameType, "Korpusy (od góry):" ]
-                    ++ List.map snapshotKorpusText hive.korpusy
-
-            else
-                [ "Typ ramki: " ++ hive.frameType ]
-    in
-    String.join "\n"
-        ([ "📸 Zrzut Stanu Ula:"
-         , "Nazwa: " ++ hive.name
-         , "Typ ula: " ++ hive.hiveType
-         ]
-            ++ hiveSpecificText
-            ++ [ "Poławiacz pyłku: " ++ pollenText
-               , "Matka pszczela (opalitek): " ++ opalitText
-               ]
-        )
-
-
-snapshotKorpusText : Korpus -> String
-snapshotKorpusText korpus =
-    let
-        yesNo value =
-            if value then
-                "tak"
-
-            else
-                "nie"
-    in
-    "Korpus #"
-        ++ korpus.id
-        ++ ": matka "
-        ++ yesNo korpus.hasQueen
-        ++ ", krata nad korpusem "
-        ++ yesNo korpus.hasExcluderAbove
-        ++ ", folia nad korpusem "
-        ++ yesNo korpus.hasFoilAbove
-        ++ ", otwarty wylotek "
-        ++ yesNo korpus.hasOpenEntrance
-
-
-ulikSnapshotText : UlikWeselny -> String
-ulikSnapshotText ulik =
-    let
-        queenText =
-            if ulik.hasQueen then
-                "Tak (Rasa/Linia: "
-                    ++ ulik.queen.breedLine
-                    ++ ", Opalit: "
-                    ++ (if ulik.queen.hasOpalit then
-                            ulik.queen.color ++ " #" ++ ulik.queen.number
-
-                        else
-                            "Nie"
-                       )
-                    ++ ")"
-
-            else
-                "Brak"
-    in
-    String.join "\n"
-        [ "📸 Zrzut Stanu Uliku Weselnego:"
-        , "Nazwa: " ++ ulik.name
-        , "Typ ula: " ++ ulik.hiveType
-        , "Stan: " ++ ulikStateLabel (getUlikState ulik)
-        , "Link NFC: "
-            ++ (if ulik.nfcLink == "" then
-                    "Brak"
-
-                else
-                    ulik.nfcLink
-               )
-        , "Matka pszczela: " ++ queenText
-        ]
-
-
-encodeUlikFields : UlikWeselny -> Encode.Value
-encodeUlikFields u =
-    Encode.object
-        [ ( "state", Encode.string u.state )
-        , ( "hasQueen", Encode.bool u.hasQueen )
-        , ( "queen"
-          , Encode.object
-                [ ( "breedLine", Encode.string u.queen.breedLine )
-                , ( "hasOpalit", Encode.bool u.queen.hasOpalit )
-                , ( "color", Encode.string u.queen.color )
-                , ( "number", Encode.string u.queen.number )
-                ]
-          )
-        , ( "expectedHatchDate", Encode.string u.expectedHatchDate )
-        , ( "expectedMatingDate", Encode.string u.expectedMatingDate )
-        , ( "queenIntroducedAt"
-          , case u.queenIntroducedAt of
-                Just d ->
-                    Encode.string d
-
-                Nothing ->
-                    Encode.null
-          )
-        , ( "history", Encode.list encodeUlikHistoryEntry u.history )
-        ]
-
-
-encodeUlikHistoryEntry : UlikHistoryEntry -> Encode.Value
-encodeUlikHistoryEntry h =
-    Encode.object
-        [ ( "timestamp", Encode.string h.timestamp )
-        , ( "prevState", Encode.string h.prevState )
-        , ( "state", Encode.string h.state )
-        , ( "description", Encode.string h.description )
-        , ( "breedLine", Encode.string h.breedLine )
-        , ( "expectedHatchDate", Encode.string h.expectedHatchDate )
-        , ( "expectedMatingDate", Encode.string h.expectedMatingDate )
-        , ( "hasOpalit", Encode.bool h.hasOpalit )
-        , ( "color", Encode.string h.color )
-        , ( "number", Encode.string h.number )
-        ]
-
-
-addKorpusAbove : String -> List Korpus -> List Korpus
-addKorpusAbove targetId korpusy =
-    let
-        newKorpus =
-            createKorpus korpusy
-    in
-    insertKorpusBefore targetId newKorpus korpusy
-
-
-addKorpusBelow : String -> List Korpus -> List Korpus
-addKorpusBelow targetId korpusy =
-    insertKorpusAfter targetId (createKorpus korpusy) korpusy
-
-
-addKorpusBetween : Int -> List Korpus -> List Korpus
-addKorpusBetween idx korpusy =
-    let
-        maxId =
-            Maybe.withDefault 0 (List.maximum (List.filterMap (\k -> String.toInt k.id) korpusy))
-
-        newId =
-            String.fromInt (maxId + 1)
-
-        newKorpus =
-            { id = newId, hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False }
-    in
-    List.take (idx + 1) korpusy ++ [ newKorpus ] ++ List.drop (idx + 1) korpusy
-
-
-createKorpus : List Korpus -> Korpus
-createKorpus korpusy =
-    let
-        maxId =
-            Maybe.withDefault 0 (List.maximum (List.filterMap (\k -> String.toInt k.id) korpusy))
-    in
-    { id = String.fromInt (maxId + 1), hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False }
-
-
-insertKorpusBefore : String -> Korpus -> List Korpus -> List Korpus
-insertKorpusBefore targetId korpus korpusy =
-    case korpusy of
-        [] ->
-            [ korpus ]
-
-        current :: rest ->
-            if current.id == targetId then
-                korpus :: current :: rest
-
-            else
-                current :: insertKorpusBefore targetId korpus rest
-
-
-insertKorpusAfter : String -> Korpus -> List Korpus -> List Korpus
-insertKorpusAfter targetId korpus korpusy =
-    case korpusy of
-        [] ->
-            [ korpus ]
-
-        current :: rest ->
-            if current.id == targetId then
-                current :: korpus :: rest
-
-            else
-                current :: insertKorpusAfter targetId korpus rest
-
-
-decodeOrderCollection : Decode.Decoder OrderCollection
-decodeOrderCollection =
-    Decode.string
-        |> Decode.andThen
-            (\value ->
-                case value of
-                    "apiaries" ->
-                        Decode.succeed Apiaries
-
-                    "commercial-hives" ->
-                        Decode.succeed CommercialHives
-
-                    "mating-hives" ->
-                        Decode.succeed MatingHives
-
-                    _ ->
-                        Decode.fail "Unknown order collection"
-            )
-
-
-decodeOrderDrop : Decode.Decoder OrderDrop
-decodeOrderDrop =
-    Decode.map5 OrderDrop
-        (Decode.field "collection" decodeOrderCollection)
-        (Decode.field "apiaryId" Decode.string)
-        (Decode.field "draggedId" Decode.string)
-        (Decode.field "targetId" Decode.string)
-        (Decode.field "after" Decode.bool)
-
-
-reorderDraggedItem : OrderCollection -> String -> String -> Bool -> Model -> ( Model, Cmd Msg )
-reorderDraggedItem collection apiaryId targetId after model =
-    case model.draggedOrderItem of
-        Just dragged ->
-            if dragged.collection /= collection || dragged.apiaryId /= apiaryId || dragged.id == targetId then
-                ( { model | draggedOrderItem = Nothing }, Cmd.none )
-
-            else
-                case collection of
-                    Apiaries ->
-                        let
-                            visible =
-                                List.filter (isApiaryVisible model) model.apiaries
-
-                            reordered =
-                                moveById .id dragged.id targetId after visible
-
-                            merged =
-                                replaceVisibleItems .id visible reordered model.apiaries |> normalizeOrder (\item index -> { item | order = index })
-                        in
-                        if reordered == visible then
-                            ( { model | draggedOrderItem = Nothing }, Cmd.none )
-
-                        else
-                            ( { model | apiaries = merged, draggedOrderItem = Nothing, suppressCardClick = True }, jsSaveApiaryOrders (Encode.list encodeApiaryForOrder merged) )
-
-                    CommercialHives ->
-                        let
-                            visible =
-                                List.filter (\hive -> hive.apiaryId == apiaryId) model.hives
-
-                            reordered =
-                                moveById .id dragged.id targetId after visible
-
-                            normalizedVisible =
-                                normalizeOrder (\item index -> { item | order = index }) reordered
-
-                            merged =
-                                replaceVisibleItems .id visible normalizedVisible model.hives
-                        in
-                        if reordered == visible then
-                            ( { model | draggedOrderItem = Nothing }, Cmd.none )
-
-                        else
-                            ( { model | hives = merged, draggedOrderItem = Nothing, suppressCardClick = True }
-                            , Cmd.batch
-                                [ jsSaveHiveOrders { apiaryId = apiaryId, hives = normalizedVisible }
-                                , trackFeatureUsedCmd "commercial_hives" "reorder_hives"
-                                ]
-                            )
-
-                    MatingHives ->
-                        if not (List.all (\ulik -> ulik.apiaryId == apiaryId) model.uliki) then
-                            ( { model | draggedOrderItem = Nothing }, Cmd.none )
-
-                        else
-                            let
-                                visible =
-                                    List.filter (isUlikVisible model) model.uliki
-
-                                reordered =
-                                    moveById .id dragged.id targetId after visible
-
-                                merged =
-                                    replaceVisibleItems .id visible reordered model.uliki |> normalizeOrder (\item index -> { item | order = index })
-                            in
-                            if reordered == visible then
-                                ( { model | draggedOrderItem = Nothing }, Cmd.none )
-
-                            else
-                                ( { model | uliki = merged, draggedOrderItem = Nothing, suppressCardClick = True }, jsSaveUlikOrders { apiaryId = apiaryId, uliki = merged } )
-
-        Nothing ->
-            ( model, Cmd.none )
-
-
-isUlikVisible : Model -> UlikWeselny -> Bool
-isUlikVisible model ulik =
-    (model.ulikFilter == "all" || ulik.state == model.ulikFilter)
-        && (not model.ulikActionRequiredOnly || not (List.isEmpty (ulikAttentionReasons model.currentDate ulik)))
-
-
-isApiaryVisible : Model -> Apiary -> Bool
-isApiaryVisible model apiary =
-    (model.enablePasieczyskaTowarowe || apiary.apiaryType /= "towarowe")
-        && (model.enableTrutowiska || apiary.apiaryType /= "trutowisko")
-        && (model.apiaryFilter == "all" || apiary.apiaryType == model.apiaryFilter)
-
-
-findIndex : (a -> Bool) -> List a -> Maybe Int
-findIndex predicate items =
-    items
-        |> List.indexedMap Tuple.pair
-        |> List.filter (\( _, item ) -> predicate item)
-        |> List.head
-        |> Maybe.map Tuple.first
-
-
-periodFromString : String -> Performance.Period
-periodFromString value =
-    case value of
-        "last30" -> Performance.Last30
-        "currentSeason" -> Performance.CurrentSeason
-        "allTime" -> Performance.AllTime
-        _ -> Performance.Last90
-
-
-moveById : (a -> String) -> String -> String -> Bool -> List a -> List a
-moveById getId draggedId targetId after items =
-    if draggedId == targetId || not (List.any (\item -> getId item == draggedId) items) || not (List.any (\item -> getId item == targetId) items) then
-        items
-
-    else
-        let
-            dragged =
-                List.filter (\item -> getId item == draggedId) items |> List.head
-
-            remaining =
-                List.filter (\item -> getId item /= draggedId) items
-
-            insert item =
-                let
-                    ( before, targetAndRest ) =
-                        splitBeforeId getId targetId remaining
-                in
-                if after then
-                    case targetAndRest of
-                        target :: rest ->
-                            before ++ [ target, item ] ++ rest
-
-                        [] ->
-                            items
-
-                else
-                    before ++ item :: targetAndRest
-        in
-        Maybe.withDefault items (Maybe.map insert dragged)
-
-
-splitBeforeId : (a -> String) -> String -> List a -> ( List a, List a )
-splitBeforeId getId targetId items =
-    case items of
-        [] ->
-            ( [], [] )
-
-        item :: rest ->
-            if getId item == targetId then
-                ( [], items )
-
-            else
-                let
-                    ( before, after ) =
-                        splitBeforeId getId targetId rest
-                in
-                ( item :: before, after )
-
-
-replaceVisibleItems : (a -> String) -> List a -> List a -> List a -> List a
-replaceVisibleItems getId visible reordered allItems =
-    let
-        isVisible item =
-            List.any (\shown -> getId shown == getId item) visible
-
-        step item ( remaining, result ) =
-            if isVisible item then
-                case remaining of
-                    next :: rest ->
-                        ( rest, result ++ [ next ] )
-
-                    [] ->
-                        ( remaining, result ++ [ item ] )
-
-            else
-                ( remaining, result ++ [ item ] )
-    in
-    List.foldl step ( reordered, [] ) allItems |> Tuple.second
-
-
-normalizeOrder : (a -> Int -> a) -> List a -> List a
-normalizeOrder setOrder items =
-    List.indexedMap (\index item -> setOrder item index) items
-
-
-moveKorpusBefore : String -> String -> List Korpus -> List Korpus
-moveKorpusBefore draggedId targetId korpusy =
-    if draggedId == targetId then
-        korpusy
-
-    else
-        let
-            maybeDragged =
-                List.head (List.filter (\k -> k.id == draggedId) korpusy)
-
-            targetExists =
-                List.any (\k -> k.id == targetId) korpusy
-        in
-        case maybeDragged of
-            Just dragged ->
-                if targetExists then
-                    insertKorpusBefore targetId dragged (List.filter (\k -> k.id /= draggedId) korpusy)
-
-                else
-                    korpusy
-
-            Nothing ->
-                korpusy
-
-
-moveKorpusAfter : String -> String -> List Korpus -> List Korpus
-moveKorpusAfter draggedId targetId korpusy =
-    if draggedId == targetId then
-        korpusy
-
-    else
-        let
-            maybeDragged =
-                List.head (List.filter (\k -> k.id == draggedId) korpusy)
-
-            targetExists =
-                List.any (\k -> k.id == targetId) korpusy
-        in
-        case maybeDragged of
-            Just dragged ->
-                if targetExists then
-                    insertKorpusAfter targetId dragged (List.filter (\k -> k.id /= draggedId) korpusy)
-
-                else
-                    korpusy
-
-            Nothing ->
-                korpusy
-
-
-deleteKorpus : String -> List Korpus -> List Korpus
-deleteKorpus targetId korpusy =
-    if List.length korpusy <= 1 then
-        korpusy
-
-    else
-        List.filter (\k -> k.id /= targetId) korpusy
-
-
-toggleKorpusQueen : String -> List Korpus -> List Korpus
-toggleKorpusQueen targetId korpusy =
-    List.map
-        (\k ->
-            if k.id == targetId then
-                { k | hasQueen = not k.hasQueen }
-
-            else
-                k
-        )
-        korpusy
-
-
-toggleKorpusExcluder : String -> List Korpus -> List Korpus
-toggleKorpusExcluder targetId korpusy =
-    List.map
-        (\k ->
-            if k.id == targetId then
-                { k | hasExcluderAbove = not k.hasExcluderAbove }
-
-            else
-                k
-        )
-        korpusy
-
-
-toggleKorpusFoil : String -> List Korpus -> List Korpus
-toggleKorpusFoil targetId korpusy =
-    List.map
-        (\k ->
-            if k.id == targetId then
-                { k | hasFoilAbove = not k.hasFoilAbove }
-
-            else
-                k
-        )
-        korpusy
-
-
-toggleKorpusEntrance : String -> List Korpus -> List Korpus
-toggleKorpusEntrance targetId korpusy =
-    List.map
-        (\k ->
-            if k.id == targetId then
-                { k | hasOpenEntrance = not k.hasOpenEntrance }
-
-            else
-                k
-        )
-        korpusy
-
-
-updateKorpusyForHive : String -> String -> List Korpus -> Model -> ( Model, Cmd Msg )
-updateKorpusyForHive apiaryId hiveId newKorpusy model =
-    let
-        updatedHives =
-            List.map
-                (\h ->
-                    if h.id == hiveId then
-                        { h | korpusy = newKorpusy }
-
-                    else
-                        h
-                )
-                model.hives
-
-        updatedHive =
-            List.head (List.filter (\h -> h.id == hiveId) updatedHives)
-    in
-    case updatedHive of
-        Just h ->
-            ( { model | hives = updatedHives }
-            , jsUpdateHiveFull { apiaryId = apiaryId, hiveId = hiveId, fields = Encode.object [ ( "korpusy", encodeKorpusy h.korpusy ) ] }
-            )
-
-        Nothing ->
-            ( { model | hives = updatedHives }, Cmd.none )
