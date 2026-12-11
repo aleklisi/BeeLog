@@ -55,6 +55,7 @@ test('queen rearing completes a batch directly and completes a zero-acceptance b
     await breederSection.getByTestId('qr-input-breederQueens-markingCode').fill('17');
     await breederSection.getByTestId('qr-input-breederQueens-hiveNumber').fill('1');
     await page.getByTestId('qr-resource-save-breederQueens').click();
+    await page.waitForTimeout(500);
     await expect(page.getByText('1 · car. Galicja · 🔵 Niebieski 17')).toBeVisible();
 
     await page.getByTestId('qr-resource-toggle-starterColonies').click();

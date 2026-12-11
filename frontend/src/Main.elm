@@ -515,33 +515,25 @@ queenResourceFields kind _ model =
         pairs =
             case kind of
                 "breederQueens" ->
-                    [ ( "breed", breed )
-                    , ( "line", line )
-                    , ( "markingColor", queenFormValue "breederQueens.markingColor" model )
-                    , ( "markingCode", queenFormValue "breederQueens.markingCode" model )
-                    , ( "hiveNumber", queenFormValue "breederQueens.hiveNumber" model )
+                    [ ( "breed", Encode.string breed )
+                    , ( "line", Encode.string line )
+                    , ( "markingColor", Encode.string (queenFormValue "breederQueens.markingColor" model) )
+                    , ( "markingCode", Encode.string (queenFormValue "breederQueens.markingCode" model) )
+                    , ( "hiveNumber", Encode.string (queenFormValue "breederQueens.hiveNumber" model) )
                     ]
 
                 "breedingFrames" ->
-                    [ ( "number", queenFormValue "breedingFrames.number" model )
-                    , ( "larvaeCount", queenFormValue "breedingFrames.larvaeCount" model )
-                    , ( "nfcTagId", queenFormValue "breedingFrames.nfcTagId" model )
+                    [ ( "number", Encode.string (queenFormValue "breedingFrames.number" model) )
+                    , ( "larvaeCount", Encode.int (String.toInt (queenFormValue "breedingFrames.larvaeCount" model) |> Maybe.withDefault 0) )
+                    , ( "nfcTagId", Encode.string (queenFormValue "breedingFrames.nfcTagId" model) )
                     ]
 
                 _ ->
-                    [ ( "hiveNumber", queenFormValue (kind ++ ".hiveNumber") model )
-                    , ( "name", queenFormValue (kind ++ ".name") model )
+                    [ ( "hiveNumber", Encode.string (queenFormValue (kind ++ ".hiveNumber") model) )
+                    , ( "name", Encode.string (queenFormValue (kind ++ ".name") model) )
                     ]
-
-        encodeValue value =
-            case String.toInt value of
-                Just n ->
-                    Encode.int n
-
-                Nothing ->
-                    Encode.string value
     in
-    Encode.object (List.map (\( k, v ) -> ( k, encodeValue v )) pairs)
+    Encode.object pairs
 
 
 clearQueenResourceForm : String -> Dict.Dict String String -> Dict.Dict String String
