@@ -2163,8 +2163,45 @@ updateModel msg model =
             case result of
                 Ok list ->
                     let
+                        -- Payloads from the counters-based apiary list carry
+                        -- empty child lists; preserve the cached children so
+                        -- cross-view navigation keeps the current model data
+                        -- until the child listener delivers its snapshot.
+                        keepOrReplace current replacement =
+                            if List.isEmpty replacement then
+                                current
+
+                            else
+                                replacement
+
                         apiariesWithGeneratedLinks =
-                            List.map (\apiary -> { apiary | nfcLink = model.baseUrl ++ "#apiary/" ++ apiary.id }) list
+                            List.map
+                                (\incoming ->
+                                    let
+                                        existing =
+                                            model.apiaries
+                                                |> List.filter (\a -> a.id == incoming.id)
+                                                |> List.head
+                                    in
+                                    { incoming
+                                        | nfcLink = model.baseUrl ++ "#apiary/" ++ incoming.id
+                                        , uliki =
+                                            case existing of
+                                                Just e ->
+                                                    keepOrReplace e.uliki incoming.uliki
+
+                                                Nothing ->
+                                                    incoming.uliki
+                                        , hives =
+                                            case existing of
+                                                Just e ->
+                                                    keepOrReplace e.hives incoming.hives
+
+                                                Nothing ->
+                                                    incoming.hives
+                                    }
+                                )
+                                list
 
                         loadedModel =
                             refreshTodo { model | apiaries = apiariesWithGeneratedLinks, apiariesLoaded = True }

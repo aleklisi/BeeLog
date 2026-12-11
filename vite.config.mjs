@@ -37,8 +37,50 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    rollupOptions: {
-      input: 'frontend/index.html'
+    chunkSizeWarningLimit: 600,
+    rolldownOptions: {
+      input: 'frontend/index.html',
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'firebase-firestore',
+              test: /node_modules[\\/](?:@firebase[\\/]firestore|firebase[\\/]firestore)[\\/]/,
+              priority: 40
+            },
+            {
+              name: 'firebase-auth',
+              test: /node_modules[\\/](?:@firebase[\\/]auth|firebase[\\/]auth)[\\/]/,
+              priority: 30
+            },
+            {
+              name: 'firebase-analytics',
+              test: /node_modules[\\/](?:@firebase[\\/]analytics|firebase[\\/]analytics)[\\/]/,
+              priority: 30
+            },
+            {
+              name: 'firebase',
+              test: /node_modules[\\/](?:firebase|@firebase)[\\/]/,
+              priority: 20
+            },
+            {
+              name: 'leaflet',
+              test: /node_modules[\\/]leaflet[\\/]/,
+              priority: 15
+            },
+            {
+              name: 'markdown',
+              test: /node_modules[\\/](?:marked|dompurify)[\\/]/,
+              priority: 15
+            },
+            {
+              name: 'vendor',
+              test: /node_modules[\\/]/,
+              priority: 10
+            }
+          ]
+        }
+      }
     }
   }
 });

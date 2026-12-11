@@ -114,6 +114,11 @@ function finishListLoad(entry, itemCount) {
 // Map of queryKey -> unsubscribe. Keeping one entry per logical query avoids
 // duplicate listeners, and view changes release everything that is not needed.
 const activeSubscriptions = new Map();
+// Map of queryKey -> query signature (kind/apiary/limit). Re-subscribing an
+// unchanged query delivers an initial snapshot from the local cache, which
+// can predate an in-flight write and revert the optimistic model update in
+// Elm, so unchanged queries keep their existing listener instead.
+const activeSubscriptionSignatures = new Map();
 let activeViewKeys = [];
 
 function releaseSubscription(key) {
@@ -122,6 +127,7 @@ function releaseSubscription(key) {
         activeSubscriptions.delete(key);
         try { unsubscribe(); } catch (e) {}
     }
+    activeSubscriptionSignatures.delete(key);
 }
 
 function releaseAllSubscriptions() {
@@ -141,6 +147,46 @@ function subscribe(key, start, handler) {
     if (typeof unsubscribe === 'function') {
         activeSubscriptions.set(key, unsubscribe);
     }
+}
+
+// Optimistic writes sent to Firestore whose transaction has not committed
+// yet. A child-list snapshot delivered while such a write is in flight may
+// still carry the pre-write document (e.g. the initial snapshot after a
+// pagination change recreates the listener), which would revert the
+// optimistic update in Elm. Overlaying the pending fields on mapped
+// snapshot items keeps every view consistent until the post-commit
+// snapshot arrives; clearing on failure lets the next snapshot restore the
+// last confirmed server state.
+const pendingChildWrites = new Map();
+
+function beginPendingChildWrite(childId, fields) {
+    if (!childId || !fields) return;
+    const existing = pendingChildWrites.get(childId) || {};
+    pendingChildWrites.set(childId, { ...existing, ...fields });
+}
+
+function endPendingChildWrite(childId) {
+    pendingChildWrites.delete(childId);
+}
+
+function applyPendingChildWrites(items) {
+    if (pendingChildWrites.size === 0) return items;
+    return items.map((item) => {
+        const pending = pendingChildWrites.get(item.id);
+        if (!pending) return item;
+        const merged = { ...item };
+        Object.keys(pending).forEach((key) => {
+            const dotIndex = key.indexOf(".");
+            if (dotIndex > 0) {
+                const head = key.slice(0, dotIndex);
+                const rest = key.slice(dotIndex + 1);
+                merged[head] = { ...(merged[head] || {}), [rest]: pending[key] };
+            } else {
+                merged[key] = pending[key];
+            }
+        });
+        return merged;
+    });
 }
 
 function currentUid() {
@@ -2635,21 +2681,26 @@ async function sendChildListHasMore(kind, apiaryId, loadedCount) {
 function subscribeChildList(kind, apiaryId) {
     const key = `${kind}:${apiaryId}`;
     const baseUrl = window.location.href.split('#')[0];
+    const limitValue = legacyLoadTestMode ? "all" : listPageSize * currentChildListPage(kind, apiaryId);
+    const signature = `${kind}:${apiaryId}:${limitValue}`;
+    if (activeSubscriptions.has(key) && activeSubscriptionSignatures.get(key) === signature) return;
     releaseSubscription(key);
     const receive = kind === "uliki" ? app.ports.ulikiReceived : app.ports.hivesReceived;
     const mapper = kind === "uliki" ? mapUlikDoc : mapHiveDoc;
-    const limitClause = legacyLoadTestMode ? [] : [limit(listPageSize * currentChildListPage(kind, apiaryId))];
+    const limitClause = legacyLoadTestMode ? [] : [limit(limitValue)];
     const q = query(collection(db, "hives"), where("apiaryId", "==", apiaryId), orderBy("order"), ...limitClause);
     subscribe(key, handler => onSnapshot(q, async (snapshot) => {
         const load = beginListLoad(key);
         trackReads(snapshot.size);
         let items = snapshot.docs.map(docSnap => mapper(docSnap, apiaryId, baseUrl));
         items = includePendingCreatedChildren(kind, apiaryId, items);
+        items = applyPendingChildWrites(items);
         items.sort((a, b) => a.order - b.order);
         receive.send(items);
         finishListLoad(load, snapshot.size);
         if (!legacyLoadTestMode) await sendChildListHasMore(kind, apiaryId, items.length);
     }));
+    activeSubscriptionSignatures.set(key, signature);
 }
 
 app.ports.jsLoadUliki.subscribe(async ({ apiaryId, deepLinkId }) => {
@@ -2720,6 +2771,7 @@ app.ports.jsSaveUlikOrders.subscribe(async ({ apiaryId, uliki }) => {
         app.ports.ulikiReceived.send(state.uliki[apiaryId]);
         return;
     }
+    uliki.forEach((ulik, i) => beginPendingChildWrite(ulik.id, { order: i }));
     try {
         for (let i = 0; i < uliki.length; i++) {
             const docRef = doc(db, "hives", uliki[i].id);
@@ -2727,6 +2779,8 @@ app.ports.jsSaveUlikOrders.subscribe(async ({ apiaryId, uliki }) => {
         }
     } catch (error) {
         app.ports.operationError.send(error.message);
+    } finally {
+        uliki.forEach((ulik) => endPendingChildWrite(ulik.id));
     }
 });
 
@@ -2811,13 +2865,19 @@ app.ports.jsUpdateUlik.subscribe(async ({ apiaryId, ulikId, field, value }) => {
         }
         return;
     }
+    let val = value;
+    if (field === 'hasOpalit' || field === 'hasQueen') {
+        val = value === true || value === "true";
+    }
+    beginPendingChildWrite(ulikId, { [field]: val });
     try {
-        let val = value;
-        if (field === 'hasOpalit' || field === 'hasQueen') {
-            val = value === true || value === "true";
-        }
-        await updateApiaryChild(ulikId, { [field]: val });    } catch (error) {
+        await updateApiaryChild(ulikId, { [field]: val });
+    } catch (error) {
         app.ports.operationError.send(error.message);
+        releaseSubscription(`uliki:${apiaryId}`);
+        subscribeChildList("uliki", apiaryId);
+    } finally {
+        endPendingChildWrite(ulikId);
     }
 });
 
@@ -2836,16 +2896,21 @@ app.ports.jsUpdateUlikFull.subscribe(async ({ apiaryId, ulikId, fields }) => {
         }
         return;
     }
+    const { history, ...docFields } = fields;
+    beginPendingChildWrite(ulikId, docFields);
     try {
         if (Array.isArray(fields.history)) {
             await persistHistory(ulikId, fields.history);
-            const { history, ...rest } = fields;
-            if (Object.keys(rest).length > 0) await updateApiaryChild(ulikId, rest);
+            if (Object.keys(docFields).length > 0) await updateApiaryChild(ulikId, docFields);
         } else {
             await updateApiaryChild(ulikId, fields);
         }
     } catch (error) {
         app.ports.operationError.send(error.message);
+        releaseSubscription(`uliki:${apiaryId}`);
+        subscribeChildList("uliki", apiaryId);
+    } finally {
+        endPendingChildWrite(ulikId);
     }
 });
 
@@ -2859,11 +2924,16 @@ app.ports.jsUpdateUlikName.subscribe(async ({ apiaryId, ulikId, newName }) => {
         }
         return;
     }
+    beginPendingChildWrite(ulikId, { name: newName });
     try {
         const docRef = doc(db, "hives", ulikId);
         await updateDoc(docRef, { name: newName });
     } catch (error) {
         app.ports.operationError.send(error.message);
+        releaseSubscription(`uliki:${apiaryId}`);
+        subscribeChildList("uliki", apiaryId);
+    } finally {
+        endPendingChildWrite(ulikId);
     }
 });
 
@@ -3013,6 +3083,7 @@ app.ports.jsSaveHiveOrders.subscribe(async ({ apiaryId, hives }) => {
         app.ports.hivesReceived.send(state.hives[apiaryId]);
         return;
     }
+    hives.forEach((hive, i) => beginPendingChildWrite(hive.id, { order: i }));
     try {
         for (let i = 0; i < hives.length; i++) {
             const docRef = doc(db, "hives", hives[i].id);
@@ -3020,6 +3091,8 @@ app.ports.jsSaveHiveOrders.subscribe(async ({ apiaryId, hives }) => {
         }
     } catch (error) {
         app.ports.operationError.send(error.message);
+    } finally {
+        hives.forEach((hive) => endPendingChildWrite(hive.id));
     }
 });
 
@@ -3130,10 +3203,15 @@ if (app.ports.jsUpdateHiveFull) {
             }
             return;
         }
+        beginPendingChildWrite(hiveId, fields);
         try {
             await updateApiaryChild(hiveId, fields);
         } catch (error) {
             app.ports.operationError.send(error.message);
+            releaseSubscription(`hives:${apiaryId}`);
+            subscribeChildList("hives", apiaryId);
+        } finally {
+            endPendingChildWrite(hiveId);
         }
     });
 }
@@ -3200,10 +3278,15 @@ app.ports.jsUpdateHive.subscribe(async ({ apiaryId, hiveId, field, value }) => {
         }
         return;
     }
+    beginPendingChildWrite(hiveId, { [field]: parsedVal });
     try {
         await updateApiaryChild(hiveId, { [field]: parsedVal });
     } catch (error) {
         app.ports.operationError.send(error.message);
+        releaseSubscription(`hives:${apiaryId}`);
+        subscribeChildList("hives", apiaryId);
+    } finally {
+        endPendingChildWrite(hiveId);
     }
 });
 
@@ -3302,8 +3385,11 @@ app.ports.jsLoadMoreNotes.subscribe(async ({ apiaryId, hiveId }) => {
 
 function subscribeNotes(apiaryId, hiveId) {
     const key = `notes:${hiveId}`;
+    const limitValue = listPageSize * currentChildListPage("notes", hiveId);
+    const signature = `notes:${hiveId}:${limitValue}`;
+    if (activeSubscriptions.has(key) && activeSubscriptionSignatures.get(key) === signature) return;
     releaseSubscription(key);
-    const limitClause = [limit(listPageSize * currentChildListPage("notes", hiveId))];
+    const limitClause = [limit(limitValue)];
     const q = query(collection(db, "hives", hiveId, "notes"), ...limitClause);
     subscribe(key, handler => onSnapshot(q, async (snapshot) => {
         const load = beginListLoad(key);
@@ -3362,6 +3448,7 @@ function subscribeNotes(apiaryId, hiveId) {
             app.ports.notesHasMore?.send(false);
         }
     }));
+    activeSubscriptionSignatures.set(key, signature);
 }
 
 
@@ -3430,6 +3517,7 @@ app.ports.jsCutWorkFrameSection.subscribe(async ({ apiaryId, hiveId, text, autho
         app.ports.workFrameCutSaved?.send({ apiaryId, hiveId, section, cutDate });
         return;
     }
+    beginPendingChildWrite(hiveId, { lastWorkFrameSection: section, lastWorkFrameCutDate: cutDate });
     try {
         await addDoc(collection(db, "hives", hiveId, "notes"), {
             text: text,
@@ -3448,6 +3536,8 @@ app.ports.jsCutWorkFrameSection.subscribe(async ({ apiaryId, hiveId, text, autho
         app.ports.workFrameCutSaved?.send({ apiaryId, hiveId, section, cutDate });
     } catch (error) {
         app.ports.operationError.send(error.message);
+    } finally {
+        endPendingChildWrite(hiveId);
     }
 });
 
@@ -3461,11 +3551,16 @@ app.ports.jsUpdateHiveName.subscribe(async ({ apiaryId, hiveId, newName }) => {
         }
         return;
     }
+    beginPendingChildWrite(hiveId, { name: newName });
     try {
         const docRef = doc(db, "hives", hiveId);
         await updateDoc(docRef, { name: newName });
     } catch (error) {
         app.ports.operationError.send(error.message);
+        releaseSubscription(`hives:${apiaryId}`);
+        subscribeChildList("hives", apiaryId);
+    } finally {
+        endPendingChildWrite(hiveId);
     }
 });
 

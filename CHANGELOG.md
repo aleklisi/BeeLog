@@ -1,5 +1,15 @@
 # Changelog
 
+## [2026-12-11] Naprawa cofania edycji uli i ulików po powrocie z widoku szczegółów
+
+- Snapshoty Firestore sprzed commitu transakcji nie nadpisują już optymistycznie zmienionego stanu ulika ani ula na liście i w szczegółach: niezmienione zapytania list uli, ulików i notatek zachowują istniejący listener zamiast re-subskrypcji przy każdej nawigacji, a pola zapisów w trakcie (zmiany stanu i konfiguracji, pojedyncze pola, nazwy, kolejność, ramka pracy) nakłada się na snapshoty do czasu potwierdzenia przez serwer; po błędzie zapisu lista odświeża się do potwierdzonego stanu serwera.
+- Payload pasieczysk z licznikami (puste listy dzieci) nie czyści już cache uli i ulików w modelu Elm, dzięki czemu nawigacja między widokami pokazuje bieżące dane bez odświeżania strony.
+
+## [2026-12-11] Podział bundla Vite i lazy-load bibliotek widoku publicznego
+
+- Zastąpiono zdeprecjonowane `build.rollupOptions` przez `build.rolldownOptions.output.codeSplitting` (Vite 8/Rolldown) z grupami chunków `firebase-firestore`, `firebase-auth`, `firebase-analytics`, `firebase` i `vendor`, żeby biblioteki miały własny hash cache'owany niezależnie od kodu aplikacji; podniesiono `chunkSizeWarningLimit` do 600 kB, bo monotoniczne chunki Elm (~496 kB) i wstępnie bundlowany `@firebase/firestore` (~503 kB, gzip ~154 kB) nie dadzą się podzielić bez zmiany architektury.
+- Leaflet (z CSS) oraz `marked`/`DOMPurify` ładują się teraz przez dynamiczny `import()` dopiero przy inicjalizacji mapy katalogu publicznego i renderowaniu Markdown profilu publicznego, zamiast wchodzić w początkowy chunk — build dev i prod nie zgłaszają już ostrzeżenia o chunkach >500 kB, a początkowy JS zmalał z jednego pliku 1,34 MB do chunków startowych ~1,10 MB (reszta doczytuje się leniwie na widokach publicznych).
+
 ## [2026-12-11] OpenSpec: refactor modelu według widoków
 
 - Dodano zmianę `refactor-model-by-views` (proposal/design/spec/tasks + grill-me): zachowujący zachowanie refactor płaskiego `Model` Elm (167 pól w `Types/Core.elm`) na 13 nazwanych plastrów `shell`/`data`/`config` + per widok/obszar, z pełną mapą własności pól, decyzjami grill-me (plastry zagnieżdżone, wspólny cache `data`, start po fazach 0–3 splitu modułu `Main`) oraz fazami migracji per plaster z bramkami `make elm_test`/`make e2e_test`; zaktualizowano lokalną kolejkę specyfikacji.
