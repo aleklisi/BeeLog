@@ -2443,6 +2443,33 @@ function apiarySummaryPayload(apiaryId, data, summary, uliki, hives, baseUrl) {
     };
 }
 
+async function apiariesFromSnapshot(snapshot) {
+    const baseUrl = window.location.href.split('#')[0];
+    const apiaries = await Promise.all(snapshot.docs.map(async (docSnap) => {
+        const data = docSnap.data();
+        const apiaryId = docSnap.id;
+        const apiaryType = data.apiaryType || "towarowe";
+        let uliki = [];
+        let hives = [];
+        let summary = summaryFromDocument(data);
+        if (legacyLoadTestMode || !hasSummaryCounters(data)) {
+            try {
+                const children = await fetchChildrenForApiary(apiaryId, apiaryType, baseUrl);
+                uliki = children.uliki;
+                hives = children.hives;
+                summary = summarizeChildren(apiaryType, uliki, hives);
+                if (!legacyLoadTestMode) persistSummary(apiaryId, summary);
+            } catch (err) {
+                console.error("Error loading hives/uliki for apiary", apiaryId, err);
+            }
+        }
+        trackReads(1);
+        return apiarySummaryPayload(apiaryId, data, summary, uliki, hives, baseUrl);
+    }));
+    apiaries.sort((a, b) => a.order - b.order);
+    return apiaries;
+}
+
 app.ports.jsLoadApiaries.subscribe(async (uid) => {
     if (window.__E2E__) {
         const state = getE2EState();
@@ -2460,31 +2487,12 @@ app.ports.jsLoadApiaries.subscribe(async (uid) => {
         const q = query(collection(db, "pasieczyska"), where("adminId", "==", uid), orderBy("order"));
         subscribe("apiaries", handler => onSnapshot(q, async (snapshot) => {
             const load = beginListLoad("apiaries");
-            const baseUrl = window.location.href.split('#')[0];
-            const apiaries = await Promise.all(snapshot.docs.map(async (docSnap) => {
-                const data = docSnap.data();
-                const apiaryId = docSnap.id;
-                const apiaryType = data.apiaryType || "towarowe";
-                let uliki = [];
-                let hives = [];
-                let summary = summaryFromDocument(data);
-                if (legacyLoadTestMode || !hasSummaryCounters(data)) {
-                    try {
-                        const children = await fetchChildrenForApiary(apiaryId, apiaryType, baseUrl);
-                        uliki = children.uliki;
-                        hives = children.hives;
-                        summary = summarizeChildren(apiaryType, uliki, hives);
-                        if (!legacyLoadTestMode) persistSummary(apiaryId, summary);
-                    } catch (err) {
-                        console.error("Error loading hives/uliki for apiary", apiaryId, err);
-                    }
-                }
-                trackReads(1);
-                return apiarySummaryPayload(apiaryId, data, summary, uliki, hives, baseUrl);
-            }));
-            apiaries.sort((a, b) => a.order - b.order);
+            const apiaries = await apiariesFromSnapshot(snapshot);
             finishListLoad(load, apiaries.length);
             app.ports.apiariesReceived.send(apiaries);
+        }, (error) => {
+            console.error("Apiaries listener error", error);
+            releaseSubscription("apiaries");
         }));
     } catch (error) {
         app.ports.operationError.send(error.message);
@@ -2552,13 +2560,19 @@ app.ports.jsCreateApiary.subscribe(async ({ name, apiaryType, uid }) => {
         return;
     }
     try {
+        const apiariesQuery = query(collection(db, "pasieczyska"), where("adminId", "==", uid), orderBy("order"));
+        const beforeSnap = await getDocs(apiariesQuery);
+        trackReads(beforeSnap.size);
         const newRef = doc(collection(db, "pasieczyska"));
         await setDoc(newRef, {
             name: name,
             apiaryType: apiaryType || "towarowe",
             adminId: uid,
-            order: 0
+            order: beforeSnap.size
         });
+        const afterSnap = await getDocs(apiariesQuery);
+        trackReads(afterSnap.size);
+        app.ports.apiariesReceived.send(await apiariesFromSnapshot(afterSnap));
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -3006,7 +3020,11 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             queen: { hasOpalit: false, color: "Biały", number: "" },
             pollenTrap: "brak",
             order: state.hives[apiaryId].length,
-            korpusy: korpusyVal
+            korpusy: korpusyVal,
+            usesWorkFrame: false,
+            workFrameEnabledAt: "",
+            lastWorkFrameSection: 0,
+            lastWorkFrameCutDate: ""
         });
         saveE2EState(state);
         app.ports.hivesReceived.send(state.hives[apiaryId]);
@@ -3031,7 +3049,11 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             queen: { hasOpalit: false, color: "biały", number: "" },
             pollenTrap: "brak",
             order: base.order,
-            korpusy: korpusyVal
+            korpusy: korpusyVal,
+            usesWorkFrame: false,
+            workFrameEnabledAt: "",
+            lastWorkFrameSection: 0,
+            lastWorkFrameCutDate: ""
         }));
     } catch (error) {
         app.ports.operationError.send(error.message);
@@ -3062,11 +3084,12 @@ if (app.ports.jsUpdateHiveFull) {
     });
 }
 
-app.ports.jsUpdateNote.subscribe(async ({ apiaryId, hiveId, noteId, text }) => {
+app.ports.jsUpdateNote.subscribe(async ({ apiaryId, hiveId, noteId, text, tags }) => {
+    const safeTags = Array.isArray(tags) ? tags : [];
     if (window.__E2E__) {
         const state = getE2EState();
         if (state.notes[hiveId]) {
-            state.notes[hiveId] = state.notes[hiveId].map(n => n.id === noteId ? { ...n, text } : n);
+            state.notes[hiveId] = state.notes[hiveId].map(n => n.id === noteId ? { ...n, text, tags: safeTags } : n);
             saveE2EState(state);
             app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
         }
@@ -3074,7 +3097,7 @@ app.ports.jsUpdateNote.subscribe(async ({ apiaryId, hiveId, noteId, text }) => {
     }
     try {
         const docRef = doc(db, "hives", hiveId, "notes", noteId);
-        await updateDoc(docRef, { text: text });
+        await updateDoc(docRef, { text: text, tags: safeTags });
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -3100,10 +3123,10 @@ app.ports.jsDeleteNote.subscribe(async ({ apiaryId, hiveId, noteId }) => {
 
 app.ports.jsUpdateHive.subscribe(async ({ apiaryId, hiveId, field, value }) => {
     let parsedVal = value;
-    if (['broodFrameCount', 'maxBroodFrames', 'superCount', 'superFrameCount', 'maxSuperFrames'].includes(field)) {
+    if (['broodFrameCount', 'maxBroodFrames', 'superCount', 'superFrameCount', 'maxSuperFrames', 'lastWorkFrameSection'].includes(field)) {
         parsedVal = parseInt(value, 10);
         if (isNaN(parsedVal)) parsedVal = value;
-    } else if (field === 'hasSuper') {
+    } else if (field === 'hasSuper' || field === 'usesWorkFrame') {
         parsedVal = value === true || value === 'true';
     }
     if (window.__E2E__) {
@@ -3261,7 +3284,8 @@ function subscribeNotes(apiaryId, hiveId) {
                 timestamp: dateObj ? dateObj.toLocaleString() : (typeof ts === 'string' ? ts : ""),
                 rawTimestamp: rawTimestamp,
                 timestampEpoch: rawTimestamp,
-                timestampDate: dateObj && !isNaN(dateObj.getTime()) ? [dateObj.getFullYear(), String(dateObj.getMonth() + 1).padStart(2, '0'), String(dateObj.getDate()).padStart(2, '0')].join('-') : ""
+                timestampDate: dateObj && !isNaN(dateObj.getTime()) ? [dateObj.getFullYear(), String(dateObj.getMonth() + 1).padStart(2, '0'), String(dateObj.getDate()).padStart(2, '0')].join('-') : "",
+                tags: Array.isArray(data.tags) ? data.tags : []
             });
         });
         notes.sort((a, b) => b.rawTimestamp - a.rawTimestamp);
@@ -3272,7 +3296,8 @@ function subscribeNotes(apiaryId, hiveId) {
             authorEmail: n.authorEmail,
             timestamp: n.timestamp,
             timestampEpoch: n.timestampEpoch,
-            timestampDate: n.timestampDate
+            timestampDate: n.timestampDate,
+            tags: n.tags
         }));
         app.ports.notesReceived.send({ apiaryId, hiveId, notes: cleanedNotes });
         finishListLoad(load, cleanedNotes.length);
@@ -3287,7 +3312,8 @@ function subscribeNotes(apiaryId, hiveId) {
 }
 
 
-app.ports.jsSaveNote.subscribe(async ({ apiaryId, hiveId, text, authorId, authorEmail }) => {
+app.ports.jsSaveNote.subscribe(async ({ apiaryId, hiveId, text, authorId, authorEmail, tags }) => {
+    const safeTags = Array.isArray(tags) ? tags : [];
     if (window.__E2E__) {
         const state = getE2EState();
         if (!state.notes[hiveId]) state.notes[hiveId] = [];
@@ -3299,7 +3325,8 @@ app.ports.jsSaveNote.subscribe(async ({ apiaryId, hiveId, text, authorId, author
             authorEmail: authorEmail,
             timestamp: now.toLocaleString(),
             timestampEpoch: now.getTime(),
-            timestampDate: [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
+            timestampDate: [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'),
+            tags: safeTags
         });
         saveE2EState(state);
         app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
@@ -3312,9 +3339,60 @@ app.ports.jsSaveNote.subscribe(async ({ apiaryId, hiveId, text, authorId, author
             authorEmail: authorEmail,
             apiaryId: apiaryId,
             adminId: authorId,
-            timestamp: new Date()
+            timestamp: new Date(),
+            tags: safeTags
         });
         trackWrite(1);
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+app.ports.jsCutWorkFrameSection.subscribe(async ({ apiaryId, hiveId, text, authorId, authorEmail, tags, section, cutDate }) => {
+    const safeTags = Array.isArray(tags) ? tags : [];
+    const now = new Date();
+    const timestampDate = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
+    if (window.__E2E__) {
+        const state = getE2EState();
+        if (!state.notes[hiveId]) state.notes[hiveId] = [];
+        state.notes[hiveId].unshift({
+            id: 'note-' + Math.random().toString(36).substr(2, 9),
+            text: text,
+            authorId: authorId,
+            authorEmail: authorEmail,
+            timestamp: now.toLocaleString(),
+            timestampEpoch: now.getTime(),
+            timestampDate: timestampDate,
+            tags: safeTags
+        });
+        if (state.hives && state.hives[apiaryId]) {
+            state.hives[apiaryId] = state.hives[apiaryId].map(h => h.id === hiveId ? { ...h, lastWorkFrameSection: section, lastWorkFrameCutDate: cutDate } : h);
+            saveE2EState(state);
+            app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
+            app.ports.hivesReceived.send(state.hives[apiaryId]);
+        } else {
+            saveE2EState(state);
+            app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
+        }
+        app.ports.workFrameCutSaved?.send({ apiaryId, hiveId, section, cutDate });
+        return;
+    }
+    try {
+        await addDoc(collection(db, "hives", hiveId, "notes"), {
+            text: text,
+            authorId: authorId,
+            authorEmail: authorEmail,
+            apiaryId: apiaryId,
+            adminId: authorId,
+            timestamp: new Date(),
+            tags: safeTags
+        });
+        await updateDoc(doc(db, "hives", hiveId), {
+            lastWorkFrameSection: section,
+            lastWorkFrameCutDate: cutDate
+        });
+        trackWrite(2);
+        app.ports.workFrameCutSaved?.send({ apiaryId, hiveId, section, cutDate });
     } catch (error) {
         app.ports.operationError.send(error.message);
     }

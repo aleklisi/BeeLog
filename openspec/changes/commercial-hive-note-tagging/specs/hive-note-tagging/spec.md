@@ -1,178 +1,100 @@
-# Spec Delta: hive-note-tagging
-
-## Purpose
-
-Dodaje opcjonalne tagi do notatek uli, aby użytkownik mógł oznaczać wpisy tematycznie i filtrować listę notatek po jednym tagu bez nowych kolekcji Firestore.
+# hive-note-tagging
 
 ## ADDED Requirements
 
-### Requirement: Tags are stored on the existing note
-Każda notatka SHALL mieć opcjonalną listę tagów (`tags: List String`), domyślnie pustą. Tagi SHALL być zapisywane w istniejącym dokumencie `hives/{hiveId}/notes` razem z tekstem notatki. Aplikacja SHALL NOT tworzyć nowej kolekcji, dokumentu tagu ani indeksu tylko na potrzeby tagowania.
+### Requirement: Note Tag List
 
-#### Scenario: New note without tags
-- **WHEN** użytkownik zapisze notatkę bez wybrania żadnego tagu
-- **THEN** notatka powstaje z pustą listą tagów
-- **AND** jej tekst i pozostałe pola są takie jak dotychczas
+System SHALL allow an optional list of tags on a note of a commercial hive, stored in the existing note document as `tags`. A Tag is an element of the list — a string — that identifies one of the Predefined Tags. At most five tags SHALL be present on a note. The list SHALL have a deterministic order, with predefined tags in the fixed order defined below.
 
-#### Scenario: Legacy note without a tags field
-- **GIVEN** istnieje notatka zapisana przed wdrożeniem tagów
-- **WHEN** aplikacja wczyta tę notatkę
-- **THEN** notatka ma pustą listę tagów
-- **AND** jest widoczna i edytowalna bez migracji danych
+#### Scenario: Note has no tags
 
-#### Scenario: Note created by another feature
-- **GIVEN** notatka powstała przez pomiar warrozy albo inną akcję automatyczną
-- **WHEN** użytkownik otworzy kartę ula
-- **THEN** notatka jest widoczna bez tagów
-- **AND** można dodać jej tagi przez zwykłą edycję notatki
+- **WHEN** a note is created or a legacy note without the `tags` field is loaded
+- **THEN** the note's tag list is empty
+- **AND** the note behaves as before this change
 
-### Requirement: Predefined tag list
-Aplikacja SHALL udostępniać stałą listę tagów: `warroza`, `karmienie`, `matka`, `przeglad`, `leczenie`, `inne`, z etykietami „Warroza”, „Karmienie”, „Matka”, „Przegląd”, „Leczenie”, „Inne” w języku polskim i odpowiadającymi im etykietami angielskimi. W danych SHALL być przechowywany stabilny klucz, a nie przetłumaczona etykieta.
+#### Scenario: Tags are stored with the note
 
-#### Scenario: Predefined tags are visible
-- **WHEN** użytkownik otworzy edytor tagów nowej notatki
-- **THEN** widzi sześć standardowych tagów z etykietami w aktywnym języku
-- **AND** może zaznaczyć lub odznaczyć każdy z nich
+- **WHEN** a tag is added to or removed from an existing note
+- **THEN** the resulting list is stored in the `tags` field of that note document
+- **AND** reloading the hive shows the same tags
 
-#### Scenario: Interface language changes
-- **GIVEN** notatka ma tag `warroza`
-- **WHEN** użytkownik przełączy język interfejsu z polskiego na angielski
-- **THEN** ten sam tag jest wyświetlany jako „Varroa”
-- **AND** jego zapisany klucz pozostaje `warroza`
+### Requirement: Predefined Tags With Colors
 
-### Requirement: Custom tags
-Aplikacja SHALL pozwalać dodać własny tag jako tekst. Własny tag SHALL być przycięty z białych znaków, SHALL mieć co najmniej 1 i co najwyżej 24 znaki oraz SHALL być porównywany bez rozróżniania wielkości liter. Wpis odpowiadający standardowemu kluczowi albo etykiecie SHALL być zamieniany na tag standardowy zamiast tworzyć duplikat.
+System SHALL offer exactly five Predefined Tags with stable keys, Polish and English labels, and a distinct color each: `warroza` — Warroza/Varroa — red; `karmienie` — Karmienie/Feeding — dark green; `matka` — Matka/Queen — light blue; `przeglad` — Przegląd/Inspection — yellow; `leczenie` — Leczenie/Treatment — blue. There SHALL be no "Inne" tag and no Custom Tags: the user SHALL NOT be able to enter arbitrary tag text.
 
-#### Scenario: Add a custom tag
-- **WHEN** użytkownik wpisze `Wiosna 2026` i doda tag
-- **THEN** notatka otrzymuje własny tag `Wiosna 2026`
-- **AND** tag jest widoczny jako chip na karcie notatki
+#### Scenario: Predefined tag list
 
-#### Scenario: Trim and reject an empty custom tag
-- **WHEN** użytkownik spróbuje dodać tag składający się wyłącznie z białych znaków
-- **THEN** tag nie zostaje dodany
-- **AND** formularz pokazuje krótki błąd
+- **WHEN** the user opens the tag picker on a note card
+- **THEN** the picker offers the predefined tags not already present on the note
+- **AND** no "Inne" option and no custom-tag text input are shown
 
-#### Scenario: Custom tag matches a predefined label
-- **WHEN** użytkownik wpisze `warroza`, `Warroza` albo `Varroa`
-- **THEN** zamiast własnego tagu zostaje wybrany standardowy tag `warroza`
-- **AND** na notatce nie pojawia się duplikat
+#### Scenario: Tag colors
 
-#### Scenario: Custom tag is too long
-- **WHEN** użytkownik wpisze tag dłuższy niż 24 znaki
-- **THEN** formularz pokazuje błąd o maksymalnej długości
-- **AND** tag nie zostaje dodany
+- **WHEN** a predefined tag chip is displayed in the light or dark theme
+- **THEN** the chip uses the color assigned to that tag (red, dark green, light blue, yellow, or blue respectively)
+- **AND** the tag label remains readable
 
-### Requirement: Tag limit and duplicates
-Notatka SHALL mieć co najwyżej 5 tagów. Aplikacja SHALL odrzucać duplikaty porównywane bez rozróżniania wielkości liter i bez skrajnych białych znaków.
+### Requirement: Adding Tags to an Existing Note
 
-#### Scenario: Fifth tag is allowed
-- **GIVEN** notatka ma cztery tagi
-- **WHEN** użytkownik doda piąty tag
-- **THEN** tag zostaje dodany
-- **AND** edytor blokuje dodanie kolejnego
+System SHALL allow adding a tag only to a note that already exists, from the note card: the `#` button opens a picker listing the predefined tags that can still be added, clicking a tag in the picker adds it immediately, and the `X` button closes the picker. There SHALL be no tag editor in the new-note form or in the note text edit mode.
 
-#### Scenario: Duplicate tag is ignored
-- **GIVEN** notatka ma tag `Karmienie`
-- **WHEN** użytkownik spróbuje dodać `karmienie` albo ` Karmienie `
-- **THEN** lista tagów pozostaje bez zmian
-- **AND** użytkownik widzi informację, że tag już istnieje
+#### Scenario: Add a tag with the picker
 
-### Requirement: Add and edit tags with a note
-Tworzenie notatki SHALL pozwalać wybrać tagi przed zapisem. Edycja notatki SHALL wczytać jej tagi do edytora i SHALL zapisywać zmienioną listę razem z tekstem. Anulowanie edycji SHALL NOT zmieniać zapisanych tagów.
+- **WHEN** the user clicks `#` on a note card and then clicks a tag in the picker
+- **THEN** the tag is added to the note and shown as a colored chip on the card
+- **AND** the added tag disappears from the picker options
+- **AND** reopening the picker still allows adding further tags until `X` is clicked
 
-#### Scenario: Save a note with tags
-- **WHEN** użytkownik wpisze notatkę, wybierze tagi `warroza` i `leczenie`, a następnie zapisze
-- **THEN** notatka powstaje z tymi dwoma tagami
-- **AND** tagi są widoczne na karcie notatki
+#### Scenario: Close the picker
 
-#### Scenario: Edit tags of an existing note
-- **GIVEN** notatka ma tag `przeglad`
-- **WHEN** użytkownik usunie ten tag, doda `karmienie` i zapisze edycję
-- **THEN** notatka ma wyłącznie tag `karmienie`
-- **AND** zmiana jest widoczna po ponownym wczytaniu notatek
+- **WHEN** the picker is open and the user clicks `X` (or `#` again)
+- **THEN** the picker closes and the note is unchanged by closing itself
 
-#### Scenario: Cancel editing
-- **GIVEN** użytkownik rozpoczął edycję tagów notatki
-- **WHEN** anuluje edycję
-- **THEN** zapisane tagi pozostają bez zmian
+#### Scenario: New note has no tags
 
-#### Scenario: Clearing all tags
-- **GIVEN** notatka ma tagi
-- **WHEN** użytkownik usunie wszystkie tagi i zapisze
-- **THEN** notatka pozostaje widoczna z pustą listą tagów
-- **AND** nie znika z listy notatek
+- **WHEN** the user creates a note through the new-note form
+- **THEN** no tag controls are shown in the form and the created note has an empty tag list
 
-### Requirement: Tag chips on note cards
-Karta notatki SHALL pokazywać jej tagi jako czytelne chipy. Kliknięcie chipu SHALL ustawiać filtr listy notatek na ten tag. Chipy SHALL NOT zastępować ani ukrywać tekstu notatki.
+### Requirement: Removing Tags From a Note Card
 
-#### Scenario: Note with tags
-- **GIVEN** notatka ma dwa tagi
-- **WHEN** użytkownik wyświetla listę notatek
-- **THEN** oba tagi są widoczne jako osobne chipy
-- **AND** pełny tekst notatki pozostaje widoczny
+System SHALL remove a tag from a note when the user clicks its chip on the note card, and SHALL persist the removal in the note document.
 
-#### Scenario: Click a tag chip
-- **WHEN** użytkownik kliknie chip tagu na karcie notatki
-- **THEN** lista notatek zostaje przefiltrowana do tego tagu
-- **AND** pasek filtrów pokazuje ten tag jako aktywny
+#### Scenario: Clicking a chip removes the tag
 
-### Requirement: Filter notes by one tag
-Sekcja „Notatki” SHALL mieć pasek filtrów z pozycją „Wszystkie” oraz tagami występującymi w aktualnie wczytanych notatkach. Wybranie tagu SHALL pokazywać wyłącznie notatki z tym tagiem. Ponowne kliknięcie aktywnego tagu albo wybór „Wszystkie” SHALL przywracać pełną listę. Filtr SHALL być stanem sesyjnym i SHALL resetować się przy przejściu do innej karty ula.
+- **WHEN** the user clicks a tag chip on a note card
+- **THEN** the tag is removed from the note immediately
+- **AND** the chip disappears and the picker (if opened) offers the tag again
 
-#### Scenario: Filter by a tag
-- **GIVEN** wczytane notatki mają tagi `warroza`, `karmienie` i `przeglad`
-- **WHEN** użytkownik wybierze `warroza`
-- **THEN** widzi wyłącznie notatki z tagiem `warroza`
-- **AND** pozostałe notatki są ukryte do czasu wyczyszczenia filtra
+#### Scenario: Legacy tag can be removed
 
-#### Scenario: Clear the filter
-- **GIVEN** aktywny jest filtr tagu
-- **WHEN** użytkownik kliknie ten sam tag ponownie albo wybierze „Wszystkie”
-- **THEN** lista pokazuje wszystkie wczytane notatki
-- **AND** żaden tag nie jest oznaczony jako aktywny
+- **WHEN** a note contains a legacy tag outside the predefined list and the user clicks its chip
+- **THEN** the tag is removed and the remaining tags are unchanged
 
-#### Scenario: No notes match the filter
-- **GIVEN** aktywny jest filtr tagu
-- **WHEN** wśród wczytanych notatek nie ma już żadnej z tym tagiem
-- **THEN** widok pokazuje czytelny stan pusty dla filtra
-- **AND** nadal pozwala wyczyścić filtr albo wczytać więcej notatek
+### Requirement: Tag Limit
 
-#### Scenario: Load more with an active filter
-- **GIVEN** aktywny jest filtr tagu, a dostępne są starsze notatki
-- **WHEN** użytkownik kliknie „Pokaż więcej”
-- **THEN** kolejne notatki zostają wczytane
-- **AND** filtr pozostaje aktywny i obejmuje nowo wczytane notatki
+System SHALL NOT allow more than five tags on a note. Because only five predefined tags exist, the picker offers no further tag once all five are present.
 
-#### Scenario: Filter resets for another hive
-- **GIVEN** użytkownik ustawił filtr w jednym ulu
-- **WHEN** przejdzie do notatek innego ula
-- **THEN** filtr jest wyczyszczony
-- **AND** widoczne są wszystkie notatki nowego ula
+#### Scenario: All predefined tags present
 
-### Requirement: Tagging is available for every hive
-Tagowanie SHALL być dostępne w każdej karcie ula korzystającej z istniejącej sekcji „Notatki”, niezależnie od typu pasieki. Aplikacja SHALL NOT ukrywać tagów ani filtra tylko dlatego, że ul nie jest towarem.
+- **WHEN** a note already has all five predefined tags
+- **THEN** the picker offers no tag to add and indicates that all tags are added
 
-#### Scenario: Tag a note in a non-commercial hive
-- **GIVEN** użytkownik otworzy kartę ula spoza pasieki towarowej
-- **WHEN** doda notatkę i wybierze tag
-- **THEN** tag zostaje zapisany i wyświetlony tak samo jak w ulu towarowym
+### Requirement: Tagging Available in Every Hive
 
-#### Scenario: Commercial hive
-- **GIVEN** użytkownik otworzy kartę ula towarowego
-- **WHEN** otworzy sekcję „Notatki”
-- **THEN** widzi edytor tagów, chipy i pasek filtrów
+System SHALL show the tag chip area, the `#` button, and the picker on every commercial hive note card, in every commercial apiary.
 
-### Requirement: Persistence and error handling
-Zapis tagów SHALL korzystać z istniejących portów notatek. Błąd zapisu SHALL zachować tekst i tagi w formularzu oraz SHALL pokazać komunikat błędu. Po udanym zapisie formularz SHALL zostać wyczyszczony wraz z wybranymi tagami.
+#### Scenario: Tagging in another hive
 
-#### Scenario: Successful save clears the tag editor
-- **WHEN** notatka z tagami zostanie zapisana poprawnie
-- **THEN** pole tekstowe i wybrane tagi są puste
-- **AND** nowa notatka pojawia się na liście z tagami
+- **WHEN** the user opens a note card in a second commercial hive
+- **THEN** the same `#` button, picker, and colored chips are available
 
-#### Scenario: Save failure
-- **GIVEN** użytkownik wypełnił notatkę i wybrał tagi
-- **WHEN** zapis notatki się nie powiedzie
-- **THEN** tekst i tagi pozostają w formularzu
-- **AND** widoczny jest komunikat błędu
+### Requirement: Backward Compatibility With Existing Notes
+
+System SHALL load a note that has no `tags` field as a note with an empty tag list, without any data migration. Legacy tag values outside the predefined list SHALL remain displayed (neutral chip) until removed.
+
+#### Scenario: Legacy note without tags
+
+- **WHEN** an existing note without the `tags` field is loaded
+- **THEN** it displays normally with no chips
+- **AND** tags can be added to it with the `#` button
+

@@ -43,6 +43,10 @@ baseHive id name =
     , pollenTrap = "brak"
     , order = 0
     , korpusy = [ { id = "k1", hasQueen = True, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
+    , usesWorkFrame = False
+    , workFrameEnabledAt = ""
+    , lastWorkFrameSection = 0
+    , lastWorkFrameCutDate = ""
     }
 
 
@@ -171,6 +175,7 @@ suite =
                             , timestamp = "2026-05-11T00:00:00Z"
                             , timestampEpoch = oldEpoch
                             , timestampDate = "2026-05-11"
+                            , tags = []
                             }
                         items =
                             Rules.todoItems
@@ -222,6 +227,82 @@ suite =
                         , "hive:h1:missing-frame-type"
                         ]
                         (List.map .id items)
+            , test "work frame overdue after more than 7 days produces Critical with next section and due date" <|
+                \_ ->
+                    let
+                        hive =
+                            let
+                                h = baseHive "h-wf" "Ul Ramka"
+                            in
+                            { h | usesWorkFrame = True, lastWorkFrameSection = 2, lastWorkFrameCutDate = "2026-06-07" }
+
+                        items = Rules.todoItems { baseInput | hives = [ hive ] }
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal [ "hive:h-wf:work-frame-overdue" ] (List.map .id items)
+                        , \_ -> Expect.equal [ Critical ] (List.map .severity items)
+                        , \_ -> Expect.equal [ Just "2026-06-14" ] (List.map .dueDate items)
+                        , \_ -> Expect.equal [ "Kolejna sekcja do wycięcia: 3." ] (List.map .description items)
+                        ]
+                        ()
+            , test "work frame exactly 7 days after cut does not alert" <|
+                \_ ->
+                    let
+                        hive =
+                            let
+                                h = baseHive "h-wf7" "Ul Ramka 7"
+                            in
+                            { h | usesWorkFrame = True, lastWorkFrameSection = 1, lastWorkFrameCutDate = "2026-06-08" }
+
+                        items = Rules.todoItems { baseInput | hives = [ hive ] }
+                    in
+                    Expect.equal [] (List.map .id items)
+            , test "work frame before first cut counts from enabling date and suggests section 1" <|
+                \_ ->
+                    let
+                        hive =
+                            let
+                                h = baseHive "h-wfenabled" "Ul Ramka On"
+                            in
+                            { h | usesWorkFrame = True, lastWorkFrameSection = 0, workFrameEnabledAt = "2026-06-05" }
+
+                        items = Rules.todoItems { baseInput | hives = [ hive ] }
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal [ "hive:h-wfenabled:work-frame-overdue" ] (List.map .id items)
+                        , \_ -> Expect.equal [ Just "2026-06-12" ] (List.map .dueDate items)
+                        , \_ -> Expect.equal [ "Kolejna sekcja do wycięcia: 1." ] (List.map .description items)
+                        ]
+                        ()
+            , test "work frame does not alert without reference date or when disabled" <|
+                \_ ->
+                    let
+                        noDate =
+                            let
+                                h = baseHive "h-wfnd" "Bez daty"
+                            in
+                            { h | usesWorkFrame = True }
+                        disabled =
+                            let
+                                h = baseHive "h-wfoff" "Wyłączona"
+                            in
+                            { h | usesWorkFrame = False, lastWorkFrameCutDate = "2026-01-01" }
+
+                        items = Rules.todoItems { baseInput | hives = [ noDate, disabled ] }
+                    in
+                    Expect.equal [] (List.map .id items)
+            , test "work frame alert disappears after a fresh cut" <|
+                \_ ->
+                    let
+                        hive =
+                            let
+                                h = baseHive "h-wfdone" "Ul Wycięty"
+                            in
+                            { h | usesWorkFrame = True, lastWorkFrameSection = 3, lastWorkFrameCutDate = "2026-06-15" }
+
+                        items = Rules.todoItems { baseInput | hives = [ hive ] }
+                    in
+                    Expect.equal [] (List.map .id items)
             ]
         , describe "mating hive (ulik) rules"
             [ test "bezmatek > 3 days generates Critical; bezmatek without history generates nothing" <|

@@ -98,6 +98,10 @@ type alias Hive =
     , pollenTrap : String
     , order : Int
     , korpusy : List Korpus
+    , usesWorkFrame : Bool
+    , workFrameEnabledAt : String
+    , lastWorkFrameSection : Int
+    , lastWorkFrameCutDate : String
     }
 
 
@@ -158,6 +162,7 @@ type alias Note =
     , timestamp : String
     , timestampEpoch : Int
     , timestampDate : String
+    , tags : List String
     }
 
 
@@ -348,6 +353,12 @@ type alias Model =
     , newUlikName : String
     , newUlikHiveType : String
     , newNoteText : String
+    , noteTagFilter : Maybe String
+    , noteTagPickerNoteId : Maybe String
+    , workFrameCutDate : String
+    , workFrameSelectedSection : Int
+    , workFrameError : Maybe String
+    , workFrameSaving : Bool
     , isDictating : Bool
     , dictationContext : Maybe { apiaryId : String, hiveId : String, authorId : String, authorEmail : String }
     , editingNoteId : Maybe String
@@ -638,6 +649,15 @@ type Msg
     | UpdateEditNoteText String
     | SubmitUpdateNote String String String
     | SubmitDeleteNote String String String
+    | ToggleNoteTagPicker String
+    | AddTagToNote String String String String
+    | RemoveTagFromNote String String String String
+    | SetNoteTagFilter (Maybe String)
+    | ToggleWorkFrame String String
+    | UpdateWorkFrameCutDate String
+    | UpdateWorkFrameSection Int
+    | CutWorkFrameSection String String
+    | WorkFrameCutSaved { apiaryId : String, hiveId : String, section : Int, cutDate : String }
     | OpenRenameHiveModal String Hive
     | CloseRenameHiveModal
     | UpdateRenameHiveInput String

@@ -118,6 +118,10 @@ suite =
                                         , \h -> Expect.equal 18 h.maxSuperFrames
                                         , \h -> Expect.equal 0 h.order
                                         , \h -> Expect.equal 1 (List.length h.korpusy)
+                                        , \h -> Expect.equal False h.usesWorkFrame
+                                        , \h -> Expect.equal "" h.workFrameEnabledAt
+                                        , \h -> Expect.equal 0 h.lastWorkFrameSection
+                                        , \h -> Expect.equal "" h.lastWorkFrameCutDate
                                         ]
                                         hive
 
@@ -126,6 +130,29 @@ suite =
 
                         Err err ->
                             Expect.fail (Decode.errorToString err)
+            , test "decodes work frame state fields" <|
+                \() ->
+                    let
+                        json =
+                            "[{\"id\": \"h4\", \"name\": \"Ul 4\", \"usesWorkFrame\": true, \"workFrameEnabledAt\": \"2026-06-01\", \"lastWorkFrameSection\": 2, \"lastWorkFrameCutDate\": \"2026-06-08\"}]"
+                    in
+                    case Decode.decodeString decodeHives json of
+                        Ok hives ->
+                            case List.head hives of
+                                Just hive ->
+                                    Expect.all
+                                        [ \h -> Expect.equal True h.usesWorkFrame
+                                        , \h -> Expect.equal "2026-06-01" h.workFrameEnabledAt
+                                        , \h -> Expect.equal 2 h.lastWorkFrameSection
+                                        , \h -> Expect.equal "2026-06-08" h.lastWorkFrameCutDate
+                                        ]
+                                        hive
+
+                                Nothing ->
+                                    Expect.fail "Empty list"
+
+                        Err err ->
+                            Expect.fail ("Failed to decode work frame hive: " ++ Decode.errorToString err)
             ]
         , describe "Apiary Decoder"
             [ test "decodes apiaries without collaborator data" <|

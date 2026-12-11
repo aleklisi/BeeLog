@@ -267,7 +267,7 @@ ulikWithIntro id state introDate history =
 
 note : String -> String -> Int -> String -> Note
 note id localized epoch date =
-    { id = id, text = "", authorId = "", authorEmail = "", timestamp = localized, timestampEpoch = epoch, timestampDate = date }
+    { id = id, text = "", authorId = "", authorEmail = "", timestamp = localized, timestampEpoch = epoch, timestampDate = date, tags = [] }
 
 
 colony : String -> QR.Colony

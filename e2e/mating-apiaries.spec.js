@@ -189,6 +189,7 @@ test('7.1. Alerts wymagające uwagi na liście ulików weselnych', async ({ page
     await page.evaluate(() => {
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
+    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
     await page.getByText('Trutowisko Alertów').click();
     await expect(page.getByText('Trutowisko: Trutowisko Alertów')).toBeVisible();
 
@@ -347,6 +348,7 @@ test('7.3. Filtr tylko wymagające akcji na liście ulików weselnych', async ({
     await page.evaluate(() => {
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
+    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
     await page.getByText('Trutowisko Filtr Akcji').click();
     await expect(page.getByText('Trutowisko: Trutowisko Filtr Akcji')).toBeVisible();
 
@@ -731,6 +733,7 @@ test('17. Automatyczne przejścia (M) -> (PNU) -> (N) -> (PUNC) -> (UNC)', async
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
 
+    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
     await page.getByText('Trutowisko PNU PUNC').click();
     await page.getByText('Ulik PNU PUNC').click();
     await expect(page.locator('text=Aktualny stan: (M) Matecznik')).toBeVisible();
@@ -808,6 +811,7 @@ test('17. Automatyczne przejścia (M) -> (PNU) -> (N) -> (PUNC) -> (UNC)', async
       window.app.ports.todayReceived.send('2026-06-15');
     });
 
+    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
     await page.getByText('Trutowisko Intro').click();
     await page.getByText('Ulik Intro 1').click();
 

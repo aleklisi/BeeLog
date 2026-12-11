@@ -22,19 +22,19 @@ body {
 
 /* Base button layout and accessible focus treatment */
 .ui-btn,
-button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
+button:not(.korpus-action):not(.note-tag-chip):not(.note-tag-add-btn):not(.note-tag-picker-close):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-transparent px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
     cursor: pointer;
 }
 
 /* Fallback primary green for plain <button> without explicit role class */
-button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
+button:not(.korpus-action):not(.note-tag-chip):not(.note-tag-add-btn):not(.note-tag-picker-close):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
     background-color: #166534 !important;
     border-color: #14532d !important;
     color: #ffffff !important;
 }
 
-.dark button:not(.korpus-action):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
+.dark button:not(.korpus-action):not(.note-tag-chip):not(.note-tag-add-btn):not(.note-tag-picker-close):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
     background-color: #15803d !important;
     border-color: #4ade80 !important;
     color: #ffffff !important;
@@ -674,4 +674,171 @@ textarea {
     .ui-form-actions {
         justify-content: flex-end;
     }
+}
+
+/* ==========================================================================
+   Note tags: compact colored chips, add-tag picker and filter bar
+   ========================================================================== */
+
+.note-tag-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+}
+
+.note-tag-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+}
+
+button.note-tag-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    max-width: 100%;
+    margin: 0;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    border: 1px solid #94a3b8;
+    background-color: #f1f5f9;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-align: center;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+button.note-tag-chip.note-tag-warroza {
+    background-color: #dc2626;
+    border-color: #991b1b;
+    color: #ffffff;
+}
+
+button.note-tag-chip.note-tag-karmienie {
+    background-color: #166534;
+    border-color: #14532d;
+    color: #ffffff;
+}
+
+button.note-tag-chip.note-tag-matka {
+    background-color: #bae6fd;
+    border-color: #0284c7;
+    color: #075985;
+}
+
+button.note-tag-chip.note-tag-przeglad {
+    background-color: #fde68a;
+    border-color: #ca8a04;
+    color: #713f12;
+}
+
+button.note-tag-chip.note-tag-leczenie {
+    background-color: #2563eb;
+    border-color: #1d4ed8;
+    color: #ffffff;
+}
+
+button.note-tag-chip.note-tag-legacy {
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+    color: #334155;
+}
+
+.dark button.note-tag-chip.note-tag-legacy {
+    background-color: #334155;
+    border-color: #64748b;
+    color: #e2e8f0;
+}
+
+button.note-tag-add-btn,
+button.note-tag-picker-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    min-height: 26px;
+    margin: 0;
+    padding: 0 7px;
+    border-radius: 9999px;
+    border: 1px solid #65a30d;
+    background: transparent;
+    color: #365314;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+}
+
+button.note-tag-add-btn {
+    font-size: 14px;
+}
+
+.dark button.note-tag-add-btn,
+.dark button.note-tag-picker-close {
+    color: #d9f99d;
+    border-color: #65a30d;
+}
+
+.note-tag-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    padding: 4px;
+    border: 1px dashed #65a30d;
+    border-radius: 8px;
+}
+
+.note-tag-picker-empty {
+    font-size: 12px;
+}
+
+.note-tag-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 8px;
+}
+
+.note-tag-filter-label {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.note-tag-filter-bar button.note-tag-chip.is-selected,
+.note-tag-empty button.note-tag-chip.is-selected {
+    box-shadow: 0 0 0 2px #365314;
+}
+
+.dark .note-tag-filter-bar button.note-tag-chip.is-selected,
+.dark .note-tag-empty button.note-tag-chip.is-selected {
+    box-shadow: 0 0 0 2px #bef264;
+}
+
+button.note-tag-chip[data-testid="note-tag-filter-all"].is-selected {
+    background-color: #365314;
+    border-color: #14532d;
+    color: #ecfccb;
+}
+
+.note-tag-empty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
 }

@@ -22,6 +22,9 @@ async function initialize(page, language = 'pl', enableModules = false, emptyApi
   const consent = page.getByRole('button', { name: /Tylko niezbędne|Only necessary/ });
   if (await consent.isVisible()) await consent.click();
   await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'performance-user', email: 'performance@beelog.test' }));
+  await page.waitForTimeout(200);
+  await page.evaluate(() => window.app.ports.userSettingsReceived.send(JSON.parse(localStorage.getItem('__E2E_STATE__')).userSettings));
+  await page.waitForTimeout(200);
   await page.evaluate(() => window.app.ports.apiariesReceived.send(JSON.parse(localStorage.getItem('__E2E_STATE__')).apiaries));
   await page.evaluate(() => window.app.ports.queenRearingReceived.send(JSON.parse(localStorage.getItem('__E2E_STATE__')).queenRearing));
   if (enableModules) await expect(page.getByTestId('apiary-card')).toHaveCount(2);

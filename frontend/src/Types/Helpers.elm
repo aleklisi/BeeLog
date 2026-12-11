@@ -81,6 +81,54 @@ ulikStateShortLabel s =
         "punc" -> "(PUNC)"
         _ -> "(B)"
 
+workFrameTag : String
+workFrameTag =
+    "Ramka pracy"
+
+
+nextWorkFrameSection : Int -> Int
+nextWorkFrameSection lastSection =
+    if lastSection < 1 || lastSection > 3 then
+        1
+
+    else
+        modBy 3 lastSection + 1
+
+
+workFrameNoteText : Int -> String -> String
+workFrameNoteText section cutDate =
+    "[BeeLog ramka pracy v1] Wycięto sekcję "
+        ++ String.fromInt section
+        ++ " ramki pracy. [SEKCJA] "
+        ++ String.fromInt section
+        ++ " [DATA] "
+        ++ cutDate
+
+
+isValidWorkFrameDate : String -> Bool
+isValidWorkFrameDate value =
+    case parseDate (String.left 10 value) of
+        Just ( y, m, d ) ->
+            y > 0
+                && m >= 1
+                && m <= 12
+                && d >= 1
+                && d <= List.sum (List.take 1 (List.drop (m - 1) (daysInMonthList y)))
+
+        Nothing ->
+            False
+
+
+isFutureWorkFrameDate : String -> String -> Bool
+isFutureWorkFrameDate currentDate value =
+    case ( parseDate (String.left 10 currentDate), parseDate (String.left 10 value) ) of
+        ( Just ( cy, cm, cd ), Just ( vy, vm, vd ) ) ->
+            dateToDays vy vm vd > dateToDays cy cm cd
+
+        _ ->
+            False
+
+
 parseDate : String -> Maybe (Int, Int, Int)
 parseDate str =
     case String.split "-" str of

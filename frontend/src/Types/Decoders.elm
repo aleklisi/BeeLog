@@ -119,6 +119,10 @@ decodeHives =
             |> andMap (Decode.field "pollenTrap" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault "brak"))
             |> andMap (decodeIntField "order" 0)
             |> andMap (Decode.field "korpusy" (Decode.list decodeKorpus) |> Decode.maybe |> Decode.map (Maybe.withDefault [ { id = "1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]))
+            |> andMap (decodeBoolField "usesWorkFrame" False)
+            |> andMap (Decode.field "workFrameEnabledAt" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+            |> andMap (decodeIntField "lastWorkFrameSection" 0)
+            |> andMap (Decode.field "lastWorkFrameCutDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
         )
 
 decodeUlikHistoryEntry : Decode.Decoder UlikHistoryEntry
@@ -198,7 +202,7 @@ decodeIntMap fieldName =
 decodeNotes : Decode.Decoder (List Note)
 decodeNotes =
     Decode.list
-        (Decode.map7 Note
+        (Decode.map8 Note
             (Decode.field "id" Decode.string)
             (Decode.field "text" Decode.string)
             (Decode.field "authorId" Decode.string)
@@ -206,6 +210,7 @@ decodeNotes =
             (Decode.field "timestamp" Decode.string)
             (Decode.oneOf [ Decode.field "timestampEpoch" Decode.int, Decode.field "rawTimestamp" Decode.int, Decode.succeed 0 ])
             (Decode.field "timestampDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+            (Decode.field "tags" (Decode.list Decode.string) |> Decode.maybe |> Decode.map (Maybe.withDefault []))
         )
 
 

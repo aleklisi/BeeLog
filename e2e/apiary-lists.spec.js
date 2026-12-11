@@ -53,6 +53,7 @@ test('disabling one apiary module hides its list and preserves both sets of data
     await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'preserve-view-user', email: 'preserve@beelog.test' }));
+    await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
 
     for (const [name, type] of [['Preserved commercial', 'towarowe'], ['Preserved mating', 'trutowisko']]) {
       await page.getByText('+ Dodaj Pasieczysko').click();
@@ -63,7 +64,7 @@ test('disabling one apiary module hides its list and preserves both sets of data
     }
 
     await page.getByTestId('main-menu-toggle').click();
-    await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
+    await page.getByRole('button', { name: '🏢 Pasieczyska towarowe' }).click();
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
     await page.getByTestId('settings-section-toggle-trutowiska').click();
@@ -282,7 +283,6 @@ test('5. Dodanie 3 pasieczysk, zmiana kolejności i trwałość po odświeżeniu
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
     await page.waitForTimeout(300);
-
     await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
     await expect(page.locator('text=Pasieka X')).toBeVisible();
     await expect(page.locator('text=Pasieka Y')).toBeVisible();

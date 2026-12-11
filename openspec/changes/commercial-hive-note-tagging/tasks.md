@@ -1,40 +1,45 @@
-# Tasks
+# Tasks — Commercial Hive Note Tagging (korekta 2026-12-11: bez tagów własnych i „Inne”, kolory, picker `#`)
 
-## 1. Model i dekodowanie
+## 1. Model danych i dekodery
 
-- [ ] 1.1 Dodać `tags : List String` do `Note` w `frontend/src/Types/Core.elm` oraz zaktualizować `decodeNotes` w `frontend/src/Types/Decoders.elm`, aby brak pola oznaczał pustą listę. Zweryfikować testem jednostkowym dekodowanie notatki bez `tags` i z listą tagów.
-- [ ] 1.2 Dodać pola stanu formularza i filtra do `Model` (`newNoteTags`, `customTagInput`, `noteTagError`, `editingNoteTags`, `noteTagFilter`) oraz ich wartości początkowe. Zweryfikować `make elm_test`, że model kompiluje się bez zmian w istniejących przepływach.
+- [x] 1.1 Dodać `tags : List String` do typu `Note` w `Types/Core.elm` (bez usuwania ani zmiany znaczenia istniejących pól).
+- [x] 1.2 Zaktualizować dekoder notatek (`decodeNote`/`decodeNotes`): brakujące pole `tags` dekoduje się do `[]`; istniejące dane zachowują porządek listy.
+- [x] 1.3 Dodać do `Model` pola `noteTagFilter : Maybe String` i `noteTagPickerNoteId : Maybe String` z inicjalizacją w `init`.
+- [x] 1.4 Test jednostkowy: dekodowanie starego JSON-a bez `tags` daje `[]`; dekodowanie z `tags` zachowuje listę.
 
-## 2. Logika tagów
+## 2. Czysta logika tagów (`Notes/Tags.elm`)
 
-- [ ] 2.1 Utworzyć czysty moduł `frontend/src/Notes/Tags.elm` ze stałą listą tagów, normalizacją, mapowaniem etykiet PL/EN na klucze, dodawaniem i usuwaniem tagów, limitem 5 tagów oraz filtrowaniem notatek. Zweryfikować testami jednostkowymi normalizację, duplikaty, za długi tag, pusty tag, mapowanie `Warroza`/`Varroa` i limit.
-- [ ] 2.2 Podłączyć moduł tagów do `update` w `frontend/src/Main.elm`: obsłużyć zaznaczenie tagu standardowego, dodanie i usunięcie tagu własnego, zmianę pola oraz wybór i czyszczenie filtra. Zweryfikować `make elm_test` dla reducera i braku zmian tagów przy anulowaniu edycji.
+- [x] 2.1 Zdefiniować `predefinedTags` jako pięć kluczy (`warroza`, `karmienie`, `matka`, `przeglad`, `leczenie`) oraz mapowanie etykiet PL/EN i kolorów (klasa CSS per klucz).
+- [x] 2.2 Zaimplementować `normalize` (trim, pojedyncze spacje, małe litery) i `resolveTag` ograniczony do pięciu tagów standardowych (legacy spoza listy → `Nothing`).
+- [x] 2.3 Zaimplementować `addTag`: przyjmuje tylko tagi standardowe (etykieta legacy → klucz stabilny), odrzuca nieznane/duplikaty/limit 5; `removeTag`, `togglePredefinedTag` i `sortTags` (standardowe w stałej kolejności).
+- [x] 2.4 Zaimplementować pomocniki filtra: `distinctTags` (kanoniczne, bez duplikatów) i `filterNotes` (zero lub jeden filtr).
+- [x] 2.5 Testy jednostkowe: normalizacja, rozwiązywanie etykiet PL/EN, odrzucanie nieznanego tagu, limit, usuwanie, kolejność, filtrowanie.
 
-## 3. Zapis i odczyt
+## 3. Porty i subskrypcja (`index.js`)
 
-- [ ] 3.1 Rozszerzyć port `jsSaveNote` i jego obsługę w `frontend/src/index.js` o `tags`; zapisywać tablicę tagów w istniejącym dokumencie notatki oraz w stanie E2E. Zweryfikować testem E2E, że nowa notatka z tagami pojawia się po ponownym wczytaniu.
-- [ ] 3.2 Rozszerzyć port `jsUpdateNote` i obsługę w `frontend/src/index.js` o `tags`; aktualizować tekst i tagi razem oraz w stanie E2E. Zweryfikować testem E2E edycję, usunięcie wszystkich tagów i anulowanie edycji.
-- [ ] 3.3 Rozszerzyć `subscribeNotes` w `frontend/src/index.js` o odczyt `data.tags` z domyślną pustą listą i przekazywanie tagów w `notesReceived`. Zweryfikować testem E2E, że stare notatki bez tagów są widoczne i edytowalne.
+- [x] 3.1 Rozszerzyć `jsSaveNote` o `tags` (przy tworzeniu formularz przekazuje `[]`) i dopisać `tags` w dokumencie Firestore oraz w stanie E2E.
+- [x] 3.2 Rozszerzyć `jsUpdateNote` o `tags` obok `text` (zapis pełnej listy przy dodawaniu/usuwaniu tagów z karty) w Firestore i w stanie E2E.
+- [x] 3.3 W `subscribeNotes` (Firestore) oraz `jsLoadNotes` (E2E) wysyłać `tags` (`[]` przy braku pola) i potwierdzić brak błędu dekodowania dla starych dokumentów.
+- [x] 3.4 Scenariusz E2E: zapis i ponowne wczytanie tagu przeżywa przeładowanie sekcji.
 
-## 4. Edytor tagów
+## 4. Picker tagów na karcie notatki
 
-- [ ] 4.1 Dodać do sekcji „Notatki” w `frontend/src/Views/HiveDetail.elm` edytor tagów nowej notatki: sześć standardowych tagów jako przełączane chipy, pole własnego tagu, przycisk dodania, listę wybranych chipów z usuwaniem, licznik `N/5` i komunikaty błędów. Zweryfikować testem E2E dodanie tagów standardowych i własnego oraz widoczność licznika.
-- [ ] 4.2 Dodać ten sam edytor do trybu edycji notatki, wczytywać tagi w `StartEditNote`, zapisywać je w `SubmitUpdateNote` i czyścić przy anulowaniu. Zweryfikować testem E2E edycję tagów istniejącej notatki i brak zmian po anulowaniu.
-- [ ] 4.3 Czyścić tekst, wybrane tagi, pole własnego tagu i błąd po udanym zapisie; przy błędzie zapisu zachować wartości i pokazać komunikat. Zweryfikować testem E2E obie ścieżki.
+- [x] 4.1 W `noteItemView` dodać przyciski chipów tagów notatki (kolorowe wg tagu, `aria-label` usuwania) — kliknięcie usuwa tag i zapisuje zmianę przez `jsUpdateNote`.
+- [x] 4.2 Dodać przycisk `#` (`aria-expanded`) otwierający picker tylko dla tej notatki; picker pokazuje tagi standardowe jeszcze nieobecne na notatce oraz przycisk `X` zamykający listę; kliknięcie opcji dodaje tag od razu i usuwa ją z pickera, picker zostaje otwarty do `X`.
+- [x] 4.3 Usunąć edytor tagów z formularza nowej notatki i z trybu edycji tekstu; tworzenie notatki nie pokazuje kontrolek tagów, edycja tekstu nie zmienia tagów.
+- [x] 4.4 Obsłużyć w `update`: otwarcie/zamknięcie pickera (`ToggleNoteTagPicker`), dodanie (`AddTagToNote`) i usunięcie (`RemoveTagFromNote`) z aktualizacją optymistyczną `model.notes`/`notesByHive` oraz komendą `jsUpdateNote`; reset pickera przy nawigacji.
+- [x] 4.5 Scenariusze E2E: dodanie tagów przez `#`+picker, zamknięcie przez `X`, usunięcie kliknięciem chipa, brak edytora przy tworzeniu/edycji, brak opcji po dodaniu wszystkich pięciu.
 
-## 5. Chipy i filtr
+## 5. Wyświetlanie tagów i filtrowanie listy
 
-- [ ] 5.1 Wyświetlić tagi notatki jako chipy na karcie notatki w `frontend/src/Views/HiveDetail.elm`; kliknięcie chipu ma ustawiać filtr, a chipy nie mogą ukrywać tekstu. Zweryfikować testem E2E widoczność chipów i ustawienie filtra kliknięciem.
-- [ ] 5.2 Dodać pasek filtrów nad listą notatek z pozycją „Wszystkie” i tagami występującymi w wczytanych notatkach; filtrować po jednym tagu i czyścić filtr ponownym kliknięciem albo „Wszystkie”. Zweryfikować testem E2E filtrowanie, czyszczenie i reset przy zmianie ula.
-- [ ] 5.3 Obsłużyć stan pusty filtra oraz „Pokaż więcej” z aktywnym filtrem; po doładowaniu ponownie zastosować filtr. Zweryfikować testem E2E brak wyników i doładowanie starszych notatek.
+- [x] 5.1 Renderować chipy tagów pod tekstem notatki w kolorze tagu (`noteTagLabel` PL/EN + klasa koloru), zachowując porządek stałej listy; tagi legacy spoza listy pokazać neutralnie.
+- [x] 5.2 Dodać pasek filtrów („Filtruj:”, „Wszystkie”, jeden chip na odrębny kanoniczny tag z wczytanych notatek, `aria-pressed`), widoczny tylko gdy są tagi w wczytanych notatkach albo filtr jest aktywny.
+- [x] 5.3 Filtrować listę w pamięci przed renderem; przy pustym wyniku pokazać „Brak notatek z tym tagiem” z możliwością wyczyszczenia filtra; przycisk „Pokaż więcej” zachowuje aktywny filtr.
+- [x] 5.4 Resetować `noteTagFilter` przy wejściu do innej karty ula (w tym przez `applyNavigation`/głęboki link).
+- [x] 5.5 Scenariusze E2E: filtr po chipie paska, czyszczenie przez „Wszystkie” i ponowne kliknięcie, stan pusty po usunięciu jedynego pasującego tagu, integracja z „Pokaż więcej”, reset przy zmianie ula.
 
-## 6. i18n, dostępność i wygląd
+## 6. i18n, dostępność i style
 
-- [ ] 6.1 Dodać do `frontend/src/I18n.elm` etykiety standardowych tagów oraz wszystkie komunikaty i stany filtra w PL/EN. Zweryfikować testem E2E przełączenie języka i brak nieprzetłumaczonych literałów standardowych tagów.
-- [ ] 6.2 Dodać `aria-pressed`, widoczny fokus, etykiety przycisków usunięcia i czytelny stan aktywny filtrów; zapewnić zawijanie chipów i cele dotykowe 44 px na telefonie. Zweryfikować testem E2E nawigację klawiaturą, widok 375 px i tryb ciemny.
-
-## 7. Weryfikacja i dokumentacja
-
-- [ ] 7.1 Uruchomić `make elm_test`, `make e2e_test`, `make rules_test` i `make test_openspec`; naprawić błędy i potwierdzić zielony wynik.
-- [ ] 7.2 Sprawdzić scenariusz end-to-end: notatka bez tagów, notatka z tagami standardowymi i własnym, edycja, usunięcie tagów, filtr, stan pusty, „Pokaż więcej”, zmiana ula i stare notatki.
-- [ ] 7.3 Dopisać wpis do `CHANGELOG.md` i sprawdzić `README.md`; zaktualizować README tylko jeśli tagowanie zmienia widoczną funkcję lub strukturę opisaną w README.
+- [x] 6.1 Dodać teksty PL/EN: etykiety 5 tagów, „Dodaj tag”, „Zamknij listę tagów”, „Usuń tag”, „Filtruj:”, „Wszystkie”, „Brak notatek z tym tagiem”, „Wszystkie tagi dodane”; usunąć teksty edytora tagów własnych.
+- [x] 6.2 Style chipów per tag (czerwony/c. zielony/j. niebieski/żółty/niebieski), pickera i przycisków `#`/`X` w `styles.css` z wariantami trybu ciemnego; chipy małe i zgrabne (małe paddingi wokół napisów, brak zbędnych marginesów), zawijanie bez poziomego overflow przy 375 px.
+- [x] 6.3 Kontrola klawiatury i `aria-pressed`/`aria-expanded`/`aria-label` w E2E oraz wizualna kontrola trybu ciemnego.

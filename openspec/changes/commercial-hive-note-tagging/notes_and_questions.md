@@ -67,3 +67,27 @@ Brak pytań blokujących implementację. Poniższe kwestie są świadomie odło�
 - Każdy pominięty obszar checklisty ma uzasadnienie — tak.
 - `openspec validate commercial-hive-note-tagging --type change --strict` przechodzi — tak. Pełne `make test_openspec` przechodzi: 64/64.
 - `#TO_REVIEW` nie jest dodawany; specyfikacja jest gotowa po zielonej walidacji.
+
+## Korekta 2026-12-11 — decyzje użytkownika (zastępują wcześniejsze)
+
+Użytkownik zmienił zakres po pierwszej implementacji; poniższe decyzje zastępują sprzeczne fragmenty powyżej (w tym „Tagi własne (opcjonalnie)”, tag „Inne” i edytory formularzowe). Historia pozostaje powyżej.
+
+- **Brak tagów własnych**, brak pola tekstowego tagu, brak tagu „Inne” — tylko pięć tagów standardowych.
+- **Kolory:** Warroza czerwony, Karmienie ciemnozielony, Matka jasnoniebieski, Przegląd żółty, Leczenie niebieski.
+- **Dodawanie tylko do istniejącej notatki:** przycisk `#` na karcie notatki otwiera picker z tagami możliwymi do dodania; kliknięcie tagu dodaje go od razu; przycisk `X` zamyka picker (ponowne kliknięcie `#` też). Picker pozostaje otwarty po dodaniu kolejnego tagu.
+- **Kliknięcie chipa tagu na notatce usuwa tag** (zapis przez `jsUpdateNote`). Filtrowanie listy pozostaje na pasku filtrów.
+- **Tagi mniejsze i zgrabniejsze:** chipy (i opcje pickera) mają małe paddingi wokół napisów, bez zbędnych marginesów/spacji; zastępuje to wcześniejsze wymaganie celów ≥ 44 px dla chipów tagów (decyzja użytkownika, 2026-12-11). Przyciski głównego formularza zachowują dotychczasowe rozmiary.
+- Przy tworzeniu notatki i w edycji tekstu nie ma kontrolek tagów; nowa notatka powstaje bez tagów.
+
+### Grill me — korekta (obszary)
+
+- **Zachowanie produktu / przepływ:** decyzje powyżej rozstrzygają przepływ `#` → picker → klik dodaje, `X` zamyka, klik chipa usuwa. Brak otwartych pytań.
+- **Model danych / Firestore:** bez zmian względem poprzedniej wersji — lista `tags` w istniejącym dokumencie, bez migracji; `addTag` przyjmuje tylko standardowe.
+- **Uprawnienia i bezpieczeństwo:** bez zmian (istniejące reguły właściciela; brak nowej kolekcji).
+- **Przypaki brzegowe:** wszystkie pięć tagów obecnych → picker bez opcji („Wszystkie tagi dodane”); tagi legacy (własne/`inne`/`Ramka pracy`) wyświetlane neutralnie i usuwalne kliknięciem; otwarcie pickera na innej notatce zamyka poprzedni; limit 5 wynika z liczby tagów standardowych.
+- **Offline/PWA:** dodanie/usunięcie tagu to zapis `jsUpdateNote` jak edycja tekstu; brak nowego cache/listenerów.
+- **Mobile / tryb ciemny:** kolory stałe z czytelnym tekstem w obu motywach; cele 44 px dla `#`, `X`, opcji i chipów; zawijanie przy 375 px.
+- **Wydajność:** bez nowych zapytań; filtr w pamięci jak wcześniej.
+- **Testy:** zaktualizowane scenariusze Elm/E2E (picker, kolory, usuwanie kliknięciem, brak edytora formularza, brak własnych/`Inne`).
+
+Definition of done korekty: wymagania testowalne ze scenariuszami, brak sprzeczności proposal/design/spec/notes, brak otwartych pytań blokujących, `make test_openspec` zielone.

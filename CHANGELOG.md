@@ -1,5 +1,42 @@
 # Changelog
 
+## [2026-12-11] Korekta tagowania notatek: tylko standardowe, kolory, picker `#`
+
+- Usunięto tagi własne i tag „Inne” oraz edytory tagów z formularza tworzenia i edycji notatki; dostępne jest pięć tagów standardowych, każdy z własnym kolorem (Warroza czerwony, Karmienie ciemnozielony, Matka jasnoniebieski, Przegląd żółty, Leczenie niebieski).
+- Tag dodaje się wyłącznie do istniejącej notatki: przycisk `#` na karcie otwiera picker z tagami możliwymi do dodania, kliknięcie tagu dodaje go od razu, `X` zamyka listę; kliknięcie chipa tagu na notatce usuwa tag. Chipy są małe i zgrabne (małe paddingi, bez marginesów wokół napisów), także w trybie ciemnym i przy 375 px.
+- Zaktualizowano wymagania OpenSpec (`commercial-hive-note-tagging`), testy jednostkowe Elm i E2E (`e2e/note-tagging.spec.js`) oraz kolejkę specyfikacji.
+
+## [2026-12-11] Zwijana sekcja „Ramka pracy”
+
+- Sekcja „Ramka pracy” w karcie ula towarowego jest teraz zwijana jak „Ustawienia” (domyślnie zwinięta, z licznikiem `∨`/`∧`), pozostając poza sekcją ustawień; zaktualizowano scenariusze E2E.
+
+## [2026-12-11] Tagowanie notatek uli
+
+- Notatki w kartach wszystkich uli mają opcjonalną listę tagów zapisywaną w istniejącym dokumencie notatki (bez nowej kolekcji, reguł ani indeksów Firestore); stare notatki bez pola `tags` działają bez migracji.
+- Edytor tagów przy tworzeniu i edycji notatki: 6 tagów standardowych (Warroza/Karmienie/Matka/Przegląd/Leczenie/Inne, etykiety PL/EN przy stabilnych kluczach) oraz tagi własne (przycinane, do 24 znaków, maks. 5 na notatkę, deduplikacja bez wielkości liter, wpisy pasujące do standardu zamieniane na tag standardowy).
+- Pasek filtrów w sekcji „Notatki” (jeden tag albo „Wszystkie”, filtrowanie wczytanych notatek, „Pokaż więcej” zachowuje filtr, reset przy zmianie ula), chipy tagów na kartach notatek ustawiające filtr, stan pusty filtra oraz dostępność (aria-pressed, fokus, cele 44 px, tryb ciemny); testy jednostkowe Elm (`NoteTagsTest`) i E2E (`e2e/note-tagging.spec.js`).
+
+## [2026-12-11] Ramka pracy w uliach towarowych
+
+- Dodano flagę „Używa ramki pracy” w ustawieniach karty ula towarowego oraz panel wycięcia sekcji (podpowiedź cyklu 1–2–3, data domyślnie dzisiejsza, walidacja daty przyszłej) zapisujący notatkę z tagiem „Ramka pracy” i znacznikami `[SEKCJA]`/`[DATA]`.
+- Dodano pole `tags` do zapisu notatek (`jsSaveNote`/`jsUpdateNote`) oraz nowy port `jsCutWorkFrameSection` aktualizujący stan ula po skutecznym zapisie; wyłączenie flagi zachowuje historię i wznawia cykl po ponownym włączeniu.
+- Dodano krytyczny alert To-Do `work-frame-overdue` po ponad 7 dniach od ostatniego wycięcia (lub od włączenia przed pierwszym wycięciem) z terminem odniesienie + 7 dni, wraz z testami jednostkowymi i scenariuszami E2E.
+
+## [2026-12-11] Nowe pasieczysko widoczne na liście bez odświeżania strony
+
+- Naprawiono brak natychmiastowego pojawiania się nowo dodanego pasieczyska na liście: po zalogowaniu widok listy nie był deklarowany jako aktywny (klucz `apiaries`), więc subskrypcja `onSnapshot` mogła zostać zwolniona; dodatkowo handler tworzenia oczekuje teraz listę po zapisie jawnie (jak w trybie E2E), a błąd listenera zwalnia subskrypcję zamiast zostawiać martwą.
+- Nowe pasieczysko otrzymuje `order` równy liczbie istniejących pasieczysk (dopisywane na końcu listy) zamiast zawsze `0`.
+
+## [2026-12-11] Fix E2E tests - remove incorrect back button clicks after login
+
+- Fixed E2E tests that incorrectly expected a "← Powrót" button after login. The app goes directly to `ApiariesView` (showing "Twoje Pasieczyska") after authentication, without an intermediate view with a back button.
+- Updated test files: `e2e/login-and-settings.spec.js` (3 tests), `e2e/privacy-and-consent.spec.js` (4 tests), `e2e/responsive-layout.spec.js` (1 test), `e2e/mating-apiaries.spec.js` (13 tests).
+
+## [2026-12-10] Strona zadań jako pierwszy ekran po zalogowaniu
+
+- Po zalogowaniu aplikacja otwiera widok "Zadania do zrobienia" (`TodoView`) zamiast listy pasieczysk (`ApiariesView`); dane ładują się asynchronicznie i zadania są odświeżane po chegada danych.
+- Poprawiono testy E2E: po zalogowaniu nawigacja z widoku zadań do listy pasieczysk przez przycisk powrotu (zamiast bezpośrednio do widoku towarowego), co pozwala na wybór typu pasieczyska przy tworzeniu; zaktualizowano asercje nagłówków i nawigacji we wszystkich specach E2E.
+
 ## [2026-12-10] VITE_FIREBASE_API_KEY_PROD i VITE_GOOGLE_CLIENT_ID_PROD z GitHub Secrets, nie Vars
 
 - Poprawiono `.github/workflows/deploy-prod.yml`: `VITE_FIREBASE_API_KEY_PROD` oraz `VITE_GOOGLE_CLIENT_ID_PROD` pobierane są teraz z `${{ secrets.* }}` zamiast `${{ vars.* }}`, zgodnie z tym gdzie zmienne faktycznie przechowuje GitHub.
@@ -1295,3 +1332,13 @@
 
 - `deploy-prod.yml` rozbite na joby `elm-tests` i `e2e` (reusable workflows) oraz `deploy` z `needs: [elm-tests, e2e]` — wdrożenie na `bee-log-prod` następuje dopiero po przejściu obu jobów testowych.
 - Zaktualizowano opis wdrażania w `README.md`.
+
+## [2026-12-11] Commercial hive note tagging (core model)
+
+- Added `tags : List String` to `Note`, updated decoder with default empty list.
+- Added form/filter model fields and `Notes.Tags` module; extended save/update ports with tags.
+
+## [2026-12-11] Cross-view data sync openspec and e2e test
+
+- Dodano zmianę OpenSpec `cross-view-data-sync` (propagacja mutacji między widokami bez odświeżania strony).
+- Dodano test E2E `e2e/cross-view-data-sync.spec.js` weryfikujący brak przeładowania strony.

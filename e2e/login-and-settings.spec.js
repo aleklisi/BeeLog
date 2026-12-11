@@ -75,7 +75,7 @@ test('main navigation is keyboard accessible and keeps Settings and Logout avail
     await menuButton.focus();
     await page.keyboard.press('Enter');
     await expect(menuButton).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).toContainText('Pasieczyska towarowe');
+    await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).toContainText('📋 Zadania do zrobienia');
     await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).toContainText('⚙️ Ustawienia');
     await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).toContainText('Wyloguj się');
     const menuItems = page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button');
@@ -105,7 +105,7 @@ test('menu labels follow the selected language', async ({ page }) => {
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toContainText('Commercial Apiaries');
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toContainText('⚙️ Settings');
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toContainText('Log out');
-    await expect(page.getByRole('navigation', { name: 'Main navigation' })).not.toContainText('Pasieczyska towarowe');
+    await expect(page.getByRole('navigation', { name: 'Main navigation' })).not.toContainText('Twoje Pasieczyska');
   });
 
 test('settings actions keep semantic colors and keyboard focus in both themes', async ({ page }) => {
@@ -213,7 +213,6 @@ test('10. Trwałość ustawień (tryb ciemny) po odświeżeniu', async ({ page }
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
     await page.waitForTimeout(300);
-
     await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
 
     // Przejdź ponownie do ustawień i sprawdź czy tryb ciemny nadal jest aktywny
@@ -232,12 +231,12 @@ test('Collapsible Settings — domyślnie wszystkie sekcje zwinięte', async ({ 
         window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
       }
     });
+
     await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
 
     // Przejdź do ustawień
     await page.getByTestId('main-menu-toggle').click();
     await page.click('text=⚙️ Ustawienia');
-
     // Wszystkie 4 sekcje powinny być domyślnie zwinięte
     await expect(page.locator('[data-testid="settings-section-ogolne"]')).not.toBeVisible();
     await expect(page.locator('[data-testid="settings-section-pasieczyska"]')).not.toBeVisible();
@@ -259,6 +258,7 @@ test('Collapsible Settings — zwijanie i rozwijanie sekcji', async ({ page }) =
         window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
       }
     });
+
     await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
 
     await page.getByTestId('main-menu-toggle').click();

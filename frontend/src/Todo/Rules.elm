@@ -10,7 +10,7 @@ module Todo.Rules exposing
 import Dict exposing (Dict)
 import Types.Core exposing (..)
 import Types.Todo exposing (..)
-import Types.Helpers exposing (parseDate, dateToDays, daysToDate, addDaysToDateString, isDateReached)
+import Types.Helpers exposing (parseDate, dateToDays, daysToDate, addDaysToDateString, isDateReached, nextWorkFrameSection)
 import QueenRearing.Domain as QueenDomain
 import Types.QueenRearing as QR
 import Views.Trutowisko exposing (ulikAttentionReasons)
@@ -62,7 +62,7 @@ todoResult input =
             mergeById .id (List.concatMap .uliki input.apiaries) input.uliki
 
         hiveItems =
-            List.concatMap (hiveRules english input.notesByHive input.currentEpoch apiaryDict) allHives
+            List.concatMap (hiveRules english input.notesByHive input.currentEpoch input.currentDate apiaryDict) allHives
 
         ulikItems =
             List.concatMap (ulikRules english input.currentDate apiaryDict) allUliki
@@ -202,8 +202,8 @@ severityGroupTitle english severity =
 -- Hive Rules
 
 
-hiveRules : Bool -> Dict String (List Note) -> Int -> Dict String Apiary -> Hive -> List TodoItem
-hiveRules english notesByHive currentEpoch apiaryDict hive =
+hiveRules : Bool -> Dict String (List Note) -> Int -> String -> Dict String Apiary -> Hive -> List TodoItem
+hiveRules english notesByHive currentEpoch currentDate apiaryDict hive =
     let
         apiaryId =
             hive.apiaryId
@@ -346,8 +346,55 @@ hiveRules english notesByHive currentEpoch apiaryDict hive =
 
                 Nothing ->
                     Nothing
+
+        -- 4. Work frame section overdue > 7 days
+        workFrameItem =
+            if not hive.usesWorkFrame then
+                Nothing
+
+            else
+                let
+                    reference =
+                        if String.trim hive.lastWorkFrameCutDate /= "" then
+                            hive.lastWorkFrameCutDate
+
+                        else
+                            hive.workFrameEnabledAt
+
+                    referenceDate =
+                        String.left 10 (String.trim reference)
+
+                    nextSection =
+                        nextWorkFrameSection hive.lastWorkFrameSection
+
+                    dueDate =
+                        addDaysToDateString 7 referenceDate
+                in
+                case dateDiffDays referenceDate currentDate of
+                    Just diff ->
+                        if diff > 7 then
+                            Just
+                                { id = todoItemId "hive" hive.id "work-frame-overdue"
+                                , severity = Critical
+                                , title = if english then "Work frame overdue: " ++ hive.name else "Zaległa ramka pracy: " ++ hive.name
+                                , description =
+                                    if english then
+                                        "Next section to cut: " ++ String.fromInt nextSection ++ "."
+
+                                    else
+                                        "Kolejna sekcja do wycięcia: " ++ String.fromInt nextSection ++ "."
+                                , target = target
+                                , dueDate = if dueDate /= "" then Just dueDate else Nothing
+                                , actionLabel = if english then "Open Hive" else "Otwórz ul"
+                                }
+
+                        else
+                            Nothing
+
+                    Nothing ->
+                        Nothing
     in
-    List.filterMap identity [ noQueenItem, frameTypeItem, inspectionItem ]
+    List.filterMap identity [ noQueenItem, frameTypeItem, inspectionItem, workFrameItem ]
 
 
 noteDateString : Note -> String

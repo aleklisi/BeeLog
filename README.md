@@ -82,11 +82,9 @@ CI w GitHub Actions sprawdza specyfikacje, testy Elm, budowanie, testy E2E i pok
 - **Widok To-Do:** automatycznie generowana lista pilnych zadań i problemów dla uli towarowych, ulików weselnych i serii hodowlanych z licznikiem w menu i nawigacją powrotną — [specyfikacja](openspec/specs/todo-view-issues-navigation/spec.md).
 - **Profil publiczny pszczelarza:** edytowalna strona pod własnym slugiem oraz katalog opublikowanych profili z mapą pasiek, której lokalizacje są geokodowane z adresów przez OpenStreetMap/Nominatim i zapisywane w pamięci przeglądarki — [specyfikacja profilu](openspec/changes/apiary-public-page-and-directory/specs/apiary-public-page-and-directory/spec.md), [mapa pasiek](openspec/specs/apiary-map-from-address/spec.md).
 - **Praca w terenie:** stałe linki pasiek zapisywane na tagach NFC oraz dyktowanie notatek w przeglądarkach obsługujących te funkcje — [specyfikacja NFC](openspec/specs/nfc-and-data/spec.md), [specyfikacja linku NFC pasieki](openspec/specs/apiary-nfc-link/spec.md).
+- **Ramka pracy w uliach towarowych:** flaga „Używa ramki pracy” w ustawieniach ula, podpowiedź kolejnej sekcji w cyklu 1–2–3, notatka z tagiem „Ramka pracy” po wycięciu oraz alert To-Do po ponad 7 dniach bez wycięcia — [specyfikacja](openspec/changes/commercial-hive-work-frame/specs/commercial-hive-work-frame/spec.md), [alert To-Do](openspec/changes/commercial-hive-work-frame/specs/todo-view-issues-navigation/spec.md).
+- **Tagowanie notatek uli:** istniejącą notatkę w sekcji „Notatki” karty ula można oznaczyć jednym z pięciu kolorowych tagów standardowych (Warroza — czerwony, Karmienie — ciemnozielony, Matka — jasnoniebieski, Przegląd — żółty, Leczenie — niebieski; etykiety PL/EN) przyciskiem `#` z listą tagów do dodania (`X` ją zamyka), usunąć tag kliknięciem jego chipa oraz filtrować listę po jednym tagu — [specyfikacja](openspec/changes/commercial-hive-note-tagging/specs/hive-note-tagging/spec.md).
 - **Ustawienia i konto:** język polski lub angielski, moduły, zgody prywatności i usuwanie konta — [ustawienia](openspec/specs/settings-and-user/spec.md), [prywatność](openspec/specs/privacy-and-consent/spec.md), [usuwanie konta](openspec/specs/account-deletion/spec.md).
-
-### Planowane
-
-- **Ramka pracy w uliach towarowych:** flaga „Używa ramki pracy” w ustawieniach ula, podpowiedź kolejnej sekcji w cyklu 1–2–3, notatka z tagiem „Ramka pracy” po wycięciu oraz alert To-Do po ponad 7 dniach bez wycięcia — [zmiana OpenSpec](openspec/changes/commercial-hive-work-frame/proposal.md).
 
 ## Dokumentacja
 

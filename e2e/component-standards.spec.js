@@ -16,6 +16,7 @@ test.describe('Unified component and button standards', () => {
         window.app.ports.authStateChanged.send({ uid: 'ui-standards-uid', email: 'standards@beelog.test' });
       }
     });
+
     await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
   });
 

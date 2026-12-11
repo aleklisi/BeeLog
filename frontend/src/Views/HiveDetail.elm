@@ -9,6 +9,7 @@ import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import I18n exposing (Translations)
+import Notes.Tags as NoteTags
 import Ui.Components as Ui
 
 hiveDetailView : Translations -> User -> { apiaryId : String, hiveId : String, hiveName : String } -> Model -> Html Msg
@@ -28,6 +29,7 @@ hiveDetailView t user info model =
         inputBg = if model.darkMode then "#2a2a2a" else "white"
         inputColor = if model.darkMode then "#e0e0e0" else "#333"
         inputBorder = if model.darkMode then "1px solid #444" else "1px solid #ccc"
+        filteredNotes = NoteTags.filterNotes model.noteTagFilter model.notes
     in
     case maybeHive of
         Just hive ->
@@ -91,6 +93,11 @@ hiveDetailView t user info model =
                                 ]
                         ]
                     ]
+                        , [ label [ style "margin-top" "5px", style "margin-bottom" "12px", style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "font-weight" "bold" ]
+                                [ input [ type_ "checkbox", checked hive.usesWorkFrame, onCheck (\_ -> ToggleWorkFrame actualApiaryId hive.id), attribute "data-testid" "work-frame-toggle", id "detailUsesWorkFrameCheck" ] []
+                                , span [] [ text (t.localize "Używa ramki pracy") ]
+                                ]
+                          ]
                         , [ div []
                         [ h3 [ style "color" headingColor ] [ text (t.localize "Matka Pszczela") ]
                         , label [] [ text (t.localize "Obecność Opalitka:") ]
@@ -130,6 +137,11 @@ hiveDetailView t user info model =
                         ]
                         ])
                     ]
+                , if hive.usesWorkFrame then
+                    workFramePanel t model hive actualApiaryId
+
+                  else
+                    text ""
                 , hr [] []
                 , if hive.hiveType == "korpusowy" then
                     div []
@@ -242,8 +254,18 @@ hiveDetailView t user info model =
                         , Ui.actionButton Ui.Secondary [ onClick (SubmitHiveSnapshot actualApiaryId info.hiveId user), title (t.localize "Zapisz pełny stan ula jako notatkę") ] [ text (t.localize "📸 Zrzut Ula") ]
                         ]
                     ]
+                , noteTagFilterBar t model
                 , div []
-                    (List.map (noteItemView t actualApiaryId info.hiveId model) model.notes)
+                    (if List.isEmpty filteredNotes && model.noteTagFilter /= Nothing then
+                        [ div [ class "note-tag-empty", attribute "data-testid" "note-tag-empty", attribute "role" "status" ]
+                            [ text (t.localize "Brak notatek z tym tagiem")
+                            , button [ type_ "button", class "note-tag-chip", attribute "data-testid" "note-tag-filter-clear", onClick (SetNoteTagFilter Nothing) ] [ text (t.localize "Wszystkie") ]
+                            ]
+                        ]
+
+                     else
+                        List.map (noteItemView t actualApiaryId info.hiveId model) filteredNotes
+                    )
                 , if model.notesHasMore then
                     div [ class "ui-action-group", style "margin-top" "10px" ]
                         [ Ui.actionButton Ui.Secondary [ onClick LoadMoreNotes, attribute "data-testid" "load-more-notes" ] [ text (t.localize "Pokaż więcej") ] ]
@@ -253,6 +275,113 @@ hiveDetailView t user info model =
                 ]
         _ ->
             div [] [ text (if t.hive == "Hive" then "Loading hive..." else "Ładowanie ula...") ]
+
+noteTagLabel : Translations -> String -> String
+noteTagLabel t tag =
+    case NoteTags.resolveTag tag of
+        Just "warroza" ->
+            t.localize "Warroza"
+
+        Just "karmienie" ->
+            t.localize "Karmienie"
+
+        Just "matka" ->
+            t.localize "Matka"
+
+        Just "przeglad" ->
+            t.localize "Przegląd"
+
+        Just "leczenie" ->
+            t.localize "Leczenie"
+
+        Just key ->
+            key
+
+        Nothing ->
+            tag
+
+
+noteTagPickerView : Translations -> String -> String -> Note -> Html Msg
+noteTagPickerView t apiaryId hiveId note =
+    let
+        available =
+            List.filter (\key -> not (NoteTags.containsTag key note.tags)) NoteTags.predefinedTags
+
+        optionButton key =
+            button
+                [ type_ "button"
+                , class ("note-tag-chip " ++ NoteTags.tagColorClass key)
+                , onClick (AddTagToNote apiaryId hiveId note.id key)
+                , attribute "data-testid" "note-tag-picker-option"
+                , attribute "data-note-tag" key
+                ]
+                [ text (noteTagLabel t key) ]
+
+        emptyView =
+            if List.isEmpty available then
+                [ span [ class "note-tag-picker-empty" ] [ text (t.localize "Wszystkie tagi dodane") ] ]
+
+            else
+                []
+    in
+    div [ class "note-tag-picker", attribute "data-testid" "note-tag-picker" ]
+        (List.map optionButton available
+            ++ emptyView
+            ++ [ button
+                    [ type_ "button"
+                    , class "note-tag-picker-close"
+                    , attribute "aria-label" (t.localize "Zamknij listę tagów")
+                    , onClick (ToggleNoteTagPicker note.id)
+                    , attribute "data-testid" "note-tag-picker-close"
+                    ]
+                    [ text "×" ]
+               ]
+        )
+
+
+noteTagFilterBar : Translations -> Model -> Html Msg
+noteTagFilterBar t model =
+    let
+        tags =
+            NoteTags.distinctTags model.notes
+
+        isActive tag =
+            case model.noteTagFilter of
+                Just filterTag ->
+                    NoteTags.canonicalTag filterTag == NoteTags.canonicalTag tag
+
+                Nothing ->
+                    False
+
+        filterButton tag =
+            button
+                [ type_ "button"
+                , class ("note-tag-chip " ++ NoteTags.tagColorClass tag ++ (if isActive tag then " is-selected" else ""))
+                , attribute "aria-pressed" (if isActive tag then "true" else "false")
+                , onClick (SetNoteTagFilter (if isActive tag then Nothing else Just tag))
+                , attribute "data-testid" "note-tag-filter-chip"
+                , attribute "data-note-tag" tag
+                ]
+                [ text (noteTagLabel t tag) ]
+    in
+    if List.isEmpty tags && model.noteTagFilter == Nothing then
+        text ""
+
+    else
+        div [ class "note-tag-filter-bar", attribute "data-testid" "note-tag-filter-bar" ]
+            ([ span [ class "note-tag-filter-label" ] [ text (t.localize "Filtruj:") ]
+             , button
+                [ type_ "button"
+                , class ("note-tag-chip" ++ (if model.noteTagFilter == Nothing then " is-selected" else ""))
+                , attribute "aria-pressed" (if model.noteTagFilter == Nothing then "true" else "false")
+                , onClick (SetNoteTagFilter Nothing)
+                , attribute "data-testid" "note-tag-filter-all"
+                ]
+                [ text (t.localize "Wszystkie") ]
+             ]
+                ++ List.map filterButton tags
+            )
+
 
 noteItemView : Translations -> String -> String -> Model -> Note -> Html Msg
 noteItemView t apiaryId hiveId model note =
@@ -281,8 +410,160 @@ noteItemView t apiaryId hiveId model note =
                     ]
                 ]
             , div [ style "white-space" "pre-wrap", style "word-break" "break-word" ] [ text note.text ]
+            , div [ class "note-tag-row", attribute "data-testid" "note-tag-row" ]
+                [ button
+                    [ type_ "button"
+                    , class "note-tag-add-btn"
+                    , attribute "aria-expanded" (if model.noteTagPickerNoteId == Just note.id then "true" else "false")
+                    , attribute "aria-label" (t.localize "Dodaj tag")
+                    , onClick (ToggleNoteTagPicker note.id)
+                    , attribute "data-testid" "note-add-tag-button"
+                    , attribute "data-note-id" note.id
+                    ]
+                    [ text "#" ]
+                , span [ class "note-tag-chips" ]
+                    (List.map
+                        (\tag ->
+                            let
+                                label =
+                                    noteTagLabel t tag
+                            in
+                            button
+                                [ type_ "button"
+                                , class ("note-tag-chip " ++ NoteTags.tagColorClass tag)
+                                , attribute "aria-label" (t.localize "Usuń tag" ++ ": " ++ label)
+                                , onClick (RemoveTagFromNote apiaryId hiveId note.id tag)
+                                , attribute "data-testid" ("note-tag-" ++ tag)
+                                , attribute "data-note-tag" tag
+                                ]
+                                [ text label ]
+                        )
+                        note.tags
+                    )
+                ]
+            , if model.noteTagPickerNoteId == Just note.id then
+                noteTagPickerView t apiaryId hiveId note
+
+              else
+                text ""
             ]
         )
+
+
+workFramePanel : Translations -> Model -> Hive -> String -> Html Msg
+workFramePanel t model hive apiaryId =
+    let
+        nextSection =
+            nextWorkFrameSection hive.lastWorkFrameSection
+
+        selectedSection =
+            if model.workFrameSelectedSection >= 1 && model.workFrameSelectedSection <= 3 then
+                model.workFrameSelectedSection
+
+            else
+                nextSection
+
+        cutDate =
+            if String.trim model.workFrameCutDate == "" then
+                model.currentDate
+
+            else
+                model.workFrameCutDate
+
+        inputBg =
+            if model.darkMode then
+                "#2a2a2a"
+
+            else
+                "white"
+
+        inputColor =
+            if model.darkMode then
+                "#e0e0e0"
+
+            else
+                "#333"
+
+        inputBorder =
+            if model.darkMode then
+                "1px solid #444"
+
+            else
+                "1px solid #ccc"
+    in
+    Ui.collapsibleSection
+        model.darkMode
+        "hive-section-work-frame"
+        (t.localize "Ramka pracy")
+        (List.member "work-frame" model.expandedHiveSections)
+        (ToggleHiveSection "work-frame")
+        [ div [ attribute "data-testid" "work-frame-panel" ]
+            [ p [ style "margin-top" "0", style "font-weight" "bold", attribute "data-testid" "work-frame-next" ]
+                [ text (t.localize "Kolejna sekcja do wycięcia: " ++ String.fromInt nextSection) ]
+            , label [ style "display" "block", style "margin-bottom" "6px" ] [ text (t.localize "Sekcja do wycięcia:") ]
+            , select
+                [ onInput (\val -> UpdateWorkFrameSection (Maybe.withDefault nextSection (String.toInt val)))
+                , value (String.fromInt selectedSection)
+                , attribute "data-testid" "work-frame-section"
+                , style "width" "100%"
+                , style "padding" "10px"
+                , style "font-size" "16px"
+                , style "margin-bottom" "10px"
+                , style "background" inputBg
+                , style "color" inputColor
+                , style "border" inputBorder
+                , style "box-sizing" "border-box"
+                ]
+                (List.map
+                    (\section ->
+                        option [ value (String.fromInt section), selected (selectedSection == section) ]
+                            [ text (t.localize "Sekcja " ++ String.fromInt section) ]
+                    )
+                    [ 1, 2, 3 ]
+                )
+            , label [ style "display" "block", style "margin-bottom" "6px" ] [ text (t.localize "Data wycięcia:") ]
+            , input
+                [ type_ "date"
+                , value cutDate
+                , onInput UpdateWorkFrameCutDate
+                , attribute "data-testid" "work-frame-date"
+                , style "width" "100%"
+                , style "padding" "10px"
+                , style "font-size" "16px"
+                , style "margin-bottom" "10px"
+                , style "background" inputBg
+                , style "color" inputColor
+                , style "border" inputBorder
+                , style "box-sizing" "border-box"
+                ]
+                []
+            , case model.workFrameError of
+                Just message ->
+                    p [ style "color" "#e74c3c", style "margin-top" "0", attribute "data-testid" "work-frame-error" ] [ text message ]
+
+                Nothing ->
+                    text ""
+            , Ui.actionButton Ui.Primary
+                [ onClick (CutWorkFrameSection apiaryId hive.id)
+                , disabled model.workFrameSaving
+                , attribute "data-testid" "work-frame-cut"
+                ]
+                [ text (t.localize "Wytnij sekcję " ++ String.fromInt selectedSection) ]
+            , if String.trim hive.lastWorkFrameCutDate == "" then
+                text ""
+
+              else
+                p [ style "margin-bottom" "0", style "font-size" "13px", style "opacity" "0.8" ]
+                    [ text
+                        (t.localize "Ostatnie wycięcie: "
+                            ++ hive.lastWorkFrameCutDate
+                            ++ t.localize " (sekcja "
+                            ++ String.fromInt hive.lastWorkFrameSection
+                            ++ ")"
+                        )
+                    ]
+            ]
+        ]
 
 korpusItemView : Translations -> String -> String -> Int -> Model -> Korpus -> Html Msg
 korpusItemView t apiaryId hiveId totalCount model korpus =
