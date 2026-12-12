@@ -1,9 +1,12 @@
 module Types.Core exposing (..)
 
+import Browser
+import Browser.Navigation as Nav
 import Dict exposing (Dict)
 import Json.Decode as Decode
 import Types.QueenRearing as QR
 import Types.Todo exposing (TodoItem)
+import Url
 
 
 type alias User =
@@ -285,6 +288,8 @@ type SettingsSection
 type alias Model =
     { authState : AuthState
     , viewState : ViewState
+    , key : Maybe Nav.Key
+    , url : Url.Url
     , apiaries : List Apiary
     , apiariesLoaded : Bool
     , hives : List Hive
@@ -463,8 +468,9 @@ type alias ZapotrzebowanieEntry =
 
 
 type Msg
-    = ClickLogout
-    | PathChanged String
+    = LinkClicked Browser.UrlRequest
+    | UrlChanged Url.Url
+    | ClickLogout
     | PublicProfileReceived (Result String (Maybe PublicProfile))
     | PublicDirectoryReceived (Result String (List PublicProfile))
     | ApiaryMapLocationsReceived (Result String ApiaryMapSnapshot)

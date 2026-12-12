@@ -4,6 +4,7 @@ import Expect
 import Hive.Korpus exposing (addKorpusAbove, addKorpusBelow, deleteKorpus, toggleKorpusEntrance, toggleKorpusExcluder, toggleKorpusFoil, toggleKorpusQueen)
 import Json.Decode as Decode
 import Main exposing (init, update)
+import Url
 import Test exposing (..)
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)
@@ -491,18 +492,28 @@ suite =
         ]
 
 
+
+rootUrl : Url.Url
+rootUrl =
+    { protocol = Url.Https
+    , host = "example.test"
+    , port_ = Nothing
+    , path = "/"
+    , query = Nothing
+    , fragment = Nothing
+    }
+
 emptyModel : Model
 emptyModel =
     Tuple.first
         (init
             { darkMode = False
             , language = "pl"
-            , initialHash = ""
-            , initialPath = "/"
             , baseUrl = "https://example.test/"
             , consentDecided = True
             , consentAnalytics = False
             }
+            rootUrl
         )
 
 

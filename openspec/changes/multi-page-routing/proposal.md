@@ -29,6 +29,7 @@
 4. **Zmiana semantyki nawigacji (głównie `main-navigation`)** — zastąpienie historii wewnętrznej wpisami URL; szczegóły w delta `main-navigation`.
 5. **Zachowane hash-based deep linki** (`#hive/…`, `#ulik/…`, `#apiary/…`) — istniejące zachowanie; dopasowanie ich do ścieżek URL jest out of scope.
 6. **Wszystkie fazy zielone (`make elm_test`, `make e2e_test`)** — każda faza samodzielnie merge'owalna.
+7. **Faza 1 wg decyzji A użytkownika z grill-me 2026-12-12 (patrz `notes_and_questions.md`):** unia `Page` w `Main` deleguje fazę 1 tylko *view* do istniejących modułów `Views/*`; prawdziwe per-stronowe modele TEA (`Page/<Name>.elm` z własnym init/update) są odroczone do czasu po `refactor-model-by-views` (którego decyzja 1 odrzuca podmodele TEA). Segmenty ścieżek są typowane jako `string` (wszystkie identyfikatory BeeLog są Firestore `String`; przykład `int` z tutoriala nie ma zastosowania). Szczegóły: `design.md`.
 
 ## Impact
 

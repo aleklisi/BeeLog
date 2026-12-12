@@ -29,11 +29,11 @@ Route definitions using `Url.Parser` SHALL parse every URL into a `Route`; a URL
 - **THEN** the route is `NotFound` and the NotFound page is rendered
 
 ### Requirement: Path segments are typed
-Route definitions SHALL support typed path segments (for example `int`), so a segment such as a post id is available as an `Int`.
+Route definitions SHALL support typed path segments, so a segment such as a Firestore id or a public slug is available as a parsed `String` value. (Phase-1 correction from grill-me: BeeLog has no integer identifiers — every id and slug is a `String`, so the tutorial `int` example does not apply.)
 
-#### Scenario: Integer segment is parsed
-- **WHEN** a route matches a path segment of type `int`
-- **THEN** the parsed segment is available as an `Int`
+#### Scenario: String segment is parsed
+- **WHEN** a route matches a path segment of type `string`
+- **THEN** the parsed segment is available as a `String`
 
 ### Requirement: Internal links update the URL without a page reload
 Clicks on internal links (Browser.Internal) SHALL update the URL via `Nav.pushUrl` without reloading the page; clicks on external links (Browser.External) SHALL load the external URL.
@@ -53,16 +53,16 @@ URL changes (from `pushUrl`, browser Back/Forward) SHALL be handled via `UrlChan
 - **WHEN** the URL changes
 - **THEN** the current route is reparsed from the new URL
 
-### Requirement: Each page is an independent module wired through a Page union in Main
-Pages SHALL be split into modules (for example `Page/Home.elm`, `Page/Settings.elm`); `Main` SHALL define a `Page` custom type that carries the current page's model, and `update` and `view` SHALL be delegated to the page module of the current route.
+### Requirement: Each page is rendered by its page module, selected through a Page union in Main
+In phase 1 `Main` SHALL define a `Page` custom type derived from the current route, auth state, and view state, and `view` SHALL delegate rendering to the page module (`Views/<Page>.elm`) of the current page. The shared flat `Model` and global `Msg` remain in place, and `update` remains the global router in `Main`, until the queued `refactor-model-by-views` change enables per-page models in a later phase (user decision A, grill-me session 2026-12-12).
 
 #### Scenario: Route selects the page module
 - **WHEN** a route matches
-- **THEN** the page module of that route provides `update` and `view`
+- **THEN** the page module of that route renders the view
 
-#### Scenario: Only the current page state is used
+#### Scenario: Only the current page is rendered
 - **WHEN** the route changes
-- **THEN** only the target page's model state is used
+- **THEN** only the target page's module renders; the previous page's module does not render alongside it (shared model state is retained)
 
 ### Requirement: Client-side routes are served on refresh and deep links
 The development server and hosting SHALL serve `index.html` for client-side routes, so a URL matching a route can be opened directly and survives a refresh.
@@ -74,3 +74,7 @@ The development server and hosting SHALL serve `index.html` for client-side rout
 #### Scenario: Refresh on a client-side route
 - **WHEN** a refresh is triggered on a client-side route URL
 - **THEN** the same URL is served and the route is restored
+
+#### Scenario: Direct open of the dev-server entry path
+- **WHEN** the development entry path (`/frontend/index.html`) is opened directly
+- **THEN** the application renders the landing route instead of the 404 page

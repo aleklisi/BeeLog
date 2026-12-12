@@ -1,6 +1,7 @@
 module Main exposing (Flags, init, main, update)
 
 import Browser
+import Browser.Navigation as Nav
 import Dict
 import Html exposing (..)
 import Html.Attributes exposing (..)
@@ -13,7 +14,7 @@ import QueenRearing.Domain as QueenDomain
 import QueenRearing.Csv as QueenCsv
 import Performance as Performance
 import PublicProfile as PublicProfile
-import PublicRoutes as PublicRoutes
+import Route
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
@@ -38,6 +39,7 @@ import Views.ConsentBanner exposing (consentBannerView)
 import Views.PublicProfile exposing (publicProfileView)
 import Views.PublicDirectory exposing (publicDirectoryView)
 import Views.Modals exposing (modalsView)
+import Views.NotFound exposing (notFoundView)
 import ModelSync exposing (..)
 import Navigation exposing (applyNavigation, recordHistory, NavigationHistoryMode(..))
 import Analytics exposing (..)
@@ -48,16 +50,19 @@ import Ui.Components as Ui
 import Todo.Rules as TodoRules
 import Notes.Tags as NoteTags
 import Ports exposing (..)
+import Url
 
 
 
 
 main : Program Flags Model Msg
 main =
-    Browser.element
-        { init = init
+    Browser.application
+        { init = initApp
+        , onUrlChange = UrlChanged
+        , onUrlRequest = LinkClicked
         , update = update
-        , view = view
+        , view = viewDocument
         , subscriptions = subscriptions
         }
 
@@ -69,25 +74,43 @@ main =
 type alias Flags =
     { darkMode : Bool
     , language : String
-    , initialHash : String
-    , initialPath : String
     , baseUrl : String
     , consentDecided : Bool
     , consentAnalytics : Bool
     }
 
 
-init : Flags -> ( Model, Cmd Msg )
-init flags =
+initApp : Flags -> Url.Url -> Nav.Key -> ( Model, Cmd Msg )
+initApp flags url key =
+    initWithKey flags url (Just key)
+
+
+init : Flags -> Url.Url -> ( Model, Cmd Msg )
+init flags url =
+    initWithKey flags url Nothing
+
+
+initWithKey : Flags -> Url.Url -> Maybe Nav.Key -> ( Model, Cmd Msg )
+initWithKey flags url navKey =
     let
         hash =
-            flags.initialHash
+            case url.fragment of
+                Just fragment ->
+                    "#" ++ fragment
 
-        path =
-            PublicRoutes.normalizePath flags.initialPath
+                Nothing ->
+                    ""
 
-        initialPublicRoute =
-            PublicRoutes.resolve path
+        initialRoute =
+            Route.fromUrl url
+
+        initialViewState =
+            case initialRoute of
+                Route.NotFound ->
+                    PublicLandingView
+
+                _ ->
+                    Route.viewStateForRoute initialRoute
 
         ( pending, cmd ) =
             if String.startsWith "#hive/" hash then
@@ -142,7 +165,9 @@ init flags =
                 ( Nothing, Cmd.none )
     in
     ( { authState = LoggedOut
-      , viewState = Maybe.withDefault LoginView initialPublicRoute
+      , viewState = initialViewState
+      , key = navKey
+      , url = url
       , apiaries = []
       , apiariesLoaded = False
       , hives = []
@@ -311,11 +336,11 @@ init flags =
       }
     , Cmd.batch
         [ cmd
-        , case initialPublicRoute of
-            Just (PublicProfileView slug) ->
+        , case initialRoute of
+            Route.PublicProfile slug ->
                 jsLoadPublicProfile slug
 
-            Just PublicDirectoryView ->
+            Route.PublicDirectory ->
                 Cmd.batch [ jsInitApiaryMap (), jsLoadPublicDirectory () ]
 
             _ ->
@@ -610,46 +635,95 @@ update msg model =
     ( newModel, Cmd.batch [ baseCmd, sectionCmd, propsCmd ] )
 
 
+pushPathCmd : Model -> String -> Cmd Msg
+pushPathCmd model path =
+    case model.key of
+        Just key ->
+            Nav.pushUrl key path
+
+        Nothing ->
+            Cmd.none
+
+
 updateModel : Msg -> Model -> ( Model, Cmd Msg )
 updateModel msg model =
     case msg of
-        PathChanged rawPath ->
+        LinkClicked urlRequest ->
+            case urlRequest of
+                Browser.Internal url ->
+                    ( model, pushPathCmd model (Url.toString url) )
+
+                Browser.External href ->
+                    ( model, Nav.load href )
+
+        UrlChanged url ->
             let
-                path =
-                    PublicRoutes.normalizePath rawPath
+                route =
+                    Route.fromUrl url
+
+                urlModel =
+                    { model | url = url }
             in
-            case PublicRoutes.resolve path of
-                Just PublicDirectoryView ->
-                    ( { model
-                        | viewState = PublicDirectoryView
-                        , publicDirectoryLoading = True
-                        , publicDirectoryError = Nothing
-                        , publicDirectoryMapLocations = []
-                        , publicDirectoryMapPending = 0
-                        , publicDirectoryMapFailed = 0
-                      }
-                    , jsLoadPublicDirectory ()
-                    )
+            case route of
+                Route.NotFound ->
+                    ( urlModel, Cmd.none )
 
-                Just (PublicProfileView slug) ->
-                    ( { model | viewState = PublicProfileView slug, publicProfileLoading = True, publicProfileError = Nothing }
-                    , Cmd.batch [ jsClearApiaryMap (), jsLoadPublicProfile slug ]
-                    )
+                _ ->
+                    let
+                        target =
+                            Route.viewStateForRoute route
 
-                Just PublicLandingView ->
-                    ( { model | viewState = PublicLandingView }, jsClearApiaryMap () )
+                        ( targetModel, routeCmd ) =
+                            case route of
+                                Route.PublicDirectory ->
+                                    ( { urlModel
+                                        | publicDirectoryLoading = True
+                                        , publicDirectoryError = Nothing
+                                        , publicDirectoryMapLocations = []
+                                        , publicDirectoryMapPending = 0
+                                        , publicDirectoryMapFailed = 0
+                                      }
+                                    , Cmd.batch [ jsInitApiaryMap (), jsLoadPublicDirectory () ]
+                                    )
 
-                Just LoginView ->
-                    ( { model | viewState = LoginView }, jsClearApiaryMap () )
+                                Route.PublicProfile slug ->
+                                    ( { urlModel | publicProfileLoading = True, publicProfileError = Nothing }
+                                    , Cmd.batch [ jsClearApiaryMap (), jsLoadPublicProfile slug ]
+                                    )
 
-                Just _ ->
-                    ( { model | viewState = PublicLandingView }, jsClearApiaryMap () )
+                                Route.Landing ->
+                                    ( urlModel, jsClearApiaryMap () )
 
-                Nothing ->
-                    ( { model | viewState = PublicLandingView }, jsClearApiaryMap () )
+                                Route.Login ->
+                                    ( urlModel, jsClearApiaryMap () )
+
+                                _ ->
+                                    ( urlModel, Cmd.none )
+
+                        ( nextModel, navCmd ) =
+                            if Route.sameViewTarget target model.viewState then
+                                ( targetModel, Cmd.none )
+
+                            else
+                                case model.viewHistory of
+                                    head :: rest ->
+                                        if Route.sameViewTarget head target then
+                                            applyNavigation KeepHistory target { targetModel | viewHistory = rest }
+
+                                        else
+                                            applyNavigation RecordView target targetModel
+
+                                    [] ->
+                                        applyNavigation RecordView target targetModel
+                    in
+                    ( nextModel, Cmd.batch [ navCmd, routeCmd ] )
 
         NavigatePublicPath path ->
-            ( model, jsNavigatePublicPath path )
+            if path == model.url.path then
+                updateModel (UrlChanged model.url) model
+
+            else
+                ( model, pushPathCmd model path )
 
         PublicProfileReceived result ->
             case result of
@@ -768,7 +842,7 @@ updateModel msg model =
 
         ClickLogout ->
             ( { model | authState = LoggedOut, viewState = LoginView, apiaries = [], notes = [], notesByHive = Dict.empty, viewHistory = [] }
-            , Cmd.batch [ jsLogout (), jsNavigatePublicPath "/login" ]
+            , Cmd.batch [ jsLogout (), pushPathCmd model "/login" ]
             )
 
         ToggleDarkMode ->
@@ -4480,7 +4554,6 @@ subscriptions _ =
         , korpusDropReceived KorpusDropReceived
         , orderDropReceived OrderDropReceived
         , hashChanged HashChanged
-        , pathChanged PathChanged
         , publicProfileReceived
             (\value ->
                 let
@@ -4595,86 +4668,323 @@ subscriptions _ =
 -- VIEW
 
 
+type Page
+    = LandingPage
+    | LoginPage
+    | PublicDirectoryPage
+    | PublicProfilePage String
+    | ApiariesPage
+    | MatingApiariesPage
+    | CommercialApiariesPage
+    | TodoPage
+    | QueenRearingPage
+    | QueenRearingBatchPage
+    | QueenRearingResourcesPage
+    | QueenResourceDetailPage
+    | HiveListPage { apiaryId : String, apiaryName : String }
+    | HiveDetailPage { apiaryId : String, hiveId : String, hiveName : String }
+    | UlikListPage { apiaryId : String, apiaryName : String }
+    | UlikDetailPage { apiaryId : String, ulikId : String, ulikName : String }
+    | SettingsPage
+    | PerformancePage
+    | NotFoundPage
+
+
+pageForModel : Model -> Page
+pageForModel model =
+    if Route.fromUrl model.url == Route.NotFound then
+        NotFoundPage
+
+    else
+        case model.authState of
+            LoggedOut ->
+                case model.viewState of
+                    PublicLandingView ->
+                        LandingPage
+
+                    PublicProfileView slug ->
+                        PublicProfilePage slug
+
+                    PublicDirectoryView ->
+                        PublicDirectoryPage
+
+                    _ ->
+                        LoginPage
+
+            LoggedIn _ ->
+                case model.viewState of
+                    LoginView ->
+                        ApiariesPage
+
+                    PublicLandingView ->
+                        ApiariesPage
+
+                    ApiariesView ->
+                        ApiariesPage
+
+                    MatingApiariesView ->
+                        MatingApiariesPage
+
+                    CommercialApiariesView ->
+                        CommercialApiariesPage
+
+                    TodoView ->
+                        TodoPage
+
+                    QueenRearingView ->
+                        QueenRearingPage
+
+                    QueenRearingBatchView _ ->
+                        QueenRearingBatchPage
+
+                    QueenRearingResourcesView ->
+                        QueenRearingResourcesPage
+
+                    QueenResourceDetailView _ ->
+                        QueenResourceDetailPage
+
+                    HiveListView info ->
+                        HiveListPage info
+
+                    HiveDetailView info ->
+                        HiveDetailPage info
+
+                    UlikListView info ->
+                        UlikListPage info
+
+                    UlikDetailView info ->
+                        UlikDetailPage info
+
+                    SettingsView ->
+                        SettingsPage
+
+                    PublicProfileView slug ->
+                        PublicProfilePage slug
+
+                    PublicDirectoryView ->
+                        PublicDirectoryPage
+
+                    PerformanceView ->
+                        PerformancePage
+
+
+titleForPage : Bool -> Page -> String
+titleForPage english page =
+    case page of
+        LandingPage ->
+            "BeeLog"
+
+        LoginPage ->
+            if english then
+                "BeeLog – Sign in"
+
+            else
+                "BeeLog – Logowanie"
+
+        PublicDirectoryPage ->
+            if english then
+                "BeeLog – Our apiaries"
+
+            else
+                "BeeLog – Nasze pasieki"
+
+        PublicProfilePage _ ->
+            if english then
+                "BeeLog – Public profile"
+
+            else
+                "BeeLog – Profil publiczny"
+
+        ApiariesPage ->
+            if english then
+                "BeeLog – Apiaries"
+
+            else
+                "BeeLog – Pasieki"
+
+        MatingApiariesPage ->
+            if english then
+                "BeeLog – Mating apiaries"
+
+            else
+                "BeeLog – Trutowiska"
+
+        CommercialApiariesPage ->
+            if english then
+                "BeeLog – Commercial apiaries"
+
+            else
+                "BeeLog – Pasieczyska towarowe"
+
+        TodoPage ->
+            if english then
+                "BeeLog – To-Do"
+
+            else
+                "BeeLog – Do zrobienia"
+
+        QueenRearingPage ->
+            if english then
+                "BeeLog – Queen rearing"
+
+            else
+                "BeeLog – Hodowla matek"
+
+        QueenRearingBatchPage ->
+            if english then
+                "BeeLog – Rearing batch"
+
+            else
+                "BeeLog – Seria hodowlana"
+
+        QueenRearingResourcesPage ->
+            if english then
+                "BeeLog – Queen rearing resources"
+
+            else
+                "BeeLog – Zasoby hodowli matek"
+
+        QueenResourceDetailPage ->
+            if english then
+                "BeeLog – Resource detail"
+
+            else
+                "BeeLog – Szczegóły zasobu"
+
+        HiveListPage _ ->
+            if english then
+                "BeeLog – Hives"
+
+            else
+                "BeeLog – Ule"
+
+        HiveDetailPage _ ->
+            if english then
+                "BeeLog – Hive"
+
+            else
+                "BeeLog – Ul"
+
+        UlikListPage _ ->
+            if english then
+                "BeeLog – Mating hives"
+
+            else
+                "BeeLog – Uliki weselne"
+
+        UlikDetailPage _ ->
+            if english then
+                "BeeLog – Mating hive"
+
+            else
+                "BeeLog – Ulik weselny"
+
+        SettingsPage ->
+            if english then
+                "BeeLog – Settings"
+
+            else
+                "BeeLog – Ustawienia"
+
+        PerformancePage ->
+            if english then
+                "BeeLog – Performance"
+
+            else
+                "BeeLog – Wydajność pasiek"
+
+        NotFoundPage ->
+            if english then
+                "BeeLog – Page not found"
+
+            else
+                "BeeLog – Nie znaleziono strony"
+
+
+viewDocument : Model -> Browser.Document Msg
+viewDocument model =
+    { title = titleForPage (model.language == EN) (pageForModel model)
+    , body = [ view model ]
+    }
+
+
 view : Model -> Html Msg
 view model =
     let
         t =
             translationsFor model.language
+
+        user =
+            case model.authState of
+                LoggedIn loggedUser ->
+                    loggedUser
+
+                LoggedOut ->
+                    { uid = "", email = "" }
+
+        pageView =
+            case pageForModel model of
+                LandingPage ->
+                    Views.Landing.landingView (model.language == EN) model.darkMode
+
+                LoginPage ->
+                    Views.Login.loginView t model
+
+                PublicDirectoryPage ->
+                    Views.PublicDirectory.publicDirectoryView model
+
+                PublicProfilePage slug ->
+                    Views.PublicProfile.publicProfileView model slug
+
+                ApiariesPage ->
+                    Views.ApiaryList.apiariesView t model
+
+                MatingApiariesPage ->
+                    Views.ApiaryList.apiariesView t model
+
+                CommercialApiariesPage ->
+                    Views.ApiaryList.apiariesView t model
+
+                TodoPage ->
+                    Views.Todo.todoView t model
+
+                QueenRearingPage ->
+                    Views.QueenRearing.queenRearingView t user model
+
+                QueenRearingBatchPage ->
+                    Views.QueenRearing.queenRearingView t user model
+
+                QueenRearingResourcesPage ->
+                    Views.QueenRearingResources.queenRearingResourcesView t model
+
+                QueenResourceDetailPage ->
+                    Views.QueenRearingResources.queenRearingResourcesView t model
+
+                HiveListPage info ->
+                    Views.PasieczyskoTowarowe.hiveListView t user info model
+
+                HiveDetailPage info ->
+                    Views.HiveDetail.hiveDetailView t user info model
+
+                UlikListPage info ->
+                    Views.Trutowisko.ulikListView t user info model
+
+                UlikDetailPage info ->
+                    Views.UlikDetail.ulikDetailView t user info model
+
+                SettingsPage ->
+                    Views.Settings.settingsView t user model
+
+                PerformancePage ->
+                    Views.Performance.performanceView t model
+
+                NotFoundPage ->
+                    notFoundView (model.language == EN)
     in
     div [ style "padding" "20px", style "max-width" "800px", style "margin" "0 auto", style "background-color" (if model.darkMode then "#121212" else "#f0fdf4"), style "color" (if model.darkMode then "#e0e0e0" else "#333333"), style "min-height" "100vh", style "position" "relative" ]
         [ Views.Header.headerView t model
         , Views.Notifications.notificationsView t model
-        , case model.authState of
-            LoggedOut ->
-                case model.viewState of
-                    PublicLandingView ->
-                        Views.Landing.landingView (model.language == EN) model.darkMode
-
-                    PublicProfileView slug ->
-                        Views.PublicProfile.publicProfileView model slug
-
-                    PublicDirectoryView ->
-                        Views.PublicDirectory.publicDirectoryView model
-
-                    _ ->
-                        Views.Login.loginView t model
-
-            LoggedIn user ->
-                case model.viewState of
-                    LoginView ->
-                        Views.ApiaryList.apiariesView t model
-
-                    PublicLandingView ->
-                        Views.ApiaryList.apiariesView t model
-
-                    ApiariesView ->
-                        Views.ApiaryList.apiariesView t model
-
-                    MatingApiariesView ->
-                        Views.ApiaryList.apiariesView t model
-
-                    CommercialApiariesView ->
-                        Views.ApiaryList.apiariesView t model
-
-                    TodoView ->
-                        Views.Todo.todoView t model
-
-                    QueenRearingView ->
-                        Views.QueenRearing.queenRearingView t user model
-
-                    QueenRearingBatchView _ ->
-                        Views.QueenRearing.queenRearingView t user model
-
-                    QueenRearingResourcesView ->
-                        Views.QueenRearingResources.queenRearingResourcesView t model
-
-                    QueenResourceDetailView info ->
-                        Views.QueenRearingResources.queenRearingResourcesView t model
-
-                    HiveListView info ->
-                        Views.PasieczyskoTowarowe.hiveListView t user info model
-
-                    HiveDetailView info ->
-                        Views.HiveDetail.hiveDetailView t user info model
-
-                    UlikListView info ->
-                        Views.Trutowisko.ulikListView t user info model
-
-                    UlikDetailView info ->
-                        Views.UlikDetail.ulikDetailView t user info model
-
-                    SettingsView ->
-                        Views.Settings.settingsView t user model
-
-                    PublicProfileView slug ->
-                        Views.PublicProfile.publicProfileView model slug
-
-                    PublicDirectoryView ->
-                        Views.PublicDirectory.publicDirectoryView model
-
-                    PerformanceView ->
-                        Views.Performance.performanceView t model
-
+        , pageView
         , Views.Modals.modalsView t model
         , Views.PrivacyPolicy.privacyPolicyView t model
         , Views.ConsentBanner.consentBannerView t model

@@ -3,6 +3,7 @@ module NoteTagsTest exposing (suite)
 import Expect
 import Json.Decode as Decode
 import Main exposing (Flags, init, update)
+import Url
 import Notes.Tags as NoteTags
 import Test exposing (..)
 import Types.Core exposing (..)
@@ -22,12 +23,21 @@ noteWithTags id tags =
     }
 
 
+
+rootUrl : Url.Url
+rootUrl =
+    { protocol = Url.Https
+    , host = "example.test"
+    , port_ = Nothing
+    , path = "/"
+    , query = Nothing
+    , fragment = Nothing
+    }
+
 baseFlags : Flags
 baseFlags =
     { darkMode = False
     , language = "pl"
-    , initialHash = ""
-    , initialPath = "/"
     , baseUrl = "https://example.test/"
     , consentDecided = True
     , consentAnalytics = False
@@ -36,7 +46,7 @@ baseFlags =
 
 baseModel : Model
 baseModel =
-    Tuple.first (init baseFlags)
+    Tuple.first (init baseFlags rootUrl)
 
 
 modelWithNotes : List Note -> Model

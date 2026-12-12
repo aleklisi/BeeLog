@@ -3,16 +3,26 @@ module PrivacyConsentTest exposing (suite)
 import Expect
 import I18n exposing (translationsFor)
 import Main exposing (Flags, init, update)
+import Url
 import Test exposing (..)
 import Types.Core exposing (Language(..), Msg(..))
 
+
+
+rootUrl : Url.Url
+rootUrl =
+    { protocol = Url.Https
+    , host = "example.test"
+    , port_ = Nothing
+    , path = "/"
+    , query = Nothing
+    , fragment = Nothing
+    }
 
 defaultFlags : Bool -> Bool -> Flags
 defaultFlags decided analytics =
     { darkMode = False
     , language = "pl"
-    , initialHash = ""
-    , initialPath = "/"
     , baseUrl = "https://example.test/"
     , consentDecided = decided
     , consentAnalytics = analytics
@@ -47,10 +57,10 @@ suite =
                 \_ ->
                     let
                         ( undecidedModel, _ ) =
-                            init (defaultFlags False False)
+                            init (defaultFlags False False) rootUrl
 
                         ( optedInModel, _ ) =
-                            init (defaultFlags True True)
+                            init (defaultFlags True True) rootUrl
                     in
                     Expect.equal
                         [ ( False, False ), ( True, True ) ]
@@ -61,7 +71,7 @@ suite =
                 \_ ->
                     let
                         ( initialModel, _ ) =
-                            init (defaultFlags False False)
+                            init (defaultFlags False False) rootUrl
 
                         ( acceptedAllModel, _ ) =
                             update (SetConsent { necessary = True, analytics = True }) initialModel
@@ -78,7 +88,7 @@ suite =
                 \_ ->
                     let
                         ( initialModel, _ ) =
-                            init (defaultFlags True False)
+                            init (defaultFlags True False) rootUrl
 
                         ( enabledModel, _ ) =
                             update ToggleConsentAnalytics initialModel

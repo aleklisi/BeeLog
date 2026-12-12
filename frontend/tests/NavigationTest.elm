@@ -2,16 +2,26 @@ module NavigationTest exposing (suite)
 
 import Expect
 import Main exposing (Flags, init, update)
+import Url
 import Test exposing (..)
 import Types.Core exposing (..)
 
+
+
+rootUrl : Url.Url
+rootUrl =
+    { protocol = Url.Https
+    , host = "example.test"
+    , port_ = Nothing
+    , path = "/"
+    , query = Nothing
+    , fragment = Nothing
+    }
 
 baseFlags : Flags
 baseFlags =
     { darkMode = False
     , language = "pl"
-    , initialHash = ""
-    , initialPath = "/"
     , baseUrl = "https://example.test/"
     , consentDecided = True
     , consentAnalytics = False
@@ -20,7 +30,7 @@ baseFlags =
 
 baseModel : Model
 baseModel =
-    Tuple.first (init baseFlags)
+    Tuple.first (init baseFlags rootUrl)
 
 
 signedInModel : Model
@@ -36,6 +46,11 @@ navigate state model =
 goBack : ViewState -> Model -> Model
 goBack fallback model =
     Tuple.first (update (NavigateBack fallback) model)
+
+
+onUrlChange : String -> Model -> Model
+onUrlChange path model =
+    Tuple.first (update (UrlChanged { rootUrl | path = path }) model)
 
 
 ulikList : ViewState
@@ -167,5 +182,49 @@ suite =
                             { signedInModel | viewHistory = [ ulikList, ApiariesView ] }
                     in
                     Expect.equal [] (Tuple.first (update ToggleEnableTrutowiska model)).viewHistory
+            ]
+        , describe "browser URL navigation"
+            [ test "treats the URL change caused by NavigateTo as an echo" <|
+                \_ ->
+                    let
+                        model =
+                            signedInModel
+                                |> navigate MatingApiariesView
+                                |> onUrlChange "/panel/trutowiska"
+                    in
+                    Expect.equal ( MatingApiariesView, [ ApiariesView ], "/panel/trutowiska" )
+                        ( model.viewState, model.viewHistory, model.url.path )
+            , test "browser Back pops the matching head of the history" <|
+                \_ ->
+                    let
+                        model =
+                            signedInModel
+                                |> navigate MatingApiariesView
+                                |> navigate ulikList
+                                |> onUrlChange "/panel/trutowiska"
+                    in
+                    Expect.equal ( MatingApiariesView, [ ApiariesView ] )
+                        ( model.viewState, model.viewHistory )
+            , test "browser Forward records the current view" <|
+                \_ ->
+                    let
+                        model =
+                            signedInModel
+                                |> navigate MatingApiariesView
+                                |> navigate ulikList
+                                |> onUrlChange "/panel/trutowiska"
+                                |> onUrlChange "/panel/pasieki/apiary-1/uliki"
+                    in
+                    Expect.equal
+                        ( UlikListView { apiaryId = "apiary-1", apiaryName = "" }, [ MatingApiariesView, ApiariesView ] )
+                        ( model.viewState, model.viewHistory )
+            , test "unknown URL only updates the stored URL" <|
+                \_ ->
+                    let
+                        model =
+                            onUrlChange "/foo/bar" signedInModel
+                    in
+                    Expect.equal ( ApiariesView, "/foo/bar" )
+                        ( model.viewState, model.url.path )
             ]
         ]

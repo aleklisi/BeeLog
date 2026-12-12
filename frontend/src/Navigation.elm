@@ -1,8 +1,10 @@
 module Navigation exposing (maxNavigationHistory, NavigationHistoryMode(..), isRecordableView, recordHistory, applyNavigation)
 
+import Browser.Navigation as Nav
 import List exposing (..)
 import Maybe exposing (..)
 import Ports exposing (..)
+import Route
 import Types.Core exposing (..)
 import ModelSync exposing (syncApiaryContents, refreshTodo)
 
@@ -248,11 +250,36 @@ applyNavigation historyMode state model =
                 , performanceCacheKey = ""
             }
     in
+    let
+        urlCmd =
+            case model.key of
+                Nothing ->
+                    Cmd.none
+
+                Just key ->
+                    let
+                        targetPath =
+                            Route.toPath (Route.routeForViewState state)
+                    in
+                    if targetPath == model.url.path then
+                        Cmd.none
+
+                    else
+                        case historyMode of
+                            ReplaceCurrent ->
+                                Nav.replaceUrl key targetPath
+
+                            _ ->
+                                Nav.pushUrl key targetPath
+
+        batchCmds =
+            Cmd.batch [ cmds, urlCmd ]
+    in
     case state of
         TodoView ->
             ( refreshTodo baseModel
-            , cmds
+            , batchCmds
             )
 
         _ ->
-            ( baseModel, cmds )
+            ( baseModel, batchCmds )

@@ -159,9 +159,6 @@ port jsSavePublicProfile : { uid : String, oldSlug : String, slug : String, disp
 port jsDeletePublicProfile : { uid : String, slug : String } -> Cmd msg
 
 
-port jsNavigatePublicPath : String -> Cmd msg
-
-
 port jsRenderPublicMarkdown : String -> Cmd msg
 
 
@@ -202,9 +199,6 @@ port jsAssignRearingBatchResources : { uid : String, batchId : String, starterId
 
 
 port hashChanged : (String -> msg) -> Sub msg
-
-
-port pathChanged : (String -> msg) -> Sub msg
 
 
 port publicProfileReceived : (Value -> msg) -> Sub msg

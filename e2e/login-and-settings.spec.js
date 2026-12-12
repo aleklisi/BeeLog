@@ -177,8 +177,10 @@ test('language selection persists across refresh and sign in', async ({ page }) 
     await expect(page.getByRole('heading', { name: '⚙️ Settings' })).toBeVisible();
     await page.evaluate(() => sessionStorage.setItem('__PRESERVE_LANGUAGE__', 'true'));
     await page.reload();
-    // Landing page shows "About the project" in English
-    await expect(page.getByRole('heading', { name: 'About the project' })).toBeVisible();
+    // URL is the source of truth: refresh restores the settings route,
+    // which shows the (English) login screen while signed out.
+    await expect(page).toHaveURL(/\/panel\/ustawienia$/);
+    await expect(page.getByRole('heading', { name: 'Welcome to BeeLog' })).toBeVisible();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'language-persistence-user', email: 'language@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
     await expect(page.getByRole('navigation', { name: 'Main navigation' })).toContainText('Commercial Apiaries');

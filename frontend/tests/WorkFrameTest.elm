@@ -2,17 +2,27 @@ module WorkFrameTest exposing (suite)
 
 import Expect
 import Main exposing (Flags, init, update)
+import Url
 import Test exposing (..)
 import Types.Core exposing (..)
 import Types.Helpers exposing (isFutureWorkFrameDate, isValidWorkFrameDate, nextWorkFrameSection, workFrameNoteText)
 
 
+
+rootUrl : Url.Url
+rootUrl =
+    { protocol = Url.Https
+    , host = "example.test"
+    , port_ = Nothing
+    , path = "/"
+    , query = Nothing
+    , fragment = Nothing
+    }
+
 baseFlags : Flags
 baseFlags =
     { darkMode = False
     , language = "pl"
-    , initialHash = ""
-    , initialPath = "/"
     , baseUrl = "https://example.test/"
     , consentDecided = True
     , consentAnalytics = False
@@ -50,7 +60,7 @@ baseModel : Model
 baseModel =
     let
         model =
-            Tuple.first (init baseFlags)
+            Tuple.first (init baseFlags rootUrl)
     in
     { model
         | hives = [ baseHive "h-1" ]

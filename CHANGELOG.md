@@ -1,5 +1,19 @@
 # Changelog
 
+## [2026-12-12] Routing URL: Browser.application, Route.elm i strona 404
+
+- Główna aplikacja przeszła z `Browser.element` na `Browser.application` z parsowaniem trasy przez `Url.Parser` w nowym `frontend/src/Route.elm`: trasy publiczne (`/`, `/login`, `/nasze-pasieki`, `/<slug>`) oraz nowy schemat panelu (`/panel/…`) dla widoków zalogowanych; nieznane URL-e renderują stronę 404 (`Views/NotFound.elm`), a `Main` wybiera stronę przez unię `Page` delegującą do modułów `Views/*` i ustawia tytuł dokumentu per strona.
+- Nawigacja wpisała się w URL: lejek `applyNavigation` robi `pushUrl`/`replaceUrl`, wewnętrzne linki `<a>` obsługuje `LinkClicked`, a browser Wstecz/Dalej (`UrlChanged`) odtwarza widok, zachowując dotychczasową historię powrotów (cap 20) i wszystkie fallbacki; usunięto flagi `initialHash`/`initialPath`, porty `pathChanged`/`jsNavigatePublicPath`, moduł `PublicRoutes` i maszynerię public-path w `index.js` (hash deep-linki NFC działają bez zmian, odczyt z `url.fragment` i portu `hashChanged`).
+- Pełne per-stronowe modele TEA (`Page/<Name>.elm` z własnym init/update) odroczono do czasu po zmianie `refactor-model-by-views` (decyzja grill-me, wariant A); testy: nowy `RouteTest`, scenariusze `UrlChanged` w `NavigationTest`, zaktualizowany test E2E trwałości języka (refresh odtwarza trasę `/panel/ustawienia`).
+
+## [2026-12-12] Archiwizacja OpenSpec: commercial-hive-work-frame
+
+- Zsynchronizowano delta specs zmiany do głównych specyfikacji (nowa capability `commercial-hive-work-frame` oraz wymaganie alertu zaległego wycięcia ramki pracy w `todo-view-issues-navigation`) i zarchiwizowano zmianę w `openspec/changes/archive/2026-12-12-commercial-hive-work-frame`; zaktualizowano kolejkę specyfikacji i linki do specyfikacji ramki pracy w README.
+
+## [2026-12-12] Archiwizacja OpenSpec: commercial-hive-note-tagging
+
+- Zsynchronizowano delta specs zmiany do głównych specyfikacji (nowa capability `hive-note-tagging` oraz wymagania tagów notatek w `ui-ux-hive-detail`) i zarchiwizowano zmianę w `openspec/changes/archive/2026-12-12-commercial-hive-note-tagging`; zaktualizowano kolejkę specyfikacji i link do specyfikacji tagowania w README.
+
 ## [2026-12-11] Naprawa cofania edycji uli i ulików po powrocie z widoku szczegółów
 
 - Snapshoty Firestore sprzed commitu transakcji nie nadpisują już optymistycznie zmienionego stanu ulika ani ula na liście i w szczegółach: niezmienione zapytania list uli, ulików i notatek zachowują istniejący listener zamiast re-subskrypcji przy każdej nawigacji, a pola zapisów w trakcie (zmiany stanu i konfiguracji, pojedyncze pola, nazwy, kolejność, ramka pracy) nakłada się na snapshoty do czasu potwierdzenia przez serwer; po błędzie zapisu lista odświeża się do potwierdzonego stanu serwera.
