@@ -205,6 +205,54 @@ test('menu badge, grouped items, navigation to hive/ulik/batch and return to Tod
   await expect(page.getByTestId('todo-view')).toHaveCount(0);
 });
 
+test('zmiana stanu ulika z poziomu To-Do odświeża listę zadań po powrocie bez przeładowania', async ({ page }) => {
+  await initApp(page, { language: 'pl' });
+
+  await page.getByRole('button', { name: 'Menu główne' }).click();
+  await page.getByTestId('menu-todo').click();
+  await expect(page.getByTestId('todo-view')).toBeVisible();
+  await expect(page.getByTestId('todo-item-ulik:ulik-1:hatch-exceeded')).toBeVisible();
+  await expect(page.getByTestId('todo-summary-bar')).toContainText('3');
+
+  const loadCount = await page.evaluate(() => performance.getEntriesByType('navigation').length);
+  await page.getByTestId('todo-item-ulik:ulik-1:hatch-exceeded').click();
+  await expect(page.getByRole('heading', { name: /Ulik Weselny: Ulik 1/ })).toBeVisible();
+  await page.getByText('🦋 Potwierdź wygryzienie (N)').click();
+  await expect(page.getByText('Aktualny stan: (N) Matka nieunasienniona')).toBeVisible();
+
+  await page.getByRole('button', { name: '← Powrót' }).click();
+  await expect(page.getByTestId('todo-view')).toBeVisible();
+  await expect(page.getByTestId('todo-item-ulik:ulik-1:hatch-exceeded')).toHaveCount(0);
+  await expect(page.getByTestId('todo-summary-bar')).toContainText('2');
+  expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(loadCount);
+});
+
+test('usunięcie ulika z listy odświeża listę To-Do po przejściu bez przeładowania', async ({ page }) => {
+  await initApp(page, { language: 'pl' });
+
+  await page.getByRole('button', { name: 'Menu główne' }).click();
+  await page.getByTestId('menu-todo').click();
+  await expect(page.getByTestId('todo-item-ulik:ulik-1:hatch-exceeded')).toBeVisible();
+
+  await page.getByRole('button', { name: '← Powrót' }).click();
+  await expect(page.getByRole('heading', { name: /Pasieczyska/ })).toBeVisible();
+  await page.getByText('Trutowisko Todo').click();
+  await expect(page.getByRole('heading', { name: 'Trutowisko: Trutowisko Todo' })).toBeVisible();
+
+  const loadCount = await page.evaluate(() => performance.getEntriesByType('navigation').length);
+  const ulik1Card = page.locator('[data-testid="mating-hive-card"]', { hasText: 'Ulik 1' });
+  await ulik1Card.getByTestId('delete-ulik-trigger').click();
+  await page.getByTestId('confirm-delete-ulik').click();
+  await expect(ulik1Card).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Menu główne' }).click();
+  await page.getByTestId('menu-todo').click();
+  await expect(page.getByTestId('todo-view')).toBeVisible();
+  await expect(page.getByTestId('todo-item-ulik:ulik-1:hatch-exceeded')).toHaveCount(0);
+  await expect(page.getByTestId('todo-summary-bar')).toContainText('2');
+  expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(loadCount);
+});
+
 test('shows empty state when loaded with no issues, and works in English on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await initApp(page, { language: 'en', emptyData: true });

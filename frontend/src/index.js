@@ -2429,7 +2429,15 @@ async function fetchChildrenForApiary(apiaryId, apiaryType, baseUrl) {
         if (apiaryType === "trutowisko") uliki.push(mapUlikDoc(hDoc, apiaryId, baseUrl));
         else hives.push(mapHiveDoc(hDoc, apiaryId, baseUrl));
     });
-    return { uliki, hives };
+    // Views fed by this fetch (Todo, Performance, apiary counters) must not
+    // regress an in-flight optimistic write or a just-created child when the
+    // query snapshot predates its transaction commit — the child-list
+    // listener may already be released on those views, so nothing else
+    // would correct the stale payload afterwards.
+    if (apiaryType === "trutowisko") {
+        return { uliki: applyPendingChildWrites(includePendingCreatedChildren("uliki", apiaryId, uliki)), hives };
+    }
+    return { uliki, hives: applyPendingChildWrites(includePendingCreatedChildren("hives", apiaryId, hives)) };
 }
 
 function persistSummary(apiaryId, summary) {
@@ -2649,12 +2657,19 @@ async function sendChildListHasMore(kind, apiaryId, loadedCount) {
     }
 }
 
-function subscribeChildList(kind, apiaryId) {
+function subscribeChildList(kind, apiaryId, forceRefresh = false) {
     const key = `${kind}:${apiaryId}`;
     const baseUrl = window.location.href.split('#')[0];
     const limitValue = legacyLoadTestMode ? "all" : listPageSize * currentChildListPage(kind, apiaryId);
     const signature = `${kind}:${apiaryId}:${limitValue}`;
-    if (activeSubscriptions.has(key) && activeSubscriptionSignatures.get(key) === signature) return;
+    // After a create/delete/move the caller forces a refresh: an appended
+    // child may fall beyond the current page limit (or a deleted one may only
+    // exist in pendingCreatedChildren), so the existing listener's visible
+    // result does not change and it never fires — the list would stay stale
+    // until a page reload. Rebinding delivers a fresh snapshot that merges
+    // pending creations/removals; pendingChildWrites still overlays any
+    // in-flight optimistic field writes on top of it.
+    if (!forceRefresh && activeSubscriptions.has(key) && activeSubscriptionSignatures.get(key) === signature) return;
     releaseSubscription(key);
     const receive = kind === "uliki" ? app.ports.ulikiReceived : app.ports.hivesReceived;
     const mapper = kind === "uliki" ? mapUlikDoc : mapHiveDoc;
@@ -2808,7 +2823,7 @@ app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType }) => {
         const pending = pendingCreatedChildren.get(key) || new Map();
         pending.set(created.id, mapUlikDoc({ id: created.id, data: () => created.fields }, apiaryId, baseUrl));
         pendingCreatedChildren.set(key, pending);
-        subscribeChildList("uliki", apiaryId);
+        subscribeChildList("uliki", apiaryId, true);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2925,7 +2940,10 @@ app.ports.jsDeleteUlik.subscribe(async ({ apiaryId, ulikId }) => {
     try {
         await deleteApiaryChild(ulikId);
         removePendingCreatedChild("uliki", apiaryId, ulikId);
-        subscribeChildList("uliki", apiaryId);
+        // A ulik appended beyond a full query page is held locally until it
+        // enters the Firestore result. Rebind so deleting it refreshes that
+        // local list entry immediately, without changing the page size.
+        subscribeChildList("uliki", apiaryId, true);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -2951,6 +2969,7 @@ app.ports.jsMoveUlik.subscribe(async ({ sourceApiaryId, targetApiaryId, ulikId }
     }
     try {
         await updateApiaryChild(ulikId, { apiaryId: targetApiaryId });
+        subscribeChildList("uliki", sourceApiaryId, true);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -3152,7 +3171,7 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
         // The ordered query may not include a newly appended hive when the
         // current page is full. Keep that created hive visible alongside the
         // current result without changing the user's pagination state.
-        subscribeChildList("hives", apiaryId);
+        subscribeChildList("hives", apiaryId, true);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -3556,7 +3575,7 @@ app.ports.jsDeleteHive.subscribe(async ({ apiaryId, hiveId }) => {
         // A hive appended beyond a full query page is held locally until it
         // enters the Firestore result. Rebind so deleting it refreshes that
         // local list entry immediately, without changing the page size.
-        subscribeChildList("hives", apiaryId);
+        subscribeChildList("hives", apiaryId, true);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }

@@ -132,6 +132,12 @@ test('nowy ulik jest od razu widoczny po przekroczeniu granicy stronicowania', a
   await page.getByRole('button', { name: 'Zapisz' }).click();
   await expect(page.getByText('Nowy ulik po granicy strony')).toBeVisible();
   await expect(page.getByTestId('load-more-uliki')).toHaveCount(0);
+
+  const createdUlikCard = page.locator('[data-testid="mating-hive-card"]', { hasText: 'Nowy ulik po granicy strony' });
+  await createdUlikCard.getByTestId('delete-ulik-trigger').click();
+  await page.getByTestId('confirm-delete-ulik').click();
+  await expect(page.getByText('Nowy ulik po granicy strony')).toHaveCount(0);
+  await expect(page.getByTestId('load-more-uliki')).toHaveCount(0);
 });
 
 test('nowy ul jest od razu widoczny także po przekroczeniu granicy stronicowania', async ({ page }) => {
@@ -166,4 +172,38 @@ test('nowy ul jest od razu widoczny także po przekroczeniu granicy stronicowani
   await page.getByTestId('confirm-delete-hive').click();
   await expect(page.getByText('Nowy ul po granicy strony')).toHaveCount(0);
   await expect(page.getByTestId('load-more-hives')).toHaveCount(0);
+});
+
+test('ulik weselny jest od razu widoczny po dodaniu i znika od razu po usunięciu', async ({ page }) => {
+  await page.evaluate(() => {
+    const makeUlik = (id, name, order) => ({
+      id, apiaryId: 'add-del-ulik-apiary', name, hiveType: 'Mini plus', hasQueen: false,
+      queen: { breedLine: '', hasOpalit: false, color: '', number: '' },
+      state: 'bezmatek', expectedHatchDate: '', expectedMatingDate: '', queenIntroducedAt: null,
+      nfcLink: '', order, history: []
+    });
+    const uliki = [makeUlik('add-del-ulik-1', 'Ulik istniejący', 0)];
+    localStorage.setItem('__E2E_STATE__', JSON.stringify({
+      apiaries: [{ id: 'add-del-ulik-apiary', name: 'Trutowisko dodaj usuń', apiaryType: 'trutowisko', adminId: 'cross-view-user', order: 0, ulikCount: 1, ulikStateCounts: { bezmatek: 1 }, hives: [], uliki }],
+      hives: {}, uliki: { 'add-del-ulik-apiary': uliki }, notes: {},
+      userSettings: { frameTypes: [], ulikTypes: ['Mini plus'], breedLines: [], darkMode: false, language: 'pl', hatchingToMatingDays: 12, maxUlikHistoryLimit: 40, enableTrutowiska: true, enablePasieczyskaTowarowe: true, enableQueenRearing: false }
+    }));
+  });
+  await page.reload();
+  await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'cross-view-user', email: 'cross-view@beelog.test' }));
+  await page.getByText('Trutowisko dodaj usuń').click();
+  await expect(page.getByRole('heading', { name: 'Trutowisko: Trutowisko dodaj usuń' })).toBeVisible();
+
+  const loadCount = await page.evaluate(() => performance.getEntriesByType('navigation').length);
+  await page.getByText('+ Dodaj Ulik Weselny').click();
+  await page.getByPlaceholder('np. Ulik #01').fill('Nowy ulik do usunięcia');
+  await page.getByRole('button', { name: 'Zapisz' }).click();
+  await expect(page.locator('[data-testid="mating-hive-card"]', { hasText: 'Nowy ulik do usunięcia' })).toBeVisible();
+
+  const createdUlikCard = page.locator('[data-testid="mating-hive-card"]', { hasText: 'Nowy ulik do usunięcia' });
+  await createdUlikCard.getByTestId('delete-ulik-trigger').click();
+  await page.getByTestId('confirm-delete-ulik').click();
+  await expect(page.getByText('Nowy ulik do usunięcia')).toHaveCount(0);
+  await expect(page.locator('[data-testid="mating-hive-card"]', { hasText: 'Ulik istniejący' })).toBeVisible();
+  expect(await page.evaluate(() => performance.getEntriesByType('navigation').length)).toBe(loadCount);
 });

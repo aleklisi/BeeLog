@@ -1,5 +1,16 @@
 # Changelog
 
+## [2026-12-12] Odświeżanie To-Do i innych widoków po przejściach między listami, szczegółami i pasiekami
+
+- Zweryfikowano pozostałe przejścia (To-Do → szczegóły ulika/ula → powrót, lista ulików → To-Do, lista pasiek, Analiza, Wstecz przeglądarki): wszystkie korzystają ze zsynchronizowanego cache modelu i tych samych portów ładujących, więc zmiany stanu oraz dodanie/usunięcie ulika/ula są widoczne od razu, bez przeładowania strony.
+- Naprawiono wyścig w pobieraniu szczegółów pasiek dla To-Do/Analizy (`fetchChildrenForApiary`): odpowiedź zapytania sprzed commitu transakcji nie cofa już optymistycznej zmiany pola ani pomija świeżo utworzonego dziecka — nakładane są zapisy w trakcie (`pendingChildWrites`) i lokalnie utworzone elementy (`pendingCreatedChildren`), jak w subskrypcji listy.
+- Dodano testy E2E: zmiana stanu ulika z poziomu To-Do usuwa zadanie po powrocie, a usunięcie ulika z listy usuwa je z To-Do po przejściu przez menu (bez przeładowania).
+
+## [2026-12-12] Natychmiastowe odświeżanie listy ulików weselnych po dodaniu i usunięciu
+
+- Naprawiono nieodświeżanie listy ulików weselnych (oraz analogicznie uli towarowych) po dodaniu/usunięciu bez przeładowania strony: strażnik niezmienionej sygnatury subskrypcji listy (`subscribeChildList`) sprawiał, że wymuszone ponowne subskrypcje po zapisie były pomijane, a odświeżenie zależało od zdarzenia listenera `onSnapshot`, które nie zachodzi, gdy nowy element wykracza poza bieżącą stronę zapytania lub usunięty istniał tylko w lokalnym `pendingCreatedChildren`; dodawanie, usuwanie i przenoszenie ulika/ula wymusza teraz świeży snapshot (nadal z nakładką zapisów w trakcie), bez zmiany stronicowania.
+- Dodano testy E2E: nowy ulik weselny pojawia się od razu po dodaniu i znika od razu po usunięciu (także po przekroczeniu granicy strony) oraz identyfikatory `data-testid` przycisków usuwania ulika.
+
 ## [2026-12-12] Routing URL: Browser.application, Route.elm i strona 404
 
 - Główna aplikacja przeszła z `Browser.element` na `Browser.application` z parsowaniem trasy przez `Url.Parser` w nowym `frontend/src/Route.elm`: trasy publiczne (`/`, `/login`, `/nasze-pasieki`, `/<slug>`) oraz nowy schemat panelu (`/panel/…`) dla widoków zalogowanych; nieznane URL-e renderują stronę 404 (`Views/NotFound.elm`), a `Main` wybiera stronę przez unię `Page` delegującą do modułów `Views/*` i ustawia tytuł dokumentu per strona.

@@ -319,7 +319,7 @@ ulikCardView t apiaryId model ulik =
              , Ui.itemActions
                 [ Ui.compactButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", stopPropagationOn "click" (Decode.succeed (OpenMoveUlikModal apiaryId ulik, True)), title t.moveMatingHive ] [ text (t.localize "🚚") ]
                 , Ui.compactButton (Ui.MatingState "m") [ stopPropagationOn "click" (Decode.succeed (OpenRenameUlikModal apiaryId ulik, True)), title t.edit ] [ text (t.localize "✏️") ]
-                , Ui.compactButton Ui.Destructive [ stopPropagationOn "click" (Decode.succeed (OpenDeleteUlikModal apiaryId ulik, True)), title t.delete ] [ text (t.localize "🗑️") ]
+                , Ui.compactButton Ui.Destructive [ attribute "data-testid" "delete-ulik-trigger", stopPropagationOn "click" (Decode.succeed (OpenDeleteUlikModal apiaryId ulik, True)), title t.delete ] [ text (t.localize "🗑️") ]
                 ]
              ]
                 ++ (let

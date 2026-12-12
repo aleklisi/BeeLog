@@ -290,7 +290,7 @@ modalsView t model =
                     , p [] [ text (t.localize "Czy na pewno chcesz usunąć ulik \"" ++ info.ulikName ++ t.localize "\" wraz ze wszystkimi notatkami?") ]
                     , Ui.formActions
                         [ Ui.actionButton Ui.Secondary [ onClick CloseDeleteUlikModal ] [ text (t.localize "Anuluj") ]
-                        , Ui.actionButton Ui.Destructive [ onClick (SubmitDeleteUlik info.apiaryId info.ulikId) ] [ text (t.localize "Potwierdź usunięcie") ]
+                        , Ui.actionButton Ui.Destructive [ attribute "data-testid" "confirm-delete-ulik", onClick (SubmitDeleteUlik info.apiaryId info.ulikId) ] [ text (t.localize "Potwierdź usunięcie") ]
                         ]
                     ]
 
