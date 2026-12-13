@@ -123,6 +123,8 @@ decodeHives =
             |> andMap (Decode.field "workFrameEnabledAt" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             |> andMap (decodeIntField "lastWorkFrameSection" 0)
             |> andMap (Decode.field "lastWorkFrameCutDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+            |> andMap (decodeBoolField "breedingEvaluationEnabled" False)
+            |> andMap (decodeBoolField "varroaMonitoringEnabled" False)
         )
 
 decodeUlikHistoryEntry : Decode.Decoder UlikHistoryEntry
@@ -190,6 +192,7 @@ decodeApiaries =
             |> andMap (decodeIntMap "frameTypeCounts")
             |> andMap (Decode.field "uliki" decodeUliki |> Decode.maybe |> Decode.map (Maybe.withDefault []))
             |> andMap (Decode.field "hives" decodeHives |> Decode.maybe |> Decode.map (Maybe.withDefault []))
+            |> andMap (Decode.field "varroaMonitoringMethod" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault "osyp"))
         )
 
 
@@ -233,6 +236,7 @@ decodeUserSettings =
         |> andMap (optionalSetting "enableTrutowiska" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) True)
         |> andMap (optionalSetting "enablePasieczyskaTowarowe" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) True)
         |> andMap (optionalSetting "enableQueenRearing" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
+        |> andMap (optionalSetting "enableBreedingEvaluation" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
         |> andMap (optionalSetting "defaultGraftCount" Decode.int 24)
         |> andMap (optionalSetting "starterDurationDays" Decode.int 1)
         |> andMap (optionalSetting "isolationDay" Decode.int 10)
@@ -247,6 +251,7 @@ decodeUserSettings =
         |> andMap (optionalSetting "trelloListFinisherId" Decode.string "")
         |> andMap (optionalSetting "trelloListIncubatorId" Decode.string "")
         |> andMap (optionalSetting "trelloListCompletedId" Decode.string "")
+        |> andMap (optionalSetting "enableVarroaMonitoring" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
 
 optionalSetting : String -> Decode.Decoder a -> a -> Decode.Decoder a
 optionalSetting name decoder fallback =

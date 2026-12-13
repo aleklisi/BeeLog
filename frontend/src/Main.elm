@@ -45,11 +45,23 @@ import Navigation exposing (applyNavigation, recordHistory, NavigationHistoryMod
 import Analytics exposing (..)
 import Ordering exposing (..)
 import Hive.Korpus exposing (..)
+import Hive.BreedingEvaluation as Breeding
 import Hive.Snapshot exposing (..)
 import Ui.Components as Ui
 import Todo.Rules as TodoRules
 import Notes.Tags as NoteTags
 import Ports exposing (..)
+import Update.Apiary as UpdateApiary
+import Update.Auth as UpdateAuth
+import Update.Data as UpdateData
+import Update.Hive as UpdateHive
+import Update.Korpus as UpdateKorpus
+import Update.Notes as UpdateNotes
+import Update.QueenRearing as UpdateQueenRearing
+import Update.Settings as UpdateSettings
+import Update.System as UpdateSystem
+import Update.Trello as UpdateTrello
+import Update.Ulik as UpdateUlik
 import Url
 
 
@@ -227,6 +239,8 @@ initWithKey flags url navKey =
       , enableTrutowiska = True
       , enablePasieczyskaTowarowe = True
       , enableQueenRearing = False
+      , enableBreedingEvaluation = False
+      , enableVarroaMonitoring = False
       , defaultGraftCount = 24
       , starterDurationDays = 1
       , isolationDay = 10
@@ -270,6 +284,12 @@ initWithKey flags url navKey =
       , editingQueenResource = Nothing
       , expandedSettingsSections = [ SectionPublicProfile ]
       , expandedHiveSections = []
+      , breedingEvaluationForm = Dict.empty
+      , breedingEvaluationHoneyFlows = []
+      , breedingEvaluationErrors = Dict.empty
+      , breedingEvaluationSaving = False
+      , breedingExportDialog = Nothing
+      , breedingExportBusy = False
       , showAccountDeletion = False
       , deletionPhrase = ""
       , deletionError = Nothing
@@ -333,6 +353,19 @@ initWithKey flags url navKey =
       , zapotrzebowanieWynik = []
       , zapotrzebowanieSearched = False
       , zapotrzebowanieBlad = Nothing
+      , commercialHiveSubView = CHSubViewHives
+      , varroaSelectedHiveId = Nothing
+      , varroaMeasurements = []
+      , varroaLoading = False
+      , varroaError = Nothing
+      , varroaFormInsertionDate = ""
+      , varroaFormRemovalDate = ""
+      , varroaFormMiteCount = ""
+      , varroaFormBeeCount = 0
+      , varroaFormResultPreview = ""
+      , varroaFormError = Nothing
+      , varroaIgnoredCount = 0
+      , varroaLoadedApiaryId = Nothing
       }
     , Cmd.batch
         [ cmd
@@ -1071,6 +1104,21 @@ updateModel msg model =
             in
             ( newModel, cmd )
 
+        ToggleEnableBreedingEvaluation ->
+            if not model.enablePasieczyskaTowarowe then
+                ( model, Cmd.none )
+
+            else
+                let
+                    updated = { model | enableBreedingEvaluation = not model.enableBreedingEvaluation }
+                in
+                case model.authState of
+                    LoggedIn user ->
+                        ( updated, saveSettings user updated )
+
+                    LoggedOut ->
+                        ( updated, Cmd.none )
+
         ToggleMainMenu ->
             ( { model | menuExpanded = not model.menuExpanded }, Cmd.none )
 
@@ -1087,6 +1135,276 @@ updateModel msg model =
 
         ToggleHiveSection section ->
             ( { model | expandedHiveSections = toggleHiveSection section model.expandedHiveSections }, Cmd.none )
+
+        BreedingEvaluationInput key value ->
+            ( { model
+                | breedingEvaluationForm = Dict.insert key value model.breedingEvaluationForm
+                , breedingEvaluationErrors = Dict.remove key model.breedingEvaluationErrors
+              }
+            , Cmd.none
+            )
+
+        ToggleBreedingDisease option checked ->
+            let
+                current =
+                    Dict.get "Q20" model.breedingEvaluationForm
+                        |> Maybe.withDefault ""
+                        |> String.split ","
+                        |> List.map String.trim
+                        |> List.filter (\value -> value /= "")
+
+                updated =
+                    Breeding.setDiseaseSelection current option checked
+            in
+            ( { model
+                | breedingEvaluationForm = Dict.insert "Q20" (String.join ", " updated) model.breedingEvaluationForm
+                , breedingEvaluationErrors = Dict.remove "Q20" model.breedingEvaluationErrors
+              }
+            , Cmd.none
+            )
+
+        AddBreedingHoneyFlow ->
+            ( { model | breedingEvaluationHoneyFlows = model.breedingEvaluationHoneyFlows ++ [ { name = "", kg = "" } ] }, Cmd.none )
+
+        RemoveBreedingHoneyFlow index ->
+            ( { model
+                | breedingEvaluationHoneyFlows =
+                    List.indexedMap (\i flow -> ( i, flow )) model.breedingEvaluationHoneyFlows
+                        |> List.filterMap (\( i, flow ) -> if i == index then Nothing else Just flow)
+              }
+            , Cmd.none
+            )
+
+        UpdateBreedingHoneyFlow index field value ->
+            ( { model
+                | breedingEvaluationHoneyFlows =
+                    List.indexedMap
+                        (\i flow ->
+                            if i /= index then
+                                flow
+
+                            else if field == "name" then
+                                { flow | name = value }
+
+                            else
+                                { flow | kg = value }
+                        )
+                        model.breedingEvaluationHoneyFlows
+                , breedingEvaluationErrors = Dict.remove "Q17" model.breedingEvaluationErrors
+              }
+            , Cmd.none
+            )
+
+        SaveBreedingEvaluation apiaryId hiveId authorId authorEmail ->
+            if model.breedingEvaluationSaving then
+                ( model, Cmd.none )
+
+            else
+                let
+                    effectiveForm =
+                        if Dict.get "DATA" model.breedingEvaluationForm == Nothing && model.currentDate /= "" then
+                            Dict.insert "DATA" model.currentDate model.breedingEvaluationForm
+
+                        else
+                            model.breedingEvaluationForm
+
+                    errors =
+                        Breeding.validateForm model.currentDate effectiveForm model.breedingEvaluationHoneyFlows
+                in
+                if Dict.isEmpty errors then
+                    case model.authState of
+                        LoggedIn _ ->
+                            ( { model
+                                | breedingEvaluationForm = effectiveForm
+                                , breedingEvaluationErrors = Dict.empty
+                                , breedingEvaluationSaving = True
+                                , errorMessage = Nothing
+                              }
+                            , jsSaveBreedingEvaluation
+                                { apiaryId = apiaryId
+                                , hiveId = hiveId
+                                , text = Breeding.formatNote (model.language == EN) effectiveForm model.breedingEvaluationHoneyFlows
+                                , authorId = authorId
+                                , authorEmail = authorEmail
+                                , tags = []
+                                }
+                            )
+
+                        LoggedOut ->
+                            ( model, Cmd.none )
+
+                else
+                    ( { model | breedingEvaluationForm = effectiveForm, breedingEvaluationErrors = errors }, Cmd.none )
+
+        BreedingEvaluationSaved _ ->
+            let
+                expanded =
+                    if List.member "evaluation" model.expandedHiveSections then
+                        model.expandedHiveSections
+
+                    else
+                        "evaluation" :: model.expandedHiveSections
+            in
+            ( { model
+                | breedingEvaluationForm = Dict.empty
+                , breedingEvaluationHoneyFlows = []
+                , breedingEvaluationErrors = Dict.empty
+                , breedingEvaluationSaving = False
+                , expandedHiveSections = expanded
+                , successMessage = Just (if model.language == EN then "Review saved." else "Przegląd zapisany.")
+              }
+            , Cmd.none
+            )
+
+        OpenBreedingExport scope apiaryId hiveId hiveName returnFocusTestId ->
+            let
+                ( fromDate, toDate ) =
+                    if Breeding.isValidDate model.currentDate then
+                        Breeding.defaultRange model.currentDate
+
+                    else
+                        ( "", "" )
+
+                dialog =
+                    { scope = scope
+                    , apiaryId = apiaryId
+                    , hiveId = hiveId
+                    , hiveName = hiveName
+                    , from = fromDate
+                    , to = toDate
+                    , error = Nothing
+                    , returnFocusTestId = returnFocusTestId
+                    }
+            in
+            ( { model | breedingExportDialog = Just dialog, breedingExportBusy = False }
+            , jsFocusElement "evaluation-export-from"
+            )
+
+        UpdateBreedingExportDate field value ->
+            ( { model
+                | breedingExportDialog =
+                    model.breedingExportDialog
+                        |> Maybe.map
+                            (\dialog ->
+                                if field == "from" then
+                                    { dialog | from = value, error = Nothing }
+
+                                else
+                                    { dialog | to = value, error = Nothing }
+                            )
+              }
+            , Cmd.none
+            )
+
+        CloseBreedingExport ->
+            if model.breedingExportBusy then
+                ( model, Cmd.none )
+
+            else
+                let
+                    focusCmd =
+                        model.breedingExportDialog
+                            |> Maybe.map (\dialog -> jsFocusElement dialog.returnFocusTestId)
+                            |> Maybe.withDefault Cmd.none
+                in
+                ( { model | breedingExportDialog = Nothing, breedingExportBusy = False }, focusCmd )
+
+        ConfirmBreedingExport ->
+            case model.breedingExportDialog of
+                Just dialog ->
+                    case Breeding.validateRange dialog.from dialog.to of
+                        Err message ->
+                            ( { model | breedingExportDialog = Just { dialog | error = Just message } }, Cmd.none )
+
+                        Ok () ->
+                            ( { model | breedingExportBusy = True, breedingExportDialog = Just { dialog | error = Nothing } }
+                            , jsLoadBreedingEvaluationNotes
+                                { scope = dialog.scope
+                                , apiaryId = dialog.apiaryId
+                                , hiveId = dialog.hiveId
+                                , apiaryName =
+                                    model.apiaries
+                                        |> List.filter (\apiary -> apiary.id == dialog.apiaryId)
+                                        |> List.head
+                                        |> Maybe.map .name
+                                        |> Maybe.withDefault ""
+                                , hiveName = dialog.hiveName
+                                }
+                            )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        BreedingExportNotesReceived result ->
+            case ( result, model.breedingExportDialog ) of
+                ( Ok payload, Just dialog ) ->
+                    let
+                        entries =
+                            Breeding.exportRows dialog.from dialog.to payload.groups
+                    in
+                    if List.isEmpty entries then
+                        ( { model
+                            | breedingExportBusy = False
+                            , breedingExportDialog =
+                                Just
+                                    { dialog
+                                        | error =
+                                            Just
+                                                (if model.language == EN then
+                                                    "No reviews in the selected range."
+
+                                                 else
+                                                    "Brak przeglądów w wybranym zakresie."
+                                                )
+                                    }
+                          }
+                        , Cmd.none
+                        )
+
+                    else
+                        let
+                            fileName =
+                                if dialog.scope == "all" then
+                                    Breeding.fileNameForAll dialog.from dialog.to
+
+                                else
+                                    Breeding.fileNameForHive dialog.hiveId dialog.from dialog.to
+
+                            focusCmd =
+                                if dialog.returnFocusTestId == "" then
+                                    Cmd.none
+
+                                else
+                                    jsFocusElement dialog.returnFocusTestId
+                        in
+                        ( { model
+                            | breedingExportDialog = Nothing
+                            , breedingExportBusy = False
+                            , successMessage =
+                                Just
+                                    (if model.language == EN then
+                                        "Evaluation data exported."
+
+                                     else
+                                        "Wyeksportowano dane z oceny."
+                                    )
+                          }
+                        , Cmd.batch
+                            [ jsDownloadCsv { fileName = fileName, content = Breeding.buildCsv (model.language == EN) entries }
+                            , focusCmd
+                            ]
+                        )
+
+                ( Err err, Just dialog ) ->
+                    ( { model
+                        | breedingExportBusy = False
+                        , breedingExportDialog = Just { dialog | error = Just err }
+                      }
+                    , Cmd.none
+                    )
+
+                ( _, Nothing ) ->
+                    ( { model | breedingExportBusy = False }, Cmd.none )
 
         OpenPrivacyPolicy ->
             ( { model | showPrivacyPolicy = True }, Cmd.none )
@@ -1200,6 +1518,299 @@ updateModel msg model =
                     in
                     ( newModel, cmd )
 
+        ToggleEnableVarroaMonitoring ->
+            let
+                newEnable =
+                    not model.enableVarroaMonitoring
+
+                newModel =
+                    { model
+                        | enableVarroaMonitoring = newEnable
+                        , commercialHiveSubView =
+                            if not newEnable && model.commercialHiveSubView == CHSubViewVarroa then
+                                CHSubViewHives
+
+                            else
+                                model.commercialHiveSubView
+                        , varroaSelectedHiveId =
+                            if not newEnable then
+                                Nothing
+
+                            else
+                                model.varroaSelectedHiveId
+                    }
+
+                cmd =
+                    case model.authState of
+                        LoggedIn user ->
+                            saveSettings user newModel
+
+                        _ ->
+                            Cmd.none
+            in
+            ( newModel, cmd )
+
+        ToggleVarroaSubView subView ->
+            ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing }, Cmd.none )
+
+        VarroaLoadMeasurements ->
+            ( { model | varroaLoading = True, varroaError = Nothing }, jsLoadVarroaMeasurements { apiaryId = model.varroaLoadedApiaryId |> Maybe.withDefault "" } )
+
+        VarroaMeasurementsReceived result ->
+            case result of
+                Ok data ->
+                    ( { model
+                        | varroaMeasurements = data.hives
+                        , varroaLoading = False
+                        , varroaError = Nothing
+                        , varroaLoadedApiaryId = Just data.apiaryId
+                        , varroaIgnoredCount = data.ignoredCount
+                      }
+                    , Cmd.none
+                    )
+
+                Err err ->
+                    ( { model | varroaLoading = False, varroaError = Just err }, Cmd.none )
+
+        VarroaLoadMeasurementsFinished ->
+            ( { model | varroaLoading = False }, Cmd.none )
+
+        VarroaMeasurementError err ->
+            ( { model | varroaError = Just err, varroaLoading = False }, Cmd.none )
+
+        UpdateVarroaFormInsertionDate val ->
+            ( { model | varroaFormInsertionDate = val, varroaFormError = Nothing }, Cmd.none )
+
+        UpdateVarroaFormRemovalDate val ->
+            ( { model | varroaFormRemovalDate = val, varroaFormError = Nothing }, Cmd.none )
+
+        UpdateVarroaFormMiteCount val ->
+            ( { model | varroaFormMiteCount = val, varroaFormError = Nothing }, Cmd.none )
+
+        UpdateVarroaFormBeeCount val ->
+            ( { model | varroaFormBeeCount = val, varroaFormError = Nothing }, Cmd.none )
+
+        UpdateVarroaFormResultPreview val ->
+            ( { model | varroaFormResultPreview = val }, Cmd.none )
+
+        SelectVarroaHive hiveId ->
+            ( { model | varroaSelectedHiveId = Just hiveId }, Cmd.none )
+
+        ClearVarroaSelection ->
+            ( { model | varroaSelectedHiveId = Nothing }, Cmd.none )
+
+        SaveVarroaMeasurement ->
+            let
+                apiaryId =
+                    case model.viewState of
+                        HiveListView info ->
+                            info.apiaryId
+
+                        _ ->
+                            ""
+
+                selectedHiveId =
+                    model.varroaSelectedHiveId |> Maybe.withDefault ""
+
+                apiary =
+                    List.head (List.filter (\a -> a.id == apiaryId) model.apiaries)
+
+                method =
+                    apiary |> Maybe.map .varroaMonitoringMethod |> Maybe.withDefault "osyp"
+
+                selectedHive =
+                    List.head (List.filter (\h -> h.id == selectedHiveId) model.hives)
+
+                hiveMonitored =
+                    selectedHive |> Maybe.map .varroaMonitoringEnabled |> Maybe.withDefault False
+            in
+            case ( apiary, selectedHive, hiveMonitored ) of
+                ( Just _, Just hive, True ) ->
+                    let
+                        insertionDate =
+                            if method == "osyp" then
+                                model.varroaFormInsertionDate
+
+                            else
+                                model.currentDate
+
+                        removalDate =
+                            if method == "osyp" then
+                                model.varroaFormRemovalDate
+
+                            else
+                                model.currentDate
+
+                        miteCountStr =
+                            String.trim model.varroaFormMiteCount
+
+                        beeCount =
+                            model.varroaFormBeeCount
+
+                        miteCount =
+                            String.toFloat (String.replace "," "." miteCountStr)
+                    in
+                    case ( method, miteCount, ( insertionDate, removalDate ) ) of
+                        ( "osyp", Just mc, ( insDate, remDate ) ) ->
+                            if mc < 0 then
+                                ( { model | varroaFormError = Just (if model.language == EN then "Mite count cannot be negative." else "Liczba roztoczy nie może być ujemna.") }, Cmd.none )
+
+                            else if String.trim insDate == "" || String.trim remDate == "" then
+                                ( { model | varroaFormError = Just (if model.language == EN then "Please fill in both dates." else "Wypełnij obie daty.") }, Cmd.none )
+
+                            else if remDate < insDate then
+                                ( { model | varroaFormError = Just (if model.language == EN then "Removal date must not be earlier than insertion date." else "Data wyjęcia nie może być wcześniejsza niż data włożenia.") }, Cmd.none )
+
+                            else if remDate == insDate then
+                                ( { model | varroaFormError = Just (if model.language == EN then "Measurement period must be at least one day." else "Okres pomiaru musi wynosić co najmniej jeden dzień.") }, Cmd.none )
+
+                            else
+                                let
+                                    days =
+                                        case ( parseDate insDate, parseDate remDate ) of
+                                            ( Just (iy, im, id), Just (ry, rm, rd) ) ->
+                                                dateToDays ry rm rd - dateToDays iy im id
+
+                                            _ ->
+                                                1
+
+                                    dailyDrop =
+                                        if days > 0 then
+                                            mc / toFloat days
+
+                                        else
+                                            0
+
+                                    resultText =
+                                        if model.language == EN then
+                                            String.fromFloat dailyDrop ++ " mites/day"
+
+                                        else
+                                            String.fromFloat dailyDrop ++ " roztoczy/dzień"
+
+                                    noteText =
+                                        "[BeeLog warroza v1]\n"
+                                        ++ "[METODA] osyp\n"
+                                        ++ "[DATA-WSADZENIA] " ++ insDate ++ "\n"
+                                        ++ "[DATA-WYJECIA] " ++ remDate ++ "\n"
+                                        ++ "[DNI] " ++ String.fromInt days ++ "\n"
+                                        ++ "[ROZTOCZE] " ++ String.fromFloat mc ++ "\n"
+                                        ++ "[WYNIK] " ++ String.fromFloat dailyDrop
+
+                                    tags =
+                                        [ "varroa" ]
+
+                                    authorId =
+                                        case model.authState of
+                                            LoggedIn u ->
+                                                u.uid
+
+                                            _ ->
+                                                ""
+
+                                    authorEmail =
+                                        case model.authState of
+                                            LoggedIn u ->
+                                                u.email
+
+                                            _ ->
+                                                ""
+                                in
+                                ( { model
+                                    | varroaFormResultPreview = resultText
+                                    , varroaFormError = Nothing
+                                  }
+                                , jsSaveVarroaMeasurement
+                                    { apiaryId = apiaryId
+                                    , hiveId = hive.id
+                                    , text = noteText
+                                    , authorId = authorId
+                                    , authorEmail = authorEmail
+                                    , tags = tags
+                                    }
+                                )
+
+                        ( "na100pszczol", Just mc, _ ) ->
+                            if mc < 0 then
+                                ( { model | varroaFormError = Just (if model.language == EN then "Mite count cannot be negative." else "Liczba roztoczy nie może być ujemna.") }, Cmd.none )
+
+                            else if beeCount <= 0 then
+                                ( { model | varroaFormError = Just (if model.language == EN then "Please select a bee count." else "Wybierz liczbę pszczół.") }, Cmd.none )
+
+                            else
+                                let
+                                    result =
+                                        toFloat (ceiling (mc * 100.0 / toFloat beeCount))
+
+                                    resultText =
+                                        String.fromFloat result ++ " %"
+
+                                    noteText =
+                                        "[BeeLog warroza v1]\n"
+                                        ++ "[METODA] na100pszczol\n"
+                                        ++ "[DATA] " ++ model.currentDate ++ "\n"
+                                        ++ "[PSZCZOLY] " ++ String.fromInt beeCount ++ "\n"
+                                        ++ "[ROZTOCZE] " ++ String.fromFloat mc ++ "\n"
+                                        ++ "[WYNIK] " ++ String.fromFloat result
+
+                                    tags =
+                                        [ "varroa" ]
+
+                                    authorId =
+                                        case model.authState of
+                                            LoggedIn u ->
+                                                u.uid
+
+                                            _ ->
+                                                ""
+
+                                    authorEmail =
+                                        case model.authState of
+                                            LoggedIn u ->
+                                                u.email
+
+                                            _ ->
+                                                ""
+                                in
+                                ( { model
+                                    | varroaFormResultPreview = resultText
+                                    , varroaFormError = Nothing
+                                  }
+                                , jsSaveVarroaMeasurement
+                                    { apiaryId = apiaryId
+                                    , hiveId = hive.id
+                                    , text = noteText
+                                    , authorId = authorId
+                                    , authorEmail = authorEmail
+                                    , tags = tags
+                                    }
+                                )
+
+                        _ ->
+                            ( { model | varroaFormError = Just (if model.language == EN then "Invalid measurement data." else "Nieprawidłowe dane pomiaru.") }, Cmd.none )
+
+                ( _, _, False ) ->
+                    ( { model | varroaFormError = Just (if model.language == EN then "Hive monitoring is not enabled." else "Monitorowanie ula nie jest włączone.") }, Cmd.none )
+
+                _ ->
+                    ( { model | varroaFormError = Just (if model.language == EN then "Please select a hive and apiary." else "Wybierz ul i pasiekę.") }, Cmd.none )
+
+        VarroaMeasurementSaved ->
+            ( { model
+                | varroaFormInsertionDate = ""
+                , varroaFormRemovalDate = ""
+                , varroaFormMiteCount = ""
+                , varroaFormBeeCount = 0
+                , varroaFormResultPreview = ""
+                , varroaFormError = Nothing
+                , varroaLoading = True
+              }
+            , jsLoadVarroaMeasurements { apiaryId = model.varroaLoadedApiaryId |> Maybe.withDefault "" } )
+
+        RefreshVarroaMeasurements ->
+            ( { model | varroaLoading = True, varroaError = Nothing }
+            , jsLoadVarroaMeasurements { apiaryId = model.varroaLoadedApiaryId |> Maybe.withDefault "" } )
+
         AuthStateUpdated { uid, email } ->
             if uid == "" then
                 ( { model | authState = LoggedOut, viewState = if isPublicView model.viewState then model.viewState else LoginView, apiaries = [], notes = [], notesByHive = Dict.empty, viewHistory = [] }, Cmd.none )
@@ -1287,6 +1898,8 @@ updateModel msg model =
                                 , enableTrutowiska = settings.enableTrutowiska
                                 , enablePasieczyskaTowarowe = settings.enablePasieczyskaTowarowe
                                 , enableQueenRearing = settings.enableQueenRearing
+                                , enableBreedingEvaluation = settings.enableBreedingEvaluation
+                                , enableVarroaMonitoring = settings.enableVarroaMonitoring
                                 , defaultGraftCount = settings.defaultGraftCount
                                 , starterDurationDays = settings.starterDurationDays
                                 , isolationDay = settings.isolationDay
@@ -2291,7 +2904,23 @@ updateModel msg model =
                     ( { model | apiariesLoaded = True, errorMessage = Just ("Błąd dekodowania pasieczysk: " ++ err) }, Cmd.none )
 
         NavigateTo state ->
-            applyNavigation RecordView state model
+            let
+                ( navModel, navCmd ) =
+                    applyNavigation RecordView state model
+
+                resetModel =
+                    case state of
+                        HiveListView { apiaryId } ->
+                            { navModel
+                                | commercialHiveSubView = CHSubViewHives
+                                , varroaSelectedHiveId = Nothing
+                                , varroaLoadedApiaryId = Just apiaryId
+                            }
+
+                        _ ->
+                            navModel
+            in
+            ( resetModel, navCmd )
 
         NavigateBack fallback ->
             case model.viewHistory of
@@ -2640,7 +3269,7 @@ updateModel msg model =
                         , errorMessage = Nothing
                         , successMessage = Nothing
                       }
-                    , jsUpdateApiary { apiaryId = apiary.id, name = model.editApiaryNameInput }
+                    , jsUpdateApiary { apiaryId = apiary.id, name = model.editApiaryNameInput, varroaMonitoringMethod = apiary.varroaMonitoringMethod }
                     )
 
                 Nothing ->
@@ -2916,6 +3545,12 @@ updateModel msg model =
 
                             "hasSuper" ->
                                 { h | hasSuper = value == "true" }
+
+                            "breedingEvaluationEnabled" ->
+                                { h | breedingEvaluationEnabled = value == "true" }
+
+                            "varroaMonitoringEnabled" ->
+                                { h | varroaMonitoringEnabled = value == "true" }
 
                             "superFrameType" ->
                                 { h | superFrameType = value }
@@ -4229,6 +4864,8 @@ updateModel msg model =
             ( { model
                 | nfcOperation = ""
                 , workFrameSaving = False
+                , breedingEvaluationSaving = False
+                , breedingExportBusy = False
                 , errorMessage = Just
                     (if err == "Enter a valid graft date." && model.language == PL then
                         "Wprowadź prawidłową datę przekładania larw."
@@ -4529,6 +5166,9 @@ subscriptions _ =
         , ulikiReceived (\val -> UlikiDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeUliki val)))
         , notesReceived (\val -> NotesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeNotesEnvelope val)))
         , workFrameCutSaved WorkFrameCutSaved
+        , breedingEvaluationSaved BreedingEvaluationSaved
+        , breedingEvaluationNotesReceived
+            (\val -> BreedingExportNotesReceived (Result.mapError Decode.errorToString (Decode.decodeValue Breeding.decodeExportPayload val)))
         , hivesHasMore HivesHasMoreChanged
         , ulikiHasMore UlikiHasMoreChanged
         , notesHasMore NotesHasMoreChanged

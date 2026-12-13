@@ -105,6 +105,8 @@ type alias Hive =
     , workFrameEnabledAt : String
     , lastWorkFrameSection : Int
     , lastWorkFrameCutDate : String
+    , breedingEvaluationEnabled : Bool
+    , varroaMonitoringEnabled : Bool
     }
 
 
@@ -182,6 +184,7 @@ type alias Apiary =
     , frameTypeCounts : Dict String Int
     , uliki : List UlikWeselny
     , hives : List Hive
+    , varroaMonitoringMethod : String
     }
 
 
@@ -201,6 +204,7 @@ type alias UserSettings =
     , enableTrutowiska : Bool
     , enablePasieczyskaTowarowe : Bool
     , enableQueenRearing : Bool
+    , enableBreedingEvaluation : Bool
     , defaultGraftCount : Int
     , starterDurationDays : Int
     , isolationDay : Int
@@ -215,6 +219,7 @@ type alias UserSettings =
     , trelloListFinisherId : String
     , trelloListIncubatorId : String
     , trelloListCompletedId : String
+    , enableVarroaMonitoring : Bool
     }
 
 
@@ -257,6 +262,11 @@ type QueenRearingSubView
     | QRSubViewAnalytics
     | QRSubViewExport
     | QRSubViewAvailability
+
+
+type CommercialHiveSubView
+    = CHSubViewHives
+    | CHSubViewVarroa
 
 
 type UlikModalType
@@ -392,6 +402,7 @@ type alias Model =
     , enableTrutowiska : Bool
     , enablePasieczyskaTowarowe : Bool
     , enableQueenRearing : Bool
+    , enableBreedingEvaluation : Bool
     , defaultGraftCount : Int
     , starterDurationDays : Int
     , isolationDay : Int
@@ -431,6 +442,12 @@ type alias Model =
     , queenRearingAvailabilityExpandedRows : List String
     , queenRearingAvailabilityRangeNotice : Maybe { wasClamped : Bool, wasNormalized : Bool }
     , queenRearingForm : Dict String String
+    , breedingEvaluationForm : Dict String String
+    , breedingEvaluationHoneyFlows : List BreedingHoneyFlow
+    , breedingEvaluationErrors : Dict String String
+    , breedingEvaluationSaving : Bool
+    , breedingExportDialog : Maybe BreedingExportDialog
+    , breedingExportBusy : Bool
     , combinePopup : Maybe CombinePopupState
     , editingQueenResource : Maybe { kind : String, id : String }
     , expandedSettingsSections : List SettingsSection
@@ -455,6 +472,53 @@ type alias Model =
     , zapotrzebowanieWynik : List ZapotrzebowanieEntry
     , zapotrzebowanieSearched : Bool
     , zapotrzebowanieBlad : Maybe String
+    , enableVarroaMonitoring : Bool
+    , commercialHiveSubView : CommercialHiveSubView
+    , varroaSelectedHiveId : Maybe String
+    , varroaMeasurements : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float } }
+    , varroaLoading : Bool
+    , varroaError : Maybe String
+    , varroaFormInsertionDate : String
+    , varroaFormRemovalDate : String
+    , varroaFormMiteCount : String
+    , varroaFormBeeCount : Int
+    , varroaFormResultPreview : String
+    , varroaFormError : Maybe String
+    , varroaIgnoredCount : Int
+    , varroaLoadedApiaryId : Maybe String
+    }
+
+
+type alias BreedingHoneyFlow =
+    { name : String
+    , kg : String
+    }
+
+
+type alias BreedingExportGroup =
+    { apiaryId : String
+    , apiaryName : String
+    , hiveId : String
+    , hiveName : String
+    , notes : List Note
+    }
+
+
+type alias BreedingExportPayload =
+    { scope : String
+    , groups : List BreedingExportGroup
+    }
+
+
+type alias BreedingExportDialog =
+    { scope : String
+    , apiaryId : String
+    , hiveId : String
+    , hiveName : String
+    , from : String
+    , to : String
+    , error : Maybe String
+    , returnFocusTestId : String
     }
 
 
@@ -489,6 +553,19 @@ type Msg
     | ToggleEnableTrutowiska
     | ToggleEnablePasieczyskaTowarowe
     | ToggleEnableQueenRearing
+    | ToggleEnableBreedingEvaluation
+    | BreedingEvaluationInput String String
+    | SaveBreedingEvaluation String String String String
+    | ToggleBreedingDisease String Bool
+    | AddBreedingHoneyFlow
+    | RemoveBreedingHoneyFlow Int
+    | UpdateBreedingHoneyFlow Int String String
+    | BreedingEvaluationSaved { apiaryId : String, hiveId : String }
+    | OpenBreedingExport String String String String String
+    | UpdateBreedingExportDate String String
+    | CloseBreedingExport
+    | ConfirmBreedingExport
+    | BreedingExportNotesReceived (Result String BreedingExportPayload)
     | ToggleMainMenu
     | QueenRearingDataReceived (Result String QR.QueenRearingData)
     | ExportQueenRearingSeries
@@ -700,3 +777,19 @@ type Msg
     | ToggleZapotrzebowaniePunc
     | ZapotrzebowanieSearch
     | ToggleZapotrzebowanieSection
+    | ToggleEnableVarroaMonitoring
+    | ToggleVarroaSubView CommercialHiveSubView
+    | VarroaMeasurementsReceived (Result String { apiaryId : String, hives : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float } }, ignoredCount : Int })
+    | VarroaLoadMeasurements
+    | VarroaLoadMeasurementsFinished
+    | VarroaMeasurementError String
+    | UpdateVarroaFormInsertionDate String
+    | UpdateVarroaFormRemovalDate String
+    | UpdateVarroaFormMiteCount String
+    | UpdateVarroaFormBeeCount Int
+    | UpdateVarroaFormResultPreview String
+    | SelectVarroaHive String
+    | ClearVarroaSelection
+    | SaveVarroaMeasurement
+    | VarroaMeasurementSaved
+    | RefreshVarroaMeasurements

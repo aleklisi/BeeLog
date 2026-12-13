@@ -42,7 +42,7 @@ port jsLoadMoreNotes : { apiaryId : String, hiveId : String } -> Cmd msg
 port jsCreateApiary : { name : String, apiaryType : String, uid : String } -> Cmd msg
 
 
-port jsUpdateApiary : { apiaryId : String, name : String } -> Cmd msg
+port jsUpdateApiary : { apiaryId : String, name : String, varroaMonitoringMethod : String } -> Cmd msg
 
 
 port jsWriteNfc : String -> Cmd msg
@@ -94,6 +94,27 @@ port jsLoadNotes : { apiaryId : String, hiveId : String } -> Cmd msg
 
 
 port jsSaveNote : { apiaryId : String, hiveId : String, text : String, authorId : String, authorEmail : String, tags : List String } -> Cmd msg
+
+
+port jsSaveBreedingEvaluation : { apiaryId : String, hiveId : String, text : String, authorId : String, authorEmail : String, tags : List String } -> Cmd msg
+
+
+port breedingEvaluationSaved : ({ apiaryId : String, hiveId : String } -> msg) -> Sub msg
+
+
+port jsLoadBreedingEvaluationNotes : { scope : String, apiaryId : String, hiveId : String, apiaryName : String, hiveName : String } -> Cmd msg
+
+
+port breedingEvaluationNotesReceived : (Value -> msg) -> Sub msg
+
+
+port jsFocusElement : String -> Cmd msg
+
+
+port jsSaveVarroaMeasurement : { apiaryId : String, hiveId : String, text : String, authorId : String, authorEmail : String, tags : List String } -> Cmd msg
+
+
+port jsLoadVarroaMeasurements : { apiaryId : String } -> Cmd msg
 
 
 port jsUpdateNote : { apiaryId : String, hiveId : String, noteId : String, text : String, tags : List String } -> Cmd msg
@@ -162,7 +183,7 @@ port jsDeletePublicProfile : { uid : String, slug : String } -> Cmd msg
 port jsRenderPublicMarkdown : String -> Cmd msg
 
 
-port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
+port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, enableBreedingEvaluation : Bool, enableVarroaMonitoring : Bool, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
 
 
 port jsFetchTrelloBoards : { apiKey : String, token : String } -> Cmd msg
@@ -257,6 +278,9 @@ port ulikiReceived : (Value -> msg) -> Sub msg
 
 
 port notesReceived : (Value -> msg) -> Sub msg
+
+
+port varroaMeasurementsReceived : (Value -> msg) -> Sub msg
 
 
 port hivesHasMore : (Bool -> msg) -> Sub msg
