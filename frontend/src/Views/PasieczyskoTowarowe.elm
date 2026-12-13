@@ -110,6 +110,18 @@ varroaView t info model =
         selectedHiveId =
             model.varroaSelectedHiveId
 
+        method =
+            List.head (List.filter (\apiary -> apiary.id == apiaryId) model.apiaries)
+                |> Maybe.map .varroaMonitoringMethod
+                |> Maybe.withDefault "osyp"
+
+        unit =
+            if method == "na100pszczol" then
+                "%"
+
+            else
+                t.localize "szt./dzień"
+
         filteredMeasurements =
             case selectedHiveId of
                 Just sid ->
@@ -129,6 +141,11 @@ varroaView t info model =
                 , loading = model.varroaLoading
                 , error = model.varroaError
                 , darkMode = model.darkMode
+                , localize = t.localize
+                , isEnglish = t.isEnglish
+                , unit = unit
+                , dateFrom = model.varroaChartDateFrom
+                , dateTo = model.varroaChartDateTo
                 , onSelectHive =
                     \maybeId ->
                         case maybeId of
@@ -138,6 +155,9 @@ varroaView t info model =
                             Nothing ->
                                 ClearVarroaSelection
                 , onRefresh = VarroaLoadMeasurements
+                , onDateFromChange = UpdateVarroaChartDateFrom
+                , onDateToChange = UpdateVarroaChartDateTo
+                , onClearDateRange = ClearVarroaChartDateRange
                 }
     in
     div [ attribute "data-testid" "varroa-chart-view" ]

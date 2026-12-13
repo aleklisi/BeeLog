@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
+// Po zalogowaniu domyślnym widokiem jest To-Do. Przycisk wstecz na tym
+// widoku (pusta historia) prowadzi do połączonej listy pasieczysk.
+async function openApiariesList(page) {
+  await page.getByRole('button', { name: '← Powrót' }).click();
+  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.__E2E__ = true;
@@ -31,7 +38,7 @@ test('cross-view: zmiana stanu uliku jest widoczna po powrocie do listy bez prze
   });
   await page.reload();
   await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'cross-view-user', email: 'cross-view@beelog.test' }));
-  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+  await openApiariesList(page);
   await page.getByText('Trutowisko synchronizacji').click();
   await expect(page.getByRole('heading', { name: 'Trutowisko: Trutowisko synchronizacji' })).toBeVisible();
   await page.getByText('Ulik synchronizacji').click();
@@ -64,6 +71,7 @@ test('cross-view: dane matki ula i pozostałe ule pasieczyska są zachowane po p
   });
   await page.reload();
   await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'cross-view-user', email: 'cross-view@beelog.test' }));
+  await openApiariesList(page);
   await page.getByText('Pasieka matki').click();
   await expect(page.getByRole('heading', { name: 'Pasieka: Pasieka matki' })).toBeVisible();
   await page.getByText('Ul do edycji').click();
@@ -95,6 +103,7 @@ test('cross-view: dane matki ulika i pozostałe uliki są zachowane po powrocie 
   });
   await page.reload();
   await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'cross-view-user', email: 'cross-view@beelog.test' }));
+  await openApiariesList(page);
   await page.getByText('Trutowisko matki').click();
   await expect(page.getByRole('heading', { name: 'Trutowisko: Trutowisko matki' })).toBeVisible();
   await page.getByText('Ulik do edycji').click();
@@ -125,6 +134,7 @@ test('nowy ulik jest od razu widoczny po przekroczeniu granicy stronicowania', a
   });
   await page.reload();
   await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'cross-view-user', email: 'cross-view@beelog.test' }));
+  await openApiariesList(page);
   await page.getByText('Trutowisko stronicowania').click();
   await expect(page.getByRole('heading', { name: 'Trutowisko: Trutowisko stronicowania' })).toBeVisible();
   await page.getByText('+ Dodaj Ulik Weselny').click();
@@ -158,7 +168,7 @@ test('nowy ul jest od razu widoczny także po przekroczeniu granicy stronicowani
   });
   await page.reload();
   await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'cross-view-user', email: 'cross-view@beelog.test' }));
-  await expect(page.getByText('Pasieka stronicowania')).toBeVisible();
+  await openApiariesList(page);
   await page.getByText('Pasieka stronicowania').click();
   await expect(page.getByRole('heading', { name: 'Pasieka: Pasieka stronicowania' })).toBeVisible();
   await page.getByText('+ Dodaj Nowy Ul').click();
@@ -191,6 +201,7 @@ test('ulik weselny jest od razu widoczny po dodaniu i znika od razu po usunięci
   });
   await page.reload();
   await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'cross-view-user', email: 'cross-view@beelog.test' }));
+  await openApiariesList(page);
   await page.getByText('Trutowisko dodaj usuń').click();
   await expect(page.getByRole('heading', { name: 'Trutowisko: Trutowisko dodaj usuń' })).toBeVisible();
 

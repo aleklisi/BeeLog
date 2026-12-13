@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
+// Po zalogowaniu domyślnym widokiem jest To-Do. Przycisk wstecz na tym
+// widoku (pusta historia) prowadzi do połączonej listy pasieczysk.
+async function openApiariesList(page, english = false) {
+  await page.getByRole('button', { name: english ? '← Back' : '← Powrót' }).click();
+  await expect(page.getByText(english ? 'Your Apiaries' : 'Twoje Pasieczyska')).toBeVisible();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.__E2E__ = true;
@@ -23,7 +30,7 @@ test('menu opens separate apiary lists in English', async ({ page }) => {
     });
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'split-view-user-en', email: 'split-en@beelog.test' }));
-    await expect(page.getByText('Your Apiaries')).toBeVisible();
+    await openApiariesList(page, true);
 
     await page.getByText('+ Add Apiary').click();
     await page.locator('input[placeholder="Apiary name"]').fill('Commercial sample');
@@ -53,7 +60,7 @@ test('disabling one apiary module hides its list and preserves both sets of data
     await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'preserve-view-user', email: 'preserve@beelog.test' }));
-    await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+    await openApiariesList(page);
 
     for (const [name, type] of [['Preserved commercial', 'towarowe'], ['Preserved mating', 'trutowisko']]) {
       await page.getByText('+ Dodaj Pasieczysko').click();
@@ -141,7 +148,7 @@ test('2, 3, 4. Dodanie, Edycja i Usunięcie Pasieczyska', async ({ page }) => {
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // 2. Dodanie pasieczyska
     await page.click('text=+ Dodaj Pasieczysko');
@@ -166,7 +173,7 @@ test('apiary NFC link is generated, read-only, and can be copied', async ({ page
     await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'apiary-nfc-user', email: 'apiary-nfc@beelog.test' }));
-    await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+    await openApiariesList(page);
 
     for (const name of ['NFC apiary one', 'NFC apiary two']) {
       await page.getByText('+ Dodaj Pasieczysko').click();
@@ -182,7 +189,7 @@ test('apiary NFC link is generated, read-only, and can be copied', async ({ page
     });
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'apiary-nfc-user', email: 'apiary-nfc@beelog.test' }));
-    await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+    await openApiariesList(page);
 
     const first = page.locator('[data-testid="apiary-card"]', { hasText: 'NFC apiary one' });
     await first.getByRole('button', { name: 'Edytuj' }).click();
@@ -248,7 +255,7 @@ test('5. Dodanie 3 pasieczysk, zmiana kolejności i trwałość po odświeżeniu
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj Pasieka X, Y, Z
     for (const name of ['Pasieka X', 'Pasieka Y', 'Pasieka Z']) {
@@ -283,7 +290,7 @@ test('5. Dodanie 3 pasieczysk, zmiana kolejności i trwałość po odświeżeniu
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
     await page.waitForTimeout(300);
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
     await expect(page.locator('text=Pasieka X')).toBeVisible();
     await expect(page.locator('text=Pasieka Y')).toBeVisible();
     await expect(page.locator('text=Pasieka Z')).toBeVisible();
@@ -303,7 +310,7 @@ test('8. Type-specific apiary views', async ({ page }) => {
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj Pasieka Towarowa
     await page.click('text=+ Dodaj Pasieczysko');
@@ -339,7 +346,7 @@ test('16. Opcjonalne pasieczyska towarowe', async ({ page }) => {
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj Pasieka Towarowa
     await page.click('text=+ Dodaj Pasieczysko');
@@ -415,7 +422,7 @@ test('menu opens separate mating and commercial apiary lists', async ({ page }) 
     await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'split-view-user', email: 'split@beelog.test' }));
-    await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+    await openApiariesList(page);
 
     await page.getByText('+ Dodaj Pasieczysko').click();
     await page.locator('input[placeholder="Nazwa pasieczyska"]').fill('Commercial sample');

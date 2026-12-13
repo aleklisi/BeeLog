@@ -1,4 +1,4 @@
-module Views.UlikDetail exposing (ulikDetailView, statusColors)
+module Views.UlikDetail exposing (ulikDetailView, statusBadge, statusColors)
 
 import Html exposing (..)
 import Html.Attributes exposing (..)

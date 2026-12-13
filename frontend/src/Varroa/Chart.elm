@@ -1,14 +1,14 @@
-module Varroa.Chart exposing (chartView)
+module Varroa.Chart exposing (chartView, dateInRange, isInvalidDateRange)
 
-import Html
-import Html exposing (Html, div, button)
-import Html.Attributes exposing (..)
-import Html.Events exposing (onClick)
-import Svg exposing (Svg, svg, circle, line, path, rect, g, defs, clipPath, node, text)
-import Svg.Attributes exposing (cx, cy, r, d, stroke, fill, x1, y1, x2, y2, x, y, transform)
-import Types.Core exposing (Hive)
-import Types.Helpers exposing (parseDate, dateToDays)
 import Basics
+import Html exposing (Html, button, div, input, label, text)
+import Html.Attributes exposing (attribute, class, disabled, style, type_, value)
+import Html.Events exposing (onClick, onInput)
+import Svg exposing (Svg, circle, clipPath, defs, g, line, path, rect, svg)
+import Svg.Attributes as SvgAttr
+import Types.Core exposing (Hive)
+import Types.Helpers exposing (dateToDays, daysToDate, parseDate)
+
 
 type alias ChartModel msg =
     { apiaryId : String
@@ -18,9 +18,18 @@ type alias ChartModel msg =
     , loading : Bool
     , error : Maybe String
     , darkMode : Bool
+    , localize : String -> String
+    , isEnglish : Bool
+    , unit : String
+    , dateFrom : String
+    , dateTo : String
     , onSelectHive : Maybe String -> msg
     , onRefresh : msg
+    , onDateFromChange : String -> msg
+    , onDateToChange : String -> msg
+    , onClearDateRange : msg
     }
+
 
 type alias Pt =
     { x : Float
@@ -30,6 +39,7 @@ type alias Pt =
     , hiveId : String
     }
 
+
 type alias HiveSeries =
     { hiveId : String
     , hiveName : String
@@ -38,242 +48,519 @@ type alias HiveSeries =
     , trend : Maybe (List Pt, Maybe Float)
     }
 
+
+parseDay : String -> Maybe Float
+parseDay date =
+    case parseDate date of
+        Just ( yr, mo, dy ) ->
+            Just (toFloat (dateToDays yr mo dy))
+
+        Nothing ->
+            Nothing
+
+
+dateInRange : String -> String -> String -> Bool
+dateInRange from to date =
+    case parseDay date of
+        Nothing ->
+            False
+
+        Just day ->
+            (case parseDay from of
+                Nothing ->
+                    True
+
+                Just fromDay ->
+                    day >= fromDay
+            )
+                && (case parseDay to of
+                        Nothing ->
+                            True
+
+                        Just toDay ->
+                            day <= toDay
+                   )
+
+
+isInvalidDateRange : String -> String -> Bool
+isInvalidDateRange from to =
+    case ( parseDay from, parseDay to ) of
+        ( Just fromDay, Just toDay ) ->
+            fromDay > toDay
+
+        _ ->
+            False
+
+
 palette : List String
 palette =
     [ "#ef4444", "#f97316", "#eab308", "#84cc16", "#22c55e", "#10b981", "#14b8a6", "#06b6d4", "#0ea5e9", "#3b82f6", "#6366f1", "#a855f7", "#d946ef" ]
 
+
 chartView : ChartModel msg -> Html msg
 chartView model =
-    let
-        errorMsg =
-            case model.error of
-                Just e ->
-                    e
-
-                Nothing ->
-                    ""
-
-        errorView =
-            div [ style "padding" "12px", style "color" "#dc2626", style "background" (bgColor model), style "border" "1px solid", style "border-color" (borderColor model), style "border-radius" "6px", style "margin-bottom" "12px" ]
-                [ Html.text errorMsg
-                , div [ style "margin-top" "8px" ]
-                    [ button [ onClick model.onRefresh, style "font-size" "14px", style "color" (accentColor model), style "background" "none", style "border" "none", style "cursor" "pointer" ] [ Html.text "Odśwież" ] ]
-                ]
-    in
     if model.loading then
-        div [ style "display" "flex", style "justify-content" "center", style "padding" "40px", style "color" (axisColor model) ] [ Html.text "Ładowanie pomiarów warrozy…" ]
-
-    else if model.error /= Nothing then
-        errorView
+        div [ style "display" "flex", style "justify-content" "center", style "padding" "40px", style "color" (axisColor model) ]
+            [ text (model.localize "Ładowanie pomiarów warrozy…") ]
 
     else
-        let
-            series =
-                buildSeries model
+        case model.error of
+            Just err ->
+                div
+                    [ style "padding" "12px"
+                    , style "color" "#dc2626"
+                    , style "background" (bgColor model)
+                    , style "border" "1px solid"
+                    , style "border-color" (borderColor model)
+                    , style "border-radius" "6px"
+                    , style "margin-bottom" "12px"
+                    ]
+                    [ text err
+                    , div [ style "margin-top" "8px" ]
+                        [ button
+                            [ onClick model.onRefresh
+                            , style "font-size" "14px"
+                            , style "color" (accentColor model)
+                            , style "background" "none"
+                            , style "border" "none"
+                            , style "cursor" "pointer"
+                            ]
+                            [ text (model.localize "Odśwież") ]
+                        ]
+                    ]
 
-            hasData =
-                List.any (\s -> List.length s.points > 0) series
+            Nothing ->
+                let
+                    series =
+                        buildSeries model
 
-            allPoints =
-                List.concatMap .points series
+                    allPoints =
+                        List.concatMap .points series
 
-            parsedPoints =
-                List.map
-                    (\p ->
-                        case parseDate p.date of
-                            Just (yr, mo, dy) ->
-                                Just { p | x = toFloat (dateToDays yr mo dy) }
+                    parsedPoints =
+                        List.map
+                            (\p ->
+                                case parseDate p.date of
+                                    Just ( yr, mo, dy ) ->
+                                        Just { p | x = toFloat (dateToDays yr mo dy) }
+
+                                    Nothing ->
+                                        Nothing
+                            )
+                            allPoints
+
+                    validPoints =
+                        List.filterMap identity parsedPoints
+
+                    hasData =
+                        not (List.isEmpty validPoints)
+
+                    chartWidth =
+                        700
+
+                    chartHeight =
+                        340
+
+                    margin =
+                        { top = 30, right = 20, bottom = 70, left = 70 }
+
+                    plotWidth =
+                        toFloat chartWidth - toFloat margin.left - toFloat margin.right
+
+                    plotHeight =
+                        toFloat chartHeight - toFloat margin.top - toFloat margin.bottom
+
+                    xRange =
+                        case validPoints of
+                            [] ->
+                                Nothing
+
+                            pts ->
+                                Just
+                                    ( Maybe.withDefault 0 (List.minimum (List.map .x pts))
+                                    , Maybe.withDefault 0 (List.maximum (List.map .x pts))
+                                    )
+
+                    yMax =
+                        case validPoints of
+                            [] ->
+                                1
+
+                            pts ->
+                                niceCeil (Maybe.withDefault 0 (List.maximum (List.map .result pts)))
+
+                    xPos dateDays =
+                        case xRange of
+                            Just ( mn, mx ) ->
+                                if mn == mx then
+                                    toFloat margin.left + plotWidth / 2
+
+                                else
+                                    toFloat margin.left + ((dateDays - mn) / (mx - mn)) * plotWidth
 
                             Nothing ->
-                                Nothing
-                    )
-                    allPoints
+                                toFloat margin.left + plotWidth / 2
 
-            validPoints =
-                List.filterMap identity parsedPoints
+                    yPos result =
+                        toFloat margin.top + plotHeight - ((result / yMax) * plotHeight)
 
-            minMaxDates =
-                case validPoints of
-                    [] ->
-                        Nothing
+                    xTicks =
+                        case xRange of
+                            Just ( mn, mx ) ->
+                                List.range 0 4
+                                    |> List.map (\i -> mn + toFloat i * (mx - mn) / 4.0)
+                                    |> dedupeFloats
 
-                    pts ->
-                        let
-                            xs = List.map .x pts
-                            mn = Maybe.withDefault 0 (List.minimum xs)
-                            mx = Maybe.withDefault 0 (List.maximum xs)
-                        in
-                        Just (mn, mx)
+                            Nothing ->
+                                []
 
-            minMaxResults =
-                case validPoints of
-                    [] ->
-                        Nothing
-
-                    pts ->
-                        let
-                            rs = List.map .result pts
-                            mn = Maybe.withDefault 0 (List.minimum rs)
-                            mx = Maybe.withDefault 0 (List.maximum rs)
-                        in
-                        Just (mn, mx)
-
-            chartWidth = 700
-            chartHeight = 320
-            margin = { top = 30, right = 20, bottom = 70, left = 60 }
-            plotWidth = toFloat chartWidth - toFloat margin.left - toFloat margin.right
-            plotHeight = toFloat chartHeight - toFloat margin.top - toFloat margin.bottom
-
-            xPos dateDays =
-                case minMaxDates of
-                    Just (mn, mx) ->
-                        if mn == mx then
-                            toFloat margin.left + plotWidth / 2
-
-                        else
-                            toFloat margin.left + ((dateDays - mn) / (mx - mn)) * plotWidth
-
-                    _ ->
-                        toFloat margin.left + plotWidth / 2
-
-            yPos result =
-                case minMaxResults of
-                    Just (mn, mx) ->
-                        if mn == mx then
-                            toFloat margin.top + plotHeight / 2
-
-                        else
-                            toFloat margin.top + plotHeight - ((result - mn) / (mx - mn)) * plotHeight
-
-                    _ ->
-                        toFloat margin.top + plotHeight / 2
-
-            svgContent =
-                if not hasData then
-                    emptyStateSvg chartWidth chartHeight model
-
-                else
-                    div [ style "position" "relative", style "width" (String.fromInt chartWidth ++ "px") ]
-                        [ svg
-                            [ Svg.Attributes.width (String.fromInt chartWidth)
-                            , Svg.Attributes.height (String.fromInt chartHeight)
-                            , style "font-family" "system-ui, -apple-system, sans-serif"
-                            , style "font-size" "12px"
+                    yTicks =
+                        List.map (\i -> toFloat i * yMax / 4.0) (List.range 0 4)
+                in
+                div []
+                    [ dateFilterEl model
+                    , if hasData then
+                        div
+                            [ style "width" "100%"
+                            , style "overflow" "hidden"
+                            , attribute "data-testid" "varroa-chart-svg"
+                            , attribute "role" "img"
+                            , attribute "aria-label" (chartDescription model series)
                             ]
-                            [ defsEl
-                            , axesEl minMaxDates minMaxResults model
-                            , gridEl minMaxDates minMaxResults model
-                            , g [ transform (transformStr margin.left margin.top), attribute "clip-path" "url(#clip)" ]
-                                (List.concatMap
-                                    (\s ->
-                                        [ trendPath s xPos yPos model
-                                        , pointsEl s xPos yPos model
-                                        ]
-                                    )
-                                    series
-                                )
-                            , referenceBandEl series minMaxDates minMaxResults xPos yPos model
+                            [ svg
+                                [ SvgAttr.viewBox ("0 0 " ++ String.fromInt chartWidth ++ " " ++ String.fromInt chartHeight)
+                                , SvgAttr.preserveAspectRatio "xMidYMid meet"
+                                , style "display" "block"
+                                , style "width" "100%"
+                                , style "height" "auto"
+                                , style "font-family" "system-ui, -apple-system, sans-serif"
+                                , style "font-size" "12px"
+                                ]
+                                [ defsEl chartWidth chartHeight margin plotWidth plotHeight
+                                , g []
+                                    [ axesEl model margin plotWidth plotHeight xTicks yTicks xPos yPos
+                                    , g [ attribute "clip-path" "url(#varroa-clip)" ]
+                                        (List.concatMap
+                                            (\s ->
+                                                [ trendPath s xPos yPos
+                                                , pointsEl s xPos yPos model
+                                                ]
+                                            )
+                                            series
+                                            ++ [ referenceBandEl series xPos yPos model ]
+                                        )
+                                    ]
+                                ]
+                            , hiddenDataTable model series
                             ]
+
+                      else
+                        emptyStateView model
+                    , legendEl series model
+                    , doublingSummary series model
+                    , div
+                        [ style "margin-top" "10px"
+                        , style "font-size" "13px"
+                        , style "color" (axisColor model)
+                        , attribute "data-testid" "varroa-chart-description"
                         ]
+                        [ text
+                            ((case model.selectedHiveId of
+                                Just _ ->
+                                    model.localize "Wybrano jeden ul – pasmo odniesienia 3–4 tygodnie widoczne. Oczekiwane podwojenie populacji to 3–4 tygodnie."
 
-        in
-        div []
-            [ svgContent
-            , legendEl series model
-            , div [ style "margin-top" "10px", style "font-size" "13px", style "color" (axisColor model) ]
-                [ Html.text (case model.selectedHiveId of
-                    Just _ ->
-                        "Wybrano jeden ul – pasmo odniesienia 3–4 tygodnie widoczne."
+                                Nothing ->
+                                    model.localize "Wszystkie serie widoczne. Oczekiwane podwojenie populacji to 3–4 tygodnie. Kliknij nazwę ula w legendzie, aby filtrować."
+                             )
+                                ++ " "
+                                ++ model.localize "Przerywana linia oznacza trend wykładniczy dla danego ula."
+                            )
+                        ]
+                    ]
 
-                    Nothing ->
-                        "Wszystkie serie widoczne. Kliknij nazwę ula w legendzie, aby filtrować."
-                ) ]
+
+dateFilterEl : ChartModel msg -> Html msg
+dateFilterEl model =
+    let
+        hasRange =
+            model.dateFrom /= "" || model.dateTo /= ""
+
+        invalidRange =
+            isInvalidDateRange model.dateFrom model.dateTo
+    in
+    div
+        [ style "display" "flex"
+        , style "flex-wrap" "wrap"
+        , style "gap" "10px"
+        , style "align-items" "flex-end"
+        , style "margin-bottom" "12px"
+        , attribute "data-testid" "varroa-chart-date-filter"
+        ]
+        [ label [ class "flex flex-col gap-1 text-sm", style "color" (axisColor model) ]
+            [ text (model.localize "Od")
+            , input
+                [ class "ui-input"
+                , type_ "date"
+                , attribute "id" "varroa-chart-date-from"
+                , value model.dateFrom
+                , onInput model.onDateFromChange
+                , attribute "data-testid" "varroa-chart-date-from"
+                , attribute "aria-label" (model.localize "Od")
+                ]
+                []
             ]
+        , label [ class "flex flex-col gap-1 text-sm", style "color" (axisColor model) ]
+            [ text (model.localize "Do")
+            , input
+                [ class "ui-input"
+                , type_ "date"
+                , attribute "id" "varroa-chart-date-to"
+                , value model.dateTo
+                , onInput model.onDateToChange
+                , attribute "data-testid" "varroa-chart-date-to"
+                , attribute "aria-label" (model.localize "Do")
+                ]
+                []
+            ]
+        , if hasRange then
+            button
+                [ type_ "button"
+                , class "ui-btn ui-btn-neutral ui-btn-sm"
+                , style "padding" "4px 10px"
+                , style "font-size" "13px"
+                , style "color" (axisColor model)
+                , onClick model.onClearDateRange
+                , attribute "data-testid" "varroa-chart-date-clear"
+                ]
+                [ text (model.localize "Wyczyść") ]
+
+          else
+            text ""
+        , if invalidRange then
+            div
+                [ style "color" "#dc2626"
+                , style "font-size" "13px"
+                , attribute "data-testid" "varroa-chart-date-error"
+                , attribute "role" "alert"
+                ]
+                [ text (model.localize "Data „od” nie może być późniejsza niż data „do”.") ]
+
+          else
+            text ""
+        ]
 
 
-defsEl : Svg msg
-defsEl =
+emptyStateView : ChartModel msg -> Html msg
+emptyStateView model =
+    let
+        hasRange =
+            model.dateFrom /= "" || model.dateTo /= ""
+
+        ( heading, hint ) =
+            if hasRange then
+                ( model.localize "Brak pomiarów warrozy w wybranym zakresie dat."
+                , model.localize "Wyczyść zakres dat, aby zobaczyć wszystkie pomiary."
+                )
+
+            else
+                ( model.localize "Brak pomiarów warrozy."
+                , model.localize "Dodaj pierwszy pomiar w karcie ula, w sekcji „Monitorowanie warrozy”."
+                )
+    in
+    div
+        [ style "display" "flex"
+        , style "flex-direction" "column"
+        , style "align-items" "center"
+        , style "justify-content" "center"
+        , style "gap" "6px"
+        , style "min-height" "220px"
+        , style "color" (axisColor model)
+        , attribute "data-testid" "varroa-chart-empty"
+        ]
+        [ text heading
+        , text hint
+        ]
+
+
+defsEl : Int -> Int -> { top : Int, right : Int, bottom : Int, left : Int } -> Float -> Float -> Svg msg
+defsEl _ _ margin plotWidth plotHeight =
     defs []
-        [ clipPath [ id "clip" ]
-            [ rect [ x "60", y "30", Svg.Attributes.width "620", Svg.Attributes.height "220" ] []
+        [ clipPath [ SvgAttr.id "varroa-clip" ]
+            [ rect
+                [ SvgAttr.x (String.fromInt margin.left)
+                , SvgAttr.y (String.fromInt margin.top)
+                , SvgAttr.width (floatToStr plotWidth)
+                , SvgAttr.height (floatToStr plotHeight)
+                ]
+                []
             ]
         ]
 
 
-axesEl : Maybe (Float, Float) -> Maybe (Float, Float) -> ChartModel msg -> Svg msg
-axesEl _ _ model =
+axesEl : ChartModel msg -> { top : Int, right : Int, bottom : Int, left : Int } -> Float -> Float -> List Float -> List Float -> (Float -> Float) -> (Float -> Float) -> Svg msg
+axesEl model margin plotWidth plotHeight xTicks yTicks xPos yPos =
     let
-        ac = axisColor model
+        ac =
+            axisColor model
+
+        left =
+            toFloat margin.left
+
+        right =
+            left + plotWidth
+
+        top =
+            toFloat margin.top
+
+        bottom =
+            top + plotHeight
+
+        dateLabel days =
+            let
+                ( year, month, day ) =
+                    daysToDate (round days)
+            in
+            String.fromInt day ++ "." ++ String.fromInt month ++ "." ++ String.fromInt year
+
+        xTickEl days =
+            g []
+                [ line
+                    [ SvgAttr.x1 (floatToStr (xPos days))
+                    , SvgAttr.y1 (floatToStr top)
+                    , SvgAttr.x2 (floatToStr (xPos days))
+                    , SvgAttr.y2 (floatToStr bottom)
+                    , SvgAttr.stroke (gridColor model)
+                    , attribute "stroke-width" "1"
+                    , attribute "opacity" "0.6"
+                    ]
+                    []
+                , Svg.text_
+                    [ SvgAttr.x (floatToStr (xPos days))
+                    , SvgAttr.y (floatToStr (bottom + 18.0))
+                    , SvgAttr.textAnchor "middle"
+                    , SvgAttr.fill ac
+                    , attribute "data-testid" "varroa-axis-x-tick"
+                    ]
+                    [ Svg.text (dateLabel days) ]
+                ]
+
+        yTickEl value =
+            g []
+                [ line
+                    [ SvgAttr.x1 (floatToStr left)
+                    , SvgAttr.y1 (floatToStr (yPos value))
+                    , SvgAttr.x2 (floatToStr right)
+                    , SvgAttr.y2 (floatToStr (yPos value))
+                    , SvgAttr.stroke (gridColor model)
+                    , attribute "stroke-width" "1"
+                    , attribute "opacity" "0.6"
+                    ]
+                    []
+                , Svg.text_
+                    [ SvgAttr.x (floatToStr (left - 8.0))
+                    , SvgAttr.y (floatToStr (yPos value + 4.0))
+                    , SvgAttr.textAnchor "end"
+                    , SvgAttr.fill ac
+                    , attribute "data-testid" "varroa-axis-y-tick"
+                    ]
+                    [ Svg.text (formatNumber model.isEnglish value) ]
+                ]
     in
     g []
-        [ line [ x1 "60", y1 "30", x2 "680", y2 "30", stroke ac, attribute "stroke-width" "1" ] []
-        , line [ x1 "60", y1 "30", x2 "60", y2 "250", stroke ac, attribute "stroke-width" "1" ] []
-        , g [ transform "translate(370, 340)" ] [ text "Data" ]
-        , g [ transform "translate(25, 160) rotate(-90)" ] [ text "Wynik" ]
-        ]
+        (List.map yTickEl yTicks
+            ++ List.map xTickEl xTicks
+            ++ [ line
+                    [ SvgAttr.x1 (floatToStr left)
+                    , SvgAttr.y1 (floatToStr bottom)
+                    , SvgAttr.x2 (floatToStr right)
+                    , SvgAttr.y2 (floatToStr bottom)
+                    , SvgAttr.stroke ac
+                    , attribute "stroke-width" "1.5"
+                    ]
+                    []
+               , line
+                    [ SvgAttr.x1 (floatToStr left)
+                    , SvgAttr.y1 (floatToStr top)
+                    , SvgAttr.x2 (floatToStr right)
+                    , SvgAttr.y2 (floatToStr top)
+                    , SvgAttr.stroke ac
+                    , attribute "stroke-width" "1"
+                    ]
+                    []
+               , line
+                    [ SvgAttr.x1 (floatToStr left)
+                    , SvgAttr.y1 (floatToStr top)
+                    , SvgAttr.x2 (floatToStr left)
+                    , SvgAttr.y2 (floatToStr bottom)
+                    , SvgAttr.stroke ac
+                    , attribute "stroke-width" "1"
+                    ]
+                    []
+               , Svg.text_
+                    [ SvgAttr.x (floatToStr ((left + right) / 2.0))
+                    , SvgAttr.y (floatToStr (bottom + 42.0))
+                    , SvgAttr.textAnchor "middle"
+                    , SvgAttr.fill ac
+                    , SvgAttr.fontWeight "600"
+                    , attribute "data-testid" "varroa-axis-x-title"
+                    ]
+                    [ Svg.text (model.localize "Dzień pomiaru") ]
+               , Svg.text_
+                    [ SvgAttr.x (floatToStr (left - 48.0))
+                    , SvgAttr.y (floatToStr ((top + bottom) / 2.0))
+                    , SvgAttr.transform ("rotate(-90 " ++ floatToStr (left - 48.0) ++ " " ++ floatToStr ((top + bottom) / 2.0) ++ ")")
+                    , SvgAttr.textAnchor "middle"
+                    , SvgAttr.fill ac
+                    , SvgAttr.fontWeight "600"
+                    , attribute "data-testid" "varroa-axis-y-title"
+                    ]
+                    [ Svg.text (model.localize "Liczba roztoczy" ++ " (" ++ model.unit ++ ")") ]
+               ]
+        )
 
 
-gridEl : Maybe (Float, Float) -> Maybe (Float, Float) -> ChartModel msg -> Svg msg
-gridEl _ _ model =
-    g [ stroke (gridColor model), attribute "stroke-width" "1", attribute "opacity" "0.5" ]
-        []
-
-
-trendPath : HiveSeries -> (Float -> Float) -> (Float -> Float) -> ChartModel msg -> Svg msg
-trendPath series xPos yPos model =
+trendPath : HiveSeries -> (Float -> Float) -> (Float -> Float) -> Svg msg
+trendPath series xPos yPos =
     case series.trend of
-        Just (trendPts, _) ->
-            let
-                d =
-                    List.foldl
-                        (\pt acc ->
-                            let
-                                nx = xPos pt.x
-                                ny = yPos pt.result
-                            in
-                            acc ++ " " ++ (if acc == "" then "M" else "L") ++ " " ++ floatToStr nx ++ "," ++ floatToStr ny
-                        )
-                        ""
-                        trendPts
-            in
-            path [ attribute "d" d, stroke series.color, attribute "stroke-width" "2", fill "none", attribute "stroke-dasharray" "6,4" ] []
+        Just ( trendPts, _ ) ->
+            path
+                [ attribute "d" (pathData (\pt -> { x = xPos pt.x, y = yPos pt.result }) trendPts)
+                , SvgAttr.stroke series.color
+                , attribute "stroke-width" "2.5"
+                , SvgAttr.fill "none"
+                , attribute "stroke-dasharray" "6,4"
+                , attribute "data-testid" "varroa-trend-line"
+                , attribute "data-hive-id" series.hiveId
+                ]
+                []
 
         Nothing ->
-            node "text" [] []
+            g [] []
 
 
 pointsEl : HiveSeries -> (Float -> Float) -> (Float -> Float) -> ChartModel msg -> Svg msg
 pointsEl series xPos yPos model =
-    let
-        pts = series.points
-    in
     g []
         (List.map
             (\pt ->
-                let
-                    nx = xPos pt.x
-                    ny = yPos pt.result
-                in
-                circle [ cx (floatToStr nx), cy (floatToStr ny), r "4", fill series.color, stroke (strokeColor model), attribute "stroke-width" "1.5" ] []
+                circle
+                    [ SvgAttr.cx (floatToStr (xPos pt.x))
+                    , SvgAttr.cy (floatToStr (yPos pt.result))
+                    , SvgAttr.r "4"
+                    , SvgAttr.fill series.color
+                    , SvgAttr.stroke (strokeColor model)
+                    , attribute "stroke-width" "1.5"
+                    ]
+                    []
             )
-            pts
+            series.points
         )
-
-
-emptyStateSvg : Int -> Int -> ChartModel msg -> Html msg
-emptyStateSvg w h model =
-    div [ style "width" (String.fromInt w ++ "px"), style "height" (String.fromInt h ++ "px"), style "display" "flex", style "align-items" "center", style "justify-content" "center", style "color" (axisColor model) ]
-        [ Html.text "Brak pomiarów warrozy." ]
 
 
 legendEl : List HiveSeries -> ChartModel msg -> Html msg
 legendEl series model =
-    let
-        entries =
-            List.filter (\s -> List.length s.points > 0 || model.selectedHiveId == Just s.hiveId) series
-    in
     div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "10px", style "margin-top" "12px" ]
-        ( button
+        (button
             [ type_ "button"
             , attribute "data-testid" "varroa-legend-all"
             , attribute "aria-pressed" (if model.selectedHiveId == Nothing then "true" else "false")
@@ -281,61 +568,128 @@ legendEl series model =
             , class (if model.selectedHiveId == Nothing then "settings-primary-action" else "ui-btn ui-btn-neutral ui-btn-sm")
             , style "padding" "4px 10px"
             , style "font-size" "13px"
-            , style "color" (if model.selectedHiveId == Nothing then "#ffffff" else (axisColor model))
+            , style "color" (if model.selectedHiveId == Nothing then "#ffffff" else axisColor model)
             , style "border-color" (if model.selectedHiveId == Nothing then "#2563eb" else "transparent")
             ]
-            [ Html.text "Wszystkie" ]
-          ::
-        List.map
-            (\s ->
-                let
-                    active = model.selectedHiveId == Just s.hiveId
-                in
-                button
-                    [ type_ "button"
-                    , attribute "data-testid" "varroa-legend-hive"
-                    , attribute "data-hive-id" s.hiveId
-                    , attribute "aria-pressed" (if active then "true" else "false")
-                    , onClick (model.onSelectHive (if active then Nothing else Just s.hiveId))
-                    , class (if active then "settings-primary-action" else "ui-btn ui-btn-neutral ui-btn-sm")
-                    , style "padding" "4px 10px"
-                    , style "font-size" "13px"
-                    , style "color" (if active then "#ffffff" else (axisColor model))
-                    , style "border-color" s.color
-                    ]
-                    [ div [ style "display" "flex", style "align-items" "center", style "gap" "6px" ]
-                        [ div [ style "width" "10px", style "height" "10px", style "background" s.color, style "border-radius" "2px" ] []
-                        , Html.text s.hiveName
-                        ]
-                    ]
-            )
-            entries
+            [ text (model.localize "Wszystkie") ]
+            ::
+                List.map
+                    (\s ->
+                        let
+                            active =
+                                model.selectedHiveId == Just s.hiveId
+
+                            hasData =
+                                not (List.isEmpty s.points)
+                        in
+                        button
+                            [ type_ "button"
+                            , attribute "data-testid" "varroa-legend-hive"
+                            , attribute "data-hive-id" s.hiveId
+                            , attribute "aria-pressed" (if active then "true" else "false")
+                            , attribute "aria-disabled" (if hasData then "false" else "true")
+                            , disabled (not hasData)
+                            , onClick (model.onSelectHive (if active then Nothing else Just s.hiveId))
+                            , class (if active then "settings-primary-action" else "ui-btn ui-btn-neutral ui-btn-sm")
+                            , style "padding" "4px 10px"
+                            , style "font-size" "13px"
+                            , style "opacity" (if hasData then "1" else "0.45")
+                            , style "color" (if active then "#ffffff" else axisColor model)
+                            , style "border-color" s.color
+                            ]
+                            [ div [ style "display" "flex", style "align-items" "center", style "gap" "6px" ]
+                                [ div [ style "width" "10px", style "height" "10px", style "background" s.color, style "border-radius" "2px" ] []
+                                , text s.hiveName
+                                ]
+                            ]
+                    )
+                    series
         )
 
 
-referenceBandEl : List HiveSeries -> Maybe (Float, Float) -> Maybe (Float, Float) -> (Float -> Float) -> (Float -> Float) -> ChartModel msg -> Svg msg
-referenceBandEl series _ _ _ _ model =
+doublingSummary : List HiveSeries -> ChartModel msg -> Html msg
+doublingSummary series model =
+    let
+        withData =
+            List.filter (\s -> not (List.isEmpty s.points)) series
+
+        entry s =
+            let
+                positiveCount =
+                    List.length (List.filter (\p -> p.result > 0) s.points)
+            in
+            case s.trend of
+                Just ( _, Just weeks ) ->
+                    s.hiveName ++ ": " ++ model.localize "podwojenie co " ++ formatNumber model.isEnglish weeks ++ model.localize " tyg."
+
+                Just ( _, Nothing ) ->
+                    s.hiveName ++ ": " ++ model.localize "trend nie rośnie – brak czasu podwojenia"
+
+                Nothing ->
+                    if positiveCount >= 2 then
+                        s.hiveName ++ ": " ++ model.localize "brak dopasowanego trendu"
+
+                    else
+                        s.hiveName ++ ": " ++ model.localize "za mało dodatnich pomiarów do trendu"
+
+        content =
+            if List.isEmpty withData then
+                [ text (model.localize "Brak pomiarów do wyliczenia trendu.") ]
+
+            else
+                List.map (\s -> div [] [ text (entry s) ]) withData
+    in
+    div
+        [ style "margin-top" "8px"
+        , style "font-size" "13px"
+        , style "color" (axisColor model)
+        , style "display" "flex"
+        , style "flex-direction" "column"
+        , style "gap" "2px"
+        , attribute "data-testid" "varroa-doubling-summary"
+        ]
+        content
+
+
+referenceBandEl : List HiveSeries -> (Float -> Float) -> (Float -> Float) -> ChartModel msg -> Svg msg
+referenceBandEl series xPos yPos model =
     case model.selectedHiveId of
         Just selectedId ->
             case List.filter (\s -> s.hiveId == selectedId) series of
-                (s :: _) ->
+                s :: _ ->
                     case List.filter (\p -> p.result > 0) s.points of
-                        (firstPositive :: _) ->
+                        firstPositive :: _ ->
                             let
-                                firstX = firstPositive.x
-                                firstY = firstPositive.result
-                                bandPoints21 = List.map (\d -> { x = firstX + toFloat d, y = firstY * (Basics.e ^ (Basics.logBase Basics.e 2 * toFloat d / 21.0)) }) [0,7,14,21,28,35,42]
-                                bandPoints28 = List.map (\d -> { x = firstX + toFloat d, y = firstY * (Basics.e ^ (Basics.logBase Basics.e 2 * toFloat d / 28.0)) }) [0,7,14,21,28,35,42]
-                                path21 = pathData bandPoints21
-                                path28 = pathData bandPoints28
+                                bandPoints weeks =
+                                    List.map
+                                        (\d ->
+                                            { x = xPos (firstPositive.x + toFloat d)
+                                            , y = yPos (firstPositive.result * (Basics.e ^ (Basics.logBase Basics.e 2 * toFloat d / weeks)))
+                                            }
+                                        )
+                                        [ 0, 7, 14, 21, 28, 35, 42 ]
                             in
                             g []
-                                [ path [ d path21, stroke "#10b981", attribute "stroke-width" "1.5", fill "none", attribute "stroke-dasharray" "4,4" ] []
-                                , path [ d path28, stroke "#f59e0b", attribute "stroke-width" "1.5", fill "none", attribute "stroke-dasharray" "4,4" ] []
+                                [ path
+                                    [ attribute "d" (pathData identity (bandPoints 21.0))
+                                    , SvgAttr.stroke "#10b981"
+                                    , attribute "stroke-width" "1.5"
+                                    , SvgAttr.fill "none"
+                                    , attribute "stroke-dasharray" "4,4"
+                                    ]
+                                    []
+                                , path
+                                    [ attribute "d" (pathData identity (bandPoints 28.0))
+                                    , SvgAttr.stroke "#f59e0b"
+                                    , attribute "stroke-width" "1.5"
+                                    , SvgAttr.fill "none"
+                                    , attribute "stroke-dasharray" "4,4"
+                                    ]
+                                    []
                                 ]
 
                         _ ->
-                            g [ transform "translate(70, 40)" ] [ text "Brak dodatniego pomiaru – pasmo niedostępne." ]
+                            g [] []
 
                 _ ->
                     g [] []
@@ -344,18 +698,67 @@ referenceBandEl series _ _ _ _ model =
             g [] []
 
 
-pathData : List { x : Float, y : Float } -> String
-pathData pts =
+pathData : (a -> { x : Float, y : Float }) -> List a -> String
+pathData toPoint pts =
     List.foldl
         (\pt acc ->
             let
-                nx = floatToStr pt.x
-                ny = floatToStr pt.y
+                point =
+                    toPoint pt
             in
-            acc ++ " " ++ (if acc == "" then "M" else "L") ++ " " ++ nx ++ "," ++ ny
+            acc
+                ++ " "
+                ++ (if acc == "" then "M" else "L")
+                ++ " "
+                ++ floatToStr point.x
+                ++ ","
+                ++ floatToStr point.y
         )
         ""
         pts
+
+
+hiddenDataTable : ChartModel msg -> List HiveSeries -> Html msg
+hiddenDataTable model series =
+    let
+        hiddenStyle =
+            [ style "position" "absolute"
+            , style "width" "1px"
+            , style "height" "1px"
+            , style "padding" "0"
+            , style "margin" "-1px"
+            , style "overflow" "hidden"
+            , style "clip" "rect(0, 0, 0, 0)"
+            , style "white-space" "nowrap"
+            , style "border" "0"
+            ]
+
+        rows =
+            List.concatMap
+                (\s ->
+                    List.map
+                        (\p ->
+                            Html.tr []
+                                [ Html.td [] [ text s.hiveName ]
+                                , Html.td [] [ text p.date ]
+                                , Html.td [] [ text (formatNumber model.isEnglish p.result ++ " " ++ model.unit) ]
+                                ]
+                        )
+                        s.points
+                )
+                series
+    in
+    Html.table [ attribute "data-testid" "varroa-data-table" ]
+        [ Html.caption [] [ text (model.localize "Dane wykresu warrozy") ]
+        , Html.thead []
+            [ Html.tr []
+                [ Html.th [] [ text (model.localize "Ul") ]
+                , Html.th [] [ text (model.localize "Data") ]
+                , Html.th [] [ text (model.localize "Liczba roztoczy") ]
+                ]
+            ]
+        , Html.tbody hiddenStyle rows
+        ]
 
 
 buildSeries : ChartModel msg -> List HiveSeries
@@ -398,7 +801,7 @@ buildSeries model =
                     List.map
                         (\me ->
                             case parseDate me.date of
-                                Just (yr, mo, dy) ->
+                                Just ( yr, mo, dy ) ->
                                     Just { x = toFloat (dateToDays yr mo dy), y = 0, date = me.date, result = me.result, hiveId = entry.hiveId }
 
                                 Nothing ->
@@ -406,12 +809,16 @@ buildSeries model =
                         )
                         entry.measurements
 
-                validPts = List.filterMap identity pts
-                positivePts = List.filter (\p -> p.result > 0) validPts
+                validPts =
+                    List.filterMap identity pts
+                        |> List.filter (\p -> dateInRange model.dateFrom model.dateTo p.date)
+
+                positivePts =
+                    List.filter (\p -> p.result > 0) validPts
 
                 trend =
                     if List.length positivePts >= 2 then
-                        Just (calcTrendCurve positivePts, calcDoublingWeeks positivePts)
+                        Just ( calcTrendCurve positivePts, calcDoublingWeeks positivePts )
 
                     else
                         Nothing
@@ -429,31 +836,52 @@ buildSeries model =
 calcTrendCurve : List Pt -> List Pt
 calcTrendCurve pts =
     let
-        n = toFloat (List.length pts)
-        sumX = List.sum (List.map .x pts)
-        sumY = List.sum (List.map (\p -> safeLog p.result) pts)
-        sumXY = List.sum (List.map2 (\p x -> p.x * safeLog x.result) pts pts)
-        sumX2 = List.sum (List.map (\p -> p.x * p.x) pts)
+        n =
+            toFloat (List.length pts)
 
-        denom = n * sumX2 - sumX * sumX
+        sumX =
+            List.sum (List.map .x pts)
+
+        sumY =
+            List.sum (List.map (\p -> safeLog p.result) pts)
+
+        sumXY =
+            List.sum (List.map2 (\p x -> p.x * safeLog x.result) pts pts)
+
+        sumX2 =
+            List.sum (List.map (\p -> p.x * p.x) pts)
+
+        denom =
+            n * sumX2 - sumX * sumX
     in
     if denom == 0 then
         []
 
     else
         let
-            b = (n * sumXY - sumX * sumY) / denom
-            a = (sumY - b * sumX) / n
+            b =
+                (n * sumXY - sumX * sumY) / denom
 
-            minX = Maybe.withDefault 0 (List.minimum (List.map .x pts))
-            maxX = Maybe.withDefault 0 (List.maximum (List.map .x pts))
-            step = (maxX - minX) / 10
+            a =
+                (sumY - b * sumX) / n
+
+            minX =
+                Maybe.withDefault 0 (List.minimum (List.map .x pts))
+
+            maxX =
+                Maybe.withDefault 0 (List.maximum (List.map .x pts))
+
+            step =
+                (maxX - minX) / 10
         in
         List.map
             (\i ->
                 let
-                    x = minX + toFloat i * step
-                    y = Basics.e ^ (a + b * x)
+                    x =
+                        minX + toFloat i * step
+
+                    y =
+                        Basics.e ^ (a + b * x)
                 in
                 { x = x, y = y, date = "", result = y, hiveId = "" }
             )
@@ -472,20 +900,31 @@ safeLog x =
 calcDoublingWeeks : List Pt -> Maybe Float
 calcDoublingWeeks pts =
     let
-        n = toFloat (List.length pts)
-        sumX = List.sum (List.map .x pts)
-        sumY = List.sum (List.map (\p -> safeLog p.result) pts)
-        sumXY = List.sum (List.map2 (\p x -> p.x * safeLog x.result) pts pts)
-        sumX2 = List.sum (List.map (\p -> p.x * p.x) pts)
+        n =
+            toFloat (List.length pts)
 
-        denom = n * sumX2 - sumX * sumX
+        sumX =
+            List.sum (List.map .x pts)
+
+        sumY =
+            List.sum (List.map (\p -> safeLog p.result) pts)
+
+        sumXY =
+            List.sum (List.map2 (\p x -> p.x * safeLog x.result) pts pts)
+
+        sumX2 =
+            List.sum (List.map (\p -> p.x * p.x) pts)
+
+        denom =
+            n * sumX2 - sumX * sumX
     in
     if denom == 0 then
         Nothing
 
     else
         let
-            b = (n * sumXY - sumX * sumY) / denom
+            b =
+                (n * sumXY - sumX * sumY) / denom
         in
         if b <= 0 then
             Nothing
@@ -494,39 +933,142 @@ calcDoublingWeeks pts =
             Just (Basics.logBase Basics.e 2 / b / 7.0)
 
 
+chartDescription : ChartModel msg -> List HiveSeries -> String
+chartDescription model series =
+    let
+        parts =
+            List.map
+                (\s ->
+                    s.hiveName
+                        ++ ": "
+                        ++ String.fromInt (List.length s.points)
+                        ++ " "
+                        ++ model.localize "pomiarów"
+                )
+                series
+    in
+    model.localize "Wykres warrozy"
+        ++ " ("
+        ++ model.localize "Liczba roztoczy"
+        ++ " "
+        ++ model.unit
+        ++ "). "
+        ++ String.join "; " parts
+
+
+dedupeFloats : List Float -> List Float
+dedupeFloats xs =
+    case xs of
+        [] ->
+            []
+
+        x :: rest ->
+            x :: dedupeFloats (List.filter ((/=) x) rest)
+
+
+niceCeil : Float -> Float
+niceCeil value =
+    if value <= 0 then
+        1
+
+    else
+        let
+            exponent =
+                floor (Basics.logBase 10 value)
+
+            base =
+                Basics.e ^ (toFloat exponent * Basics.logBase Basics.e 10)
+
+            scaled =
+                value / base
+
+            multiplier =
+                if scaled <= 1 then
+                    1
+
+                else if scaled <= 2 then
+                    2
+
+                else if scaled <= 5 then
+                    5
+
+                else
+                    10
+        in
+        toFloat multiplier * base
+
+
+formatNumber : Bool -> Float -> String
+formatNumber isEnglish value =
+    let
+        rounded =
+            toFloat (round (value * 100)) / 100
+    in
+    if isEnglish then
+        String.fromFloat rounded
+
+    else
+        String.replace "." "," (String.fromFloat rounded)
+
+
 floatToStr : Float -> String
-floatToStr f =
-    String.fromFloat f
-
-
-transformStr : Int -> Int -> String
-transformStr l t =
-    "translate(" ++ String.fromInt l ++ "," ++ String.fromInt t ++ ")"
+floatToStr =
+    String.fromFloat
 
 
 strokeColor : ChartModel msg -> String
 strokeColor model =
-    if model.darkMode then "#ffffff" else "#333"
+    if model.darkMode then
+        "#ffffff"
+
+    else
+        "#333"
+
 
 gridColor : ChartModel msg -> String
 gridColor model =
-    if model.darkMode then "#333" else "#e5e7eb"
+    if model.darkMode then
+        "#333"
+
+    else
+        "#e5e7eb"
+
 
 axisColor : ChartModel msg -> String
 axisColor model =
-    if model.darkMode then "#9ca3af" else "#6b7280"
+    if model.darkMode then
+        "#9ca3af"
+
+    else
+        "#6b7280"
+
 
 bgColor : ChartModel msg -> String
 bgColor model =
-    if model.darkMode then "#1e1b4b" else "#fef2f2"
+    if model.darkMode then
+        "#1e1b4b"
+
+    else
+        "#fef2f2"
+
 
 borderColor : ChartModel msg -> String
 borderColor model =
-    if model.darkMode then "#4c1d95" else "#fecaca"
+    if model.darkMode then
+        "#4c1d95"
+
+    else
+        "#fecaca"
+
 
 accentColor : ChartModel msg -> String
 accentColor model =
-    if model.darkMode then "#a78bfa" else "#2563eb"
+    if model.darkMode then
+        "#a78bfa"
+
+    else
+        "#2563eb"
+
 
 safeIndex : a -> Int -> List a -> a
 safeIndex fallback n xs =

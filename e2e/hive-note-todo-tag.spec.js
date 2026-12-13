@@ -9,6 +9,9 @@ async function boot(page) {
   await page.evaluate(() => {
     window.app.ports.authStateChanged.send({ uid: 'note-todo-user', email: 'notetodo@beelog.test' });
   });
+  // Po zalogowaniu domyślnym widokiem jest To-Do; jego przycisk wstecz
+  // (pusta historia) prowadzi do połączonej listy pasieczysk.
+  await page.getByRole('button', { name: '← Powrót' }).click();
   await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible();
 }
 

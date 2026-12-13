@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
+// Po zalogowaniu domyślnym widokiem jest To-Do. Przycisk wstecz na tym
+// widoku (pusta historia) prowadzi do połączonej listy pasieczysk.
+async function openApiariesList(page) {
+  await page.getByRole('button', { name: '← Powrót' }).click();
+  await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.__E2E__ = true;
@@ -195,7 +202,7 @@ test('10. Trwałość ustawień (tryb ciemny) po odświeżeniu', async ({ page }
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Przejdź do ustawień
     await page.getByTestId('main-menu-toggle').click();
@@ -215,7 +222,7 @@ test('10. Trwałość ustawień (tryb ciemny) po odświeżeniu', async ({ page }
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
     await page.waitForTimeout(300);
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Przejdź ponownie do ustawień i sprawdź czy tryb ciemny nadal jest aktywny
     await page.getByTestId('main-menu-toggle').click();
@@ -234,7 +241,7 @@ test('Collapsible Settings — domyślnie wszystkie sekcje zwinięte', async ({ 
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Przejdź do ustawień
     await page.getByTestId('main-menu-toggle').click();
@@ -261,7 +268,7 @@ test('Collapsible Settings — zwijanie i rozwijanie sekcji', async ({ page }) =
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     await page.getByTestId('main-menu-toggle').click();
     await page.click('text=⚙️ Ustawienia');

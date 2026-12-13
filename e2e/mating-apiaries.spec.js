@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
+// Po zalogowaniu domyślnym widokiem jest To-Do. Przycisk wstecz na tym
+// widoku (pusta historia) prowadzi do połączonej listy pasieczysk.
+async function openApiariesList(page) {
+  await page.getByRole('button', { name: '← Powrót' }).click();
+  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.__E2E__ = true;
@@ -24,7 +31,7 @@ test('14. Poddanie matki nieunasiennionej z opcjonalnym opalitkiem', async ({ pa
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj Trutowisko
     await page.click('text=+ Dodaj Pasieczysko');
@@ -69,7 +76,7 @@ test('15. Generowanie linku NFC, pole readonly oraz kopiowanie', async ({ page }
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj Pasieczysko
     await page.click('text=+ Dodaj Pasieczysko');
@@ -103,7 +110,7 @@ test('7. Trutowisko i Uliki Weselne', async ({ page }) => {
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj Trutowisko
     await page.click('text=+ Dodaj Pasieczysko');
@@ -189,7 +196,7 @@ test('7.1. Alerts wymagające uwagi na liście ulików weselnych', async ({ page
     await page.evaluate(() => {
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
     await page.getByText('Trutowisko Alertów').click();
     await expect(page.getByText('Trutowisko: Trutowisko Alertów')).toBeVisible();
 
@@ -277,7 +284,7 @@ test('7.2. Alert wymagający uwagi na karcie trutowiska na liście pasiek', asyn
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible();
+    await openApiariesList(page);
 
     // 1. Pasieka towarowa nie posiada alertu ulików
     const commercialHeader = page.getByRole('heading', { level: 3, name: 'Pasieka Towarowa Alert' }).locator('..');
@@ -348,7 +355,7 @@ test('7.3. Filtr tylko wymagające akcji na liście ulików weselnych', async ({
     await page.evaluate(() => {
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
     await page.getByText('Trutowisko Filtr Akcji').click();
     await expect(page.getByText('Trutowisko: Trutowisko Filtr Akcji')).toBeVisible();
 
@@ -429,7 +436,7 @@ test('9. Filtr stanów ulików weselnych', async ({ page }) => {
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj Trutowisko
     await page.click('text=+ Dodaj Pasieczysko');
@@ -486,7 +493,7 @@ test('11. Edytowalna lista ras i linii matek oraz wybór w uliku weselnym', asyn
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Przejdź do ustawień
     await page.getByTestId('main-menu-toggle').click();
@@ -533,7 +540,7 @@ test('12. Przenoszenie ulika weselnego między trutowiskami', async ({ page }) =
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj Trutowisko 1
     await page.click('text=+ Dodaj Pasieczysko');
@@ -604,7 +611,7 @@ test('13. Przenoszenie ulika weselnego z poziomu szczegółów uliku', async ({ 
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj Trutowisko 1
     await page.click('text=+ Dodaj Pasieczysko');
@@ -658,7 +665,7 @@ test('16. Powrót z poziomu uliku weselnego po przeniesieniu na inne trutowisko 
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj Trutowisko Źródłowe
     await page.click('text=+ Dodaj Pasieczysko');
@@ -733,7 +740,7 @@ test('17. Automatyczne przejścia (M) -> (PNU) -> (N) -> (PUNC) -> (UNC)', async
       window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
     await page.getByText('Trutowisko PNU PUNC').click();
     await page.getByText('Ulik PNU PUNC').click();
     await expect(page.locator('text=Aktualny stan: (M) Matecznik')).toBeVisible();
@@ -811,7 +818,7 @@ test('17. Automatyczne przejścia (M) -> (PNU) -> (N) -> (PUNC) -> (UNC)', async
       window.app.ports.todayReceived.send('2026-06-15');
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
     await page.getByText('Trutowisko Intro').click();
     await page.getByText('Ulik Intro 1').click();
 

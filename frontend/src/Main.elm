@@ -20,6 +20,7 @@ import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Types.TrutowskZapotrzebowanie
 import Types.QueenRearing as QR
+import Varroa.Measurement as VarroaMeasurement
 import Views.ApiaryList exposing (apiariesView)
 import Views.HiveDetail exposing (hiveDetailView)
 import Views.Landing exposing (landingView)
@@ -356,6 +357,8 @@ initWithKey flags url navKey =
       , zapotrzebowanieBlad = Nothing
       , commercialHiveSubView = CHSubViewHives
       , varroaSelectedHiveId = Nothing
+      , varroaChartDateFrom = ""
+      , varroaChartDateTo = ""
       , varroaMeasurements = []
       , varroaLoading = False
       , varroaError = Nothing
@@ -1539,6 +1542,18 @@ updateModel msg model =
 
                             else
                                 model.varroaSelectedHiveId
+                        , varroaChartDateFrom =
+                            if not newEnable then
+                                ""
+
+                            else
+                                model.varroaChartDateFrom
+                        , varroaChartDateTo =
+                            if not newEnable then
+                                ""
+
+                            else
+                                model.varroaChartDateTo
                     }
 
                 cmd =
@@ -1553,18 +1568,24 @@ updateModel msg model =
 
         ToggleVarroaSubView apiaryId subView ->
             if subView == CHSubViewVarroa then
-                ( { model
-                    | commercialHiveSubView = subView
-                    , varroaSelectedHiveId = Nothing
-                    , varroaLoadedApiaryId = Just apiaryId
-                    , varroaLoading = True
-                    , varroaError = Nothing
-                  }
-                , jsLoadVarroaMeasurements { apiaryId = apiaryId }
-                )
+                if model.varroaLoadedApiaryId == Just apiaryId && model.varroaError == Nothing then
+                    ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "" }, Cmd.none )
+
+                else
+                    ( { model
+                        | commercialHiveSubView = subView
+                        , varroaSelectedHiveId = Nothing
+                        , varroaChartDateFrom = ""
+                        , varroaChartDateTo = ""
+                        , varroaLoadedApiaryId = Just apiaryId
+                        , varroaLoading = True
+                        , varroaError = Nothing
+                      }
+                    , jsLoadVarroaMeasurements { apiaryId = apiaryId }
+                    )
 
             else
-                ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing }, Cmd.none )
+                ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "" }, Cmd.none )
 
         VarroaLoadMeasurements ->
             ( { model | varroaLoading = True, varroaError = Nothing }, jsLoadVarroaMeasurements { apiaryId = model.varroaLoadedApiaryId |> Maybe.withDefault "" } )
@@ -1650,6 +1671,15 @@ updateModel msg model =
         ClearVarroaSelection ->
             ( { model | varroaSelectedHiveId = Nothing }, Cmd.none )
 
+        UpdateVarroaChartDateFrom val ->
+            ( { model | varroaChartDateFrom = val }, Cmd.none )
+
+        UpdateVarroaChartDateTo val ->
+            ( { model | varroaChartDateTo = val }, Cmd.none )
+
+        ClearVarroaChartDateRange ->
+            ( { model | varroaChartDateFrom = "", varroaChartDateTo = "" }, Cmd.none )
+
         SaveVarroaMeasurement apiaryId selectedHiveId ->
             let
                 apiary =
@@ -1701,6 +1731,12 @@ updateModel msg model =
                             else if String.trim insDate == "" || String.trim remDate == "" then
                                 ( { model | varroaFormError = Just (if model.language == EN then "Please fill in both dates." else "Wypełnij obie daty.") }, Cmd.none )
 
+                            else if not (isValidWorkFrameDate insDate) || not (isValidWorkFrameDate remDate) then
+                                ( { model | varroaFormError = Just (if model.language == EN then "Enter valid dates." else "Podaj poprawne daty.") }, Cmd.none )
+
+                            else if isFutureWorkFrameDate model.currentDate insDate || isFutureWorkFrameDate model.currentDate remDate then
+                                ( { model | varroaFormError = Just (if model.language == EN then "Measurement dates cannot be in the future." else "Daty pomiaru nie mogą być w przyszłości.") }, Cmd.none )
+
                             else if remDate < insDate then
                                 ( { model | varroaFormError = Just (if model.language == EN then "Removal date must not be earlier than insertion date." else "Data wyjęcia nie może być wcześniejsza niż data włożenia.") }, Cmd.none )
 
@@ -1718,11 +1754,7 @@ updateModel msg model =
                                                 1
 
                                     dailyDrop =
-                                        if days > 0 then
-                                            mc / toFloat days
-
-                                        else
-                                            0
+                                        VarroaMeasurement.calcOsypResult mc days
 
                                     resultText =
                                         if model.language == EN then
@@ -1732,13 +1764,7 @@ updateModel msg model =
                                             String.fromFloat dailyDrop ++ " roztoczy/dzień"
 
                                     noteText =
-                                        "[BeeLog warroza v1]\n"
-                                        ++ "[METODA] osyp\n"
-                                        ++ "[DATA-WSADZENIA] " ++ insDate ++ "\n"
-                                        ++ "[DATA-WYJECIA] " ++ remDate ++ "\n"
-                                        ++ "[DNI] " ++ String.fromInt days ++ "\n"
-                                        ++ "[ROZTOCZE] " ++ String.fromFloat mc ++ "\n"
-                                        ++ "[WYNIK] " ++ String.fromFloat dailyDrop
+                                        VarroaMeasurement.formatNoteOsyp insDate remDate mc dailyDrop
 
                                     tags =
                                         [ "varroa" ]
@@ -1777,24 +1803,25 @@ updateModel msg model =
                             if mc < 0 then
                                 ( { model | varroaFormError = Just (if model.language == EN then "Mite count cannot be negative." else "Liczba roztoczy nie może być ujemna.") }, Cmd.none )
 
+                            else if not (isValidWorkFrameDate insertionDate) then
+                                ( { model | varroaFormError = Just (if model.language == EN then "Enter a valid measurement date." else "Podaj poprawną datę pomiaru.") }, Cmd.none )
+
+                            else if isFutureWorkFrameDate model.currentDate insertionDate then
+                                ( { model | varroaFormError = Just (if model.language == EN then "The measurement date cannot be in the future." else "Data pomiaru nie może być w przyszłości.") }, Cmd.none )
+
                             else if beeCount <= 0 then
                                 ( { model | varroaFormError = Just (if model.language == EN then "Please select a bee count." else "Wybierz liczbę pszczół.") }, Cmd.none )
 
                             else
                                 let
                                     result =
-                                        toFloat (ceiling (mc * 100.0 / toFloat beeCount))
+                                        VarroaMeasurement.calcPowderResult mc beeCount
 
                                     resultText =
                                         String.fromFloat result ++ " %"
 
                                     noteText =
-                                        "[BeeLog warroza v1]\n"
-                                        ++ "[METODA] na100pszczol\n"
-                                        ++ "[DATA] " ++ insertionDate ++ "\n"
-                                        ++ "[PSZCZOLY] " ++ String.fromInt beeCount ++ "\n"
-                                        ++ "[ROZTOCZE] " ++ String.fromFloat mc ++ "\n"
-                                        ++ "[WYNIK] " ++ String.fromFloat result
+                                        VarroaMeasurement.formatNotePowder insertionDate beeCount mc result
 
                                     tags =
                                         [ "varroa" ]
@@ -1870,7 +1897,7 @@ updateModel msg model =
                 in
                 ( { model
                     | authState = LoggedIn user
-                    , viewState = ApiariesView
+                    , viewState = TodoView
                     , apiaries = []
                     , notes = []
                     , notesByHive = Dict.empty
@@ -2962,7 +2989,9 @@ updateModel msg model =
                             { navModel
                                 | commercialHiveSubView = CHSubViewHives
                                 , varroaSelectedHiveId = Nothing
-                                , varroaLoadedApiaryId = Just apiaryId
+                                , varroaChartDateFrom = ""
+                                , varroaChartDateTo = ""
+                                , varroaLoadedApiaryId = Nothing
                             }
 
                         _ ->

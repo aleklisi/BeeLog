@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
+// Po zalogowaniu domyślnym widokiem jest To-Do. Przycisk wstecz na tym
+// widoku (pusta historia) prowadzi do połączonej listy pasieczysk.
+async function openApiariesList(page) {
+  await page.getByRole('button', { name: '← Powrót' }).click();
+  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.__E2E__ = true;
@@ -24,7 +31,7 @@ test('6. W pasieczysku: Dodanie, edycja, usunięcie ula oraz test kolejności 3 
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj pasieczysko do testu uli
     await page.click('text=+ Dodaj Pasieczysko');
@@ -116,7 +123,7 @@ test('17. Edytor korpusów w ulu towarowym', async ({ page }) => {
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj pasieczysko towarowe
     await page.click('text=+ Dodaj Pasieczysko');
@@ -218,7 +225,7 @@ test('6.5. Tworzenie i konfiguracja uli typu leżak i kombinowany', async ({ pag
       }
     });
 
-    await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
+    await openApiariesList(page);
 
     // Dodaj pasieczysko
     await page.click('text=+ Dodaj Pasieczysko');
@@ -307,7 +314,7 @@ test('commercial hive notes accept recognized speech text', async ({ page }) => 
     };
   });
 
-  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+  await openApiariesList(page);
   await page.getByText('+ Dodaj Pasieczysko').click();
   await page.locator('input[placeholder="Nazwa pasieczyska"]').fill('Pasieka głosowa');
   await page.locator('div[style*="position: fixed"] select').selectOption('towarowe');

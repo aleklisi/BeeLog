@@ -17,6 +17,9 @@ test.describe('Unified component and button standards', () => {
       }
     });
 
+    // Po zalogowaniu domyślnym widokiem jest To-Do; jego przycisk wstecz
+    // (pusta historia) prowadzi do połączonej listy pasieczysk.
+    await page.getByRole('button', { name: '← Powrót' }).click();
     await expect(page.locator('text=Twoje Pasieczyska')).toBeVisible({ timeout: 5000 });
   });
 

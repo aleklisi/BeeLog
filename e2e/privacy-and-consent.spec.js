@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
+// Po zalogowaniu domyślnym widokiem jest To-Do. Przycisk wstecz na tym
+// widoku (pusta historia) prowadzi do połączonej listy pasieczysk.
+async function openApiariesList(page) {
+  await page.getByRole('button', { name: '← Powrót' }).click();
+  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+}
+
 // Helper: boot without saved consent (simulates first visit)
 async function bootWithoutConsent(page) {
   await page.addInitScript(() => {
@@ -101,7 +108,7 @@ test('privacy section appears in settings for authenticated user', async ({ page
   await page.evaluate(() => {
     window.app.ports.authStateChanged.send({ uid: 'privacy-test-user', email: 'privacy@beelog.test' });
   });
-  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+  await openApiariesList(page);
   await page.getByTestId('main-menu-toggle').click();
   await page.getByText('⚙️ Ustawienia').click();
   await page.getByTestId('settings-section-toggle-prywatnosc').click();
@@ -122,7 +129,7 @@ test('privacy policy opens from settings section', async ({ page }) => {
   await page.evaluate(() => {
     window.app.ports.authStateChanged.send({ uid: 'privacy-test-user2', email: 'privacy2@beelog.test' });
   });
-  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+  await openApiariesList(page);
   await page.getByTestId('main-menu-toggle').click();
   await page.getByText('⚙️ Ustawienia').click();
   await page.getByTestId('settings-section-toggle-prywatnosc').click();
@@ -146,7 +153,7 @@ test('analytics toggle in settings changes consent preference', async ({ page })
   await page.evaluate(() => {
     window.app.ports.authStateChanged.send({ uid: 'analytics-test-user', email: 'analytics@beelog.test' });
   });
-  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+  await openApiariesList(page);
   await page.getByTestId('main-menu-toggle').click();
   await page.getByText('⚙️ Ustawienia').click();
   await page.getByTestId('settings-section-toggle-prywatnosc').click();
@@ -209,7 +216,7 @@ test('analytics collection is enabled and immediately disabled when toggled in s
   await page.evaluate(() => {
     window.app.ports.authStateChanged.send({ uid: 'analytics-toggle-user', email: 'toggle@beelog.test' });
   });
-  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+  await openApiariesList(page);
   await page.getByTestId('main-menu-toggle').click();
   await page.getByText('⚙️ Ustawienia').click();
   await page.getByTestId('settings-section-toggle-prywatnosc').click();

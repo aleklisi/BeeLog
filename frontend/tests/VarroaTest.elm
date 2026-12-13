@@ -8,6 +8,8 @@ import Test exposing (..)
 import Types.Core exposing (..)
 import Types.Decoders exposing (decodeHives, decodeVarroaMeasurementsPayload)
 import Url
+import Varroa.Chart as VarroaChart
+import Varroa.Measurement as VarroaMeasurement
 
 
 rootUrl : Url.Url
@@ -116,6 +118,22 @@ suite =
                         , \m -> Expect.equal Nothing m.varroaSelectedHiveId
                         ]
                         model
+            , test "returning to the same apiary reuses cached measurements" <|
+                \_ ->
+                    let
+                        base =
+                            baseModel "osyp"
+                    in
+                    applyMsgs
+                        [ ToggleVarroaSubView "apiary-1" CHSubViewVarroa
+                        , VarroaMeasurementsReceived
+                            (Ok { apiaryId = "apiary-1", hives = [], ignoredCount = 0 })
+                        , ToggleVarroaSubView "apiary-1" CHSubViewHives
+                        , ToggleVarroaSubView "apiary-1" CHSubViewVarroa
+                        ]
+                        base
+                        |> .varroaLoading
+                        |> Expect.equal False
             , test "selecting empty hive id clears chart filter" <|
                 \_ ->
                     let
@@ -161,6 +179,73 @@ suite =
                         ]
                         model
             ]
+        , describe "chart date range"
+            [ test "from and to messages store the selected range" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaChartDateFrom "2026-05-01"
+                                , UpdateVarroaChartDateTo "2026-05-31"
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal "2026-05-01" m.varroaChartDateFrom
+                        , \m -> Expect.equal "2026-05-31" m.varroaChartDateTo
+                        ]
+                        model
+            , test "clearing the range resets both bounds" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaChartDateFrom "2026-05-01"
+                                , UpdateVarroaChartDateTo "2026-05-31"
+                                , ClearVarroaChartDateRange
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal "" m.varroaChartDateFrom
+                        , \m -> Expect.equal "" m.varroaChartDateTo
+                        ]
+                        model
+            , test "switching the subview resets the range" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaChartDateFrom "2026-05-01"
+                                , ToggleVarroaSubView "apiary-1" CHSubViewHives
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.equal "" model.varroaChartDateFrom
+            , test "dateInRange includes both bounds and open ends" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> VarroaChart.dateInRange "2026-05-01" "2026-05-31" "2026-05-01" |> Expect.equal True
+                        , \_ -> VarroaChart.dateInRange "2026-05-01" "2026-05-31" "2026-05-31" |> Expect.equal True
+                        , \_ -> VarroaChart.dateInRange "2026-05-01" "2026-05-31" "2026-05-15" |> Expect.equal True
+                        , \_ -> VarroaChart.dateInRange "2026-05-01" "2026-05-31" "2026-04-30" |> Expect.equal False
+                        , \_ -> VarroaChart.dateInRange "2026-05-01" "2026-05-31" "2026-06-01" |> Expect.equal False
+                        , \_ -> VarroaChart.dateInRange "" "" "2026-05-15" |> Expect.equal True
+                        , \_ -> VarroaChart.dateInRange "2026-05-10" "" "2026-05-01" |> Expect.equal False
+                        , \_ -> VarroaChart.dateInRange "" "2026-05-10" "2026-05-15" |> Expect.equal False
+                        ]
+                        ()
+            , test "isInvalidDateRange detects from after to" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> VarroaChart.isInvalidDateRange "2026-06-01" "2026-05-01" |> Expect.equal True
+                        , \_ -> VarroaChart.isInvalidDateRange "2026-05-01" "2026-06-01" |> Expect.equal False
+                        , \_ -> VarroaChart.isInvalidDateRange "2026-05-01" "2026-05-01" |> Expect.equal False
+                        , \_ -> VarroaChart.isInvalidDateRange "" "2026-05-01" |> Expect.equal False
+                        , \_ -> VarroaChart.isInvalidDateRange "2026-05-01" "" |> Expect.equal False
+                        ]
+                        ()
+            ]
         , describe "measurement form in hive detail"
             [ test "natural drop computes daily result for the hive from the message" <|
                 \_ ->
@@ -203,6 +288,45 @@ suite =
                                 , SaveVarroaMeasurement "apiary-1" "h-1"
                                 ]
                                 (baseModel "osyp")
+                    in
+                    Expect.equal True (model.varroaFormError /= Nothing)
+            , test "future natural drop date is rejected" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaFormInsertionDate "2026-06-01"
+                                , UpdateVarroaFormRemovalDate "2026-06-20"
+                                , UpdateVarroaFormMiteCount "60"
+                                , SaveVarroaMeasurement "apiary-1" "h-1"
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.equal True (model.varroaFormError /= Nothing)
+            , test "invalid natural drop date is rejected" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaFormInsertionDate "2026-02-30"
+                                , UpdateVarroaFormRemovalDate "2026-03-05"
+                                , UpdateVarroaFormMiteCount "60"
+                                , SaveVarroaMeasurement "apiary-1" "h-1"
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.equal True (model.varroaFormError /= Nothing)
+            , test "future powder date is rejected" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaFormInsertionDate "2026-06-20"
+                                , UpdateVarroaFormBeeCount 300
+                                , UpdateVarroaFormMiteCount "5"
+                                , SaveVarroaMeasurement "apiary-1" "h-1"
+                                ]
+                                (baseModel "na100pszczol")
                     in
                     Expect.equal True (model.varroaFormError /= Nothing)
             , test "measurement is rejected when monitoring is disabled for the hive" <|
@@ -333,6 +457,53 @@ suite =
                     in
                     Expect.equal True
                         (List.head model.hives |> Maybe.map .varroaMonitoringEnabled |> Maybe.withDefault False)
+            ]
+        , describe "measurement note format" <|
+            let
+                noteWith txt =
+                    { id = "note-1"
+                    , text = txt
+                    , authorId = "user-1"
+                    , authorEmail = "user@example.test"
+                    , timestamp = ""
+                    , timestampEpoch = 0
+                    , timestampDate = ""
+                    , tags = []
+                    }
+            in
+            [ test "natural drop note round-trips" <|
+                \_ ->
+                    VarroaMeasurement.parseNote
+                        (noteWith (VarroaMeasurement.formatNoteOsyp "2026-06-01" "2026-06-06" 60 12))
+                        |> Expect.equal (Just { date = "2026-06-06", result = 12 })
+            , test "powder note round-trips" <|
+                \_ ->
+                    VarroaMeasurement.parseNote
+                        (noteWith (VarroaMeasurement.formatNotePowder "2026-06-01" 300 5 2))
+                        |> Expect.equal (Just { date = "2026-06-01", result = 2 })
+            , test "parser tolerates whitespace and a decimal comma" <|
+                \_ ->
+                    VarroaMeasurement.parseNote
+                        (noteWith "  [BeeLog warroza v1]  \n [METODA]  na100pszczol \n [DATA] 2026-06-01 \n [ROZTOCZE] 3,5 \n [WYNIK] 3,5  ")
+                        |> Expect.equal (Just { date = "2026-06-01", result = 3.5 })
+            , test "parser ignores broken notes" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> VarroaMeasurement.parseNote (noteWith "no marker [METODA] osyp") |> Expect.equal Nothing
+                        , \_ -> VarroaMeasurement.parseNote (noteWith "[BeeLog warroza v1]\n[METODA] osyp\n[DATA-WYJECIA] 2026-06-06") |> Expect.equal Nothing
+                        , \_ -> VarroaMeasurement.parseNote (noteWith "[BeeLog warroza v1]\n[METODA] osyp\n[DATA-WYJECIA] 2026-02-30\n[WYNIK] 2") |> Expect.equal Nothing
+                        ]
+                        ()
+            , test "daily drop is 12 for 60 mites over 5 days" <|
+                \_ ->
+                    VarroaMeasurement.calcOsypResult 60 5 |> Expect.equal 12
+            , test "powder result rounds up" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> VarroaMeasurement.calcPowderResult 5 300 |> Expect.equal 2
+                        , \_ -> VarroaMeasurement.calcPowderResult 7 400 |> Expect.equal 2
+                        ]
+                        ()
             ]
         , describe "measurements payload decoder"
             [ test "decodes hives with measurements and ignored count" <|

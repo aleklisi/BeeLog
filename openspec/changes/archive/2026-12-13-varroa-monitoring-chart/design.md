@@ -119,13 +119,13 @@ Poprzednia wersja zakładała panel pomiaru w podwidoku pasieki z wyborem ula. D
   - `parseMeasurementNote : String -> Maybe VarroaMeasurement`,
   - `trend : List VarroaMeasurement -> Maybe ExponentialTrend` (nachylenie, intercept, czas podwojenia),
   - `niceScale`, `xScale`, `yScale`, `bandCurves`, `seriesColor`.
-- Renderowanie używa `Svg.svg` z `viewBox="0 0 800 340"` i `width="100%"`, `height="auto"`, dzięki czemu wykres skaluje się bez poziomego przewijania. Osie, siatka, etykiety i punkty są elementami SVG.
-- Oś X: zakres od najwcześniejszej do najpóźniejszej daty widocznej serii, z 5–7 równomiernymi etykietami w formacie `YYYY-MM-DD` (lub krótszym `MM-DD`, jeśli zakres jest krótki). Oś Y: od 0 do „ładnego” maksimum obliczonego wyniku, z 4–6 liniami siatki i etykietą jednostki metody.
-- Kolory pochodzą ze stałej palety 8–10 kolorów o dobrym kontraście w obu motywach. Kolor jest przypisywany na podstawie kolejności monitorowanych uli (`order`, potem nazwa i `id`), więc jest stabilny między odświeżeniami.
-- Dla każdego ula rysowane są punkty (koła z `title`/`aria-label`) i, jeśli są co najmniej dwa dodatnie pomiary, krzywa trendu próbkowana w 24–32 punktach w zakresie dat pomiarów. Trend nie jest ekstrapolowany poza zakres danych.
+- Renderowanie używa `Svg.svg` z `viewBox="0 0 700 340"` i `width="100%"`, `height="auto"`, dzięki czemu wykres skaluje się bez poziomego przewijania. Osie, siatka, etykiety i punkty są elementami SVG.
+- Oś X: zakres od najwcześniejszej do najpóźniejszej daty widocznej serii, z trzema etykietami w formacie `D.M`. Oś Y: od 0 do „ładnego” maksimum obliczonego wyniku, z pięcioma liniami siatki i etykietą jednostki metody.
+- Kolory pochodzą ze stałej palety 13 kolorów o dobrym kontraście w obu motywach. Kolor jest przypisywany na podstawie kolejności uli w pasiece (`order`, potem nazwa i `id`), więc jest stabilny między odświeżeniami.
+- Dla każdego ula rysowane są punkty i, jeśli są co najmniej dwa dodatnie pomiary, krzywa trendu próbkowana w 11 punktach w zakresie dat pomiarów. Trend nie jest ekstrapolowany poza zakres danych.
 - Wartości zerowe są rysowane na osi X i pomijane w logarytmicznym dopasowaniu. Wartości ujemne nie przechodzą walidacji i nie trafiają do danych.
-- Po wybraniu ula rysowane jest pasmo odniesienia: dwie krzywe wykładnicze zakotwiczone w pierwszym dodatnim pomiarze, jedna z podwojeniem co 21 dni, druga co 28 dni, wypełnione półprzezroczystym kolorem. Pasmo kończy się na ostatniej dacie pomiaru wybranego ula.
-- Legenda jest listą przycisków pod wykresem. Każdy przycisk zawiera tylko próbkę koloru i nazwę ula. Wpisy bez danych są nieaktywne. Kliknięcie przełącza `selectedHiveId`; drugie kliknięcie czyści wybór. Nad legendą lub pod nią znajduje się osobne, krótkie podsumowanie trendów (nazwa, czas podwojenia), aby nie łamać zasady „legenda tylko nazwy”.
+- Po wybraniu ula rysowane jest pasmo odniesienia: dwie kreskowane krzywe wykładnicze zakotwiczone w pierwszym dodatnim pomiarze, jedna z podwojeniem co 21 dni, druga co 28 dni. Pasmo kończy się na ostatniej dacie pomiaru wybranego ula.
+- Legenda jest listą przycisków pod wykresem. Każdy przycisk zawiera tylko próbkę koloru i nazwę ula. Wpisy bez danych są nieaktywne. Kliknięcie przełącza `selectedHiveId`; drugie kliknięcie czyści wybór. Pod legendą znajduje się osobne, krótkie podsumowanie trendów (nazwa, czas podwojenia), aby nie łamać zasady „legenda tylko nazwy”. Wykres ma `role="img"` z tekstowym opisem serii oraz ukrytą wizualnie tabelę danych dla czytników ekranu.
 - Wykres ma tekstowy opis `aria-label` oraz ukrytą lub zwijaną tabelę danych (data, ul, wartość, jednostka), która zapewnia alternatywę dla czytników ekranu i ułatwia testy E2E.
 
 ### 7. Trend wykładniczy
@@ -168,7 +168,7 @@ Poprzednia wersja zakładała panel pomiaru w podwidoku pasieki z wyborem ula. D
 - **Brak biblioteki wykresów oznacza więcej kodu SVG.** → Wydzielenie czystych funkcji skali i trendu oraz testy jednostkowe ograniczają ryzyko; brak nowej zależności jest zgodny z obecnym stosem.
 - **Wiele uli i długie nazwy mogą zatłoczyć legendę.** → Legenda zawija się, wpisy mają pełne nazwy i `title`, a wybór jednego ula upraszcza wykres.
 - **Nakładanie się z przyszłą oceną hodowlaną (Q21 Varroa).** → Oba mechanizmy korzystają z notatek, ale mają różne znaczniki i pola; ocena hodowlana nie jest źródłem wykresu, a pomiar warrozy nie zmienia formatu oceny.
-- **Nakładanie się ze zmianą `skutecznosc-leczenia-warrozy`.** → Tamta propozycja zakłada zakładkę w karcie ula i dwa pomiary przed/po zabiegu. Ten projekt trzyma pomiar w podwidoku pasieki, a checkbox w karcie ula. Format notatki można ponownie wykorzystać, ale nie jest to część tej zmiany; ryzyko wymaga decyzji produktowej przed implementacją skuteczności leczenia.
+- **Nakładanie się ze zmianą `skutecznosc-leczenia-warrozy`.** → Tamta propozycja zakłada zakładkę w karcie ula i dwa pomiary przed/po zabiegu. Ten projekt trzyma formularz pomiaru w karcie ula, a wykres w podwidoku pasieki. Format notatki można ponownie wykorzystać, ale nie jest to część tej zmiany; ryzyko wymaga decyzji produktowej przed implementacją skuteczności leczenia.
 
 ## Migration Plan
 

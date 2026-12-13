@@ -124,6 +124,9 @@ async function init(page, hives, notes) {
   }, { apiaries, hives, notes, userSettings });
 
   await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'varroa-user', email: 'varroa@beelog.test' }));
+  // Po zalogowaniu domyślnym widokiem jest To-Do; jego przycisk wstecz
+  // (pusta historia) prowadzi do połączonej listy pasieczysk.
+  await page.getByRole('button', { name: '← Powrót' }).click();
   await expect(page.getByTestId('apiary-card')).toHaveCount(1);
   await page.evaluate((apiaries) => window.app.ports.apiariesReceived.send(apiaries), apiaries);
   await expect(page.getByTestId('apiary-card')).toContainText('Pasieka Warrozy');
@@ -283,6 +286,8 @@ test('enabling varroa monitoring for a hive persists without a measurement', asy
     const state = JSON.parse(localStorage.getItem('__E2E_STATE__'));
     window.app.ports.apiariesReceived.send(state.apiaries);
   });
+  // Po ponownym zalogowaniu widokiem domyślnym jest To-Do — wróć do listy.
+  await page.getByRole('button', { name: '← Powrót' }).click();
   await expect(page.getByTestId('apiary-card')).toContainText('Pasieka Warrozy');
   await openApiary(page);
   await openHive(page, 'Ul Warrozy');

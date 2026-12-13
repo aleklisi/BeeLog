@@ -1,5 +1,12 @@
 const { test, expect } = require('@playwright/test');
 
+// Po zalogowaniu domyślnym widokiem jest To-Do. Przycisk wstecz na tym
+// widoku (pusta historia) prowadzi do połączonej listy pasieczysk.
+async function openApiariesList(page) {
+  await page.getByRole('button', { name: '← Powrót' }).click();
+  await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+}
+
 test.describe('Firebase Usage Analytics (consent-gated, PII-free)', () => {
   test('suppresses all section, feature, and user-property telemetry when analytics consent is false', async ({ page }) => {
     await page.addInitScript(() => {
@@ -14,7 +21,7 @@ test.describe('Firebase Usage Analytics (consent-gated, PII-free)', () => {
       window.app.ports.authStateChanged.send({ uid: 'no-consent-uid', email: 'noconsent@beelog.test' });
     });
 
-    await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+    await openApiariesList(page);
     await page.getByRole('button', { name: '+ Dodaj Pasieczysko' }).click();
     await page.fill('input[placeholder="Nazwa pasieczyska"]', 'Pasieka Bez Zgody');
     await page.getByRole('button', { name: 'Zapisz' }).click();
@@ -69,7 +76,7 @@ test.describe('Firebase Usage Analytics (consent-gated, PII-free)', () => {
       window.app.ports.authStateChanged.send({ uid: 'secret-uid-123', email: 'jan.kowalski@beelog.test' });
     });
 
-    await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
+    await openApiariesList(page);
     await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsUserProperties())).toEqual({
       app_language: 'pl',
       uses_queen_rearing: 'true',

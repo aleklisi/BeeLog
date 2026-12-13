@@ -8,7 +8,7 @@ import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Dict exposing (Dict)
-import Views.UlikDetail exposing (ulikDetailView)
+import Views.UlikDetail exposing (statusBadge, ulikDetailView)
 import I18n exposing (Translations)
 import Ui.Components as Ui
 import Types.TrutowskZapotrzebowanie as TZ
@@ -347,7 +347,10 @@ ulikCardView t apiaryId model ulik =
                    )
             )
         , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.localize "Typ ula: " ++ t.localize ulik.hiveType) ]
-        , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.localize "Stan: " ++ t.localize (ulikStateLabel (getUlikState ulik))) ]
+        , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ]
+            [ text (t.localize "Stan: ")
+            , statusBadge t (getUlikState ulik)
+            ]
         , div [ style "margin-top" "10px", style "font-size" "12px", style "background" metaBg, style "padding" "6px", style "border-radius" "4px", style "color" textColor ]
             [ text (t.localize "Matka: " ++ (if ulik.hasQueen then (if ulik.queen.hasOpalit then t.localize "Opalit " ++ t.localize ulik.queen.color ++ " #" ++ ulik.queen.number else t.localize "Bez opalitka") ++ (if ulik.queen.breedLine /= "" then " (" ++ ulik.queen.breedLine ++ ")" else "") else t.localize "Brak matki")) ]
         , ulikTimelineView t model ulik

@@ -27,6 +27,10 @@ async function initialize(page, language = 'pl', enableModules = false, emptyApi
   await page.waitForTimeout(200);
   await page.evaluate(() => window.app.ports.apiariesReceived.send(JSON.parse(localStorage.getItem('__E2E_STATE__')).apiaries));
   await page.evaluate(() => window.app.ports.queenRearingReceived.send(JSON.parse(localStorage.getItem('__E2E_STATE__')).queenRearing));
+  // Po zalogowaniu domyślnym widokiem jest To-Do; jego przycisk wstecz
+  // (pusta historia) prowadzi do połączonej listy pasieczysk.
+  await page.getByRole('button', { name: language === 'en' ? '← Back' : '← Powrót' }).click();
+  await expect(page.getByText(language === 'en' ? 'Your Apiaries' : 'Twoje Pasieczyska')).toBeVisible();
   if (enableModules) await expect(page.getByTestId('apiary-card')).toHaveCount(2);
 }
 

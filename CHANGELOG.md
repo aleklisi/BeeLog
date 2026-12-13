@@ -1,5 +1,26 @@
 # Changelog
 
+## [2026-12-13] Wykres warrozy — czytelne osie z wartościami i linia trendu
+
+- Doprecyzowano rysowanie osi wykresu warrozy: dodano dolną linię osi X, pogrubiono podpisy „Dzień pomiaru” i „Liczba roztoczy (jednostka)”, a wartości podziałek (daty pomiarów na osi X oraz liczby roztoczy na osi Y) oznaczono identyfikatorami `varroa-axis-x-tick`/`varroa-axis-y-tick`.
+- Przerywana linia trendu wykładniczego per ul (2,5 px, `varroa-trend-line` z `data-hive-id`) jest opisana w tekście pod wykresem; dodano asercje E2E dla podpisów osi, wartości ticków i obecności trendu. Specyfikacja `varroa-monitoring` bez zmian merytorycznych (wymóg trendu i osi już ją obejmował), README przejrzane bez potrzeby aktualizacji.
+
+## [2026-12-13] Kolor stanu ulika na liście trutowiska
+
+- Napis stanu ulika weselnego na liście w widoku trutowiska używa teraz tego samego badge'a (`statusBadge`/`statusColors`) co podgląd pojedynczego ulika, więc ma identyczny kolor stanu (np. czerwony B, żółty M/N, zielony UNC) przy zachowanym czytelnym kontraście tekstu.
+- Dodano test E2E sprawdzający, że kolor stanu na karcie listy i w podglądzie ulika jest taki sam.
+
+## [2026-12-13] Wykres warrozy — zakres dat Od/Do i podpisy osi
+
+- Dodano nad wykresem warrozy pola „Od” i „Do” filtrujące punkty, trendy, legendę i tabelę danych po dniu pomiaru (granice włącznie, puste pole = brak ograniczenia, walidacja zakresu „od ≤ do”, przycisk „Wyczyść”; zakres jest stanem sesyjnym i resetuje się przy zmianie pasieki/podwidoku).
+- Podpisano osie wykresu zgodnie z ich znaczeniem: oś X „Dzień pomiaru” (etykiety dat z rokiem), oś Y „Liczba roztoczy” z jednostką metody; zaktualizowano testy Elm i E2E, specyfikację `varroa-monitoring`, README i kolejkę specyfikacji (korekta 4).
+
+## [2026-12-13] Monitorowanie warrozy — domknięcie wykresu, walidacji i dostępności
+
+- Uzupełniono wykres warrozy o „ładny” zakres osi Y, siatkę i etykiety dat/wyniku z jednostką metody, responsywny `viewBox` (bez przewijania na 375 px), nieaktywne wpisy legendy dla uli bez pomiarów oraz podsumowanie czasu podwojenia; wszystkie teksty wykresu są tłumaczone PL/EN.
+- Dodano walidację dat pomiaru (poprawna data, brak dat z przyszłości), wspólny moduł `Varroa.Measurement` do formatowania i parsowania notatek (round-trip, przecinek dziesiętny, uszkodzone notatki) oraz cache odczytu pomiarów per pasieka.
+- Dodano `role="img"` z tekstowym opisem i ukrytą tabelę danych dla czytników ekranu, a także testy Elm i E2E dla nowych zachowań.
+
 ## [2026-12-13] Monitorowanie warrozy — włączenie ula zapisuje się bez pierwszego pomiaru
 
 - Naprawiono brak utrwalania flagi „Monitorowanie warrozy” ula towarowego: `mapHiveDoc` w `frontend/src/index.js` nie przekazywał pola `varroaMonitoringEnabled` z Firestore do Elm, więc każdy snapshot (odświeżenie listy uli po zapisie lub nawigacji) wracał z wartością `false` i sekcja pomiaru znikała. Pole jest teraz mapowane analogicznie do `breedingEvaluationEnabled`, więc włączenie w ustawieniach ula zapisuje się od razu, niezależnie od tego, czy ul ma już pomiar.
@@ -1504,3 +1525,12 @@
 
 - Zsynchronizowano delta spec do nowej głównej specyfikacji `openspec/specs/cross-view-data-sync/spec.md` (8 wymagań, 24 scenariusze) i zarchiwizowano zmianę w `openspec/changes/archive/2026-12-12-cross-view-data-sync`.
 - Zaktualizowano kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (zmiana oznaczona jako zarchiwizowana) i link w `README.md` do głównej specyfikacji.
+
+## [2026-12-13] Default view changed to TodoView
+
+- Po zalogowaniu aplikacja otwiera domyślnie widok "Zadania do zrobienia" (`TodoView`) zamiast listy pasieczysk.
+
+## [2026-12-13] Naprawa testów E2E po zmianie widoku domyślnego na To-Do
+
+- Zaktualizowano specyfikacje E2E (`apiary-lists`, `commercial-apiaries`, `commercial-hive-breeding-evaluation`, `commercial-hive-work-frame`, `component-standards`, `cross-view-data-sync`, `firebase-usage-analytics`, `hive-note-todo-tag`, `login-and-settings`, `mating-apiaries`, `note-tagging`, `performance`, `privacy-and-consent`, `responsive-layout`, `varroa-monitoring`), które po zalogowaniu oczekiwały listy pasieczysk: przechodzą teraz z widoku To-Do do połączonej listy pasieczysk przyciskiem wstecz (helper `openApiariesList` lub równoważny krok w helperze inicjalizacji/boot).
+- Pełny zestaw `make e2e_test` przechodzi (120 testów); README przejrzane — zmiana wyłącznie w testach, bez wpływu na opisane tam funkcje, cele ani konfigurację.

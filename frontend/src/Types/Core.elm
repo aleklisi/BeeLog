@@ -476,6 +476,8 @@ type alias Model =
     , enableVarroaMonitoring : Bool
     , commercialHiveSubView : CommercialHiveSubView
     , varroaSelectedHiveId : Maybe String
+    , varroaChartDateFrom : String
+    , varroaChartDateTo : String
     , varroaMeasurements : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float } }
     , varroaLoading : Bool
     , varroaError : Maybe String
@@ -793,6 +795,9 @@ type Msg
     | SetApiaryVarroaMethod String String
     | SelectVarroaHive String
     | ClearVarroaSelection
+    | UpdateVarroaChartDateFrom String
+    | UpdateVarroaChartDateTo String
+    | ClearVarroaChartDateRange
     | SaveVarroaMeasurement String String
     | VarroaMeasurementSaved { apiaryId : String, hiveId : String }
     | RefreshVarroaMeasurements
