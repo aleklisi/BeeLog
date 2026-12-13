@@ -3,6 +3,7 @@ module Views.Modals exposing (modalsView)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
+import Json.Decode as Decode
 import I18n exposing (Translations)
 import Ui.Components as Ui
 import Types.Core exposing (..)
@@ -108,6 +109,18 @@ modalsView t model =
                 Ui.modalView []
                     [ h3 [ style "color" headingColor ] [ text (t.localize "Edytuj Nazwę Pasieczyska") ]
                     , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, style "margin-bottom" "15px" ] []
+                    , if apiary.apiaryType /= "trutowisko" then
+                        label [ style "display" "block", style "margin-bottom" "6px" ]
+                            [ text (t.localize "Metoda pomiaru warrozy")
+                            , select [ class Ui.selectClass, value model.editApiaryVarroaMethodInput, onInput UpdateEditApiaryVarroaMethodInput, attribute "data-testid" "apiary-varroa-method", attribute "aria-label" (t.localize "Metoda pomiaru warrozy"), style "display" "block", style "width" "100%", style "margin-top" "6px", style "margin-bottom" "6px" ]
+                                [ option [ value "osyp", selected (model.editApiaryVarroaMethodInput == "osyp") ] [ text (t.localize "Naturalny osyp (szt./dzień)") ]
+                                , option [ value "na100pszczol", selected (model.editApiaryVarroaMethodInput == "na100pszczol") ] [ text (t.localize "Test pudrowy (roztocze na 100 pszczół)") ]
+                                ]
+                            , span [ style "font-size" "12px", style "opacity" "0.85" ] [ text (t.localize "Wspólna dla wszystkich uli tej pasieki. Zmiana metody ukryje na wykresie pomiary zapisane poprzednią metodą (wrócą po jej przywróceniu).") ]
+                            ]
+
+                      else
+                        text (t.localize "")
                     , label [ style "display" "block", style "margin-bottom" "6px" ] [ text (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska") ]
                     , input [ class Ui.inputClass, type_ "text", value (model.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska"), style "margin-bottom" "10px" ] []
                     , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "margin-bottom" "12px" ]
@@ -407,6 +420,50 @@ modalsView t model =
                             [ Ui.actionButton Ui.Secondary [ onClick CloseUlikModal ] [ text (t.localize "Anuluj") ]
                             , Ui.actionButton Ui.Save [ onClick (SubmitUlikModal info.apiaryId info.ulikId info.modalType) ] [ text (t.localize "Zapisz") ]
                             ]
+                        ]
+                    ]
+
+            Nothing ->
+                text (t.localize "")
+        , case model.breedingExportDialog of
+            Just dialog ->
+                Ui.modalView
+                    [ attribute "data-testid" "evaluation-export-dialog"
+                    , attribute "aria-label" (t.localize "Eksportuj dane z oceny")
+                    , on "keydown"
+                        (Decode.field "key" Decode.string
+                            |> Decode.andThen
+                                (\key ->
+                                    if key == "Escape" then
+                                        Decode.succeed CloseBreedingExport
+
+                                    else
+                                        Decode.fail "Not Escape"
+                                )
+                        )
+                    ]
+                    [ h2 [ style "color" headingColor ] [ text (t.localize "Eksportuj dane z oceny") ]
+                    , label [ style "display" "flex", style "flex-direction" "column", style "gap" "5px", style "margin-bottom" "10px" ]
+                        [ text (t.localize "Od")
+                        , input [ class Ui.inputClass, type_ "date", value dialog.from, onInput (UpdateBreedingExportDate "from"), attribute "data-testid" "evaluation-export-from" ] []
+                        ]
+                    , label [ style "display" "flex", style "flex-direction" "column", style "gap" "5px", style "margin-bottom" "10px" ]
+                        [ text (t.localize "Do")
+                        , input [ class Ui.inputClass, type_ "date", value dialog.to, onInput (UpdateBreedingExportDate "to"), attribute "data-testid" "evaluation-export-to" ] []
+                        ]
+                    , case dialog.error of
+                        Just message ->
+                            p [ style "color" "#dc2626", attribute "role" "alert", attribute "data-testid" "evaluation-export-error" ] [ text (t.localize message) ]
+
+                        Nothing ->
+                            text ""
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary
+                            [ onClick CloseBreedingExport, disabled model.breedingExportBusy, attribute "data-testid" "evaluation-export-cancel" ]
+                            [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Save
+                            [ onClick ConfirmBreedingExport, disabled model.breedingExportBusy, attribute "data-testid" "evaluation-export-confirm" ]
+                            [ text (if model.breedingExportBusy then t.localize "Eksportowanie…" else t.localize "Eksportuj") ]
                         ]
                     ]
 

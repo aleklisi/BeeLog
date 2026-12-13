@@ -192,7 +192,7 @@ decodeApiaries =
             |> andMap (decodeIntMap "frameTypeCounts")
             |> andMap (Decode.field "uliki" decodeUliki |> Decode.maybe |> Decode.map (Maybe.withDefault []))
             |> andMap (Decode.field "hives" decodeHives |> Decode.maybe |> Decode.map (Maybe.withDefault []))
-            |> andMap (Decode.field "varroaMonitoringMethod" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault "osyp"))
+            |> andMap (Decode.field "varroaMonitoringMethod" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault "osyp") |> Decode.map (\method -> if method == "na100pszczol" then "na100pszczol" else "osyp"))
         )
 
 
@@ -223,6 +223,26 @@ decodeNotesEnvelope =
         (Decode.field "apiaryId" Decode.string)
         (Decode.field "hiveId" Decode.string)
         (Decode.field "notes" decodeNotes)
+
+
+decodeVarroaMeasurementsPayload : Decode.Decoder { apiaryId : String, hives : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float } }, ignoredCount : Int }
+decodeVarroaMeasurementsPayload =
+    let
+        measurementDecoder =
+            Decode.map2 (\date result -> { date = date, result = result })
+                (Decode.field "date" Decode.string)
+                (Decode.field "result" Decode.float)
+
+        hiveDecoder =
+            Decode.map3 (\hiveId hiveName measurements -> { hiveId = hiveId, hiveName = hiveName, measurements = measurements })
+                (Decode.field "hiveId" Decode.string)
+                (Decode.field "hiveName" (Decode.string |> Decode.nullable |> Decode.map (Maybe.withDefault "")))
+                (Decode.field "measurements" (Decode.list measurementDecoder))
+    in
+    Decode.map3 (\apiaryId hives ignoredCount -> { apiaryId = apiaryId, hives = hives, ignoredCount = ignoredCount })
+        (Decode.field "apiaryId" Decode.string)
+        (Decode.field "hives" (Decode.list hiveDecoder))
+        (Decode.field "ignoredCount" (Decode.int |> Decode.nullable |> Decode.map (Maybe.withDefault 0)))
 
 decodeUserSettings : Decode.Decoder UserSettings
 decodeUserSettings =

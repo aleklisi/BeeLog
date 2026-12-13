@@ -60,17 +60,19 @@ When a user disables the module for the currently open primary view, the applica
 - **THEN** the application leaves that view and opens an enabled primary view or Settings
 
 ### Requirement: Keep a session navigation history
-The authenticated application SHALL record successful forward navigation between authenticated views in an in-memory, most-recent-first history capped at 20 entries. Public routes and the login view SHALL NOT be recorded. Navigating to the view that is already displayed SHALL NOT add a duplicate entry. The history SHALL be cleared on sign-in and sign-out.
+The authenticated application SHALL record successful forward navigation between authenticated views in a most-recent-first in-memory history capped at 20 entries and push a URL entry for the target route (replacing it for action redirects). Public and login views SHALL NOT be recorded, navigating to the displayed view SHALL NOT duplicate an entry, and the history SHALL be cleared on sign-in and sign-out.
 
 #### Scenario: Record a projection before opening a detail
 - **GIVEN** a signed-in user is viewing a trutowisko projection
 - **WHEN** the user opens one of its mating hives
 - **THEN** the trutowisko projection is recorded as the previous view
+- **AND** the URL addresses the mating hive detail route
 
 #### Scenario: Do not duplicate the current view
 - **GIVEN** a signed-in user is viewing the Mating Apiaries list
 - **WHEN** the user selects Mating Apiaries again
 - **THEN** the history does not gain another Mating Apiaries entry
+- **AND** no duplicate URL entry is pushed
 
 #### Scenario: Exclude public and login views
 - **GIVEN** a signed-out user is viewing a public profile or the login screen
@@ -150,7 +152,7 @@ When an action redirects away from a detail view whose subject moved or was dele
 - **THEN** the deleted batch detail is not the back target
 
 ### Requirement: Keep back controls and browser routing unchanged
-The change SHALL NOT add back controls to primary views, SHALL NOT remove existing back controls, and SHALL NOT modify browser history or URLs.
+The change SHALL NOT add back controls to primary views and SHALL NOT remove existing back controls. Browser Back and Forward SHALL navigate between URL entries: the current route SHALL be reparsed from the URL and the corresponding view restored; browser Back SHALL consume the matching head of the in-app navigation history when present.
 
 #### Scenario: Primary views keep their current controls
 - **GIVEN** a signed-in user is viewing the Apiaries, Mating Apiaries, Commercial Apiaries, or Queen Rearing primary view
@@ -158,7 +160,14 @@ The change SHALL NOT add back controls to primary views, SHALL NOT remove existi
 
 #### Scenario: Browser Back remains unchanged
 - **WHEN** the user activates the browser Back button
-- **THEN** the application uses its existing browser and URL behavior, not affected by the in-app navigation history
+- **THEN** the application navigates by URL entries (reparsing the previous URL), not by the in-app navigation history alone
+- **AND** the in-app history mirror is consumed to stay in sync when its head matches the restored view
+
+#### Scenario: Browser Back returns to the previous URL view
+- **GIVEN** a signed-in user opened a public profile from the public directory (URL `/nasze-pasieki` → `/<slug>`)
+- **WHEN** the user activates the browser Back button
+- **THEN** the public directory view is displayed and the URL is `/nasze-pasieki`
+- **AND** the user can then use browser Forward to return to the public profile
 
 ### Requirement: Clear history when a module is disabled
 When any optional module is disabled, the navigation history SHALL be cleared so back navigation cannot land in a hidden module. Re-enabling a module SHALL NOT restore previous entries.

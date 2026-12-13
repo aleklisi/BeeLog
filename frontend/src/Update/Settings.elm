@@ -247,7 +247,7 @@ updateSettings msg model =
             in
             Just ( { model | enableVarroaMonitoring = newValue }, saveCmd )
 
-        ToggleVarroaSubView subView ->
+        ToggleVarroaSubView _ subView ->
             Just ( { model | commercialHiveSubView = subView }, Cmd.none )
 
         _ ->

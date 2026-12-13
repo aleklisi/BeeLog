@@ -746,6 +746,12 @@ button.note-tag-chip.note-tag-leczenie {
     color: #ffffff;
 }
 
+button.note-tag-chip.note-tag-todo {
+    background-color: #ea580c;
+    border-color: #c2410c;
+    color: #ffffff;
+}
+
 button.note-tag-chip.note-tag-legacy {
     background-color: #f1f5f9;
     border-color: #94a3b8;
@@ -841,4 +847,21 @@ button.note-tag-chip[data-testid="note-tag-filter-all"].is-selected {
     font-size: 13px;
     font-weight: 600;
     text-align: center;
+}
+
+.hive-todo-indicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-left: 8px;
+    border-radius: 9999px;
+    background-color: #ea580c;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+    vertical-align: middle;
+    flex-shrink: 0;
 }

@@ -1,16 +1,21 @@
-module Notes.Tags exposing (addTag, canonicalTag, cleanTag, containsTag, distinctTags, filterNotes, maxNoteTags, normalize, predefinedTags, removeTag, resolveTag, sortTags, tagColorClass, togglePredefinedTag)
+module Notes.Tags exposing (addTag, canonicalTag, cleanTag, containsTag, distinctTags, filterNotes, hasTodoTag, maxNoteTags, normalize, predefinedTags, removeTag, resolveTag, sortTags, tagColorClass, todoTag, togglePredefinedTag)
 
 import Types.Core exposing (Note)
 
 
+todoTag : String
+todoTag =
+    "todo"
+
+
 predefinedTags : List String
 predefinedTags =
-    [ "warroza", "karmienie", "matka", "przeglad", "leczenie" ]
+    [ "warroza", "karmienie", "matka", "przeglad", "leczenie", "todo" ]
 
 
 maxNoteTags : Int
 maxNoteTags =
-    5
+    6
 
 
 tagAliases : List ( String, List String )
@@ -20,6 +25,7 @@ tagAliases =
     , ( "matka", [ "matka", "queen" ] )
     , ( "przeglad", [ "przeglad", "przegląd", "inspection" ] )
     , ( "leczenie", [ "leczenie", "treatment" ] )
+    , ( "todo", [ "todo", "to do", "do zrobienia" ] )
     ]
 
 
@@ -169,3 +175,8 @@ filterNotes maybeTag notes =
 
         Just tag ->
             List.filter (\n -> containsTag tag n.tags) notes
+
+
+hasTodoTag : List Note -> Bool
+hasTodoTag notes =
+    List.any (\note -> containsTag todoTag note.tags) notes

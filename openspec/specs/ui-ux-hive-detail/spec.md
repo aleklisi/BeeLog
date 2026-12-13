@@ -117,3 +117,17 @@ Tag controls in the notes section SHALL be keyboard operable: the `#` button SHA
 - **WHEN** the user uses tag controls in Polish or English
 - **THEN** tag-related strings such as "Dodaj tag", "Zamknij listę tagów", "Usuń tag", "Filtruj:", "Wszystkie", "Brak notatek z tym tagiem" and "Wszystkie tagi dodane" are shown in the interface language, while stored tag keys remain unchanged
 
+
+### Requirement: Hive Card TODO Indicator
+
+A commercial hive card SHALL show an orange exclamation indicator next to the hive name while at least one note of that hive is tagged `todo`, and the indicator SHALL disappear once the tag is removed from all notes. The indicator SHALL expose a localized accessible label.
+
+#### Scenario: Hive with a TODO note
+
+- **WHEN** the hive list renders a hive whose loaded notes include one tagged `todo`
+- **THEN** the hive card shows an orange exclamation indicator labelled "Zadanie do zrobienia" (PL) or "To-do task" (EN)
+
+#### Scenario: Indicator disappears after tag removal
+
+- **WHEN** the `todo` tag is removed from the last tagged note of the hive
+- **THEN** the exclamation indicator is no longer rendered on that hive card

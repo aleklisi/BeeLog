@@ -23,9 +23,21 @@ baseInput =
     }
 
 
-baseHive : String -> String -> Hive
-baseHive id name =
+baseNote : String -> String -> List String -> Note
+baseNote id text tags =
     { id = id
+    , text = text
+    , authorId = "u1"
+    , authorEmail = "a@b.pl"
+    , timestamp = "2026-06-15T10:00:00Z"
+    , timestampEpoch = 1781481600000
+    , timestampDate = "2026-06-15"
+    , tags = tags
+    }
+
+
+baseHive : String -> String -> Hive
+baseHive id name =    { id = id
     , apiaryId = "ap-1"
     , name = name
     , hiveType = "korpusowy"
@@ -47,6 +59,8 @@ baseHive id name =
     , workFrameEnabledAt = ""
     , lastWorkFrameSection = 0
     , lastWorkFrameCutDate = ""
+    , breedingEvaluationEnabled = False
+    , varroaMonitoringEnabled = False
     }
 
 
@@ -188,6 +202,54 @@ suite =
                         [ \_ -> Expect.equal [ "hive:h-old:overdue-inspection" ] (List.map .id items)
                         , \_ -> Expect.equal [ Warning ] (List.map .severity items)
                         , \_ -> Expect.equal [ Just "2026-06-10" ] (List.map .dueDate items)
+                        ]
+                        ()
+            , test "todo-tagged notes produce Info items pointing to the hive" <|
+                \_ ->
+                    let
+                        hive = baseHive "h-todo" "Ul TODO"
+                        notes =
+                            [ baseNote "n1" "Wymienić ramkę" [ "todo" ]
+                            , baseNote "n2" "Zwykła notatka" [ "warroza" ]
+                            , baseNote "n3" "Dokarmić" [ "Do zrobienia" ]
+                            ]
+                        items =
+                            Rules.todoItems
+                                { baseInput
+                                    | hives = [ hive ]
+                                    , notesByHive = Dict.fromList [ ( "h-todo", notes ) ]
+                                }
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal [ "hive:h-todo:todo-note-n1", "hive:h-todo:todo-note-n3" ] (List.map .id items)
+                        , \_ -> Expect.equal [ Info, Info ] (List.map .severity items)
+                        , \_ -> Expect.equal [ Nothing, Nothing ] (List.map .dueDate items)
+                        , \_ -> Expect.equal (List.repeat 2 (TodoHive { apiaryId = "ap-1", hiveId = "h-todo", hiveName = "Ul TODO" })) (List.map .target items)
+                        , \_ -> Expect.equal [ "Notatka: Wymienić ramkę", "Notatka: Dokarmić" ] (List.map .description items)
+                        ]
+                        ()
+            , test "todo note items use English copy and disappear when the tag is removed" <|
+                \_ ->
+                    let
+                        hive = baseHive "h-todo-en" "Todo Hive"
+                        itemsEn =
+                            Rules.todoItems
+                                { baseInput
+                                    | hives = [ hive ]
+                                    , notesByHive = Dict.fromList [ ( "h-todo-en", [ baseNote "n1" "Replace frame" [ "todo" ] ] ) ]
+                                    , language = EN
+                                }
+                        itemsAfterRemoval =
+                            Rules.todoItems
+                                { baseInput
+                                    | hives = [ hive ]
+                                    , notesByHive = Dict.fromList [ ( "h-todo-en", [ baseNote "n1" "Replace frame" [] ] ) ]
+                                }
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal [ "To do: Todo Hive" ] (List.map .title itemsEn)
+                        , \_ -> Expect.equal [ "Note: Replace frame" ] (List.map .description itemsEn)
+                        , \_ -> Expect.equal [] (List.map .id itemsAfterRemoval)
                         ]
                         ()
             , test "missing frame types detected for korpusowy, lezak, and kombinowany with super" <|

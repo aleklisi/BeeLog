@@ -48,13 +48,16 @@ updateApiary msg model =
                 Just ( model, Cmd.none )
 
         OpenEditApiaryModal apiary ->
-            Just ( { model | showEditApiaryModal = Just apiary, editApiaryNameInput = apiary.name }, Cmd.none )
+            Just ( { model | showEditApiaryModal = Just apiary, editApiaryNameInput = apiary.name, editApiaryVarroaMethodInput = if apiary.varroaMonitoringMethod == "na100pszczol" then "na100pszczol" else "osyp" }, Cmd.none )
 
         CloseEditApiaryModal ->
-            Just ( { model | showEditApiaryModal = Nothing, editApiaryNameInput = "" }, Cmd.none )
+            Just ( { model | showEditApiaryModal = Nothing, editApiaryNameInput = "", editApiaryVarroaMethodInput = "osyp" }, Cmd.none )
 
         UpdateEditApiaryNameInput name ->
             Just ( { model | editApiaryNameInput = name }, Cmd.none )
+
+        UpdateEditApiaryVarroaMethodInput method ->
+            Just ( { model | editApiaryVarroaMethodInput = if method == "na100pszczol" then "na100pszczol" else "osyp" }, Cmd.none )
 
         SubmitUpdateApiary ->
             case model.showEditApiaryModal of
@@ -62,7 +65,7 @@ updateApiary msg model =
                     if String.trim model.editApiaryNameInput /= "" then
                         case model.authState of
                             LoggedIn user ->
-                                Just ( { model | showEditApiaryModal = Nothing, editApiaryNameInput = "" }, jsUpdateApiary { apiaryId = apiary.id, name = String.trim model.editApiaryNameInput, varroaMonitoringMethod = "" } )
+                                Just ( { model | showEditApiaryModal = Nothing, editApiaryNameInput = "", editApiaryVarroaMethodInput = "osyp" }, jsUpdateApiary { apiaryId = apiary.id, name = String.trim model.editApiaryNameInput, varroaMonitoringMethod = if apiary.apiaryType == "trutowisko" then (if apiary.varroaMonitoringMethod == "na100pszczol" then "na100pszczol" else "osyp") else if model.editApiaryVarroaMethodInput == "na100pszczol" then "na100pszczol" else "osyp" } )
 
                             _ ->
                                 Just ( model, Cmd.none )
@@ -100,6 +103,41 @@ updateApiary msg model =
                     Just ( model, jsWriteNfc (model.baseUrl ++ "#apiary/" ++ "") )
 
                 _ ->
+                    Just ( model, Cmd.none )
+
+        SetApiaryVarroaMethod apiaryId rawMethod ->
+            let
+                normalizedMethod =
+                    if rawMethod == "na100pszczol" then
+                        "na100pszczol"
+
+                    else
+                        "osyp"
+            in
+            case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
+                Just apiary ->
+                    if apiary.apiaryType == "trutowisko" then
+                        Just ( model, Cmd.none )
+
+                    else
+                        Just ( { model
+                            | apiaries =
+                                List.map
+                                    (\a ->
+                                        if a.id == apiaryId then
+                                            { a | varroaMonitoringMethod = normalizedMethod }
+
+                                        else
+                                            a
+                                    )
+                                    model.apiaries
+                            , varroaFormError = Nothing
+                            , varroaFormResultPreview = ""
+                          }
+                        , jsUpdateApiary { apiaryId = apiary.id, name = apiary.name, varroaMonitoringMethod = normalizedMethod }
+                        )
+
+                Nothing ->
                     Just ( model, Cmd.none )
 
         SetApiaryFilter filter ->

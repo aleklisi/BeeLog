@@ -237,6 +237,34 @@ settingsView t user model =
                                 ]
                             ]
                         , div []
+                            [ div [ class (moduleToggleWithHelpClass ++ (if model.enablePasieczyskaTowarowe then "" else " opacity-60")) ]
+                                [ label [ class moduleToggleLabelClass ]
+                                    [ input [ type_ "checkbox", checked model.enableBreedingEvaluation, disabled (not model.enablePasieczyskaTowarowe), onCheck (\_ -> ToggleEnableBreedingEvaluation), attribute "data-testid" "breeding-evaluation-toggle", class moduleToggleClass ] []
+                                    , text (t.localize "Włącz ule w ocenie hodowlanej")
+                                    ]
+                                , infoIcon (if model.enablePasieczyskaTowarowe then t.localize "Włącza formularz oceny hodowlanej dla wybranych uli towarowych." else t.localize "Najpierw włącz Pasieczyska Towarowe.")
+                                ]
+                            , if model.enablePasieczyskaTowarowe then text "" else p [ class "text-sm", attribute "data-testid" "breeding-evaluation-disabled-help" ] [ text (t.localize "Najpierw włącz Pasieczyska Towarowe.") ]
+                            , div [ class "ui-action-group", style "margin-top" "10px" ]
+                                [ Ui.actionButton Ui.Secondary
+                                    [ onClick (OpenBreedingExport "all" "" "" "" "breeding-evaluation-export")
+                                    , disabled (not model.enableBreedingEvaluation)
+                                    , attribute "data-testid" "breeding-evaluation-export"
+                                    ]
+                                    [ text (t.localize "Eksportuj dane z oceny") ]
+                            ]
+                        ]
+                        , div []
+                            [ div [ class (moduleToggleWithHelpClass ++ (if model.enablePasieczyskaTowarowe then "" else " opacity-60")) ]
+                                [ label [ class moduleToggleLabelClass ]
+                                    [ input [ type_ "checkbox", checked model.enableVarroaMonitoring, disabled (not model.enablePasieczyskaTowarowe), onCheck (\_ -> ToggleEnableVarroaMonitoring), attribute "data-testid" "varroa-monitoring-toggle", class moduleToggleClass ] []
+                                    , text (t.localize "Włącz monitorowanie warrozy")
+                                    ]
+                                , infoIcon (if model.enablePasieczyskaTowarowe then t.localize "Włącza podwidok monitorowania warrozy z wykresem i trendami dla pasieczysk towarowych. Metodę oceny porażenia warrozą (naturalny osyp albo test pudrowy) wybiera się dla każdej pasieki w sekcji „Monitorowanie warrozy” w karcie ula albo w oknie jej edycji (przycisk ✏️ na liście pasieczysk)." else t.localize "Najpierw włącz Pasieczyska Towarowe.")
+                                ]
+                            , if model.enablePasieczyskaTowarowe then text "" else p [ class "text-sm", attribute "data-testid" "varroa-monitoring-disabled-help" ] [ text (t.localize "Najpierw włącz Pasieczyska Towarowe.") ]
+                            ]
+                        , div []
                             [ settingHeader t.frameTypes t.frameTypesHelp
                             , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
                                 [ input [ class Ui.inputClass, type_ "text", placeholder t.newFrameType, value model.newFrameTypeInput, onInput UpdateNewFrameTypeInput, style "flex" "1", style "min-width" "140px" ] []

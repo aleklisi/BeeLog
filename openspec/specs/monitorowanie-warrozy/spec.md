@@ -1,20 +1,34 @@
 # monitorowanie-warrozy Specification
 
 ## Purpose
-Umożliwia włączenie i konfigurację monitorowania warrozy w ustawieniach pasieczysk towarowych, w tym wybór metody monitorowania (test pudrowy, naturalny osyp).
+Umożliwia włączenie monitorowania warrozy w ustawieniach pasieczysk towarowych oraz wybór metody monitorowania (test pudrowy, naturalny osyp) osobno dla każdej pasieki towarowej — w oknie jej edycji oraz w sekcji „Monitorowanie warrozy” karty ula.
 
 ## Requirements
 
 ### Requirement: Włączenie monitorowania warrozy w ustawieniach pasieczysk towarowych
-Aplikacja SHALL w sekcji „Pasieczyska towarowe” w Ustawieniach udostępniać tick „Włącz monitorowanie warrozy” oraz listę metod monitorowania warrozy.
+Aplikacja SHALL w sekcji „Pasieczyska towarowe” w Ustawieniach udostępniać tick „Włącz monitorowanie warrozy”. Metoda pomiaru SHALL być wspólna dla wszystkich uli pasieki towarowej, domyślnie `osyp`, i SHALL być edytowalna w oknie edycji pasieki towarowej oraz w sekcji „Monitorowanie warrozy” karty ula tej pasieki; dla pasieki weselnej (trutowiska) selektor metody SHALL NOT być pokazywany.
 
 #### Scenario: Tick wyłączony domyślnie
 - **WHEN** użytkownik otwiera Ustawienia i sekcję Pasieczyska towarowe
 - **THEN** tick „Włącz monitorowanie warrozy” jest zaznaczony (wyłączony) i brak wybranej metody
 
-#### Scenario: Włączenie monitorowania i wybór metody
-- **WHEN** użytkownik zaznacza tick „Włącz monitorowanie warrozy” i wybiera metodę z listy
-- **THEN** wybór jest zapisywany w ustawieniach użytkownika (`enableVarroaMonitoring = true`, `varroaMonitoringMethod` = wybrana metoda)
+#### Scenario: Włączenie monitorowania
+- **WHEN** użytkownik zaznacza tick „Włącz monitorowanie warrozy”
+- **THEN** wybór jest zapisywany w ustawieniach użytkownika (`enableVarroaMonitoring = true`)
+
+#### Scenario: Wybór metody w edycji pasieki towarowej
+- **WHEN** użytkownik otwiera okno edycji pasieki towarowej bez zapisanej metody
+- **THEN** wybrana jest metoda „Naturalny osyp”
+- **WHEN** użytkownik wybiera metodę „Test pudrowy” i zapisuje pasiekę
+- **THEN** zapisana metoda pasieki to `na100pszczol`, a formularz pomiaru w karcie ula pokazuje pola testu pudrowego
+- **WHEN** użytkownik edytuje pasiekę weselną
+- **THEN** selektor metody pomiaru warrozy nie jest wyświetlany
+
+#### Scenario: Wybór metody w karcie ula (rodziny)
+- **WHEN** użytkownik otwiera sekcję „Monitorowanie warrozy” w karcie ula z włączonym monitorowaniem
+- **THEN** widzi select „Metoda oceny porażenia warrozą rodziny” z opcjami „Naturalny osyp” i „Test pudrowy”
+- **WHEN** użytkownik wybiera metodę „Test pudrowy”
+- **THEN** metoda wspólna dla pasieki zapisuje się od razu jako `na100pszczol`, a formularz tego ula przełącza się na pola testu pudrowego
 
 ### Requirement: Metody monitorowania warrozy
 Aplikacja SHALL wspierać na start dwie metody monitorowania warrozy: test pudrowy oraz naturalny osyp.
@@ -24,15 +38,15 @@ Aplikacja SHALL wspierać na start dwie metody monitorowania warrozy: test pudro
 - **THEN** lista zawiera pozycje „Test pudrowy” oraz „Naturalny osyp”
 
 ### Requirement: Zakładka monitorowania warrozy w karcie ula
-Aplikacja SHALL w karcie ula towarowego (sekcja Ustawienia) wyświetlać nową zakładkę „Monitorowanie warrozy”, widoczną tylko gdy monitorowanie jest włączone, waarvan zawartość zależy od wybranej metody.
+Aplikacja SHALL w karcie ula towarowego wyświetlać zwijaną sekcję „Monitorowanie warrozy” (analogiczną do sekcji „Ustawienia”), widoczną tylko gdy monitorowanie jest włączone globalnie i dla tego ula, a jej zawartość zależy od wybranej metody. Nowy pomiar SHALL zawsze dotyczyć otwartego ula — sekcja nie zawiera wyboru ula.
 
 #### Scenario: Zakładka niewidoczna gdy wyłączone
-- **WHEN** monitorowanie warrozy jest wyłączone
-- **THEN** zakładka „Monitorowanie warrozy” nie jest wyświetlana w karcie ula
+- **WHEN** monitorowanie warrozy jest wyłączone globalnie albo dla tego ula
+- **THEN** sekcja „Monitorowanie warrozy” nie jest wyświetlana w karcie ula
 
 #### Scenario: Zakładka widoczna dla wybranej metody
 - **WHEN** monitorowanie jest włączone i metoda to test pudrowy lub naturalny osyp
-- **THEN** zakładka „Monitorowanie warrozy” jest wyświetlana z formularzem dostosowanym do metody
+- **THEN** sekcja „Monitorowanie warrozy” jest wyświetlana z formularzem dostosowanym do metody
 
 ### Requirement: Formularz testu pudrowego
 Dla metody test pudrowy zakładka SHALL zawierać formularz: data, liczba pszczół (300 sztuk / 85 ml lub 400 sztuk / 100 ml), liczba roztoczy, przycisk „Zapisz”.
@@ -72,3 +86,15 @@ Aplikacja SHALL zapisywać wynik monitorowania warrozy jako zwykłą notatkę (`
 #### Scenario: Notatka widoczna w karcie ula
 - **WHEN** wynik monitorowania warrozy został zapisany
 - **THEN** notatka pojawia się w liście notatek w karcie ula z timestampem
+
+### Requirement: Wykres warrozy na pasieczysku agreguje wszystkie ule
+Aplikacja SHALL w podwidoku „Monitorowanie warrozy” pasieki towarowej pokazywać wykres zbierający pomiary warrozy ze wszystkich uli tej pasieki, niezależnie od bieżącej flagi monitorowania ula. Podwidok SHALL NOT zawierać formularza nowego pomiaru — nowy pomiar dodaje się w karcie ula.
+
+#### Scenario: Pomiar ula z wyłączoną flagą nadal na wykresie
+- **WHEN** ul ma zapisane pomiary, ale jego flaga monitorowania jest wyłączona
+- **THEN** wykres pasieki nadal rysuje punkty tego ula
+
+#### Scenario: Brak formularza w podwidoku pasieki
+- **WHEN** użytkownik otworzy podwidok „Monitorowanie warrozy”
+- **THEN** widzi wykres bez formularza nowego pomiaru
+- **AND** widzi informację, że pomiar dodaje się w karcie ula

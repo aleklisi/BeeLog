@@ -1,5 +1,36 @@
 # Changelog
 
+## [2026-12-13] Monitorowanie warrozy — włączenie ula zapisuje się bez pierwszego pomiaru
+
+- Naprawiono brak utrwalania flagi „Monitorowanie warrozy” ula towarowego: `mapHiveDoc` w `frontend/src/index.js` nie przekazywał pola `varroaMonitoringEnabled` z Firestore do Elm, więc każdy snapshot (odświeżenie listy uli po zapisie lub nawigacji) wracał z wartością `false` i sekcja pomiaru znikała. Pole jest teraz mapowane analogicznie do `breedingEvaluationEnabled`, więc włączenie w ustawieniach ula zapisuje się od razu, niezależnie od tego, czy ul ma już pomiar.
+- Dodano testy regresji: dekoder flagi i jej przełączenie bez pomiaru w Elm (`VarroaTest`) oraz E2E „enabling varroa monitoring for a hive persists without a measurement” (włączenie, zapis w stanie, powrót do karty ula i przeładowanie strony — bez żadnej notatki pomiarowej).
+
+## [2026-12-13] Tag „Do zrobienia” (TODO) na notatkach uli towarowych
+
+- Dodano szósty standardowy tag notatek `todo` („Do zrobienia”/„To do”, pomarańczowy) do pickera `#`; limit tagów notatki wzrósł z 5 do 6, a aliasy „To do”/„Do zrobienia” normalizują się do `todo`.
+- Karta ula towarowego pokazuje pomarańczowy wykrzyknik, dopóki choć jedna notatka ma tag `todo`; każda taka notatka generuje wpis informacyjny na liście To-Do (`Do zrobienia: <ul>`, klikalny do karty ula), a usunięcie tagu znika z listy i z karty.
+- Zaktualizowano testy Elm (`NoteTagsTest`, `TodoTest`) i E2E (`note-tagging`, nowy `hive-note-todo-tag`), specyfikacje `hive-note-tagging`/`ui-ux-hive-detail`/`ui-ux-todo-view` + nową capability `hive-note-todo-tag`, README i lokalną kolejkę specyfikacji.
+
+## [2026-12-13] Monitorowanie warrozy — wybór metody oceny w karcie rodziny (ula)
+
+- Dodano wybór metody oceny porażenia warrozą bezpośrednio w sekcji „Monitorowanie warrozy” karty ula towarowego („Metoda oceny porażenia warrozą rodziny”: „Naturalny osyp (szt./dzień)” albo „Test pudrowy (roztocze na 100 pszczół)”); wybór zapisuje od razu metodę wspólną dla pasieki, przełącza pola formularza tego ula i czyści podgląd wyniku, a podpowiedź przy przełączniku w Ustawieniach wskazuje oba miejsca wyboru. Poprzednio w karcie ula była tylko statyczna etykieta metody, a wybór wymagał otwarcia edycji pasieki.
+- Dodano komunikat `SetApiaryVarroaMethod` (normalizacja do `osyp`/`na100pszczol`, blokada dla trutowiska) w `Main.elm` i `Update.Apiary`; zaktualizowano testy Elm i E2E (wybór metody w karcie ula) oraz specyfikacje `monitorowanie-warrozy` i delta-spec warrozy.
+
+## [2026-12-13] Monitorowanie warrozy — wybór metody pudrowej w edycji pasieki
+
+- Dodano brakujący selektor metody pomiaru warrozy do okna edycji pasieczyska towarowego (✏️ na liście pasieczysk): „Naturalny osyp (szt./dzień)” albo „Test pudrowy (roztocze na 100 pszczół)”, wspólny dla wszystkich uli pasieki, domyślnie osyp i ukryty dla trutowiska; po wyborze testu pudrowego formularz pomiaru w karcie ula pokazuje datę, liczbę pszczół i liczbę roztoczy. Przy przełączniku monitorowania w Ustawieniach dodano podpowiedź, gdzie wybiera się metodę.
+- Uporządkowano zapis metody: wartość jest normalizowana do `osyp`/`na100pszczol` w dekoderze pasieki i w `jsUpdateApiary` (`index.js`), a martwy moduł `Update.Apiary` nie nadpisuje już metody pustym stringiem; dodano test E2E wyboru metody pudrowej i uzgodniono główną specyfikację `monitorowanie-warrozy` z decyzją „metoda na pasiekę”.
+
+## [2026-12-13] Monitorowanie warrozy — pomiar w karcie ula, wykres ze wszystkich uli pasieki
+
+- Przeniesiono formularz nowego pomiaru warrozy z podwidoku pasieki do zwijanej sekcji „Monitorowanie warrozy” w karcie ula towarowego (jak sekcja „Ustawienia”): sekcja dotyczy tylko otwartego ula, jest widoczna przy globalnym włączeniu monitorowania i fladze tego ula, pola dostosowują się do metody pasieki (osyp: data włożenia/wyjęcia wkładki i liczba roztoczy; test pudrowy: data, liczba pszczół i liczba roztoczy), a zapis tworzy notatkę pomiarową tego ula.
+- Podwidok „Monitorowanie warrozy” pasieczyska towarowego zawiera już tylko wykres, który zbiera pomiary ze wszystkich uli tej pasieki niezależnie od bieżącej flagi ula; zakładka jest widoczna przy samym globalnym włączeniu monitorowania.
+- Naprawiono zerwane działanie wykresu i zapisu: podłączono subskrypcję `varroaMeasurementsReceived` z dekoderem ładunku, dodano callback `varroaMeasurementSaved` czyszczący formularz, odświeżający notatki ula i cache wykresu, ładowanie pomiarów przy wejściu do podwidoku, klikalną legendę i przycisk odświeżenia wykresu, czyszczenie filtra przy wyborze „Wszystkie ule” oraz zapisywanie/odczytywanie `enableVarroaMonitoring` w `index.js` (prod i E2E); dodano testy Elm (`VarroaTest`) i E2E (`e2e/varroa-monitoring.spec.js`) oraz zaktualizowano OpenSpec, kolejkę specyfikacji i README.
+
+## [2026-12-13] Ustawienia pytań formularza oceny hodowlanej jako jedna pod drugą
+
+- W formularzu „Przegląd do oceny” pola i pytania (data przeglądu, ocena ogólna, rekomendacja oraz każde pytanie w sekcjach) są teraz wyświetlane jedna pod drugą, bez układu w kolumnach — usunięto układ `sm:grid-cols-2` w `frontend/src/Views/HiveDetail.elm`.
+
 ## [2026-12-13] Refaktoryzacja Main.elm — wyekstrahowano moduły Update/* (faza 3)
 
 - Podzielono monolityczny `updateModel` w `Main.elm` na 12 modułów w `frontend/src/Update/`:

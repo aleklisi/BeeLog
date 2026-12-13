@@ -117,6 +117,9 @@ port jsSaveVarroaMeasurement : { apiaryId : String, hiveId : String, text : Stri
 port jsLoadVarroaMeasurements : { apiaryId : String } -> Cmd msg
 
 
+port varroaMeasurementSaved : ({ apiaryId : String, hiveId : String } -> msg) -> Sub msg
+
+
 port jsUpdateNote : { apiaryId : String, hiveId : String, noteId : String, text : String, tags : List String } -> Cmd msg
 
 

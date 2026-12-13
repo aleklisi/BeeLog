@@ -41,3 +41,10 @@ GitHub Actions SHALL deploy all Firebase resources configured in `firebase.json`
 #### Scenario: Non-production trigger
 - **WHEN** a pull request is opened or a commit is pushed to a branch other than `main`
 - **THEN** the Firebase deployment job does not run
+
+### Requirement: Comprehensive Test Coverage and Validation
+The test suite SHALL cover all capabilities defined in `openspec/specs/` including commercial hives, mating apiaries, settings, NFC data, and continuous integration.
+
+#### Scenario: E2E and Unit Test Execution
+- **WHEN** test suites (`elm-test` and Playwright) are executed
+- **THEN** all functional requirements across hives, mating apiaries, settings, and NFC/data MUST be verified and pass successfully.

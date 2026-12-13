@@ -53,6 +53,8 @@ baseHive id =
     , workFrameEnabledAt = ""
     , lastWorkFrameSection = 0
     , lastWorkFrameCutDate = ""
+    , breedingEvaluationEnabled = False
+    , varroaMonitoringEnabled = False
     }
 
 

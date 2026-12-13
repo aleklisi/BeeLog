@@ -7,24 +7,25 @@ Zbiera pomiary warrozy z notatek uli towarowych i pokazuje je w pasiece jako wyk
 ## ADDED Requirements
 
 ### Requirement: Per-hive monitoring opt-in
-Każdy ul towarowy SHALL mieć flagę `varroaMonitoringEnabled`, domyślnie `false`. Checkbox „Monitorowanie warrozy” SHALL być widoczny w zwijanej sekcji „Ustawienia” szczegółów ula tylko przy włączonym globalnym monitorowaniu i SHALL zapisywać zmianę natychmiast. Wyłączenie flagi SHALL NOT usuwać notatek pomiarowych.
+Każdy ul towarowy SHALL mieć flagę `varroaMonitoringEnabled`, domyślnie `false`. Checkbox „Monitorowanie warrozy” SHALL być widoczny w sekcji „Ustawienia” szczegółów ula tylko przy włączonym globalnym monitorowaniu i SHALL zapisywać zmianę natychmiast. Flaga decyduje o sekcji pomiaru w karcie ula; wyłączenie flagi SHALL NOT usuwać notatek pomiarowych ani ukrywać dotychczasowych pomiarów na wykresie pasieki.
 
 #### Scenario: Default off for a new and existing hive
 - **WHEN** użytkownik otworzy ustawienia ula towarowego, który nie ma zapisanej flagi
 - **THEN** checkbox „Monitorowanie warrozy” jest odznaczony
-- **AND** ul nie pojawia się w podwidoku monitorowania
+- **AND** sekcja pomiaru „Monitorowanie warrozy” nie jest widoczna w karcie tego ula
 
 #### Scenario: Enable monitoring for one hive
 - **GIVEN** globalne monitorowanie warrozy jest włączone
 - **WHEN** użytkownik zaznaczy „Monitorowanie warrozy” w ustawieniach ula
 - **THEN** flaga ula zostaje zapisana jako włączona
-- **AND** ul pojawia się na liście uli w panelu pomiaru i na wykresie po powrocie do podwidoku
+- **AND** w karcie ula pojawia się zwijana sekcja „Monitorowanie warrozy” z formularzem nowego pomiaru dla tego ula
 
 #### Scenario: Disable monitoring without deleting notes
 - **GIVEN** ul ma włączone monitorowanie i zapisane notatki pomiarowe
 - **WHEN** użytkownik odznaczy „Monitorowanie warrozy”
-- **THEN** ul znika z podwidoku monitorowania
+- **THEN** sekcja pomiaru znika z karty ula
 - **AND** jego notatki pozostają w widoku notatek ula
+- **AND** jego dotychczasowe pomiary nadal są rysowane na wykresie pasieki
 
 #### Scenario: Global setting hides the checkbox
 - **GIVEN** globalne monitorowanie warrozy jest wyłączone
@@ -32,7 +33,7 @@ Każdy ul towarowy SHALL mieć flagę `varroaMonitoringEnabled`, domyślnie `fal
 - **THEN** checkbox „Monitorowanie warrozy” nie jest widoczny
 
 ### Requirement: One measurement method per commercial apiary
-Pasieka towarowa SHALL przechowywać metodę pomiaru warrozy wspólną dla wszystkich jej uli. Dozwolone metody to `osyp` („Naturalny osyp”, jednostka „szt./dzień”) oraz `na100pszczol` („Test pudrowy”, jednostka „%”). Domyślna metoda SHALL być `osyp`. Metoda SHALL być edytowalna w oknie edycji pasieki.
+Pasieka towarowa SHALL przechowywać metodę pomiaru warrozy wspólną dla wszystkich jej uli. Dozwolone metody to `osyp` („Naturalny osyp”, jednostka „szt./dzień”) oraz `na100pszczol` („Test pudrowy”, jednostka „%”). Domyślna metoda SHALL być `osyp`. Metoda SHALL być edytowalna w oknie edycji pasieki oraz w sekcji „Monitorowanie warrozy” karty ula, przy czym wybór w karcie ula SHALL zapisywać tę samą metodę pasieki natychmiast.
 
 #### Scenario: Default method
 - **WHEN** użytkownik otworzy edycję pasieki towarowej bez zapisanej metody
@@ -50,8 +51,15 @@ Pasieka towarowa SHALL przechowywać metodę pomiaru warrozy wspólną dla wszys
 - **WHEN** użytkownik edytuje pasiekę weselną
 - **THEN** nie widzi ustawienia metody pomiaru warrozy
 
+#### Scenario: Change the method in the hive (family) card
+- **GIVEN** pasieka używa metody `osyp`, a użytkownik otworzył sekcję „Monitorowanie warrozy” w karcie ula z włączonym monitorowaniem
+- **WHEN** użytkownik wybiera w selektorze „Metoda oceny porażenia warrozą rodziny” opcję „Test pudrowy”
+- **THEN** zapisana metoda pasieki zmienia się na `na100pszczol` bez potrzeby otwierania edycji pasieki
+- **AND** formularz pomiaru tego ula od razu pokazuje pola testu pudrowego
+- **AND** przy selektorze widnieje informacja, że metoda jest wspólna dla wszystkich uli pasieki
+
 ### Requirement: Naturalny osyp measurement form
-Dla metody `osyp` panel pomiaru SHALL zawierać datę włożenia wkładki, datę wyjęcia wkładki i liczbę roztoczy na wkładce. Data wyjęcia SHALL NOT być wcześniejsza niż data włożenia, a okres pomiaru SHALL obejmować co najmniej jeden dzień. Aplikacja SHALL obliczać osyp dzienny jako `liczba roztoczy / liczba dni` i SHALL używać daty wyjęcia wkładki jako daty punktu na wykresie.
+Dla metody `osyp` sekcja „Monitorowanie warrozy” w karcie ula SHALL zawierać datę włożenia wkładki, datę wyjęcia wkładki i liczbę roztoczy na wkładce. Data wyjęcia SHALL NOT być wcześniejsza niż data włożenia, a okres pomiaru SHALL obejmować co najmniej jeden dzień. Aplikacja SHALL obliczać osyp dzienny jako `liczba roztoczy / liczba dni` i SHALL używać daty wyjęcia wkładki jako daty punktu na wykresie.
 
 #### Scenario: Save a natural drop measurement
 - **GIVEN** pasieka używa metody `osyp`
@@ -75,7 +83,7 @@ Dla metody `osyp` panel pomiaru SHALL zawierać datę włożenia wkładki, datę
 - **AND** żadna notatka nie zostaje utworzona
 
 ### Requirement: Test pudrowy measurement form
-Dla metody `na100pszczol` panel pomiaru SHALL zawierać datę, liczbę pszczół oraz liczbę roztoczy. Liczba pszczół SHALL być wybierana z dwóch wartości: 300 sztuk (85 ml) albo 400 sztuk (100 ml). Aplikacja SHALL obliczać wynik jako `ceiling(liczba roztoczy * 100 / liczba pszczół)` i SHALL rysować ten wynik na wykresie.
+Dla metody `na100pszczol` sekcja „Monitorowanie warrozy” w karcie ula SHALL zawierać datę, liczbę pszczół oraz liczbę roztoczy. Liczba pszczół SHALL być wybierana z dwóch wartości: 300 sztuk (85 ml) albo 400 sztuk (100 ml). Aplikacja SHALL obliczać wynik jako `ceiling(liczba roztoczy * 100 / liczba pszczół)` i SHALL rysować ten wynik na wykresie.
 
 #### Scenario: Save a powdered-sugar measurement
 - **GIVEN** pasieka używa metody `na100pszczol`
@@ -101,10 +109,11 @@ Dla metody `na100pszczol` panel pomiaru SHALL zawierać datę, liczbę pszczół
 ### Requirement: Measurement notes are the only data source
 Pomiar warrozy SHALL być zapisywany wyłącznie jako notatka w istniejącej podkolekcji `hives/{hiveId}/notes`. Akcja „Dodaj pomiar warrozy” SHALL tworzyć notatkę o stałym formacie z markerem `[BeeLog warroza v1]`, metodą, surowymi danymi metody i obliczonym `[WYNIK]`. Notatka SHALL być widoczna i edytowalna w zwykłej liście notatek ula. Aplikacja SHALL NOT tworzyć nowej kolekcji ani dokumentu pomiaru.
 
-#### Scenario: Save a measurement from the apiary subview
-- **GIVEN** pasieka ma włączone monitorowanie i co najmniej jeden monitorowany ul
-- **WHEN** użytkownik wybierze ul, wypełni pola wymagane przez metodę i zapisze pomiar
-- **THEN** powstaje jedna notatka w notatkach wybranego ula
+#### Scenario: Save a measurement from the hive card
+- **GIVEN** pasieka ma włączone monitorowanie, a ul w jej karcie ma włączoną flagę monitorowania
+- **WHEN** użytkownik otworzy sekcję „Monitorowanie warrozy” w karcie tego ula, wypełni pola wymagane przez metodę i zapisze pomiar
+- **THEN** sekcja nie zawiera wyboru ula, ponieważ pomiar zawsze dotyczy otwartego ula
+- **THEN** powstaje jedna notatka w notatkach tego ula
 - **AND** jej tekst zawiera marker, metodę, surowe dane i obliczony wynik
 - **AND** notatka jest widoczna w szczegółach tego ula
 
@@ -125,7 +134,7 @@ Pomiar warrozy SHALL być zapisywany wyłącznie jako notatka w istniejącej pod
 - **THEN** taka notatka nie jest uwzględniona, ponieważ nie powstała przez akcję „Dodaj pomiar warrozy”
 
 ### Requirement: Measurement form validation
-Panel „Dodaj pomiar warrozy” SHALL wymagać wyboru monitorowanego ula z bieżącej pasieki oraz liczb nieujemnych. Pola dat SHALL akceptować wyłącznie poprawne daty `YYYY-MM-DD`, a data wyjęcia wkładki SHALL NOT być późniejsza niż dzisiejsza. Liczby SHALL akceptować separator dziesiętny kropkę i przecinek. Błędy SHALL być pokazane przy polach, a niepoprawny formularz SHALL NOT tworzyć notatki.
+Sekcja „Monitorowanie warrozy” w karcie ula SHALL wymagać, aby otwarty ul miał włączone monitorowanie, oraz liczb nieujemnych. Pola dat SHALL akceptować wyłącznie poprawne daty `YYYY-MM-DD`, a data wyjęcia wkładki SHALL NOT być późniejsza niż dzisiejsza. Liczby SHALL akceptować separator dziesiętny kropkę i przecinek. Błędy SHALL być pokazane przy polach, a niepoprawny formularz SHALL NOT tworzyć notatki.
 
 #### Scenario: Missing or invalid date
 - **WHEN** użytkownik wyśle pomiar bez wymaganej daty albo z datą niepoprawną
@@ -153,24 +162,23 @@ Panel „Dodaj pomiar warrozy” SHALL wymagać wyboru monitorowanego ula z bie�
 - **AND** wykres zostaje odświeżony
 
 ### Requirement: Conditional varroa subview in a commercial apiary
-Widok uli pasieki towarowej SHALL udostępniać przełącznik podwidoków „Ule” i „Monitorowanie warrozy”, gdy globalne monitorowanie jest włączone i co najmniej jeden ul tej pasieki ma włączoną flagę. W przeciwnym razie podwidok monitorowania SHALL być ukryty. Pasieki weselne SHALL NOT pokazywać tego przełącznika.
+Widok uli pasieki towarowej SHALL udostępniać przełącznik podwidoków „Ule” i „Monitorowanie warrozy”, gdy globalne monitorowanie jest włączone. Podwidok monitorowania SHALL zawierać wyłącznie wykres agregowany ze wszystkich uli pasieki i SHALL NOT zawierać formularza nowego pomiaru. W przeciwnym razie podwidok monitorowania SHALL być ukryty. Pasieki weselne SHALL NOT pokazywać tego przełącznika.
 
 #### Scenario: Show the subview for an eligible apiary
 - **GIVEN** globalne monitorowanie jest włączone
-- **AND** pasieka towarowa ma co najmniej jeden ul z włączonym monitorowaniem
-- **WHEN** użytkownik otworzy widok tej pasieki
+- **WHEN** użytkownik otworzy widok pasieki towarowej
 - **THEN** widzi przełącznik „Ule” i „Monitorowanie warrozy”
 - **AND** domyślnie aktywny jest podwidok „Ule”
 
-#### Scenario: Hide the subview without monitored hives
-- **GIVEN** żaden ul w pasiece towarowej nie ma włączonego monitorowania
-- **WHEN** użytkownik otworzy widok tej pasieki
-- **THEN** przełącznik podwidoków nie jest widoczny
-- **AND** widoczna jest wyłącznie lista uli
+#### Scenario: Subview has no measurement form
+- **GIVEN** użytkownik jest w podwidoku „Monitorowanie warrozy”
+- **WHEN** przegląda widok
+- **THEN** nie widzi formularza nowego pomiaru ani przycisku zapisu pomiaru
+- **AND** widok informuje, że nowy pomiar dodaje się w karcie ula, w sekcji „Monitorowanie warrozy”
 
 #### Scenario: Fall back when the condition stops being met
 - **GIVEN** użytkownik jest w podwidoku „Monitorowanie warrozy”
-- **WHEN** wyłączy monitorowanie ostatniego ula w pasiece albo globalne ustawienie
+- **WHEN** wyłączy globalne ustawienie monitorowania
 - **THEN** widok wraca do podwidoku „Ule”
 - **AND** zakładka monitorowania znika
 
@@ -179,7 +187,7 @@ Widok uli pasieki towarowej SHALL udostępniać przełącznik podwidoków „Ule
 - **THEN** nie widzi przełącznika „Monitorowanie warrozy”
 
 ### Requirement: Multi-hive chart with dates and results
-Podwidok „Monitorowanie warrozy” SHALL rysować wykres z osią X dat i osią Y obliczonych wyników w jednostce metody pasieki. Każdy monitorowany ul SHALL mieć stały, odrębny kolor, własne punkty pomiarowe i własną wykładniczą linię trendu. Wykres SHALL pokazywać wszystkie serie jednocześnie, dopóki użytkownik nie wybierze jednego ula w legendzie.
+Podwidok „Monitorowanie warrozy” SHALL rysować wykres z osią X dat i osią Y obliczonych wyników w jednostce metody pasieki. Wykres SHALL zbierać dane ze wszystkich uli tej pasieki, niezależnie od bieżącej flagi monitorowania ula. Każdy ul z pomiarami SHALL mieć stały, odrębny kolor, własne punkty pomiarowe i własną wykładniczą linię trendu. Wykres SHALL pokazywać wszystkie serie jednocześnie, dopóki użytkownik nie wybierze jednego ula w legendzie.
 
 #### Scenario: Multiple hives have measurements
 - **GIVEN** dwa ule w pasiece mają pomiary w bieżącej metodzie
@@ -189,15 +197,20 @@ Podwidok „Monitorowanie warrozy” SHALL rysować wykres z osią X dat i osią
 - **AND** osie pokazują daty oraz wyniki z jednostką metody
 
 #### Scenario: Hive without measurements
-- **GIVEN** monitorowany ul nie ma pomiarów w bieżącej metodzie
+- **GIVEN** ul nie ma pomiarów w bieżącej metodzie
 - **WHEN** użytkownik otworzy podwidok monitorowania
 - **THEN** wykres nie rysuje punktów ani trendu dla tego ula
 - **AND** legenda pokazuje jego nazwę jako nieaktywną
 
-#### Scenario: No measurements at all
-- **GIVEN** żaden monitorowany ul nie ma pomiarów w bieżącej metodzie
+#### Scenario: Measurements from a hive with monitoring currently off
+- **GIVEN** ul ma zapisane pomiary, ale jego flaga monitorowania jest obecnie wyłączona
 - **WHEN** użytkownik otworzy podwidok monitorowania
-- **THEN** widzi stan pusty z instrukcją dodania pierwszego pomiaru
+- **THEN** wykres nadal zawiera punkty tego ula
+
+#### Scenario: No measurements at all
+- **GIVEN** żaden ul nie ma pomiarów w bieżącej metodzie
+- **WHEN** użytkownik otworzy podwidok monitorowania
+- **THEN** widzi stan pusty z instrukcją dodania pierwszego pomiaru w karcie ula
 - **AND** nie widzi pustego układu osi
 
 #### Scenario: Loading and error states
@@ -269,7 +282,7 @@ Legenda pod wykresem SHALL zawierać wyłącznie nazwy uli i próbki ich koloró
 - **AND** wykres pokazuje wszystkie serie nowej pasieki
 
 #### Scenario: Inactive legend entry
-- **GIVEN** monitorowany ul nie ma pomiarów w bieżącej metodzie
+- **GIVEN** ul nie ma pomiarów w bieżącej metodzie
 - **WHEN** użytkownik spróbuje kliknąć jego nazwę w legendzie
 - **THEN** wybór nie zmienia wykresu
 

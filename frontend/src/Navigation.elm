@@ -1,6 +1,7 @@
 module Navigation exposing (maxNavigationHistory, NavigationHistoryMode(..), isRecordableView, recordHistory, applyNavigation)
 
 import Browser.Navigation as Nav
+import Dict
 import List exposing (..)
 import Maybe exposing (..)
 import Ports exposing (..)
@@ -229,6 +230,12 @@ applyNavigation historyMode state model =
                 , ulikiHasMore = nextUlikiHasMore
                 , viewState = state
                 , expandedHiveSections = []
+                , breedingEvaluationForm = Dict.empty
+                , breedingEvaluationHoneyFlows = []
+                , breedingEvaluationErrors = Dict.empty
+                , breedingEvaluationSaving = False
+                , breedingExportDialog = Nothing
+                , breedingExportBusy = False
                 , noteTagFilter = Nothing
                 , noteTagPickerNoteId = Nothing
                 , workFrameCutDate = ""

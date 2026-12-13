@@ -8,6 +8,7 @@ module Todo.Rules exposing
     )
 
 import Dict exposing (Dict)
+import Notes.Tags as NoteTags
 import Types.Core exposing (..)
 import Types.Todo exposing (..)
 import Types.Helpers exposing (parseDate, dateToDays, daysToDate, addDaysToDateString, isDateReached, nextWorkFrameSection)
@@ -393,8 +394,42 @@ hiveRules english notesByHive currentEpoch currentDate apiaryDict hive =
 
                     Nothing ->
                         Nothing
+        todoNoteItems =
+            notes
+                |> List.filter (\note -> NoteTags.containsTag NoteTags.todoTag note.tags)
+                |> List.map
+                    (\note ->
+                        { id = todoItemId "hive" hive.id ("todo-note-" ++ note.id)
+                        , severity = Info
+                        , title = if english then "To do: " ++ hive.name else "Do zrobienia: " ++ hive.name
+                        , description = todoNoteDescription english note
+                        , target = target
+                        , dueDate = Nothing
+                        , actionLabel = if english then "Open Hive" else "Otwórz ul"
+                        }
+                    )
     in
-    List.filterMap identity [ noQueenItem, frameTypeItem, inspectionItem, workFrameItem ]
+    List.filterMap identity [ noQueenItem, frameTypeItem, inspectionItem, workFrameItem ] ++ todoNoteItems
+
+
+todoNoteDescription : Bool -> Note -> String
+todoNoteDescription english note =
+    let
+        trimmed =
+            String.trim note.text
+    in
+    if String.isEmpty trimmed then
+        if english then
+            "A note is tagged as to-do."
+
+        else
+            "Notatka oznaczona tagiem „Do zrobienia”."
+
+    else if english then
+        "Note: " ++ trimmed
+
+    else
+        "Notatka: " ++ trimmed
 
 
 noteDateString : Note -> String

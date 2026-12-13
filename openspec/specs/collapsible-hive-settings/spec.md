@@ -7,7 +7,7 @@ Zwijane sekcje ograniczają przewijanie w szczegółach uli i ulików weselnych,
 ## Requirements
 
 ### Requirement: Niezależne zwijane sekcje w widoku ula i ulika
-Widok szczegółów ula towarowego (`HiveDetailView`) oraz ulika weselnego (`UlikDetailView`) SHALL udostępniać dokładnie jeden zwijany nagłówek „Ustawienia”. Wszystkie pola konfiguracyjne widoku SHALL być zawarte w jego treści.
+Widok szczegółów ula towarowego (`HiveDetailView`) oraz ulika weselnego (`UlikDetailView`) SHALL udostępniać dokładnie jeden zwijany nagłówek **„Ustawienia”** obejmujący wszystkie pola konfiguracyjne. Wyłącznie w widoku ula towarowego, przy włączonej ocenie hodowlanej i fladze ula **„Ul w ocenie”**, widok SHALL dodatkowo udostępniać niezależny zwijany nagłówek **„Przegląd do oceny”** pod sekcją „Ustawienia”, poza jej treścią.
 
 #### Scenario: Jeden nagłówek ustawień
 - **WHEN** użytkownik otworzy szczegóły ula lub ulika
@@ -23,6 +23,21 @@ Widok szczegółów ula towarowego (`HiveDetailView`) oraz ulika weselnego (`Uli
 - **WHEN** ustawienia są zwinięte
 - **THEN** edytor korpusów, notatki oraz bieżący stan i akcje ulika pozostają poza zwijaną treścią
 - **AND** historia stanów ulika pozostaje poza zwijaną treścią
+
+#### Scenario: Drugi nagłówek tylko przy włączonej ocenie
+- **WHEN** użytkownik otworzy szczegóły ula towarowego z zaznaczoną flagą „Ul w ocenie” przy włączonej globalnej ocenie
+- **THEN** widzi nagłówek „Ustawienia” oraz drugi nagłówek „Przegląd do oceny”
+- **AND** nagłówek „Przegląd do oceny” znajduje się pod sekcją „Ustawienia” i nie jest jej częścią
+
+#### Scenario: Ocena poza zwijaną treścią ustawień
+- **WHEN** użytkownik zwinie sekcję „Ustawienia” w ulu z włączoną oceną
+- **THEN** sekcja „Przegląd do oceny” pozostaje widoczna
+- **AND** formularz oceny nie jest duplikowany wewnątrz sekcji „Ustawienia”
+
+#### Scenario: Brak oceny w uliku weselnym
+- **WHEN** użytkownik otworzy szczegóły ulika weselnego
+- **THEN** widok nie zawiera nagłówka ani formularza „Przegląd do oceny”
+- **AND** widok nadal ma dokładnie jeden nagłówek „Ustawienia”
 
 ### Requirement: Podział pól na sekcje
 Wszystkie pola konfiguracyjne ula i ulika SHALL należeć do jednej sekcji „Ustawienia”, bez osobnych nagłówków grup.

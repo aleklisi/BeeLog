@@ -58,3 +58,15 @@ Pasek z liczbą pilnych zadań MUST na telefonie zawijać tekst zamiast go przyc
 #### Scenario: Pasek podsumowania na telefonie
 - **WHEN** użytkownik otwiera widok zadań na ekranie 375px z pilnymi zadaniami
 - **THEN** pasek podsumowania jest w pełni widoczny i tekst się zawija
+
+### Requirement: Wpisy informacyjne z tagu TODO
+Wpisy wygenerowane z notatek uli towarowych oznaczonych tagiem `todo` MUST być prezentowane w grupie informacji, NIE mogą zwiększać licznika pilnych zadań w menu i MUSZĄ otwierać kartę ula po aktywacji.
+
+#### Scenario: Wpis TODO w grupie informacji
+- **WHEN** użytkownik otwiera widok zadań, a ul ma notatkę z tagiem `todo`
+- **THEN** wpis jest widoczny w grupie informacji z etykietą akcji „Otwórz ul”
+- **AND** licznik pilnych zadań w menu nie uwzględnia tego wpisu
+
+#### Scenario: Nawigacja z wpisu TODO
+- **WHEN** użytkownik aktywuje wpis TODO
+- **THEN** aplikacja otwiera kartę ula zawierającą tę notatkę

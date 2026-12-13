@@ -83,7 +83,7 @@ Obecny stan, który kształtuje rozwiązanie:
 
 - Nowy port `jsLoadVarroaMeasurements { apiaryId }`:
   1. pobiera wszystkie ule pasieki zapytaniem `where("apiaryId", "==", apiaryId)` (bez paginacji widoku),
-  2. filtruje `varroaMonitoringEnabled == true`,
+  2. zbiera pomiary ze wszystkich tych uli, niezależnie od bieżącej flagi `varroaMonitoringEnabled` (aktualizacja 2026-12-13: wykres ma zbierać dane ze wszystkich uli pasieki; wyłączenie flagi ula nie ukrywa jego historii),
   3. dla każdego ula pobiera notatki zapytaniem `where("varroaMeasurement", "==", true)` bez `orderBy`, aby nie wymagać indeksu złożonego,
   4. sortuje notatki po stronie JS/Elm i wysyła do Elma teksty oraz podstawowe metadane.
 - Brak `orderBy` w zapytaniu jest świadomą decyzją: równość na jednym polu korzysta z automatycznego indeksu, a sortowanie po dacie pomiaru i tak odbywa się po sparsowaniu.
@@ -94,23 +94,24 @@ Obecny stan, który kształtuje rozwiązanie:
 
 - Nowy typ `CommercialHiveSubView = CHSubViewHives | CHSubViewVarroa` i pole `commercialHiveSubView` w `Model`.
 - Wejście do `HiveListView` ustawia `CHSubViewHives` i czyści wybór ula. Dzięki temu stan nie przecieka między pasiekami.
-- Podwidok warrozy jest dostępny, gdy `apiary.apiaryType == "towarowe"`, `enableVarroaMonitoring == True` i istnieje co najmniej jeden ul pasieki z `varroaMonitoringEnabled == True`.
-- Jeżeli warunek przestanie być spełniony (wyłączenie flagi ostatniego ula albo ustawienia globalnego), reducer ustawia `CHSubViewHives`.
+- Podwidok warrozy jest dostępny, gdy `apiary.apiaryType == "towarowe"` i `enableVarroaMonitoring == True` (aktualizacja 2026-12-13: bez warunku co najmniej jednego monitorowanego ula, bo wykres agreguje wszystkie ule pasieki).
+- Jeżeli globalne ustawienie zostanie wyłączone, reducer ustawia `CHSubViewHives`.
 - Przełącznik używa tych samych klas i układu co `qr-view-switcher`, ale z własnymi `data-testid`: `commercial-hive-view-switcher`, `commercial-hive-view-hives`, `commercial-hive-view-varroa`.
 
-### 5. Panel pomiaru
+### 5. Sekcja pomiaru w karcie ula (aktualizacja 2026-12-13)
 
-- Panel znajduje się na górze podwidoku warrozy, nad wykresem. Zawsze zawiera:
-  - select monitorowanego ula (tylko ule z bieżącej pasieki i flagą `True`),
-  - informację o metodzie pasieki i jednostce (tylko do odczytu),
-  - przycisk „Zapisz pomiar”.
+Poprzednia wersja zakładała panel pomiaru w podwidoku pasieki z wyborem ula. Decyzją użytkownika z 2026-12-13 nowy pomiar wpisuje się w karcie ula towarowego:
+
+- W `Views/HiveDetail.elm` istnieje zwijana sekcja „Monitorowanie warrozy” (analogiczna do sekcji „Ustawienia”, „Ramka pracy” i „Przegląd do oceny”), widoczna tylko gdy globalne monitorowanie jest włączone i ten ul ma flagę `varroaMonitoringEnabled`. W podwidoku pasieki nie ma formularza pomiaru.
+- Sekcja jest przypisana do bieżącego ula — nie ma wyboru ula. Zawsze zawiera:
+  - select „Metoda oceny porażenia warrozą rodziny” (`SetApiaryVarroaMethod apiaryId metoda`) zmieniający metodę wspólną dla pasieki z natychmiastowym zapisem przez `jsUpdateApiary`, wraz z informacją o wspólnym charakterze metody i skutku dla wykresu,
+  - przycisk „Zapisz pomiar” (`SaveVarroaMeasurement apiaryId hiveId`).
 - Pola zależne od metody pasieki:
   - `osyp`: data włożenia wkładki, data wyjęcia wkładki i liczba roztoczy na wkładce; wynik to osyp dzienny, a punkt trafia na datę wyjęcia,
-  - `na100pszczol`: data, liczba pszczół (select 300 / 85 ml albo 400 / 100 ml) i liczba roztoczy; wynik to roztocze na 100 pszczół zaokrąglone w górę.
-- Domyślnie wybrany jest pierwszy monitorowany ul według kolejności pasieki, data (lub data wyjęcia) to `model.currentDate`, a liczby są puste.
-- Walidacja jest czystą funkcją zależną od metody: poprawne daty, data nie późniejsza niż `model.currentDate`, dla `osyp` co najmniej jeden dzień i data wyjęcia nie wcześniejsza niż włożenia, liczba roztoczy >= 0, dla `na100pszczol` wybrana liczba pszczół, wybrany ul należy do pasieki i ma włączone monitorowanie.
-- Po sukcesie formularz wraca do wartości domyślnych i wywołuje ponowne ładowanie pomiarów. Błąd zapisu zachowuje wartości i pokazuje komunikat.
-- Metoda jest pokazywana jako etykieta, np. „Metoda: Naturalny osyp (szt./dzień)”. Zmiana metody odbywa się w oknie edycji pasieki, aby uniknąć przypadkowej zmiany jednostki całej pasieki.
+  - `na100pszczol`: data pomiaru (domyślnie dziś), liczba pszczół i liczba roztoczy; wynik to roztocze na 100 pszczół zaokrąglone w górę.
+- Walidacja jest czystą funkcją zależną od metody: poprawne daty, dla `osyp` co najmniej jeden dzień i data wyjęcia nie wcześniejsza niż włożenia, liczba roztoczy >= 0, dla `na100pszczol` podana liczba pszczół, a ul należy do pasieki i ma włączone monitorowanie.
+- Po sukcesie formularz wraca do wartości domyślnych, notatki ula są ponownie ładowane, a cache pomiarów pasieki jest odświeżany. Błąd zapisu zachowuje wartości i pokazuje komunikat.
+- Metoda jest wybierana w sekcji „Monitorowanie warrozy” karty ula (miejsce oceny rodziny) albo w oknie edycji pasieki; obie ścieżki zapisują to samo pole pasieki. Zmiana w karcie ula jest natychmiastowa (jak pozostałe przełączniki ula), poprzedni podgląd wyniku jest czyszczony, a pola formularza przełączają się na nową metodę.
 
 ### 6. Wykres SVG
 
@@ -146,7 +147,7 @@ Obecny stan, który kształtuje rozwiązanie:
 
 - Globalny przełącznik „Włącz monitorowanie warrozy” jest renderowany w sekcji „Pasieczyska towarowe”, pod przełącznikiem modułu towarowego. Gdy moduł jest wyłączony, jest `disabled` i ma wyjaśnienie.
 - Checkbox ula „Monitorowanie warrozy” jest renderowany w istniejącej zwijanej sekcji „Ustawienia” tylko przy włączonym globalnym monitorowaniu. Zapisuje się natychmiast przez `jsUpdateHive` z polem `varroaMonitoringEnabled`.
-- Okno edycji pasieki towarowej zyskuje select „Metoda pomiaru warrozy” z dwiema opcjami i krótkim opisem jednostki. Zapis odbywa się razem z nazwą przez rozszerzony `jsUpdateApiary`. Dla pasiek weselnych pole jest ukryte.
+- Okno edycji pasieki towarowej zyskuje select „Metoda pomiaru warrozy” z dwiema opcjami i krótkim opisem jednostki. Zapis odbywa się razem z nazwą przez rozszerzony `jsUpdateApiary`. Dla pasiek weselnych pole jest ukryte. Ten sam select (jako „Metoda oceny porażenia warrozą rodziny”) jest dodatkowo renderowany w sekcji „Monitorowanie warrozy” karty ula i zapisuje metodę natychmiast przez ten sam port.
 - Nowa pasieka towarowa powstaje z metodą `osyp`; nowy ul ma flagę `False`.
 
 ### 10. Dostępność, i18n i testy

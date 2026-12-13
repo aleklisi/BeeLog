@@ -1,5 +1,15 @@
 const { test, expect } = require('@playwright/test');
 
+// Aplikacja buduje „dzisiaj” z komponentów lokalnych (frontend/src/index.js),
+// nie z UTC — toISOString() różni się o dobę między lokalną północą a UTC.
+function localDateOffset(offsetDays) {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + offsetDays);
+  const pad = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
 const baseHive = {
   id: 'hive-work-frame',
   apiaryId: 'apiary-work-frame',
@@ -113,9 +123,8 @@ test('enabling the work frame and cutting section 1 saves a tagged note and adva
 });
 
 test('overdue work frame produces a critical To-Do item only after more than 7 days', async ({ page }) => {
-  const today = new Date();
-  const eightDaysAgo = new Date(today.getTime() - 8 * 86400000).toISOString().slice(0, 10);
-  const sevenDaysAgo = new Date(today.getTime() - 7 * 86400000).toISOString().slice(0, 10);
+  const eightDaysAgo = localDateOffset(-8);
+  const sevenDaysAgo = localDateOffset(-7);
 
   const overdueHive = { ...baseHive, id: 'hive-overdue', name: 'Ul Zaległy', usesWorkFrame: true, lastWorkFrameSection: 1, lastWorkFrameCutDate: eightDaysAgo };
   const onTimeHive = { ...baseHive, id: 'hive-on-time', name: 'Ul Na Czas', usesWorkFrame: true, lastWorkFrameSection: 2, lastWorkFrameCutDate: sevenDaysAgo };

@@ -2,13 +2,13 @@
 
 ## Purpose
 
-Tagowanie notatek uli towarowych pięcioma standardowymi tagami z kolorami — dodawanie i usuwanie wyłącznie na istniejącej notatce oraz opcjonalne filtrowanie listy notatek po jednym tagu.
+Tagowanie notatek uli towarowych sześcioma standardowymi tagami z kolorami — dodawanie i usuwanie wyłącznie na istniejącej notatce oraz opcjonalne filtrowanie listy notatek po jednym tagu.
 
 ## Requirements
 
 ### Requirement: Note Tag List
 
-System SHALL allow an optional list of tags on a note of a commercial hive, stored in the existing note document as `tags`. A Tag is an element of the list — a string — that identifies one of the Predefined Tags. At most five tags SHALL be present on a note. The list SHALL have a deterministic order, with predefined tags in the fixed order defined below.
+System SHALL allow an optional list of tags on a note of a commercial hive, stored in the existing note document as `tags`. A Tag is an element of the list — a string — that identifies one of the Predefined Tags. At most six tags SHALL be present on a note. The list SHALL have a deterministic order, with predefined tags in the fixed order defined below.
 
 #### Scenario: Note has no tags
 
@@ -24,7 +24,7 @@ System SHALL allow an optional list of tags on a note of a commercial hive, stor
 
 ### Requirement: Predefined Tags With Colors
 
-System SHALL offer exactly five Predefined Tags with stable keys, Polish and English labels, and a distinct color each: `warroza` — Warroza/Varroa — red; `karmienie` — Karmienie/Feeding — dark green; `matka` — Matka/Queen — light blue; `przeglad` — Przegląd/Inspection — yellow; `leczenie` — Leczenie/Treatment — blue. There SHALL be no "Inne" tag and no Custom Tags: the user SHALL NOT be able to enter arbitrary tag text.
+System SHALL offer exactly six Predefined Tags with stable keys, Polish and English labels, and a distinct color each: `warroza` — Warroza/Varroa — red; `karmienie` — Karmienie/Feeding — dark green; `matka` — Matka/Queen — light blue; `przeglad` — Przegląd/Inspection — yellow; `leczenie` — Leczenie/Treatment — blue; `todo` — Do zrobienia/To do — orange. There SHALL be no "Inne" tag and no Custom Tags: the user SHALL NOT be able to enter arbitrary tag text.
 
 #### Scenario: Predefined tag list
 
@@ -35,7 +35,7 @@ System SHALL offer exactly five Predefined Tags with stable keys, Polish and Eng
 #### Scenario: Tag colors
 
 - **WHEN** a predefined tag chip is displayed in the light or dark theme
-- **THEN** the chip uses the color assigned to that tag (red, dark green, light blue, yellow, or blue respectively)
+- **THEN** the chip uses the color assigned to that tag (red, dark green, light blue, yellow, blue, or orange respectively)
 - **AND** the tag label remains readable
 
 ### Requirement: Adding Tags to an Existing Note
@@ -76,11 +76,11 @@ System SHALL remove a tag from a note when the user clicks its chip on the note 
 
 ### Requirement: Tag Limit
 
-System SHALL NOT allow more than five tags on a note. Because only five predefined tags exist, the picker offers no further tag once all five are present.
+System SHALL NOT allow more than six tags on a note. Because only six predefined tags exist, the picker offers no further tag once all six are present.
 
 #### Scenario: All predefined tags present
 
-- **WHEN** a note already has all five predefined tags
+- **WHEN** a note already has all six predefined tags
 - **THEN** the picker offers no tag to add and indicates that all tags are added
 
 ### Requirement: Tagging Available in Every Hive

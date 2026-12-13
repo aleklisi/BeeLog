@@ -1359,6 +1359,8 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
             enableTrutowiska: defaultEnableTrutowiska,
             enablePasieczyskaTowarowe: defaultEnablePasieczyskaTowarowe
             , enableQueenRearing: defaultEnableQueenRearing
+            , enableBreedingEvaluation: false
+            , enableVarroaMonitoring: false
             , defaultGraftCount, starterDurationDays: defaultStarterDurationDays
             , isolationDay: defaultIsolationDay, emergenceDay: defaultEmergenceDay
             , trelloApiKey: ''
@@ -1388,6 +1390,8 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
         let enableTrutowiskaVal = defaultEnableTrutowiska;
         let enablePasieczyskaTowaroweVal = defaultEnablePasieczyskaTowarowe;
         let enableQueenRearingVal = defaultEnableQueenRearing;
+        let enableBreedingEvaluationVal = false;
+        let enableVarroaMonitoringVal = false;
         let defaultGraftCountVal = defaultGraftCount;
         let starterDurationDaysVal = defaultStarterDurationDays;
         let isolationDayVal = defaultIsolationDay;
@@ -1413,6 +1417,8 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
             if (data.enableTrutowiska !== undefined) enableTrutowiskaVal = data.enableTrutowiska;
             if (data.enablePasieczyskaTowarowe !== undefined) enablePasieczyskaTowaroweVal = data.enablePasieczyskaTowarowe;
             if (data.enableQueenRearing !== undefined) enableQueenRearingVal = data.enableQueenRearing;
+            if (data.enableBreedingEvaluation !== undefined) enableBreedingEvaluationVal = data.enableBreedingEvaluation;
+            if (data.enableVarroaMonitoring !== undefined) enableVarroaMonitoringVal = data.enableVarroaMonitoring === true || data.enableVarroaMonitoring === 'true';
             if (data.defaultGraftCount !== undefined) defaultGraftCountVal = data.defaultGraftCount;
             if (data.starterDurationDays !== undefined) starterDurationDaysVal = data.starterDurationDays;
             if (data.isolationDay !== undefined) isolationDayVal = data.isolationDay;
@@ -1444,18 +1450,18 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
                 await setDoc(docRef, { email: emailToSave }, { merge: true });
             }
         } else {
-            await setDoc(docRef, { email: emailToSave, frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal, enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enableQueenRearing: defaultEnableQueenRearing, defaultGraftCount, starterDurationDays: defaultStarterDurationDays, isolationDay: defaultIsolationDay, emergenceDay: defaultEmergenceDay });
+            await setDoc(docRef, { email: emailToSave, frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal, enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enableQueenRearing: defaultEnableQueenRearing, enableBreedingEvaluation: false, defaultGraftCount, starterDurationDays: defaultStarterDurationDays, isolationDay: defaultIsolationDay, emergenceDay: defaultEmergenceDay });
         }
         localStorage.setItem('beelog_darkMode', currentDarkMode ? 'true' : 'false');
         applyDarkMode(currentDarkMode);
         localStorage.setItem('beelog_language', languageVal);
-        app.ports.userSettingsReceived.send({ frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal, enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enableQueenRearing: enableQueenRearingVal, defaultGraftCount: defaultGraftCountVal, starterDurationDays: starterDurationDaysVal, isolationDay: isolationDayVal, emergenceDay: emergenceDayVal, trelloApiKey: trelloApiKeyVal, trelloToken: trelloTokenVal, trelloBoardUrl: trelloBoardUrlVal, trelloBoardId: trelloBoardIdVal, trelloListId: trelloListIdVal, trelloListStarterId: trelloListStarterIdVal, trelloListFinisherId: trelloListFinisherIdVal, trelloListIncubatorId: trelloListIncubatorIdVal, trelloListCompletedId: trelloListCompletedIdVal });
+        app.ports.userSettingsReceived.send({ frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal, enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enableQueenRearing: enableQueenRearingVal, enableBreedingEvaluation: enableBreedingEvaluationVal, enableVarroaMonitoring: enableVarroaMonitoringVal, defaultGraftCount: defaultGraftCountVal, starterDurationDays: starterDurationDaysVal, isolationDay: isolationDayVal, emergenceDay: emergenceDayVal, trelloApiKey: trelloApiKeyVal, trelloToken: trelloTokenVal, trelloBoardUrl: trelloBoardUrlVal, trelloBoardId: trelloBoardIdVal, trelloListId: trelloListIdVal, trelloListStarterId: trelloListStarterIdVal, trelloListFinisherId: trelloListFinisherIdVal, trelloListIncubatorId: trelloListIncubatorIdVal, trelloListCompletedId: trelloListCompletedIdVal });
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
 });
 
-app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikTypes, breedLines, darkMode, language, hatchingToMatingDays, maxUlikHistoryLimit, enableTrutowiska, enablePasieczyskaTowarowe, enableQueenRearing, defaultGraftCount, starterDurationDays, isolationDay, emergenceDay, trelloApiKey, trelloToken, trelloBoardUrl, trelloBoardId, trelloListId, trelloListStarterId, trelloListFinisherId, trelloListIncubatorId, trelloListCompletedId }) => {
+app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikTypes, breedLines, darkMode, language, hatchingToMatingDays, maxUlikHistoryLimit, enableTrutowiska, enablePasieczyskaTowarowe, enableQueenRearing, enableBreedingEvaluation, enableVarroaMonitoring, defaultGraftCount, starterDurationDays, isolationDay, emergenceDay, trelloApiKey, trelloToken, trelloBoardUrl, trelloBoardId, trelloListId, trelloListStarterId, trelloListFinisherId, trelloListIncubatorId, trelloListCompletedId }) => {
     if (darkMode !== undefined) {
         localStorage.setItem('beelog_darkMode', darkMode ? 'true' : 'false');
         applyDarkMode(darkMode);
@@ -1481,6 +1487,8 @@ app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikType
             enableTrutowiska: enableTrutowiska !== undefined ? enableTrutowiska : (state.userSettings ? state.userSettings.enableTrutowiska : defaultEnableTrutowiska),
             enablePasieczyskaTowarowe: enablePasieczyskaTowarowe !== undefined ? enablePasieczyskaTowarowe : (state.userSettings ? state.userSettings.enablePasieczyskaTowarowe : defaultEnablePasieczyskaTowarowe)
             , enableQueenRearing: enableQueenRearing !== undefined ? enableQueenRearing : (state.userSettings ? state.userSettings.enableQueenRearing : false)
+            , enableBreedingEvaluation: enableBreedingEvaluation !== undefined ? enableBreedingEvaluation : (state.userSettings ? state.userSettings.enableBreedingEvaluation : false)
+            , enableVarroaMonitoring: enableVarroaMonitoring !== undefined ? enableVarroaMonitoring : (state.userSettings ? state.userSettings.enableVarroaMonitoring : false)
             , defaultGraftCount: defaultGraftCount ?? (state.userSettings?.defaultGraftCount ?? 24)
             , starterDurationDays: starterDurationDays ?? (state.userSettings?.starterDurationDays ?? 1)
             , isolationDay: isolationDay ?? (state.userSettings?.isolationDay ?? 10)
@@ -1513,6 +1521,8 @@ app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikType
         if (enableTrutowiska !== undefined) dataToSave.enableTrutowiska = enableTrutowiska;
         if (enablePasieczyskaTowarowe !== undefined) dataToSave.enablePasieczyskaTowarowe = enablePasieczyskaTowarowe;
         if (enableQueenRearing !== undefined) dataToSave.enableQueenRearing = enableQueenRearing;
+        if (enableBreedingEvaluation !== undefined) dataToSave.enableBreedingEvaluation = enableBreedingEvaluation;
+        if (enableVarroaMonitoring !== undefined) dataToSave.enableVarroaMonitoring = enableVarroaMonitoring;
         if (defaultGraftCount !== undefined) dataToSave.defaultGraftCount = defaultGraftCount;
         if (starterDurationDays !== undefined) dataToSave.starterDurationDays = starterDurationDays;
         if (isolationDay !== undefined) dataToSave.isolationDay = isolationDay;
@@ -2398,7 +2408,13 @@ function mapHiveDoc(docSnap, apiaryId, baseUrl) {
         queen: data.queen || { hasOpalit: false, color: "biały", number: "" },
         pollenTrap: data.pollenTrap || "brak",
         order: data.order !== undefined ? data.order : 0,
-        korpusy: data.korpusy || [{ id: "1", hasQueen: false, hasExcluderAbove: false, hasFoilAbove: false, hasOpenEntrance: false }]
+        korpusy: data.korpusy || [{ id: "1", hasQueen: false, hasExcluderAbove: false, hasFoilAbove: false, hasOpenEntrance: false }],
+        usesWorkFrame: data.usesWorkFrame === true || data.usesWorkFrame === 'true',
+        workFrameEnabledAt: data.workFrameEnabledAt || "",
+        lastWorkFrameSection: data.lastWorkFrameSection !== undefined ? data.lastWorkFrameSection : 0,
+        lastWorkFrameCutDate: data.lastWorkFrameCutDate || "",
+        breedingEvaluationEnabled: data.breedingEvaluationEnabled === true || data.breedingEvaluationEnabled === 'true',
+        varroaMonitoringEnabled: data.varroaMonitoringEnabled === true || data.varroaMonitoringEnabled === 'true'
     };
 }
 
@@ -2578,7 +2594,8 @@ app.ports.jsCreateApiary.subscribe(async ({ name, apiaryType, uid }) => {
             name: name,
             apiaryType: apiaryType || "towarowe",
             adminId: uid,
-            order: state.apiaries.length
+            order: state.apiaries.length,
+            varroaMonitoringMethod: "osyp"
         });
         saveE2EState(state);
         app.ports.apiariesReceived.send(state.apiaries);
@@ -2593,7 +2610,8 @@ app.ports.jsCreateApiary.subscribe(async ({ name, apiaryType, uid }) => {
             name: name,
             apiaryType: apiaryType || "towarowe",
             adminId: uid,
-            order: beforeSnap.size
+            order: beforeSnap.size,
+            varroaMonitoringMethod: "osyp"
         });
         const afterSnap = await getDocs(apiariesQuery);
         trackReads(afterSnap.size);
@@ -2975,17 +2993,18 @@ app.ports.jsMoveUlik.subscribe(async ({ sourceApiaryId, targetApiaryId, ulikId }
     }
 });
 
-app.ports.jsUpdateApiary.subscribe(async ({ apiaryId, name }) => {
+app.ports.jsUpdateApiary.subscribe(async ({ apiaryId, name, varroaMonitoringMethod }) => {
+    const normalizedVarroaMethod = varroaMonitoringMethod === "na100pszczol" ? "na100pszczol" : "osyp";
     if (window.__E2E__) {
         const state = getE2EState();
-        state.apiaries = state.apiaries.map(a => a.id === apiaryId ? { ...a, name } : a);
+        state.apiaries = state.apiaries.map(a => a.id === apiaryId ? { ...a, name, varroaMonitoringMethod: normalizedVarroaMethod } : a);
         saveE2EState(state);
         app.ports.apiariesReceived.send(state.apiaries);
         return;
     }
     try {
         const docRef = doc(db, "pasieczyska", apiaryId);
-        await updateDoc(docRef, { name: name });
+        await updateDoc(docRef, { name: name, varroaMonitoringMethod: normalizedVarroaMethod });
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -3124,6 +3143,7 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             order: state.hives[apiaryId].length,
             korpusy: korpusyVal,
             usesWorkFrame: false,
+            varroaMonitoringEnabled: false,
             workFrameEnabledAt: "",
             lastWorkFrameSection: 0,
             lastWorkFrameCutDate: ""
@@ -3160,6 +3180,7 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             order: base.order,
             korpusy: korpusyVal,
             usesWorkFrame: false,
+            varroaMonitoringEnabled: false,
             workFrameEnabledAt: "",
             lastWorkFrameSection: 0,
             lastWorkFrameCutDate: ""
@@ -3248,7 +3269,7 @@ app.ports.jsUpdateHive.subscribe(async ({ apiaryId, hiveId, field, value }) => {
     if (['broodFrameCount', 'maxBroodFrames', 'superCount', 'superFrameCount', 'maxSuperFrames', 'lastWorkFrameSection'].includes(field)) {
         parsedVal = parseInt(value, 10);
         if (isNaN(parsedVal)) parsedVal = value;
-    } else if (field === 'hasSuper' || field === 'usesWorkFrame') {
+    } else if (field === 'hasSuper' || field === 'usesWorkFrame' || field === 'breedingEvaluationEnabled' || field === 'varroaMonitoringEnabled') {
         parsedVal = value === true || value === 'true';
     }
     if (window.__E2E__) {
@@ -3477,6 +3498,275 @@ app.ports.jsSaveNote.subscribe(async ({ apiaryId, hiveId, text, authorId, author
         app.ports.operationError.send(error.message);
     }
 });
+
+app.ports.jsSaveBreedingEvaluation.subscribe(async ({ apiaryId, hiveId, text, authorId, authorEmail, tags }) => {
+    const safeTags = Array.isArray(tags) ? tags : [];
+    if (window.__E2E__) {
+        const state = getE2EState();
+        if (!state.notes[hiveId]) state.notes[hiveId] = [];
+        const now = new Date();
+        state.notes[hiveId].unshift({
+            id: 'note-' + Math.random().toString(36).substr(2, 9),
+            text: text,
+            authorId: authorId,
+            authorEmail: authorEmail,
+            timestamp: now.toLocaleString(),
+            timestampEpoch: now.getTime(),
+            timestampDate: [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'),
+            tags: safeTags
+        });
+        saveE2EState(state);
+        app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
+        app.ports.breedingEvaluationSaved.send({ apiaryId, hiveId });
+        return;
+    }
+    try {
+        await addDoc(collection(db, "hives", hiveId, "notes"), {
+            text: text,
+            authorId: authorId,
+            authorEmail: authorEmail,
+            apiaryId: apiaryId,
+            adminId: authorId,
+            timestamp: new Date(),
+            tags: safeTags
+        });
+        trackWrite(1);
+        app.ports.breedingEvaluationSaved.send({ apiaryId, hiveId });
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+function mapBreedingExportNote(docSnap) {
+    const data = docSnap.data();
+    let timestampDate = "";
+    if (data.timestamp && typeof data.timestamp.toDate === 'function') {
+        const d = data.timestamp.toDate();
+        timestampDate = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+    } else if (typeof data.timestampDate === 'string') {
+        timestampDate = data.timestampDate;
+    }
+    return {
+        id: docSnap.id,
+        text: data.text || "",
+        authorId: data.authorId || "",
+        authorEmail: data.authorEmail || "",
+        timestamp: data.timestamp ? String(data.timestamp.toDate ? data.timestamp.toDate() : data.timestamp) : "",
+        timestampEpoch: data.timestamp && typeof data.timestamp.toDate === 'function' ? data.timestamp.toDate().getTime() : (data.timestampEpoch || 0),
+        timestampDate: timestampDate,
+        tags: Array.isArray(data.tags) ? data.tags : []
+    };
+}
+
+app.ports.jsLoadBreedingEvaluationNotes.subscribe(async ({ scope, apiaryId, hiveId, apiaryName, hiveName }) => {
+    try {
+        if (window.__E2E__) {
+            const state = getE2EState();
+            const normalizeNote = (note) => ({
+                id: note.id || "",
+                text: note.text || "",
+                authorId: note.authorId || "",
+                authorEmail: note.authorEmail || "",
+                timestamp: note.timestamp || "",
+                timestampEpoch: note.timestampEpoch || 0,
+                timestampDate: note.timestampDate || "",
+                tags: Array.isArray(note.tags) ? note.tags : []
+            });
+            if (scope === "all") {
+                const groups = (state.apiaries || [])
+                    .filter(apiary => (apiary.apiaryType || "towarowe") !== "trutowisko")
+                    .flatMap(apiary => {
+                        const hives = apiary.hives || (state.hives && state.hives[apiary.id]) || [];
+                        return hives
+                            .filter(hive => hive.breedingEvaluationEnabled === true || hive.breedingEvaluationEnabled === 'true')
+                            .map(hive => ({
+                                apiaryId: apiary.id,
+                                apiaryName: apiary.name || "",
+                                hiveId: hive.id,
+                                hiveName: hive.name || "",
+                                notes: ((state.notes && state.notes[hive.id]) || []).map(normalizeNote)
+                            }));
+                    });
+                app.ports.breedingEvaluationNotesReceived.send({ scope, groups });
+            } else {
+                const notes = ((state.notes && state.notes[hiveId]) || []).map(normalizeNote);
+                app.ports.breedingEvaluationNotesReceived.send({
+                    scope,
+                    groups: [{ apiaryId: apiaryId || "", apiaryName: apiaryName || "", hiveId: hiveId || "", hiveName: hiveName || "", notes }]
+                });
+            }
+            return;
+        }
+        const user = auth.currentUser;
+        if (!user) throw new Error("No authenticated user.");
+        if (scope === "all") {
+            const apiariesSnap = await getDocs(query(collection(db, "pasieczyska"), where("adminId", "==", user.uid)));
+            trackReads(apiariesSnap.size);
+            const groups = [];
+            for (const apiaryDoc of apiariesSnap.docs) {
+                const apiaryData = apiaryDoc.data();
+                if ((apiaryData.apiaryType || "towarowe") === "trutowisko") continue;
+                const hivesSnap = await getDocs(query(collection(db, "hives"), where("apiaryId", "==", apiaryDoc.id)));
+                trackReads(hivesSnap.size);
+                for (const hiveDoc of hivesSnap.docs) {
+                    const hiveData = hiveDoc.data();
+                    if (!(hiveData.breedingEvaluationEnabled === true || hiveData.breedingEvaluationEnabled === 'true')) continue;
+                    const notesSnap = await getDocs(collection(db, "hives", hiveDoc.id, "notes"));
+                    trackReads(notesSnap.size);
+                    groups.push({
+                        apiaryId: apiaryDoc.id,
+                        apiaryName: apiaryData.name || "",
+                        hiveId: hiveDoc.id,
+                        hiveName: hiveData.name || "",
+                        notes: notesSnap.docs.map(mapBreedingExportNote)
+                    });
+                }
+            }
+            app.ports.breedingEvaluationNotesReceived.send({ scope, groups });
+        } else {
+            const notesSnap = await getDocs(collection(db, "hives", hiveId, "notes"));
+            trackReads(notesSnap.size);
+            app.ports.breedingEvaluationNotesReceived.send({
+                scope,
+                groups: [{ apiaryId: apiaryId || "", apiaryName: apiaryName || "", hiveId: hiveId || "", hiveName: hiveName || "", notes: notesSnap.docs.map(mapBreedingExportNote) }]
+            });
+        }
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+app.ports.jsFocusElement.subscribe((testId) => {
+    const focus = () => {
+        const element = document.querySelector('[data-testid="' + String(testId).replace(/"/g, '') + '"]');
+        if (element) element.focus();
+    };
+    if (window.requestAnimationFrame) window.requestAnimationFrame(focus);
+    else focus();
+});
+
+app.ports.jsSaveVarroaMeasurement.subscribe(async ({ apiaryId, hiveId, text, authorId, authorEmail, tags }) => {
+    const safeTags = Array.isArray(tags) ? tags : [];
+    if (window.__E2E__) {
+        const state = getE2EState();
+        if (!state.notes[hiveId]) state.notes[hiveId] = [];
+        const now = new Date();
+        state.notes[hiveId].unshift({
+            id: 'note-' + Math.random().toString(36).substr(2, 9),
+            text: text,
+            authorId: authorId,
+            authorEmail: authorEmail,
+            timestamp: now.toLocaleString(),
+            timestampEpoch: now.getTime(),
+            timestampDate: [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'),
+            tags: safeTags,
+            varroaMeasurement: true
+        });
+        saveE2EState(state);
+        app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
+        app.ports.varroaMeasurementSaved?.send({ apiaryId, hiveId });
+        return;
+    }
+    try {
+        await addDoc(collection(db, "hives", hiveId, "notes"), {
+            text: text,
+            authorId: authorId,
+            authorEmail: authorEmail,
+            apiaryId: apiaryId,
+            adminId: authorId,
+            timestamp: new Date(),
+            tags: safeTags,
+            varroaMeasurement: true
+        });
+        trackWrite(1);
+        app.ports.varroaMeasurementSaved?.send({ apiaryId, hiveId });
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+app.ports.jsLoadVarroaMeasurements.subscribe(async ({ apiaryId }) => {
+    if (window.__E2E__) {
+        const state = getE2EState();
+        const hives = state.hives && state.hives[apiaryId] ? state.hives[apiaryId] : [];
+        const resultHives = [];
+        let ignoredCount = 0;
+        for (const hive of hives) {
+            const hiveNotes = state.notes && state.notes[hive.id] ? state.notes[hive.id] : [];
+            const measurementNotes = hiveNotes.filter(n => n.varroaMeasurement === true);
+            const measurements = [];
+            for (const note of measurementNotes) {
+                // Try to parse the varroa measurement note
+                const parsed = parseVarroaNoteText(note.text);
+                if (parsed) {
+                    // In E2E, we don't have the apiary method context here, so we accept all
+                    measurements.push({ date: parsed.date, result: parsed.result });
+                } else {
+                    ignoredCount++;
+                }
+            }
+            resultHives.push({ hiveId: hive.id, hiveName: hive.name, measurements: measurements });
+        }
+        app.ports.varroaMeasurementsReceived.send({ apiaryId, hives: resultHives, ignoredCount: ignoredCount });
+        return;
+    }
+    try {
+        const hivesSnap = await getDocs(query(collection(db, "hives"), where("apiaryId", "==", apiaryId)));
+        const monitoredHives = [];
+        hivesSnap.forEach((docSnap) => {
+            const data = docSnap.data();
+            monitoredHives.push({ id: docSnap.id, name: data.name || "" });
+        });
+        const resultHives = [];
+        let ignoredCount = 0;
+        for (const hive of monitoredHives) {
+            const notesSnap = await getDocs(query(collection(db, "hives", hive.id, "notes"), where("varroaMeasurement", "==", true)));
+            const measurements = [];
+            notesSnap.forEach((noteSnap) => {
+                const data = noteSnap.data();
+                const parsed = parseVarroaNoteText(data.text || "");
+                if (parsed) {
+                    measurements.push({ date: parsed.date, result: parsed.result });
+                } else {
+                    ignoredCount++;
+                }
+            });
+            resultHives.push({ hiveId: hive.id, hiveName: hive.name, measurements: measurements });
+        }
+        app.ports.varroaMeasurementsReceived.send({ apiaryId, hives: resultHives, ignoredCount: ignoredCount });
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+
+function parseVarroaNoteText(text) {
+    // Minimal parser for [BeeLog warroza v1] notes
+    // Returns { date, result } or null
+    const lines = text.split('\n');
+    if (!lines.some(l => l.trim() === '[BeeLog warroza v1]')) return null;
+    let method = null;
+    let date = null;
+    let result = null;
+    for (const line of lines) {
+        const m = line.match(/^\[METODA\]\s+(.+)$/);
+        if (m) method = m[1].trim();
+        const d = line.match(/^\[DATA\]\s+(.+)$/);
+        if (d) date = d[1].trim();
+        const dw = line.match(/^\[DATA-WYJECIA\]\s+(.+)$/);
+        if (dw) date = dw[1].trim();
+        const r = line.match(/^\[WYNIK\]\s+(.+)$/);
+        if (r) {
+            const val = r[1].trim().replace(',', '.');
+            result = parseFloat(val);
+        }
+    }
+    if (method && date && result !== null && !isNaN(result)) {
+        return { date: date, result: result };
+    }
+    return null;
+}
+
 
 app.ports.jsCutWorkFrameSection.subscribe(async ({ apiaryId, hiveId, text, authorId, authorEmail, tags, section, cutDate }) => {
     const safeTags = Array.isArray(tags) ? tags : [];

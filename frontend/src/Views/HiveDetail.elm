@@ -4,12 +4,14 @@ import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Html.Keyed as Keyed
+import Dict
 import Json.Decode as Decode
 import Types.Core exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import I18n exposing (Translations)
 import Notes.Tags as NoteTags
+import Hive.BreedingEvaluation as Breeding
 import Ui.Components as Ui
 
 hiveDetailView : Translations -> User -> { apiaryId : String, hiveId : String, hiveName : String } -> Model -> Html Msg
@@ -135,8 +137,38 @@ hiveDetailView t user info model =
                             , option [ value "dennicowy", selected (hive.pollenTrap == "dennicowy") ] [ text (t.localize "Dennicowy") ]
                             ]
                         ]
+                        , if model.enableBreedingEvaluation then
+                            [ label [ class "flex min-h-11 items-center gap-3 font-semibold" ]
+                                [ input [ type_ "checkbox", checked hive.breedingEvaluationEnabled, onCheck (\enabled -> UpdateHiveField actualApiaryId hive.id "breedingEvaluationEnabled" (if enabled then "true" else "false")), attribute "data-testid" "hive-breeding-evaluation-toggle" ] []
+                                , text (t.localize "Ul w ocenie")
+                                ]
+                            ]
+
+                          else
+                            []
+                        , if model.enableVarroaMonitoring then
+                            [ label [ class "flex min-h-11 items-center gap-3 font-semibold" ]
+                                [ input [ type_ "checkbox", checked hive.varroaMonitoringEnabled, onCheck (\enabled -> UpdateHiveField actualApiaryId hive.id "varroaMonitoringEnabled" (if enabled then "true" else "false")), attribute "data-testid" "hive-varroa-monitoring-toggle" ] []
+                                , text (t.localize "Monitorowanie warrozy")
+                                ]
+                            ]
+                          else
+                            []
                         ])
                     ]
+                , if model.enableBreedingEvaluation && hive.breedingEvaluationEnabled then
+                    div [ attribute "data-testid" "hive-evaluation-section" ]
+                        [ Ui.collapsibleSection model.darkMode "hive-section-evaluation" (t.localize "Przegląd do oceny") (List.member "evaluation" model.expandedHiveSections) (ToggleHiveSection "evaluation")
+                            [ breedingEvaluationFormView t model actualApiaryId hive user ]
+                        ]
+
+                  else
+                    text ""
+                , if model.enableVarroaMonitoring && hive.varroaMonitoringEnabled then
+                    varroaMonitoringPanel t model hive actualApiaryId (maybeApiary |> Maybe.map .varroaMonitoringMethod |> Maybe.withDefault "osyp")
+
+                  else
+                    text ""
                 , if hive.usesWorkFrame then
                     workFramePanel t model hive actualApiaryId
 
@@ -276,6 +308,213 @@ hiveDetailView t user info model =
         _ ->
             div [] [ text (if t.hive == "Hive" then "Loading hive..." else "Ładowanie ula...") ]
 
+breedingEvaluationFormView : Translations -> Model -> String -> Hive -> User -> Html Msg
+breedingEvaluationFormView t model apiaryId hive user =
+    let
+        formValue key =
+            Dict.get key model.breedingEvaluationForm |> Maybe.withDefault ""
+
+        errorView key =
+            case Dict.get key model.breedingEvaluationErrors of
+                Just message ->
+                    p [ style "color" "#dc2626", style "margin" "2px 0 0 0", style "font-size" "13px", attribute "role" "alert", attribute "data-testid" ("breeding-evaluation-error-" ++ key) ] [ text (t.localize message) ]
+
+                Nothing ->
+                    text ""
+
+        scaleHint lowPl lowEn highPl highEn =
+            p [ style "margin" "2px 0 0 0", style "font-size" "12px", style "opacity" "0.85" ]
+                [ text
+                    ((if t.isEnglish then "1 = " ++ lowEn ++ ", 10 = " ++ highEn
+                      else "1 = " ++ lowPl ++ ", 10 = " ++ highPl
+                     ))
+                ]
+
+        optionView current option =
+            Html.option
+                [ value option.value
+                , selected (current == option.value)
+                ]
+                [ text (if t.isEnglish then option.labelEn else option.labelPl) ]
+
+        controlFor question =
+            let
+                current =
+                    formValue question.key
+
+                testId =
+                    "breeding-evaluation-" ++ question.key
+            in
+            case question.kind of
+                Breeding.IntKind ->
+                    input [ class Ui.inputClass, type_ "number", Html.Attributes.min "0", Html.Attributes.step "1", value current, onInput (BreedingEvaluationInput question.key), attribute "data-testid" testId ] []
+
+                Breeding.PercentKind ->
+                    input [ class Ui.inputClass, type_ "number", Html.Attributes.min "0", Html.Attributes.max "100", Html.Attributes.step "1", value current, onInput (BreedingEvaluationInput question.key), attribute "data-testid" testId ] []
+
+                Breeding.DecimalKind ->
+                    input [ class Ui.inputClass, type_ "number", Html.Attributes.min "0", Html.Attributes.step "any", value current, onInput (BreedingEvaluationInput question.key), attribute "data-testid" testId ] []
+
+                Breeding.ScaleKind ->
+                    div []
+                        [ select [ class Ui.selectClass, value current, onInput (BreedingEvaluationInput question.key), attribute "data-testid" testId ]
+                            (List.map (\n -> Html.option [ value (String.fromInt n), selected (current == String.fromInt n) ] [ text (String.fromInt n) ]) (List.range 1 10))
+                        , scaleHint question.scaleLowPl question.scaleLowEn question.scaleHighPl question.scaleHighEn
+                        ]
+
+                Breeding.ChoiceKind ->
+                    select [ class Ui.selectClass, value current, onInput (BreedingEvaluationInput question.key), attribute "data-testid" testId ]
+                        (List.map (optionView current) question.options)
+
+                Breeding.YesNoKind ->
+                    select [ class Ui.selectClass, value current, onInput (BreedingEvaluationInput question.key), attribute "data-testid" testId ]
+                        (List.map (optionView current) question.options)
+
+                Breeding.HoneyKind ->
+                    text ""
+
+                Breeding.DiseasesKind ->
+                    text ""
+
+        honeyRowView index flow =
+            div [ class "flex flex-wrap items-end gap-2", attribute "data-testid" ("breeding-evaluation-Q17-row-" ++ String.fromInt index) ]
+                [ label [ class "flex flex-col gap-1 text-sm" ]
+                    [ text (t.localize "Pożytek")
+                    , input [ class Ui.inputClass, type_ "text", value flow.name, onInput (UpdateBreedingHoneyFlow index "name"), attribute "data-testid" ("breeding-evaluation-Q17-name-" ++ String.fromInt index) ] []
+                    ]
+                , label [ class "flex flex-col gap-1 text-sm" ]
+                    [ text (t.localize "Masa (kg)")
+                    , input [ class Ui.inputClass, type_ "number", Html.Attributes.min "0", Html.Attributes.step "any", value flow.kg, onInput (UpdateBreedingHoneyFlow index "kg"), attribute "data-testid" ("breeding-evaluation-Q17-kg-" ++ String.fromInt index) ] []
+                    ]
+                , Ui.compactButton Ui.Destructive
+                    [ onClick (RemoveBreedingHoneyFlow index)
+                    , attribute "data-testid" ("breeding-evaluation-Q17-remove-" ++ String.fromInt index)
+                    , attribute "aria-label" (t.localize "Usuń pożytek")
+                    ]
+                    [ text (t.localize "Usuń") ]
+                ]
+
+        honeyView question =
+            div [ class "flex flex-col gap-2" ]
+                [ span [ class "text-sm font-semibold" ] [ text (if t.isEnglish then question.labelEn else question.labelPl) ]
+                , div [ class "flex flex-col gap-2" ]
+                    (List.indexedMap honeyRowView model.breedingEvaluationHoneyFlows)
+                , div [ class "flex flex-wrap items-center gap-2" ]
+                    [ Ui.compactButton Ui.Secondary
+                        [ onClick AddBreedingHoneyFlow, attribute "data-testid" "breeding-evaluation-Q17-add" ]
+                        [ text (t.localize "Dodaj pożytek") ]
+                    , span [ attribute "data-testid" "breeding-evaluation-Q17-total" ]
+                        [ text (t.localize "Łącznie:" ++ " " ++ Breeding.formatNumber (Breeding.honeyTotal model.breedingEvaluationHoneyFlows) ++ " kg") ]
+                    ]
+                , errorView "Q17"
+                ]
+
+        selectedDiseases =
+            formValue "Q20"
+                |> String.split ","
+                |> List.map String.trim
+                |> List.filter (\value -> value /= "")
+
+        diseasesView question =
+            div [ class "flex flex-col gap-2" ]
+                ([ span [ class "text-sm font-semibold" ] [ text (if t.isEnglish then question.labelEn else question.labelPl) ] ]
+                    ++ (Breeding.diseaseOptions
+                            |> List.indexedMap
+                                (\index option ->
+                                    label [ class "flex min-h-11 items-center gap-2 text-sm" ]
+                                        [ input
+                                            [ type_ "checkbox"
+                                            , checked (List.member option.value selectedDiseases)
+                                            , onCheck (ToggleBreedingDisease option.value)
+                                            , attribute "data-testid" ("breeding-evaluation-Q20-" ++ String.fromInt (index + 1))
+                                            ]
+                                            []
+                                        , text (if t.isEnglish then option.labelEn else option.labelPl)
+                                        ]
+                                )
+                       )
+                    ++ (if List.member "Inne" selectedDiseases then
+                            [ label [ class "flex flex-col gap-1 text-sm" ]
+                                [ text (t.localize "Inne objawy")
+                                , input [ class Ui.inputClass, type_ "text", value (formValue "Q20I"), onInput (BreedingEvaluationInput "Q20I"), attribute "data-testid" "breeding-evaluation-Q20I" ] []
+                                ]
+                            ]
+
+                        else
+                            []
+                       )
+                    ++ [ errorView "Q20" ]
+                )
+
+        fieldView question =
+            if question.kind == Breeding.HoneyKind then
+                honeyView question
+
+            else if question.kind == Breeding.DiseasesKind then
+                diseasesView question
+
+            else
+                label [ class "flex flex-col gap-1 text-sm" ]
+                    ([ text (if t.isEnglish then question.labelEn else question.labelPl)
+                     , controlFor question
+                     ]
+                        ++ [ errorView question.key ]
+                    )
+
+        sectionView section =
+            div [ class "flex flex-col gap-3" ]
+                [ h4 [ style "margin" "6px 0 0 0" ] [ text (String.fromInt section.index ++ ". " ++ (if t.isEnglish then section.labelEn else section.labelPl)) ]
+                , div [ class "grid gap-3" ]
+                    (Breeding.questions
+                        |> List.filter (\question -> question.sectionIndex == section.index)
+                        |> List.map fieldView
+                    )
+                ]
+
+        overallCurrent =
+            formValue "OCENA"
+    in
+    div [ class "flex flex-col gap-4", attribute "data-testid" "breeding-evaluation-form" ]
+        [ div [ class "grid gap-3" ]
+            [ label [ class "flex flex-col gap-1 text-sm" ]
+                [ text (t.localize "Data przeglądu")
+                , input [ class Ui.inputClass, type_ "date", value (if formValue "DATA" == "" then model.currentDate else formValue "DATA"), onInput (BreedingEvaluationInput "DATA"), attribute "data-testid" "breeding-evaluation-date" ] []
+                , errorView "DATA"
+                ]
+            , label [ class "flex flex-col gap-1 text-sm" ]
+                [ text (t.localize "Ocena ogólna (1–10)")
+                , select [ class Ui.selectClass, value overallCurrent, onInput (BreedingEvaluationInput "OCENA"), attribute "data-testid" "breeding-evaluation-score" ]
+                    (List.map (\n -> Html.option [ value (String.fromInt n), selected (overallCurrent == String.fromInt n) ] [ text (String.fromInt n) ]) (List.range 1 10))
+                , scaleHint "bardzo słaba" "very poor" "bardzo dobra" "very good"
+                , errorView "OCENA"
+                ]
+            , label [ class "flex flex-col gap-1 text-sm" ]
+                [ text (t.localize "Rekomendacja")
+                , select [ class Ui.selectClass, value (formValue "REKOMENDACJA"), onInput (BreedingEvaluationInput "REKOMENDACJA"), attribute "data-testid" "breeding-evaluation-recommendation" ]
+                    (List.map (optionView (formValue "REKOMENDACJA")) Breeding.recommendationOptions)
+                ]
+            ]
+        , div [ class "flex flex-col gap-4" ] (List.map sectionView Breeding.sections)
+        , label [ class "flex flex-col gap-1 text-sm" ]
+            [ text (t.localize "Dodatkowe uwagi")
+            , textarea [ class Ui.textareaClass, rows 3, value (formValue "UWAGI"), onInput (BreedingEvaluationInput "UWAGI"), attribute "data-testid" "breeding-evaluation-notes" ] []
+            ]
+        , div [ class "ui-action-group" ]
+            [ Ui.actionButton Ui.Save
+                [ onClick (SaveBreedingEvaluation apiaryId hive.id user.uid user.email)
+                , disabled model.breedingEvaluationSaving
+                , attribute "data-testid" "breeding-evaluation-save"
+                ]
+                [ text (t.localize "Zapisz przegląd") ]
+            , Ui.actionButton Ui.Secondary
+                [ onClick (OpenBreedingExport "hive" apiaryId hive.id hive.name "hive-evaluation-export")
+                , attribute "data-testid" "hive-evaluation-export"
+                ]
+                [ text (t.localize "Eksportuj dane z oceny") ]
+            ]
+        ]
+
+
 noteTagLabel : Translations -> String -> String
 noteTagLabel t tag =
     case NoteTags.resolveTag tag of
@@ -293,6 +532,9 @@ noteTagLabel t tag =
 
         Just "leczenie" ->
             t.localize "Leczenie"
+
+        Just "todo" ->
+            t.localize "Do zrobienia"
 
         Just key ->
             key
@@ -448,6 +690,98 @@ noteItemView t apiaryId hiveId model note =
                 text ""
             ]
         )
+
+
+varroaMonitoringPanel : Translations -> Model -> Hive -> String -> String -> Html Msg
+varroaMonitoringPanel t model hive apiaryId method =
+    let
+        powderDate =
+            if String.trim model.varroaFormInsertionDate == "" then
+                model.currentDate
+
+            else
+                model.varroaFormInsertionDate
+
+        normalizedMethod =
+            if method == "na100pszczol" then
+                "na100pszczol"
+
+            else
+                "osyp"
+
+        methodSelector =
+            label [ class "flex flex-col gap-1 text-sm font-semibold" ]
+                [ text (t.localize "Metoda oceny porażenia warrozą rodziny")
+                , select [ class Ui.selectClass, value normalizedMethod, onInput (SetApiaryVarroaMethod apiaryId), attribute "data-testid" "hive-varroa-method", attribute "aria-label" (t.localize "Metoda oceny porażenia warrozą rodziny") ]
+                    [ option [ value "osyp", selected (normalizedMethod == "osyp") ] [ text (t.localize "Naturalny osyp (szt./dzień)") ]
+                    , option [ value "na100pszczol", selected (normalizedMethod == "na100pszczol") ] [ text (t.localize "Test pudrowy (roztocze na 100 pszczół)") ]
+                    ]
+                , span [ style "font-size" "12px", style "font-weight" "400", style "opacity" "0.85" ] [ text (t.localize "Wspólna dla wszystkich uli tej pasieki. Zmiana metody ukryje na wykresie pomiary zapisane poprzednią metodą (wrócą po jej przywróceniu).") ]
+                ]
+
+        miteCountField =
+            label [ class "flex flex-col gap-1 text-sm" ]
+                [ text (t.localize "Liczba roztoczy")
+                , input [ class Ui.inputClass, type_ "number", Html.Attributes.min "0", Html.Attributes.step "any", value model.varroaFormMiteCount, onInput UpdateVarroaFormMiteCount, attribute "data-testid" "varroa-mite-count" ] []
+                ]
+
+        fields =
+            if normalizedMethod == "na100pszczol" then
+                [ label [ class "flex flex-col gap-1 text-sm" ]
+                    [ text (t.localize "Data pomiaru")
+                    , input [ class Ui.inputClass, type_ "date", value powderDate, onInput UpdateVarroaFormInsertionDate, attribute "data-testid" "varroa-date" ] []
+                    ]
+                , label [ class "flex flex-col gap-1 text-sm" ]
+                    [ text (t.localize "Liczba pszczół")
+                    , input [ class Ui.inputClass, type_ "number", Html.Attributes.min "1", Html.Attributes.step "1", value (String.fromInt model.varroaFormBeeCount), onInput (\value -> UpdateVarroaFormBeeCount (String.toInt value |> Maybe.withDefault 0)), attribute "data-testid" "varroa-bee-count" ] []
+                    , span [ style "font-size" "12px", style "opacity" "0.85" ] [ text (t.localize "np. 300 (85 ml) albo 400 (100 ml)") ]
+                    ]
+                , miteCountField
+                ]
+
+            else
+                [ label [ class "flex flex-col gap-1 text-sm" ]
+                    [ text (t.localize "Data włożenia wkładki")
+                    , input [ class Ui.inputClass, type_ "date", value model.varroaFormInsertionDate, onInput UpdateVarroaFormInsertionDate, attribute "data-testid" "varroa-insertion-date" ] []
+                    ]
+                , label [ class "flex flex-col gap-1 text-sm" ]
+                    [ text (t.localize "Data wyjęcia wkładki")
+                    , input [ class Ui.inputClass, type_ "date", value model.varroaFormRemovalDate, onInput UpdateVarroaFormRemovalDate, attribute "data-testid" "varroa-removal-date" ] []
+                    ]
+                , miteCountField
+                ]
+    in
+    Ui.collapsibleSection
+        model.darkMode
+        "hive-section-varroa"
+        (t.localize "Monitorowanie warrozy")
+        (List.member "varroa" model.expandedHiveSections)
+        (ToggleHiveSection "varroa")
+        [ div [ class "flex flex-col gap-3", attribute "data-testid" "varroa-monitoring-section" ]
+            ([ methodSelector
+             ]
+                ++ fields
+                ++ [ case model.varroaFormError of
+                        Just message ->
+                            p [ style "color" "#dc2626", style "margin" "0", style "font-size" "13px", attribute "role" "alert", attribute "data-testid" "varroa-form-error" ] [ text message ]
+
+                        Nothing ->
+                            text ""
+                   , if String.trim model.varroaFormResultPreview /= "" then
+                        p [ style "margin" "0", style "font-weight" "600", attribute "data-testid" "varroa-result-preview" ] [ text (t.localize "Wynik: " ++ model.varroaFormResultPreview) ]
+
+                     else
+                        text ""
+                   , Ui.actionButton Ui.Primary
+                        [ onClick (SaveVarroaMeasurement apiaryId hive.id)
+                        , attribute "data-testid" "varroa-save-measurement"
+                        ]
+                        [ text (t.localize "Zapisz pomiar") ]
+                   , p [ style "margin" "0", style "font-size" "12px", style "opacity" "0.85" ]
+                        [ text (t.localize "Pomiar zapisuje się jako notatka tego ula i pojawi się na wykresie warrozy na pasieczysku.") ]
+                   ]
+            )
+        ]
 
 
 workFramePanel : Translations -> Model -> Hive -> String -> Html Msg

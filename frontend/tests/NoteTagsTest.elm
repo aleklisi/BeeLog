@@ -71,10 +71,10 @@ suite =
                 \_ ->
                     NoteTags.normalize "  WIOSNA   2026 "
                         |> Expect.equal "wiosna 2026"
-            , test "predefinedTags is exactly the five standard tags" <|
+            , test "predefinedTags is exactly the six standard tags" <|
                 \_ ->
                     NoteTags.predefinedTags
-                        |> Expect.equal [ "warroza", "karmienie", "matka", "przeglad", "leczenie" ]
+                        |> Expect.equal [ "warroza", "karmienie", "matka", "przeglad", "leczenie", "todo" ]
             , test "resolveTag maps keys and PL/EN labels to stable keys" <|
                 \_ ->
                     [ ( "warroza", Just "warroza" )
@@ -90,6 +90,10 @@ suite =
                     , ( "Inspection", Just "przeglad" )
                     , ( "Leczenie", Just "leczenie" )
                     , ( "Treatment", Just "leczenie" )
+                    , ( "Todo", Just "todo" )
+                    , ( "todo", Just "todo" )
+                    , ( "To do", Just "todo" )
+                    , ( "Do zrobienia", Just "todo" )
                     , ( "Inne", Nothing )
                     , ( "Other", Nothing )
                     , ( "Wiosna 2026", Nothing )
@@ -106,6 +110,8 @@ suite =
                     , NoteTags.tagColorClass "matka"
                     , NoteTags.tagColorClass "przeglad"
                     , NoteTags.tagColorClass "leczenie"
+                    , NoteTags.tagColorClass "todo"
+                    , NoteTags.tagColorClass "Do zrobienia"
                     , NoteTags.tagColorClass "Ramka pracy"
                     ]
                         |> Expect.equal
@@ -115,6 +121,8 @@ suite =
                             , "note-tag-matka"
                             , "note-tag-przeglad"
                             , "note-tag-leczenie"
+                            , "note-tag-todo"
+                            , "note-tag-todo"
                             , "note-tag-legacy"
                             ]
             ]
@@ -125,6 +133,8 @@ suite =
                         [ \_ -> NoteTags.addTag "Varroa" [] |> Expect.equal (Ok [ "warroza" ])
                         , \_ -> NoteTags.addTag "Karmienie" [] |> Expect.equal (Ok [ "karmienie" ])
                         , \_ -> NoteTags.addTag "przeglad" [] |> Expect.equal (Ok [ "przeglad" ])
+                        , \_ -> NoteTags.addTag "To do" [] |> Expect.equal (Ok [ "todo" ])
+                        , \_ -> NoteTags.addTag "Do zrobienia" [] |> Expect.equal (Ok [ "todo" ])
                         ]
                         ""
             , test "custom and inne tags are rejected as unknown" <|
@@ -147,26 +157,33 @@ suite =
                     , NoteTags.addTag "Feeding" [ "karmienie" ]
                     ]
                         |> Expect.equal [ Err "duplicate", Err "duplicate", Err "duplicate", Err "duplicate" ]
-            , test " sixth tag is rejected at the limit" <|
+            , test "seventh tag is rejected at the limit" <|
                 \_ ->
-                    NoteTags.addTag "warroza" [ "a", "b", "c", "d", "e" ]
+                    NoteTags.addTag "warroza" [ "a", "b", "c", "d", "e", "f" ]
                         |> Expect.equal (Err "limit")
             , test "togglePredefinedTag adds and removes" <|
                 \_ ->
                     [ NoteTags.togglePredefinedTag "warroza" []
                     , NoteTags.togglePredefinedTag "warroza" [ "warroza" ]
-                    , NoteTags.togglePredefinedTag "matka" [ "warroza", "karmienie", "matka", "przeglad", "leczenie" ]
+                    , NoteTags.togglePredefinedTag "matka" [ "warroza", "karmienie", "matka", "przeglad", "leczenie", "todo" ]
+                    , NoteTags.togglePredefinedTag "todo" [ "warroza", "karmienie", "matka", "przeglad", "leczenie", "todo" ]
                     , NoteTags.togglePredefinedTag "inne" []
                     ]
-                        |> Expect.equal [ Ok [ "warroza" ], Ok [], Ok [ "warroza", "karmienie", "przeglad", "leczenie" ], Err "unknown" ]
+                        |> Expect.equal
+                            [ Ok [ "warroza" ]
+                            , Ok []
+                            , Ok [ "warroza", "karmienie", "przeglad", "leczenie", "todo" ]
+                            , Ok [ "warroza", "karmienie", "matka", "przeglad", "leczenie" ]
+                            , Err "unknown"
+                            ]
             , test "removeTag matches predefined labels case-insensitively" <|
                 \_ ->
                     NoteTags.removeTag "Varroa" [ "warroza", "Wiosna" ]
                         |> Expect.equal [ "Wiosna" ]
             , test "sortTags orders predefined tags first in fixed order" <|
                 \_ ->
-                    NoteTags.sortTags [ "inne", "Wiosna", "warroza", "Karmienie" ]
-                        |> Expect.equal [ "warroza", "karmienie", "inne", "Wiosna" ]
+                    NoteTags.sortTags [ "inne", "Wiosna", "warroza", "Karmienie", "Do zrobienia" ]
+                        |> Expect.equal [ "warroza", "karmienie", "todo", "inne", "Wiosna" ]
             ]
         , describe "Notes.Tags filtering"
             [ test "distinctTags collects loaded tags in predefined order" <|
@@ -195,6 +212,15 @@ suite =
                         , \ns -> NoteTags.filterNotes (Just "leczenie") ns |> Expect.equal []
                         ]
                         notes
+            , test "hasTodoTag detects todo in note tags including label aliases" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> NoteTags.hasTodoTag [] |> Expect.equal False
+                        , \_ -> NoteTags.hasTodoTag [ noteWithTags "1" [], noteWithTags "2" [ "warroza" ] ] |> Expect.equal False
+                        , \_ -> NoteTags.hasTodoTag [ noteWithTags "1" [ "todo" ] ] |> Expect.equal True
+                        , \_ -> NoteTags.hasTodoTag [ noteWithTags "1" [ "Do zrobienia" ] ] |> Expect.equal True
+                        ]
+                        ()
             ]
         , describe "decodeNotes"
             [ test "note without tags field decodes with empty list" <|

@@ -299,6 +299,7 @@ initWithKey flags url navKey =
       , newApiaryType = "towarowe"
       , showEditApiaryModal = Nothing
       , editApiaryNameInput = ""
+      , editApiaryVarroaMethodInput = "osyp"
       , webNfcSupported = False
       , baseUrl = flags.baseUrl
       , nfcOperation = ""
@@ -1550,8 +1551,20 @@ updateModel msg model =
             in
             ( newModel, cmd )
 
-        ToggleVarroaSubView subView ->
-            ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing }, Cmd.none )
+        ToggleVarroaSubView apiaryId subView ->
+            if subView == CHSubViewVarroa then
+                ( { model
+                    | commercialHiveSubView = subView
+                    , varroaSelectedHiveId = Nothing
+                    , varroaLoadedApiaryId = Just apiaryId
+                    , varroaLoading = True
+                    , varroaError = Nothing
+                  }
+                , jsLoadVarroaMeasurements { apiaryId = apiaryId }
+                )
+
+            else
+                ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing }, Cmd.none )
 
         VarroaLoadMeasurements ->
             ( { model | varroaLoading = True, varroaError = Nothing }, jsLoadVarroaMeasurements { apiaryId = model.varroaLoadedApiaryId |> Maybe.withDefault "" } )
@@ -1593,25 +1606,52 @@ updateModel msg model =
         UpdateVarroaFormResultPreview val ->
             ( { model | varroaFormResultPreview = val }, Cmd.none )
 
+        SetApiaryVarroaMethod apiaryId rawMethod ->
+            let
+                normalizedMethod =
+                    if rawMethod == "na100pszczol" then
+                        "na100pszczol"
+
+                    else
+                        "osyp"
+
+                targetApiary =
+                    List.head (List.filter (\a -> a.id == apiaryId) model.apiaries)
+            in
+            case targetApiary of
+                Just apiary ->
+                    if apiary.apiaryType == "trutowisko" then
+                        ( model, Cmd.none )
+
+                    else
+                        ( { model
+                            | apiaries =
+                                List.map
+                                    (\a ->
+                                        if a.id == apiaryId then
+                                            { a | varroaMonitoringMethod = normalizedMethod }
+
+                                        else
+                                            a
+                                    )
+                                    model.apiaries
+                            , varroaFormError = Nothing
+                            , varroaFormResultPreview = ""
+                          }
+                        , jsUpdateApiary { apiaryId = apiary.id, name = apiary.name, varroaMonitoringMethod = normalizedMethod }
+                        )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
         SelectVarroaHive hiveId ->
-            ( { model | varroaSelectedHiveId = Just hiveId }, Cmd.none )
+            ( { model | varroaSelectedHiveId = if hiveId == "" then Nothing else Just hiveId }, Cmd.none )
 
         ClearVarroaSelection ->
             ( { model | varroaSelectedHiveId = Nothing }, Cmd.none )
 
-        SaveVarroaMeasurement ->
+        SaveVarroaMeasurement apiaryId selectedHiveId ->
             let
-                apiaryId =
-                    case model.viewState of
-                        HiveListView info ->
-                            info.apiaryId
-
-                        _ ->
-                            ""
-
-                selectedHiveId =
-                    model.varroaSelectedHiveId |> Maybe.withDefault ""
-
                 apiary =
                     List.head (List.filter (\a -> a.id == apiaryId) model.apiaries)
 
@@ -1631,8 +1671,11 @@ updateModel msg model =
                             if method == "osyp" then
                                 model.varroaFormInsertionDate
 
-                            else
+                            else if String.trim model.varroaFormInsertionDate == "" then
                                 model.currentDate
+
+                            else
+                                model.varroaFormInsertionDate
 
                         removalDate =
                             if method == "osyp" then
@@ -1748,7 +1791,7 @@ updateModel msg model =
                                     noteText =
                                         "[BeeLog warroza v1]\n"
                                         ++ "[METODA] na100pszczol\n"
-                                        ++ "[DATA] " ++ model.currentDate ++ "\n"
+                                        ++ "[DATA] " ++ insertionDate ++ "\n"
                                         ++ "[PSZCZOLY] " ++ String.fromInt beeCount ++ "\n"
                                         ++ "[ROZTOCZE] " ++ String.fromFloat mc ++ "\n"
                                         ++ "[WYNIK] " ++ String.fromFloat result
@@ -1795,7 +1838,7 @@ updateModel msg model =
                 _ ->
                     ( { model | varroaFormError = Just (if model.language == EN then "Please select a hive and apiary." else "Wybierz ul i pasiekę.") }, Cmd.none )
 
-        VarroaMeasurementSaved ->
+        VarroaMeasurementSaved { apiaryId, hiveId } ->
             ( { model
                 | varroaFormInsertionDate = ""
                 , varroaFormRemovalDate = ""
@@ -1803,9 +1846,14 @@ updateModel msg model =
                 , varroaFormBeeCount = 0
                 , varroaFormResultPreview = ""
                 , varroaFormError = Nothing
+                , varroaLoadedApiaryId = Just apiaryId
                 , varroaLoading = True
               }
-            , jsLoadVarroaMeasurements { apiaryId = model.varroaLoadedApiaryId |> Maybe.withDefault "" } )
+            , Cmd.batch
+                [ jsLoadVarroaMeasurements { apiaryId = apiaryId }
+                , jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
+                ]
+            )
 
         RefreshVarroaMeasurements ->
             ( { model | varroaLoading = True, varroaError = Nothing }
@@ -3231,13 +3279,36 @@ updateModel msg model =
                     ( model, Cmd.none )
 
         OpenEditApiaryModal apiary ->
-            ( { model | showEditApiaryModal = Just apiary, editApiaryNameInput = apiary.name }, Cmd.none )
+            ( { model
+                | showEditApiaryModal = Just apiary
+                , editApiaryNameInput = apiary.name
+                , editApiaryVarroaMethodInput =
+                    if apiary.varroaMonitoringMethod == "na100pszczol" then
+                        "na100pszczol"
+
+                    else
+                        "osyp"
+              }
+            , Cmd.none
+            )
 
         CloseEditApiaryModal ->
-            ( { model | showEditApiaryModal = Nothing }, Cmd.none )
+            ( { model | showEditApiaryModal = Nothing, editApiaryVarroaMethodInput = "osyp" }, Cmd.none )
 
         UpdateEditApiaryNameInput name ->
             ( { model | editApiaryNameInput = name }, Cmd.none )
+
+        UpdateEditApiaryVarroaMethodInput method ->
+            ( { model
+                | editApiaryVarroaMethodInput =
+                    if method == "na100pszczol" then
+                        "na100pszczol"
+
+                    else
+                        "osyp"
+              }
+            , Cmd.none
+            )
 
         WebNfcSupportChanged supported ->
             ( { model | webNfcSupported = supported }, Cmd.none )
@@ -3264,12 +3335,27 @@ updateModel msg model =
         SubmitUpdateApiary ->
             case model.showEditApiaryModal of
                 Just apiary ->
+                    let
+                        normalizedVarroaMethod =
+                            if apiary.apiaryType == "trutowisko" then
+                                if apiary.varroaMonitoringMethod == "na100pszczol" then
+                                    "na100pszczol"
+
+                                else
+                                    "osyp"
+
+                            else if model.editApiaryVarroaMethodInput == "na100pszczol" then
+                                "na100pszczol"
+
+                            else
+                                "osyp"
+                    in
                     ( { model
                         | showEditApiaryModal = Nothing
                         , errorMessage = Nothing
                         , successMessage = Nothing
                       }
-                    , jsUpdateApiary { apiaryId = apiary.id, name = model.editApiaryNameInput, varroaMonitoringMethod = apiary.varroaMonitoringMethod }
+                    , jsUpdateApiary { apiaryId = apiary.id, name = model.editApiaryNameInput, varroaMonitoringMethod = normalizedVarroaMethod }
                     )
 
                 Nothing ->
@@ -4491,7 +4577,7 @@ updateModel msg model =
                                         )
                                         model.notes
                             in
-                            ( { model | notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
+                            ( refreshTodo { model | notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
                             , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = note.text, tags = tags }
                             )
 
@@ -4524,7 +4610,7 @@ updateModel msg model =
                                     )
                                     model.notes
                         in
-                        ( { model | notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
+                        ( refreshTodo { model | notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
                         , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = note.text, tags = tags }
                         )
 
@@ -5165,6 +5251,8 @@ subscriptions _ =
         , hivesReceived (\val -> HivesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeHives val)))
         , ulikiReceived (\val -> UlikiDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeUliki val)))
         , notesReceived (\val -> NotesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeNotesEnvelope val)))
+        , varroaMeasurementsReceived (\val -> VarroaMeasurementsReceived (Result.mapError Decode.errorToString (Decode.decodeValue decodeVarroaMeasurementsPayload val)))
+        , varroaMeasurementSaved VarroaMeasurementSaved
         , workFrameCutSaved WorkFrameCutSaved
         , breedingEvaluationSaved BreedingEvaluationSaved
         , breedingEvaluationNotesReceived

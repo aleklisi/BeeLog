@@ -249,6 +249,7 @@ matingApiary uliki =
     , frameTypeCounts = Dict.empty
     , uliki = uliki
     , hives = []
+    , varroaMonitoringMethod = ""
     }
 
 

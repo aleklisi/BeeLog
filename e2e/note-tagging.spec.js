@@ -110,16 +110,17 @@ test('note tags: add predefined tags to an existing note with the # picker', asy
   await addButton.click();
   await expect(addButton).toHaveAttribute('aria-expanded', 'true');
   await expect(card.getByTestId('note-tag-picker')).toBeVisible();
-  await expect(card.locator('[data-testid="note-tag-picker-option"]')).toHaveCount(5);
+  await expect(card.locator('[data-testid="note-tag-picker-option"]')).toHaveCount(6);
   await expect(pickerOption(card, 'inne')).toHaveCount(0);
   await expect(pickerOption(card, 'warroza')).toHaveText('Warroza');
+  await expect(pickerOption(card, 'todo')).toHaveText('Do zrobienia');
 
   await pickerOption(card, 'warroza').click();
   const warrozaChip = card.getByTestId('note-tag-' + 'warroza');
   await expect(warrozaChip).toHaveText('Warroza');
   await expect(warrozaChip).toHaveCSS('background-color', 'rgb(220, 38, 38)');
   await expect(pickerOption(card, 'warroza')).toHaveCount(0);
-  await expect(card.locator('[data-testid="note-tag-picker-option"]')).toHaveCount(4);
+  await expect(card.locator('[data-testid="note-tag-picker-option"]')).toHaveCount(5);
 
   await pickerOption(card, 'leczenie').click();
   const leczenieChip = card.getByTestId('note-tag-leczenie');
@@ -147,7 +148,7 @@ test('note tags: add predefined tags to an existing note with the # picker', asy
   await expect(reloadedCard.getByTestId('note-tag-' + 'warroza')).toHaveCount(0);
 });
 
-test('note tags: all five predefined colors, no custom tag and no inne', async ({ page }) => {
+test('note tags: all six predefined colors, no custom tag and no inne', async ({ page }) => {
   await boot(page);
   await createHive(page, 'Pasieka kolorów', 'Ul kolorowy');
   await seedNotes(page, [seededNote('n1', 'Notatka kolorowa', [])]);
@@ -162,6 +163,7 @@ test('note tags: all five predefined colors, no custom tag and no inne', async (
     matka: 'rgb(186, 230, 253)',
     przeglad: 'rgb(253, 230, 138)',
     leczenie: 'rgb(37, 99, 235)',
+    todo: 'rgb(234, 88, 12)',
   };
   for (const key of Object.keys(expectedColors)) {
     await pickerOption(card, key).click();
@@ -297,6 +299,7 @@ test('note tags: legacy note without tags is editable and English labels are sho
   await expect(card).toBeVisible();
   await card.getByTestId('note-add-tag-button').click();
   await expect(pickerOption(card, 'warroza')).toHaveText('Varroa');
+  await expect(pickerOption(card, 'todo')).toHaveText('To do');
   await pickerOption(card, 'warroza').click();
 
   await expect(card.getByTestId('note-tag-' + 'warroza')).toHaveText('Varroa');

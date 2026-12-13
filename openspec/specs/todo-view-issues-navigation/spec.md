@@ -74,6 +74,23 @@ Widok SHALL wykrywać problemy w ulach towarowych: brak matki w żadnym korpusie
 - **WHEN** ul ma matkę w korpusie, aktualną inspekcję i wymagane typy ramek
 - **THEN** nie powstaje żadna pozycja dla tego ula
 
+### Requirement: Pozycje z tagu TODO notatek uli towarowych
+Widok SHALL tworzyć pozycję o wadze `informacja` dla każdej notatki ula towarowego oznaczonej tagiem `todo` („Do zrobienia”), korzystając z notatek już dostępnych w `model.notesByHive`.
+
+#### Scenario: Notatka z tagiem TODO
+- **WHEN** notatka ula towarowego ma tag `todo` (także alias „Do zrobienia”/„To do”)
+- **THEN** powstaje pozycja o wadze `informacja` z tytułem „Do zrobienia: <nazwa ula>” i opisem zawierającym treść notatki
+- **AND** identyfikator pozycji jest stabilny i unikalny per notatka (`hive:<id ula>:todo-note-<id notatki>`)
+- **AND** celem pozycji jest ten ul, a etykieta akcji otwiera kartę ula
+
+#### Scenario: Usunięcie tagu TODO
+- **WHEN** użytkownik usunie tag `todo` z ostatniej tak oznaczonej notatki ula
+- **THEN** pozycja znika z listy To-Do po powrocie do widoku
+
+#### Scenario: Notatki niezaładowane
+- **WHEN** notatki ula nie są jeszcze w `model.notesByHive`
+- **THEN** widok nie tworzy pozycji TODO dla tego ula (zachowanie spójne z pozostałymi regułami opartymi o cache notatek)
+
 ### Requirement: Reguły dla ulików weselnych
 Widok SHALL wykrywać problemy ulików weselnych: bezmatek bez matecznika ponad 3 dni, przekroczony termin wygryzienia, przekroczony termin unasiennienia, przekroczony deadline 30 dni oraz gotowość matki unasiennionej do przeniesienia. Reguły SHALL korzystać z istniejącej logiki `ulikAttentionReasons` i nie mogą zmieniać jej progów.
 

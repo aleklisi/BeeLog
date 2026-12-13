@@ -6,7 +6,7 @@
 - [ ] 1.2 Rozszerzyć `jsSaveUserSettings` i zapis ustawień w `frontend/src/index.js` o `enableVarroaMonitoring`, z zachowaniem merge i domyślnej wartości `False`. Zweryfikować testem E2E, że przełącznik zapisuje się po ponownym logowaniu.
 - [ ] 1.3 Dodać przełącznik „Włącz monitorowanie warrozy” w sekcji „Pasieczyska towarowe” w `frontend/src/Views/Settings.elm`, nieaktywny przy wyłączonym module towarowym. Zweryfikować `make e2e_test` dla stanu domyślnego, zależności od modułu i persystencji.
 - [ ] 1.4 Dodać checkbox „Monitorowanie warrozy” w istniejącej zwijanej sekcji „Ustawienia” w `frontend/src/Views/HiveDetail.elm`, widoczny tylko przy włączonym ustawieniu globalnym i zapisujący `varroaMonitoringEnabled` przez `jsUpdateHive`. Zweryfikować testem E2E widoczność, zapis i ukrycie po wyłączeniu globalnym.
-- [ ] 1.5 Dodać select „Metoda pomiaru warrozy” do okna edycji pasieki towarowej w `frontend/src/Main.elm`, rozszerzyć `jsUpdateApiary` i obsługę w `frontend/src/index.js` o `varroaMonitoringMethod`. Zweryfikować testem E2E, że metoda zapisuje się, jest ukryta dla pasieki weselnej, a brak pola oznacza `osyp`.
+- [x] 1.5 Dodać select „Metoda pomiaru warrozy” do okna edycji pasieki towarowej w `frontend/src/Main.elm`, rozszerzyć `jsUpdateApiary` i obsługę w `frontend/src/index.js` o `varroaMonitoringMethod`. Zweryfikować testem E2E, że metoda zapisuje się, jest ukryta dla pasieki weselnej, a brak pola oznacza `osyp`.
 
 ## 2. Notatka pomiarowa i porty danych
 

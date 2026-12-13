@@ -348,6 +348,7 @@ type alias Model =
     , newApiaryType : String
     , showEditApiaryModal : Maybe Apiary
     , editApiaryNameInput : String
+    , editApiaryVarroaMethodInput : String
     , webNfcSupported : Bool
     , baseUrl : String
     , nfcOperation : String
@@ -643,6 +644,7 @@ type Msg
     | OpenEditApiaryModal Apiary
     | CloseEditApiaryModal
     | UpdateEditApiaryNameInput String
+    | UpdateEditApiaryVarroaMethodInput String
     | CopyApiaryNfcLink
     | WriteApiaryNfcLink
     | WebNfcSupportChanged Bool
@@ -778,7 +780,7 @@ type Msg
     | ZapotrzebowanieSearch
     | ToggleZapotrzebowanieSection
     | ToggleEnableVarroaMonitoring
-    | ToggleVarroaSubView CommercialHiveSubView
+    | ToggleVarroaSubView String CommercialHiveSubView
     | VarroaMeasurementsReceived (Result String { apiaryId : String, hives : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float } }, ignoredCount : Int })
     | VarroaLoadMeasurements
     | VarroaLoadMeasurementsFinished
@@ -788,8 +790,9 @@ type Msg
     | UpdateVarroaFormMiteCount String
     | UpdateVarroaFormBeeCount Int
     | UpdateVarroaFormResultPreview String
+    | SetApiaryVarroaMethod String String
     | SelectVarroaHive String
     | ClearVarroaSelection
-    | SaveVarroaMeasurement
-    | VarroaMeasurementSaved
+    | SaveVarroaMeasurement String String
+    | VarroaMeasurementSaved { apiaryId : String, hiveId : String }
     | RefreshVarroaMeasurements
