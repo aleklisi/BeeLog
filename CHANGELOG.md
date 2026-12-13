@@ -1,5 +1,53 @@
 # Changelog
 
+## [2026-12-13] Refaktoryzacja Main.elm — wyekstrahowano moduły Update/* (faza 3)
+
+- Podzielono monolityczny `updateModel` w `Main.elm` na 12 modułów w `frontend/src/Update/`:
+  `System`, `Trello`, `Public`, `Auth`, `Settings`, `Data`, `QueenRearing`,
+  `Apiary`, `Hive`, `Korpus`, `Ulik`, `Notes` (całkowicie ~3000 linii kodu)
+- `Main.elm` deleguje teraz do routerów w `Update.*` zamiast obsługiwać ~130 wariantów `Msg` inline
+- Naprawiono podpisy portów, niezgodności typów i wywołania funkcji pomocniczych (QueenDomain, Hive.Korpus)
+- Wszystkie testy przechodzą: 282 testy jednostkowe, 114 testy E2E, 71 kontroli OpenSpec
+
+## [2026-12-13] Naprawa flaky testów E2E zależnych od strefy czasowej
+
+- W `commercial-hive-breeding-evaluation.spec.js` i `commercial-hive-work-frame.spec.js` zastąpiono daty UTC (`toISOString()`) lokalnymi datami kalendarzowymi zgodnymi z aplikacją (`frontend/src/index.js`): naprawia 5 testów padających po lokalnej północy (domyślna data oceny, walidacja daty przyszłej, zakres/nazwa eksportu CSV oraz granica „więcej niż 7 dni” ramki pracy).
+
+## [2026-12-13] Naprawa builda produkcyjnego — usunięto `Debug` z wykresu warrozy
+
+- Zastąpiono `Debug.todo` w `Varroa/Chart.elm` (`safeIndex`) bezpiecznym wariantem z wartością zapasową i usunięto import `Debug`, dzięki czemu kompilacja Elm z flagą `--optimize` (vite-plugin-elm) przechodzi; indeks spoza palety kolorów zwraca teraz kolor domyślny zamiast przerywać działanie.
+
+## [2026-12-12] Ocena hodowlana uli towarowych — pełna implementacja
+
+- Dokończono formularz „Przegląd do oceny” (23 pytania w 5 sekcjach z typowanymi kontrolkami, powtarzalne pożytki Q17 z sumą, wykluczające się objawy chorób Q20, walidacja pól i pary Q21) oraz zapis jednym potwierdzeniem (`jsSaveBreedingEvaluation`) zwykłej notatki organizowanej parserem/eksporterem w `Hive/BreedingEvaluation.elm`.
+- Dodano eksport CSV ocen: dialog zakresu dat per-ul i dla wszystkich oznaczonych uli towarowych (Ustawienia), pobieranie notatek portem `jsLoadBreedingEvaluationNotes`, sortowanie/filter po dacie przeglądu, polskie/angielskie nagłówki i nazwy plików.
+- Zsynchronizowano delta specs do głównych specyfikacji i zarchiwizowano zmianę `commercial-hive-breeding-evaluation`; dodano testy jednostkowe (`BreedingEvaluationTest`) i E2E (`commercial-hive-breeding-evaluation.spec.js`); `make test_all` zielony.
+
+## [2026-12-12] Monitorowanie warrozy — wykres, trendy i podwidok pasieki towarowej
+
+- Zaimplementowano monitorowanie warrozy (OpenSpec `varroa-monitoring-chart`): globalny i per-ul opt-in, metodę pomiaru wspólną dla pasieki (naturalny osyp / test pudrowy), obliczanie wyniku, zapis pomiaru jako notatki ula oraz podwidok z wykresem SVG, wykładniczymi trendami, pasmem 3–4 tygodni i filtrującą legendą.
+- Zaktualizowano `Types/Core.elm` (pola `varroaMonitoringEnabled`, `varroaMonitoringMethod`, `enableVarroaMonitoring`, `CommercialHiveSubView`, pola modelu i 18 wariantów `Msg`), `Types/Decoders.elm`, `Ports.elm`/`index.js` (porty `jsSaveVarroaMeasurement`/`jsLoadVarroaMeasurements`, parser notatek), `ModelSync.elm`, `Main.elm` (obsługa wiadomości, inicjalizacja, `UserSettingsReceived`, `NavigateTo`), `Views/Settings.elm` (przełącznik globalny), `Views/HiveDetail.elm` (checkbox per ul), `Views/PasieczyskoTowarowe.elm` (przełącznik podwidoków + widok wykresu), nowe moduły `Varroa.Measurement` i `Varroa.Chart`, `I18n.elm` (teksty PL/EN).
+- Zaktualizowano kolejkę OpenSpec (`SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`): zmienną `varroa-monitoring-chart` oznaczono jako zaimplementowaną, starą propozycję `monitorowanie-warrozy-ule-towarowe` jako zastąpioną.
+
+## [2026-12-12] OpenSpec: podział I18n na moduły per widok
+
+- Dodano zmianę `split-i18n-by-view`: podział monolitu `I18n.elm` (608 linii, 146 pól, ~298 gałęzi `localizeText`) na plastry per widok (`I18n/<View>.elm` + `Common`/`Errors`) spinane fasadą-kompozytorem, z mapą własności pól i literali w `design.md`; zastępuje fazę 9 `refactor-main-module-split`, bez zmiany tekstów PL/EN.
+- Zaktualizowano kolejkę specyfikacji (`SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`): wpis zmiany, zastąpienie fazy 9, kolejność sekwencyjna względem `refactor-model-by-views` i ścieżka krytyczna.
+
+## [2026-12-12] Analiza i aktualizacja OpenSpec: udostępnianie pasieczysk między użytkownikami
+
+- Przeprojektowano `apiary-sharing-between-users` na model pól `memberEmails`/`memberRoles` w dokumencie pasieczyska: jeden `get()` w regułach na operację, zero dodatkowych odczytów, brak nowego indeksu i brak migracji; rola `editor` może zmieniać wszystkie ule i uliki udostępnionego pasieczyska.
+- Dodano deltę `firestore-access-control` (rozszerzenie dostępu właściciela o role współpracowników, zniesienie zakazu współpracy) oraz zaktualizowano zadania, notatki grill-me i kolejkę OpenSpec.
+
+## [2026-12-12] Ocena hodowlana uli towarowych — początek implementacji
+
+- Dodano domyślnie wyłączone ustawienia globalne i per-ul oraz podstawową zwijaną formę zapisującą przegląd jako zwykłą notatkę.
+- Zaktualizowano kolejkę OpenSpec; walidacja, pełny formularz i eksport CSV pozostają do implementacji.
+
+## [2026-12-12] Archiwizacja OpenSpec: multi-page-routing
+
+- Zsynchronizowano delta specs zmiany do głównych specyfikacji (nowa capability `url-routing` oraz zmodyfikowane wymagania historii nawigacji i routingu przeglądarki w `main-navigation`) i zarchiwizowano zmianę w `openspec/changes/archive/2026-12-12-multi-page-routing`; zaktualizowano kolejkę specyfikacji i link do specyfikacji routingu w README.
+
 ## [2026-12-12] Odświeżanie To-Do i innych widoków po przejściach między listami, szczegółami i pasiekami
 
 - Zweryfikowano pozostałe przejścia (To-Do → szczegóły ulika/ula → powrót, lista ulików → To-Do, lista pasiek, Analiza, Wstecz przeglądarki): wszystkie korzystają ze zsynchronizowanego cache modelu i tych samych portów ładujących, więc zmiany stanu oraz dodanie/usunięcie ulika/ula są widoczne od razu, bez przeładowania strony.
@@ -1416,3 +1464,12 @@
 
 - Dodano zmianę OpenSpec `cross-view-data-sync` (propagacja mutacji między widokami bez odświeżania strony).
 - Dodano test E2E `e2e/cross-view-data-sync.spec.js` weryfikujący brak przeładowania strony.
+
+## [2026-12-12] Archiwizacja OpenSpec: add-comprehensive-tests
+
+- Zsynchronizowano delta spec `testing-and-ci` (dodano wymaganie kompleksowego pokrycia testami) do `openspec/specs/testing-and-ci/spec.md` i zarchiwizowano zmianę w `openspec/changes/archive/2026-12-12-add-comprehensive-tests`; zaktualizowano kolejkę specyfikacji.
+
+## [2026-12-12] Archiwizacja OpenSpec: cross-view-data-sync
+
+- Zsynchronizowano delta spec do nowej głównej specyfikacji `openspec/specs/cross-view-data-sync/spec.md` (8 wymagań, 24 scenariusze) i zarchiwizowano zmianę w `openspec/changes/archive/2026-12-12-cross-view-data-sync`.
+- Zaktualizowano kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (zmiana oznaczona jako zarchiwizowana) i link w `README.md` do głównej specyfikacji.
