@@ -1,40 +1,118 @@
 module Update.Public exposing (updatePublic)
 
-import Types.Core exposing (Model, Msg(..), PublicProfile, ViewState(..))
+import ApiaryMap
+import Browser
+import Browser.Navigation as Nav
+import ModelSync exposing (..)
+import Navigation exposing (NavigationHistoryMode(..), applyNavigation, pushPathCmd)
 import Ports exposing (..)
-import PublicProfile as PublicProfile
-import Analytics exposing (..)
+import Route
+import Types.Core exposing (..)
+import Types.Language exposing (..)
+import Types.User exposing (..)
+import Url
 
 
 updatePublic : Msg -> Model -> Maybe ( Model, Cmd Msg )
 updatePublic msg model =
     case msg of
+        LinkClicked urlRequest ->
+            Just
+                (case urlRequest of
+                    Browser.Internal url ->
+                        ( model, pushPathCmd model (Url.toString url) )
+
+                    Browser.External href ->
+                        ( model, Nav.load href )
+                )
+
+        UrlChanged url ->
+            Just
+                (let
+                    route =
+                        Route.fromUrl url
+
+                    urlModel =
+                        { model | url = url }
+                 in
+                 case route of
+                    Route.NotFound ->
+                        ( urlModel, Cmd.none )
+
+                    _ ->
+                        let
+                            target =
+                                Route.viewStateForRoute route
+
+                            ( targetModel, routeCmd ) =
+                                case route of
+                                    Route.PublicDirectory ->
+                                        ( { urlModel
+                                            | publicDirectoryLoading = True
+                                            , publicDirectoryError = Nothing
+                                            , publicDirectoryMapLocations = []
+                                            , publicDirectoryMapPending = 0
+                                            , publicDirectoryMapFailed = 0
+                                          }
+                                        , Cmd.batch [ jsInitApiaryMap (), jsLoadPublicDirectory () ]
+                                        )
+
+                                    Route.PublicProfile slug ->
+                                        ( { urlModel | publicProfileLoading = True, publicProfileError = Nothing }
+                                        , Cmd.batch [ jsClearApiaryMap (), jsLoadPublicProfile slug ]
+                                        )
+
+                                    Route.Landing ->
+                                        ( urlModel, jsClearApiaryMap () )
+
+                                    Route.Login ->
+                                        ( urlModel, jsClearApiaryMap () )
+
+                                    _ ->
+                                        ( urlModel, Cmd.none )
+
+                            ( nextModel, navCmd ) =
+                                if Route.sameViewTarget target model.viewState then
+                                    ( targetModel, Cmd.none )
+
+                                else
+                                    case model.viewHistory of
+                                        head :: rest ->
+                                            if Route.sameViewTarget head target then
+                                                applyNavigation KeepHistory target { targetModel | viewHistory = rest }
+
+                                            else
+                                                applyNavigation RecordView target targetModel
+
+                                        [] ->
+                                            applyNavigation RecordView target targetModel
+                        in
+                        ( nextModel, Cmd.batch [ navCmd, routeCmd ] )
+                )
+
         NavigatePublicPath path ->
             if path == model.url.path then
-                Just ( model, Cmd.none )
+                updatePublic (UrlChanged model.url) model
+
             else
                 Just ( model, pushPathCmd model path )
 
         PublicProfileReceived result ->
-            case result of
-                Ok maybeProfile ->
-                    Just
-                        ( { model
-                            | publicProfile = maybeProfile
-                            , publicProfileLoading = False
-                            , publicProfileError = Nothing
-                            , publicProfileMarkdownHtml = ""
-                          }
+            Just
+                (case result of
+                    Ok maybeProfile ->
+                        ( { model | publicProfile = maybeProfile, publicProfileLoading = False, publicProfileError = Nothing, publicProfileMarkdownHtml = "" }
                         , maybeProfile |> Maybe.map (.descriptionMarkdown >> jsRenderPublicMarkdown) |> Maybe.withDefault Cmd.none
                         )
 
-                Err error ->
-                    Just ( { model | publicProfileLoading = False, publicProfileError = Just error }, Cmd.none )
+                    Err error ->
+                        ( { model | publicProfileLoading = False, publicProfileError = Just error }, Cmd.none )
+                )
 
         OwnerProfileReceived result ->
-            case result of
-                Ok maybeProfile ->
-                    Just
+            Just
+                (case result of
+                    Ok maybeProfile ->
                         ( { model
                             | publicProfile = maybeProfile
                             , publicProfileLoading = False
@@ -43,116 +121,146 @@ updatePublic msg model =
                             , publicProfileNameInput = maybeProfile |> Maybe.map .displayName |> Maybe.withDefault ""
                             , publicProfileDescriptionInput = maybeProfile |> Maybe.map .descriptionMarkdown |> Maybe.withDefault ""
                             , publicProfileAddressInput = maybeProfile |> Maybe.map .addressText |> Maybe.withDefault ""
-                            , publicProfilePhoneInput = maybeProfile |> Maybe.map .phoneOptional |> Maybe.withDefault ""
+                            , publicProfilePhoneInput = maybeProfile |> Maybe.map .phone |> Maybe.withDefault ""
                             , publicProfilePublishedInput = maybeProfile |> Maybe.map .published |> Maybe.withDefault False
-                            , publicProfileMarkdownHtml = ""
+                            , publicProfilePhotoInput = ""
+                            , publicProfilePhotoChanged = False
                           }
                         , maybeProfile |> Maybe.map (.descriptionMarkdown >> jsRenderPublicMarkdown) |> Maybe.withDefault Cmd.none
                         )
 
-                Err error ->
-                    Just ( { model | publicProfileLoading = False, publicProfileError = Just error }, Cmd.none )
+                    Err error ->
+                        ( { model | publicProfileLoading = False, publicProfileError = Just error }, Cmd.none )
+                )
+
+        PublicDirectoryReceived result ->
+            Just
+                (case result of
+                    Ok profiles ->
+                        let
+                            candidates =
+                                ApiaryMap.candidatesFromProfiles profiles
+
+                            geocodeCmd =
+                                if List.isEmpty candidates then
+                                    Cmd.batch [ jsInitApiaryMap (), jsUpdateApiaryMap [] ]
+
+                                else
+                                    Cmd.batch [ jsInitApiaryMap (), jsGeocodeApiaryAddresses candidates ]
+                        in
+                        ( { model
+                            | publicDirectory = profiles
+                            , publicDirectoryLoading = False
+                            , publicDirectoryError = Nothing
+                            , publicDirectoryMapLocations = []
+                            , publicDirectoryMapPending = List.length candidates
+                            , publicDirectoryMapFailed = 0
+                          }
+                        , geocodeCmd
+                        )
+
+                    Err error ->
+                        ( { model | publicDirectoryLoading = False, publicDirectoryError = Just error }, Cmd.none )
+                )
+
+        ApiaryMapLocationsReceived result ->
+            Just
+                (case result of
+                    Ok snapshot ->
+                        ( { model
+                            | publicDirectoryMapLocations = snapshot.locations
+                            , publicDirectoryMapPending = snapshot.pending
+                            , publicDirectoryMapFailed = snapshot.failed
+                          }
+                        , jsUpdateApiaryMap snapshot.locations
+                        )
+
+                    Err _ ->
+                        ( model, Cmd.none )
+                )
 
         PublicProfileInput field value ->
             Just
-                ( case field of
-                    "slug" ->
-                        { model | publicProfileSlugInput = value }
+                (let
+                    updated =
+                        case field of
+                            "slug" ->
+                                { model | publicProfileSlugInput = value }
 
-                    "name" ->
-                        { model | publicProfileNameInput = value }
+                            "name" ->
+                                { model | publicProfileNameInput = value }
 
-                    "description" ->
-                        { model | publicProfileDescriptionInput = value }
+                            "description" ->
+                                { model | publicProfileDescriptionInput = value }
 
-                    "address" ->
-                        { model | publicProfileAddressInput = value }
+                            "address" ->
+                                { model | publicProfileAddressInput = value }
 
-                    "phone" ->
-                        { model | publicProfilePhoneInput = value }
+                            "phone" ->
+                                { model | publicProfilePhoneInput = value }
 
-                    _ ->
-                        model
-                , Cmd.none
+                            _ ->
+                                model
+                 in
+                 ( updated
+                 , if field == "description" then
+                    jsRenderPublicMarkdown value
+
+                   else
+                    Cmd.none
+                 )
                 )
 
         PublicProfilePublishedChanged published ->
-            Just ( { model | publicProfilePublishedInput = published }, Cmd.none )
-
-        SavePublicProfile ->
-            case model.authState of
-                LoggedIn user ->
-                    let
-                        profile =
-                            { slug = model.publicProfileSlugInput
-                            , displayName = model.publicProfileNameInput
-                            , descriptionMarkdown = model.publicProfileDescriptionInput
-                            , addressText = model.publicProfileAddressInput
-                            , phoneOptional = model.publicProfilePhoneInput
-                            , published = model.publicProfilePublishedInput
-                            , photoUrl = Nothing
-                            }
-                    in
-                    Just ( model, jsSavePublicProfile { uid = user.uid, profile = profile } )
-
-                _ ->
-                    Just ( model, Cmd.none )
-
-        DeletePublicProfile ->
-            case model.authState of
-                LoggedIn user ->
-                    Just ( model, jsDeletePublicProfile user.uid )
-
-                _ ->
-                    Just ( model, Cmd.none )
-
-        ConfirmPublicProfileSlugChange ->
-            Just ( { model | confirmPublicProfileSlugChange = True }, Cmd.none )
-
-        CancelPublicProfileSlugChange ->
-            Just ( { model | confirmPublicProfileSlugChange = False }, Cmd.none )
+            Just
+                ( { model | publicProfilePublishedInput = published }, Cmd.none )
 
         PublicProfilePhotoProcessed result ->
-            case result of
-                Ok photoUrl ->
-                    Just ( { model | publicProfilePhotoInput = photoUrl, publicProfilePhotoChanged = True }, Cmd.none )
+            Just
+                (case result of
+                    Ok dataUrl ->
+                        ( { model | publicProfilePhotoInput = dataUrl, publicProfilePhotoChanged = True, publicProfileError = Nothing }, Cmd.none )
 
-                Err error ->
-                    Just ( { model | publicProfileError = Just error }, Cmd.none )
+                    Err error ->
+                        ( { model | publicProfileError = Just error }, Cmd.none )
+                )
 
-        ApiaryMapLocationsReceived result ->
-            case result of
-                Ok snapshot ->
-                    Just ( { model | publicDirectoryMapLocations = snapshot.locations, publicDirectoryMapPending = 0 }, Cmd.none )
+        SavePublicProfile ->
+            Just
+                (savePublicProfile model False)
 
-                Err _ ->
-                    Just ( { model | publicDirectoryMapFailed = model.publicDirectoryMapFailed + 1 }, Cmd.none )
+        ConfirmPublicProfileSlugChange ->
+            Just
+                (savePublicProfile model True)
+
+        CancelPublicProfileSlugChange ->
+            Just
+                ( { model | confirmPublicProfileSlugChange = False }, Cmd.none )
 
         CopyPublicProfileLink ->
-            case model.publicProfile of
-                Just profile ->
-                    Just ( model, jsCopyText (model.baseUrl ++ "/profil/" ++ profile.slug) )
+            Just
+                ( model, jsCopyPublicProfileLink model.publicProfileSlugInput )
 
-                Nothing ->
-                    Just ( model, Cmd.none )
+        DeletePublicProfile ->
+            Just
+                (case ( model.authState, model.publicProfile ) of
+                    ( LoggedIn user, Just profile ) ->
+                        ( { model | publicProfileLoading = True, publicProfileError = Nothing }, jsDeletePublicProfile { uid = user.uid, slug = profile.slug } )
 
-        PublicDirectoryReceived result ->
-            case result of
-                Ok profiles ->
-                    Just ( { model | publicDirectory = profiles, publicDirectoryLoading = False, publicDirectoryError = Nothing }, Cmd.none )
+                    _ ->
+                        ( { model
+                            | publicProfileError =
+                                Just
+                                    (if model.language == EN then
+                                        "Sign in to manage your public profile."
 
-                Err error ->
-                    Just ( { model | publicDirectoryLoading = False, publicDirectoryError = Just error }, Cmd.none )
+                                     else
+                                        "Zaloguj się, aby zarządzać profilem publicznym."
+                                    )
+                          }
+                        , Cmd.none
+                        )
+                )
 
         _ ->
             Nothing
-
-
-pushPathCmd : Model -> String -> Cmd Msg
-pushPathCmd model path =
-    case model.key of
-        Just key ->
-            Browser.Navigation.pushUrl key path
-
-        Nothing ->
-            Cmd.none

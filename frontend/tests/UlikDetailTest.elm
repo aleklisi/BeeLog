@@ -2,7 +2,8 @@ module UlikDetailTest exposing (suite)
 
 import Expect
 import Test exposing (..)
-import Types.Core exposing (UlikState(..), UlikWeselny)
+import Types.Core
+import Types.Ulik exposing (UlikState(..), UlikWeselny)
 import Types.Helpers exposing (applyUlikTransition, evaluateUlikDateTransitions, ulikStateFromString, ulikStateLabel, ulikStateShortLabel, ulikStateToString)
 import Views.UlikDetail exposing (statusColors)
 

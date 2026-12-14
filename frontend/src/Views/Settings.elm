@@ -6,12 +6,15 @@ import Html.Events exposing (..)
 import Json.Decode as Decode
 import Json.Encode as Encode
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
+import Types.Language exposing (..)
+import Types.User exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
-import I18n exposing (Translations)
+import I18n.Settings exposing (SettingsTranslations)
 import Ui.Components as Ui
 
-settingsView : Translations -> User -> Model -> Html Msg
+settingsView : SettingsTranslations -> User -> Model -> Html Msg
 settingsView t user model =
     let
         cardBg = if model.darkMode then "#17231b" else "#f0fdf4"

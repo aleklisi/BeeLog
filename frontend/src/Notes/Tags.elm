@@ -1,6 +1,7 @@
 module Notes.Tags exposing (addTag, canonicalTag, cleanTag, containsTag, distinctTags, filterNotes, hasTodoTag, maxNoteTags, normalize, predefinedTags, removeTag, resolveTag, sortTags, tagColorClass, todoTag, togglePredefinedTag)
 
-import Types.Core exposing (Note)
+import Types.Core
+import Types.Note exposing (Note)
 
 
 todoTag : String

@@ -1,205 +1,236 @@
 module Update.Trello exposing (updateTrello)
 
-import Types.Core exposing (Model, Msg(..), User, AuthState(..), Language(..))
-import Ports exposing (..)
-import QueenRearing.Domain as QueenDomain
-import Types.QueenRearing as QR
 import Analytics exposing (..)
-import ModelSync exposing (saveSettings)
-import List exposing (head, drop, filter, map)
+import ModelSync exposing (..)
+import Ports exposing (..)
+import QueenRearing.Trello as Trello
+import Types.Core exposing (..)
+import Types.Language exposing (..)
+import Types.User exposing (..)
+import Types.QueenRearing as QR
 
 
 updateTrello : Msg -> Model -> Maybe ( Model, Cmd Msg )
 updateTrello msg model =
     case msg of
         UpdateTrelloSetting field value ->
-            let
-                boardChanged =
-                    field == "boardUrl" || field == "boardId"
+            Just
+                (let
+                    extractedBoardId =
+                        if field == "boardUrl" then
+                            Trello.extractTrelloBoardIdFromUrl value
 
-                nextBoardId =
-                    if field == "boardUrl" then
-                        extractBoardId value
-                    else
-                        model.trelloBoardId
+                        else
+                            ""
 
-                updatedModel =
-                    case field of
-                        "apiKey" ->
-                            { model | trelloApiKey = value }
+                    boardChanged =
+                        (field == "boardId" && value /= model.trelloBoardId)
+                            || (field == "boardUrl" && extractedBoardId /= "" && extractedBoardId /= model.trelloBoardId)
 
-                        "token" ->
-                            { model | trelloToken = value }
+                    nextBoardId =
+                        if field == "boardId" then
+                            value
 
-                        "boardUrl" ->
-                            if boardChanged then
-                                { model
-                                    | trelloBoardUrl = value
-                                    , trelloBoardId = nextBoardId
-                                    , trelloListId = ""
-                                    , trelloListStarterId = ""
-                                    , trelloListFinisherId = ""
-                                    , trelloListIncubatorId = ""
-                                    , trelloListCompletedId = ""
-                                    , trelloLists = []
-                                }
-                            else
-                                { model | trelloBoardUrl = value }
+                        else if field == "boardUrl" && extractedBoardId /= "" then
+                            extractedBoardId
 
-                        "boardId" ->
-                            if boardChanged then
-                                { model
-                                    | trelloBoardId = value
-                                    , trelloListId = ""
-                                    , trelloListStarterId = ""
-                                    , trelloListFinisherId = ""
-                                    , trelloListIncubatorId = ""
-                                    , trelloListCompletedId = ""
-                                    , trelloLists = []
-                                }
-                            else
-                                { model | trelloBoardId = value }
+                        else
+                            model.trelloBoardId
 
-                        "listId" ->
-                            { model | trelloListId = value }
+                    updatedModel =
+                        case field of
+                            "apiKey" ->
+                                { model | trelloApiKey = value }
 
-                        "listStarterId" ->
-                            { model | trelloListStarterId = value }
+                            "token" ->
+                                { model | trelloToken = value }
 
-                        "listFinisherId" ->
-                            { model | trelloListFinisherId = value }
+                            "boardUrl" ->
+                                if boardChanged then
+                                    { model
+                                        | trelloBoardUrl = value
+                                        , trelloBoardId = nextBoardId
+                                        , trelloListId = ""
+                                        , trelloListStarterId = ""
+                                        , trelloListFinisherId = ""
+                                        , trelloListIncubatorId = ""
+                                        , trelloListCompletedId = ""
+                                        , trelloLists = []
+                                    }
 
-                        "listIncubatorId" ->
-                            { model | trelloListIncubatorId = value }
+                                else
+                                    { model | trelloBoardUrl = value }
 
-                        "listCompletedId" ->
-                            { model | trelloListCompletedId = value }
+                            "boardId" ->
+                                if boardChanged then
+                                    { model
+                                        | trelloBoardId = value
+                                        , trelloListId = ""
+                                        , trelloListStarterId = ""
+                                        , trelloListFinisherId = ""
+                                        , trelloListIncubatorId = ""
+                                        , trelloListCompletedId = ""
+                                        , trelloLists = []
+                                    }
 
-                        _ ->
-                            model
+                                else
+                                    { model | trelloBoardId = value }
 
-                saveCmd =
-                    case model.authState of
-                        LoggedIn user ->
-                            saveSettings user updatedModel
+                            "listId" ->
+                                { model | trelloListId = value }
 
-                        _ ->
+                            "listStarterId" ->
+                                { model | trelloListStarterId = value }
+
+                            "listFinisherId" ->
+                                { model | trelloListFinisherId = value }
+
+                            "listIncubatorId" ->
+                                { model | trelloListIncubatorId = value }
+
+                            "listCompletedId" ->
+                                { model | trelloListCompletedId = value }
+
+                            _ ->
+                                model
+
+                    saveCmd =
+                        case model.authState of
+                            LoggedIn user ->
+                                saveSettings user updatedModel
+
+                            _ ->
+                                Cmd.none
+
+                    fetchListsCmd =
+                        if boardChanged && nextBoardId /= "" && updatedModel.trelloApiKey /= "" && updatedModel.trelloToken /= "" then
+                            jsFetchTrelloLists { apiKey = updatedModel.trelloApiKey, token = updatedModel.trelloToken, boardId = nextBoardId }
+
+                        else
                             Cmd.none
-
-                fetchListsCmd =
-                    if boardChanged && nextBoardId /= "" && updatedModel.trelloApiKey /= "" && updatedModel.trelloToken /= "" then
-                        jsFetchTrelloLists { apiKey = updatedModel.trelloApiKey, token = updatedModel.trelloToken, boardId = nextBoardId }
-                    else
-                        Cmd.none
-            in
-            Just ( { updatedModel | trelloBusy = boardChanged && nextBoardId /= "" }, Cmd.batch [ saveCmd, fetchListsCmd ] )
+                 in
+                 ( { updatedModel | trelloBusy = boardChanged && nextBoardId /= "" }
+                 , Cmd.batch [ saveCmd, fetchListsCmd ]
+                 )
+                )
 
         FetchTrelloBoards ->
-            if String.trim model.trelloApiKey == "" || String.trim model.trelloToken == "" then
-                Just
+            Just
+                (if String.trim model.trelloApiKey == "" || String.trim model.trelloToken == "" then
                     ( { model
                         | errorMessage =
                             Just
                                 (if model.language == EN then
                                     "Enter Trello API key and token first."
+
                                  else
                                     "Najpierw podaj klucz API i token Trello."
                                 )
                       }
                     , Cmd.none
                     )
-            else
-                Just
+
+                 else
                     ( { model | trelloBusy = True, errorMessage = Nothing }
                     , jsFetchTrelloBoards { apiKey = String.trim model.trelloApiKey, token = String.trim model.trelloToken }
                     )
+                )
 
         TrelloBoardsReceived result ->
-            case result of
-                Ok boards ->
-                    let
-                        fetchListsCmd =
-                            if model.trelloBoardId /= "" && model.trelloApiKey /= "" && model.trelloToken /= "" then
-                                jsFetchTrelloLists { apiKey = model.trelloApiKey, token = model.trelloToken, boardId = model.trelloBoardId }
-                            else
-                                Cmd.none
-                    in
-                    Just ( { model | trelloBusy = False, trelloBoards = boards }, fetchListsCmd )
+            Just
+                (case result of
+                    Ok boards ->
+                        let
+                            fetchListsCmd =
+                                if model.trelloBoardId /= "" && model.trelloApiKey /= "" && model.trelloToken /= "" then
+                                    jsFetchTrelloLists { apiKey = model.trelloApiKey, token = model.trelloToken, boardId = model.trelloBoardId }
 
-                Err err ->
-                    Just ( { model | trelloBusy = False, errorMessage = Just err }, Cmd.none )
+                                else
+                                    Cmd.none
+                        in
+                        ( { model | trelloBusy = False, trelloBoards = boards }, fetchListsCmd )
+
+                    Err err ->
+                        ( { model | trelloBusy = False, errorMessage = Just err }, Cmd.none )
+                )
 
         TrelloListsReceived result ->
-            case result of
-                Ok lists ->
-                    let
-                        autoListId =
-                            if model.trelloListId == "" then
-                                List.head lists |> Maybe.map .id |> Maybe.withDefault ""
-                            else
-                                model.trelloListId
+            Just
+                (case result of
+                    Ok lists ->
+                        let
+                            autoListId =
+                                if model.trelloListId == "" then
+                                    List.head lists |> Maybe.map .id |> Maybe.withDefault ""
 
-                        updatedModel =
-                            { model | trelloBusy = False, trelloLists = lists, trelloListId = autoListId }
+                                else
+                                    model.trelloListId
 
-                        saveCmd =
-                            if autoListId /= model.trelloListId then
-                                case model.authState of
-                                    LoggedIn user ->
-                                        saveSettings user updatedModel
-                                    _ ->
-                                        Cmd.none
-                            else
-                                Cmd.none
-                    in
-                    Just ( updatedModel, saveCmd )
+                            updatedModel =
+                                { model | trelloBusy = False, trelloLists = lists, trelloListId = autoListId }
 
-                Err err ->
-                    Just ( { model | trelloBusy = False, errorMessage = Just err }, Cmd.none )
+                            saveCmd =
+                                if autoListId /= model.trelloListId then
+                                    case model.authState of
+                                        LoggedIn user ->
+                                            saveSettings user updatedModel
+
+                                        _ ->
+                                            Cmd.none
+
+                                else
+                                    Cmd.none
+                        in
+                        ( updatedModel, saveCmd )
+
+                    Err err ->
+                        ( { model | trelloBusy = False, errorMessage = Just err }, Cmd.none )
+                )
 
         ExportBatchToTrello batchId ->
-            case model.authState of
-                LoggedIn user ->
-                    if String.trim model.trelloApiKey == "" || String.trim model.trelloToken == "" || String.trim model.trelloBoardId == "" || String.trim model.trelloListId == "" then
-                        Just
+            Just
+                (case model.authState of
+                    LoggedIn user ->
+                        if String.trim model.trelloApiKey == "" || String.trim model.trelloToken == "" || String.trim model.trelloBoardId == "" || String.trim model.trelloListId == "" then
                             ( { model
                                 | errorMessage =
                                     Just
                                         (if model.language == EN then
                                             "Configure Trello API key, token, board, and default list in Settings first."
+
                                          else
                                             "Najpierw skonfiguruj klucz API, token, tablicę i domyślną listę Trello w Ustawieniach."
                                         )
                               }
                             , Cmd.none
                             )
-                    else
-                        case List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches |> List.head of
-                            Just batch ->
-                                let
-                                    trelloSettings =
-                                        { apiKey = String.trim model.trelloApiKey
-                                        , token = String.trim model.trelloToken
-                                        , boardId = String.trim model.trelloBoardId
-                                        , listId = String.trim model.trelloListId
-                                        , listStarterId = String.trim model.trelloListStarterId
-                                        , listFinisherId = String.trim model.trelloListFinisherId
-                                        , listIncubatorId = String.trim model.trelloListIncubatorId
-                                        , listCompletedId = String.trim model.trelloListCompletedId
-                                        }
 
-                                    payload =
-                                        QueenDomain.buildTrelloCardPayload
-                                            (model.language == EN)
-                                            trelloSettings
-                                            batch
-                                            model.queenRearingData.breederQueens
-                                            model.queenRearingData.starterColonies
-                                            model.queenRearingData.finisherColonies
-                                            model.queenRearingData.breedingFrames
-                                            model.queenRearingData.rearingBatches
-                                in
-                                Just
+                        else
+                            case List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches |> List.head of
+                                Just batch ->
+                                    let
+                                        trelloSettings =
+                                            { apiKey = String.trim model.trelloApiKey
+                                            , token = String.trim model.trelloToken
+                                            , boardId = String.trim model.trelloBoardId
+                                            , listId = String.trim model.trelloListId
+                                            , listStarterId = String.trim model.trelloListStarterId
+                                            , listFinisherId = String.trim model.trelloListFinisherId
+                                            , listIncubatorId = String.trim model.trelloListIncubatorId
+                                            , listCompletedId = String.trim model.trelloListCompletedId
+                                            }
+
+                                        payload =
+                                            Trello.buildTrelloCardPayload
+                                                (model.language == EN)
+                                                trelloSettings
+                                                batch
+                                                model.queenRearingData.breederQueens
+                                                model.queenRearingData.starterColonies
+                                                model.queenRearingData.finisherColonies
+                                                model.queenRearingData.breedingFrames
+                                                model.queenRearingData.rearingBatches
+                                    in
                                     ( { model | trelloExportingBatchId = Just batchId, errorMessage = Nothing }
                                     , jsExportBatchToTrello
                                         { uid = user.uid
@@ -211,33 +242,36 @@ updateTrello msg model =
                                         }
                                     )
 
-                            Nothing ->
-                                Just ( model, Cmd.none )
+                                Nothing ->
+                                    ( model, Cmd.none )
 
-                _ ->
-                    Just ( model, Cmd.none )
+                    _ ->
+                        ( model, Cmd.none )
+                )
 
         TrelloExportResult result ->
-            case result of
-                Ok res ->
-                    let
-                        qrData = model.queenRearingData
+            Just
+                (case result of
+                    Ok res ->
+                        let
+                            qrData =
+                                model.queenRearingData
 
-                        updatedBatches =
-                            List.map
-                                (\b ->
-                                    if b.id == res.batchId then
-                                        { b
-                                            | trelloCardId = Just res.cardId
-                                            , trelloCardUrl = Just res.cardUrl
-                                            , trelloListId = Just res.listId
-                                        }
-                                    else
-                                        b
-                                )
-                                qrData.rearingBatches
-                    in
-                    Just
+                            updatedBatches =
+                                List.map
+                                    (\b ->
+                                        if b.id == res.batchId then
+                                            { b
+                                                | trelloCardId = Just res.cardId
+                                                , trelloCardUrl = Just res.cardUrl
+                                                , trelloListId = Just res.listId
+                                            }
+
+                                        else
+                                            b
+                                    )
+                                    qrData.rearingBatches
+                        in
                         ( { model
                             | trelloExportingBatchId = Nothing
                             , queenRearingData = { qrData | rearingBatches = updatedBatches }
@@ -245,6 +279,7 @@ updateTrello msg model =
                                 Just
                                     (if model.language == EN then
                                         "Batch exported to Trello."
+
                                      else
                                         "Seria została wyeksportowana do Trello."
                                     )
@@ -252,29 +287,10 @@ updateTrello msg model =
                         , trackFeatureUsedCmd "queen_rearing" "export_trello"
                         )
 
-                Err err ->
-                    Just ( { model | trelloExportingBatchId = Nothing, errorMessage = Just err }, Cmd.none )
+                    Err err ->
+                        ( { model | trelloExportingBatchId = Nothing, errorMessage = Just err }, Cmd.none )
+                 -- SUBSCRIPTIONS
+                )
 
         _ ->
             Nothing
-
-
-extractBoardId : String -> String
-extractBoardId url =
-    let
-        parts = String.split "/" url
-        findBoardId partsList =
-            case partsList of
-                [] ->
-                    Nothing
-
-                "b" :: rest ->
-                    List.head rest
-
-                "board" :: rest ->
-                    List.head rest
-
-                _ :: rest ->
-                    findBoardId rest
-    in
-    findBoardId parts |> Maybe.withDefault ""

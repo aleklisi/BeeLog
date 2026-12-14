@@ -5,6 +5,8 @@ import Main exposing (Flags, init, update)
 import Url
 import Test exposing (..)
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
+import Types.User exposing (..)
 import Types.Helpers exposing (isFutureWorkFrameDate, isValidWorkFrameDate, nextWorkFrameSection, workFrameNoteText)
 
 

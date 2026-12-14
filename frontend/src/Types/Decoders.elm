@@ -2,8 +2,15 @@ module Types.Decoders exposing (..)
 
 import Json.Decode as Decode
 import Json.Encode as Encode
+import ApiaryMap
 import Dict
+import PublicProfile
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
+import Types.Language exposing (..)
+import Types.Note exposing (..)
+import Types.Ulik exposing (..)
+import Types.User exposing (..)
 
 andMap : Decode.Decoder a -> Decode.Decoder (a -> b) -> Decode.Decoder b
 andMap decoder functionDecoder =
@@ -315,3 +322,89 @@ decodeOrderDrop =
         (Decode.field "draggedId" Decode.string)
         (Decode.field "targetId" Decode.string)
         (Decode.field "after" Decode.bool)
+
+
+decodeAccountDeletionResult : Decode.Value -> Result String String
+decodeAccountDeletionResult value =
+    case Decode.decodeValue (Decode.field "success" Decode.bool) value of
+        Ok True ->
+            Ok "success"
+
+        _ ->
+            Decode.decodeValue (Decode.field "error" Decode.string) value |> Result.mapError Decode.errorToString |> Result.andThen Err
+
+
+decodePublicProfilePayload : Decode.Value -> Result String (Maybe PublicProfile)
+decodePublicProfilePayload value =
+    case Decode.decodeValue (Decode.field "error" Decode.string) value of
+        Ok error ->
+            Err error
+
+        Err _ ->
+            Decode.decodeValue (Decode.field "profile" (Decode.nullable PublicProfile.decodeProfile)) value |> Result.mapError Decode.errorToString
+
+
+decodePublicDirectoryPayload : Decode.Value -> Result String (List PublicProfile)
+decodePublicDirectoryPayload value =
+    case Decode.decodeValue (Decode.field "error" Decode.string) value of
+        Ok error ->
+            Err error
+
+        Err _ ->
+            Decode.decodeValue (Decode.field "profiles" (Decode.list PublicProfile.decodeProfile)) value |> Result.mapError Decode.errorToString
+
+
+decodeApiaryMapLocationsPayload : Decode.Value -> Result String ApiaryMapSnapshot
+decodeApiaryMapLocationsPayload value =
+    case Decode.decodeValue (Decode.field "error" Decode.string) value of
+        Ok error ->
+            Err error
+
+        Err _ ->
+            Decode.decodeValue ApiaryMap.decodeSnapshot value |> Result.mapError Decode.errorToString
+
+
+decodePublicProfilePhotoPayload : Decode.Value -> Result String String
+decodePublicProfilePhotoPayload value =
+    case Decode.decodeValue (Decode.field "error" Decode.string) value of
+        Ok error ->
+            Err error
+
+        Err _ ->
+            Decode.decodeValue (Decode.field "dataUrl" Decode.string) value |> Result.mapError Decode.errorToString
+
+
+decodeTrelloNamedItemsPayload : String -> Decode.Value -> Result String (List { id : String, name : String })
+decodeTrelloNamedItemsPayload fieldName value =
+    let
+        itemDecoder =
+            Decode.map2 (\id name -> { id = id, name = name })
+                (Decode.field "id" Decode.string)
+                (Decode.field "name" Decode.string)
+    in
+    case Decode.decodeValue (Decode.field "error" Decode.string) value of
+        Ok err ->
+            Err err
+
+        Err _ ->
+            Decode.decodeValue (Decode.field fieldName (Decode.list itemDecoder)) value
+                |> Result.mapError Decode.errorToString
+
+
+decodeTrelloExportResultPayload : Decode.Value -> Result String { batchId : String, cardId : String, cardUrl : String, listId : String }
+decodeTrelloExportResultPayload value =
+    let
+        resDecoder =
+            Decode.map4 (\batchId cardId cardUrl listId -> { batchId = batchId, cardId = cardId, cardUrl = cardUrl, listId = listId })
+                (Decode.field "batchId" Decode.string)
+                (Decode.field "cardId" Decode.string)
+                (Decode.field "cardUrl" Decode.string)
+                (Decode.field "listId" Decode.string)
+    in
+    case Decode.decodeValue (Decode.field "error" Decode.string) value of
+        Ok err ->
+            Err err
+
+        Err _ ->
+            Decode.decodeValue resDecoder value
+                |> Result.mapError Decode.errorToString

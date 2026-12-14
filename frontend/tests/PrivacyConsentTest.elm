@@ -5,7 +5,8 @@ import I18n exposing (translationsFor)
 import Main exposing (Flags, init, update)
 import Url
 import Test exposing (..)
-import Types.Core exposing (Language(..), Msg(..))
+import Types.Core exposing (Msg(..))
+import Types.Language exposing (Language(..))
 
 
 
@@ -41,7 +42,7 @@ suite =
                     in
                     Expect.equal
                         [ "Prywatność i zgody", "Polityka prywatności", "Zawsze aktywne" ]
-                        [ t.localize "Prywatność i zgody", t.localize "Polityka prywatności", t.localize "Zawsze aktywne" ]
+                        [ t.settings.localize "Prywatność i zgody", t.settings.localize "Polityka prywatności", t.settings.localize "Zawsze aktywne" ]
             , test "privacy controls have English labels" <|
                 \_ ->
                     let
@@ -50,7 +51,7 @@ suite =
                     in
                     Expect.equal
                         [ "Privacy & Consent", "Privacy policy", "Always active" ]
-                        [ t.localize "Prywatność i zgody", t.localize "Polityka prywatności", t.localize "Zawsze aktywne" ]
+                        [ t.settings.localize "Prywatność i zgody", t.settings.localize "Polityka prywatności", t.settings.localize "Zawsze aktywne" ]
             ]
         , describe "analytics consent state"
             [ test "init preserves consentDecided and consentAnalytics flags" <|

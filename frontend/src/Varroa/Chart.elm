@@ -1,4 +1,4 @@
-module Varroa.Chart exposing (chartView, dateInRange, isInvalidDateRange)
+module Varroa.Chart exposing (chartView, dateInRange, isInvalidDateRange, xAxisRange)
 
 import Basics
 import Html exposing (Html, button, div, input, label, text)
@@ -6,7 +6,8 @@ import Html.Attributes exposing (attribute, class, disabled, style, type_, value
 import Html.Events exposing (onClick, onInput)
 import Svg exposing (Svg, circle, clipPath, defs, g, line, path, rect, svg)
 import Svg.Attributes as SvgAttr
-import Types.Core exposing (Hive)
+import Types.Core
+import Types.Hive exposing (Hive)
 import Types.Helpers exposing (dateToDays, daysToDate, parseDate)
 
 
@@ -92,6 +93,37 @@ isInvalidDateRange from to =
             False
 
 
+xAxisRange : String -> String -> List Float -> Maybe ( Float, Float )
+xAxisRange dateFrom dateTo pointDays =
+    let
+        start =
+            case parseDay dateFrom of
+                Just day ->
+                    Just day
+
+                Nothing ->
+                    List.minimum pointDays
+
+        end =
+            case parseDay dateTo of
+                Just day ->
+                    Just day
+
+                Nothing ->
+                    List.maximum pointDays
+    in
+    case ( start, end ) of
+        ( Just mn, Just mx ) ->
+            if mn <= mx then
+                Just ( mn, mx )
+
+            else
+                Just ( mx, mn )
+
+        _ ->
+            Nothing
+
+
 palette : List String
 palette =
     [ "#ef4444", "#f97316", "#eab308", "#84cc16", "#22c55e", "#10b981", "#14b8a6", "#06b6d4", "#0ea5e9", "#3b82f6", "#6366f1", "#a855f7", "#d946ef" ]
@@ -171,15 +203,7 @@ chartView model =
                         toFloat chartHeight - toFloat margin.top - toFloat margin.bottom
 
                     xRange =
-                        case validPoints of
-                            [] ->
-                                Nothing
-
-                            pts ->
-                                Just
-                                    ( Maybe.withDefault 0 (List.minimum (List.map .x pts))
-                                    , Maybe.withDefault 0 (List.maximum (List.map .x pts))
-                                    )
+                        xAxisRange model.dateFrom model.dateTo (List.map .x validPoints)
 
                     yMax =
                         case validPoints of
@@ -256,6 +280,7 @@ chartView model =
 
                       else
                         emptyStateView model
+                    , lineLegendEl series model
                     , legendEl series model
                     , doublingSummary series model
                     , div
@@ -265,15 +290,12 @@ chartView model =
                         , attribute "data-testid" "varroa-chart-description"
                         ]
                         [ text
-                            ((case model.selectedHiveId of
+                            (case model.selectedHiveId of
                                 Just _ ->
                                     model.localize "Wybrano jeden ul – pasmo odniesienia 3–4 tygodnie widoczne. Oczekiwane podwojenie populacji to 3–4 tygodnie."
 
                                 Nothing ->
                                     model.localize "Wszystkie serie widoczne. Oczekiwane podwojenie populacji to 3–4 tygodnie. Kliknij nazwę ula w legendzie, aby filtrować."
-                             )
-                                ++ " "
-                                ++ model.localize "Przerywana linia oznacza trend wykładniczy dla danego ula."
                             )
                         ]
                     ]
@@ -557,6 +579,128 @@ pointsEl series xPos yPos model =
         )
 
 
+lineLegendEl : List HiveSeries -> ChartModel msg -> Html msg
+lineLegendEl series model =
+    let
+        hasPoints =
+            List.any (\s -> not (List.isEmpty s.points)) series
+
+        hasTrend =
+            List.any (\s -> s.trend /= Nothing) series
+
+        showReference =
+            List.any
+                (\s ->
+                    model.selectedHiveId == Just s.hiveId
+                        && List.any (\p -> p.result > 0) s.points
+                )
+                series
+
+        item : String -> Html msg -> String -> Html msg
+        item testId sample labelText =
+            div
+                [ style "display" "flex"
+                , style "align-items" "center"
+                , style "gap" "8px"
+                , attribute "data-testid" testId
+                ]
+                [ sample
+                , div [ style "font-size" "13px", style "color" (axisColor model) ] [ text labelText ]
+                ]
+
+        whenItem : Bool -> Html msg -> List (Html msg)
+        whenItem condition el =
+            if condition then
+                [ el ]
+
+            else
+                []
+    in
+    if hasPoints || hasTrend || showReference then
+        div
+            [ style "display" "flex"
+            , style "flex-direction" "column"
+            , style "gap" "6px"
+            , style "margin-top" "12px"
+            , attribute "data-testid" "varroa-line-legend"
+            ]
+            ([ div [ style "font-size" "13px", style "font-weight" "600", style "color" (axisColor model) ] [ text (model.localize "Legenda") ] ]
+                ++ whenItem hasPoints
+                    (item "varroa-legend-measurement"
+                        (legendPointSample "#6b7280")
+                        (model.localize "Pojedynczy pomiar warrozy (kolor = ul)")
+                    )
+                ++ whenItem hasTrend
+                    (item "varroa-legend-trend"
+                        (legendLineSample "#6b7280" "6,4")
+                        (model.localize "Trend wykładniczy ula (linia przerywana w kolorze ula)")
+                    )
+                ++ whenItem showReference
+                    (item "varroa-legend-reference-3w"
+                        (legendLineSample "#10b981" "4,4")
+                        (model.localize "Oczekiwane podwojenie populacji co 3 tygodnie")
+                    )
+                ++ whenItem showReference
+                    (item "varroa-legend-reference-4w"
+                        (legendLineSample "#f59e0b" "4,4")
+                        (model.localize "Oczekiwane podwojenie populacji co 4 tygodnie")
+                    )
+            )
+
+    else
+        text ""
+
+
+legendLineSample : String -> String -> Html msg
+legendLineSample color dashArray =
+    Svg.svg
+        [ SvgAttr.viewBox "0 0 36 12"
+        , SvgAttr.width "36"
+        , SvgAttr.height "12"
+        , attribute "aria-hidden" "true"
+        , attribute "data-testid" "varroa-legend-line-sample"
+        ]
+        [ Svg.line
+            [ SvgAttr.x1 "2"
+            , SvgAttr.y1 "6"
+            , SvgAttr.x2 "34"
+            , SvgAttr.y2 "6"
+            , SvgAttr.stroke color
+            , attribute "stroke-width" "2.5"
+            , attribute "stroke-dasharray" dashArray
+            ]
+            []
+        ]
+
+
+legendPointSample : String -> Html msg
+legendPointSample color =
+    Svg.svg
+        [ SvgAttr.viewBox "0 0 36 12"
+        , SvgAttr.width "36"
+        , SvgAttr.height "12"
+        , attribute "aria-hidden" "true"
+        , attribute "data-testid" "varroa-legend-point-sample"
+        ]
+        [ Svg.line
+            [ SvgAttr.x1 "2"
+            , SvgAttr.y1 "6"
+            , SvgAttr.x2 "34"
+            , SvgAttr.y2 "6"
+            , SvgAttr.stroke color
+            , attribute "stroke-width" "2.5"
+            ]
+            []
+        , Svg.circle
+            [ SvgAttr.cx "18"
+            , SvgAttr.cy "6"
+            , SvgAttr.r "4"
+            , SvgAttr.fill color
+            ]
+            []
+        ]
+
+
 legendEl : List HiveSeries -> ChartModel msg -> Html msg
 legendEl series model =
     div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "10px", style "margin-top" "12px" ]
@@ -598,7 +742,7 @@ legendEl series model =
                             , style "border-color" s.color
                             ]
                             [ div [ style "display" "flex", style "align-items" "center", style "gap" "6px" ]
-                                [ div [ style "width" "10px", style "height" "10px", style "background" s.color, style "border-radius" "2px" ] []
+                                [ legendPointSample s.color
                                 , text s.hiveName
                                 ]
                             ]

@@ -1,6 +1,8 @@
 module QueenRearing.Csv exposing (availability, resources, series, escapeField)
 
-import QueenRearing.Domain as Domain
+import QueenRearing.Availability as Availability
+import QueenRearing.Occupancy as Occupancy
+import QueenRearing.Schedule as Schedule
 import Types.QueenRearing as QR
 
 
@@ -37,13 +39,13 @@ resources english data =
     let
         headers = [ "Typ zasobu", "Identyfikator", "Numer ula", "Nazwa", "Rasa", "Linia", "Kolor opalitka", "Numer opalitka", "Status aktywności matki reproduktorki", "Dostępność", "Liczba ukończonych serii", "Aktywna seria", "Numer ramki", "Liczba larw", "Kod NFC", "Link NFC" ] |> List.map (translate english)
         queenRows = List.map (\q -> [ translate english "Matka reproduktorka", q.id, String.fromInt q.hiveNumber, "", q.breed, q.line, q.markingColor, q.markingCode, translate english (if q.active then "Aktywna" else "Nieaktywna"), "", "", "", "", "", "", "" ]) data.breederQueens
-        colonyRows kind colonies = List.map (\c -> [ translate english kind, c.id, String.fromInt c.hiveNumber, c.name, "", "", "", "", "", translate english (if c.availability == Domain.Available then "Pusty" else "Zajęty"), String.fromInt c.completedSeries, c.activeBatchId |> Maybe.andThen (\id -> find id data.rearingBatches) |> Maybe.map .number |> Maybe.withDefault "", "", "", "", "" ]) colonies
+        colonyRows kind colonies = List.map (\c -> [ translate english kind, c.id, String.fromInt c.hiveNumber, c.name, "", "", "", "", "", translate english (if c.availability == Occupancy.Available then "Pusty" else "Zajęty"), String.fromInt c.completedSeries, c.activeBatchId |> Maybe.andThen (\id -> find id data.rearingBatches) |> Maybe.map .number |> Maybe.withDefault "", "", "", "", "" ]) colonies
         frameRows = List.map (\f -> [ translate english "Ramka hodowlana", f.id, "", "", "", "", "", "", "", "", "", "", f.number, String.fromInt f.larvaeCount, f.nfcTagId, f.nfcLink ]) data.breedingFrames
     in
     csv headers (queenRows ++ colonyRows "Starter" data.starterColonies ++ colonyRows "Finisher" data.finisherColonies ++ frameRows)
 
 
-availability : Bool -> List Domain.AvailabilityRow -> String
+availability : Bool -> List Availability.AvailabilityRow -> String
 availability english rows =
     let
         headers =
@@ -136,14 +138,14 @@ translate english polish =
             _ -> polish
 
 
-status : Bool -> Domain.BatchStatus -> String
+status : Bool -> Schedule.BatchStatus -> String
 status english batchStatus =
     case batchStatus of
-        Domain.Planned -> translate english "Zaplanowana"
-        Domain.InStarter -> translate english "W starterze"
-        Domain.InFinisher -> translate english "W finisherze"
-        Domain.InIncubator -> translate english "W cieplarce"
-        Domain.Completed -> translate english "Zakończona"
+        Schedule.Planned -> translate english "Zaplanowana"
+        Schedule.InStarter -> translate english "W starterze"
+        Schedule.InFinisher -> translate english "W finisherze"
+        Schedule.InIncubator -> translate english "W cieplarce"
+        Schedule.Completed -> translate english "Zakończona"
 
 
 localDate : String -> String

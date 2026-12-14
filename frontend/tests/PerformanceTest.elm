@@ -3,9 +3,13 @@ module PerformanceTest exposing (suite)
 import Dict
 import Expect
 import Performance exposing (Period(..))
-import QueenRearing.Domain as Domain
+import QueenRearing.Occupancy as Occupancy
+import QueenRearing.Schedule as Schedule
 import Test exposing (..)
 import Types.Core exposing (..)
+import Types.Language exposing (..)
+import Types.Note exposing (..)
+import Types.Ulik exposing (..)
 import Types.QueenRearing as QR
 
 
@@ -89,8 +93,8 @@ suite =
                     queen = { id = "queen", breed = "carnica", line = "north", markingColor = "", markingCode = "", hiveNumber = 1, active = True }
                     starter = colony "starter-1"
                     finisher = colony "finisher-1"
-                    batchA = batch "a" 10 (Just 5) (Just 4) (Just "2026-10-13") "2026-10-01" Domain.Completed
-                    batchB = batch "b" 20 Nothing Nothing Nothing "2026-10-02" Domain.Completed
+                    batchA = batch "a" 10 (Just 5) (Just 4) (Just "2026-10-13") "2026-10-01" Schedule.Completed
+                    batchB = batch "b" 20 Nothing Nothing Nothing "2026-10-02" Schedule.Completed
                     data = { breederQueens = [ queen ], starterColonies = [ starter, colony "starter-2" ], finisherColonies = [ finisher ], breedingFrames = [], rearingBatches = [ batchA, batchB ] }
                     metrics = Performance.seriesMetrics "2026-12-05" Last90 data
                 in
@@ -114,7 +118,7 @@ suite =
         , test "series aggregates keep missing result totals unknown" <|
             \_ ->
                 let
-                    data = { breederQueens = [], starterColonies = [], finisherColonies = [], breedingFrames = [], rearingBatches = [ batch "unknown" 24 Nothing Nothing Nothing "2026-10-01" Domain.InStarter ] }
+                    data = { breederQueens = [], starterColonies = [], finisherColonies = [], breedingFrames = [], rearingBatches = [ batch "unknown" 24 Nothing Nothing Nothing "2026-10-01" Schedule.InStarter ] }
                     metrics = Performance.seriesMetrics "2026-12-05" Last90 data
                 in
                 Expect.all
@@ -273,10 +277,10 @@ note id localized epoch date =
 
 colony : String -> QR.Colony
 colony id =
-    { id = id, name = "", hiveNumber = 1, availability = Domain.Available, completedSeries = 0, activeBatchId = Nothing }
+    { id = id, name = "", hiveNumber = 1, availability = Occupancy.Available, completedSeries = 0, activeBatchId = Nothing }
 
 
-batch : String -> Int -> Maybe Int -> Maybe Int -> Maybe String -> String -> Domain.BatchStatus -> QR.RepeatingBatch
+batch : String -> Int -> Maybe Int -> Maybe Int -> Maybe String -> String -> Schedule.BatchStatus -> QR.RepeatingBatch
 batch id graftCount accepted emerged emergenceAt graftedAt status =
     { id = id, number = id, status = status, breederQueenId = "queen", breedingFrameId = Nothing
     , starterColonyId = Just "starter-1", finisherColonyId = Just "finisher-1"

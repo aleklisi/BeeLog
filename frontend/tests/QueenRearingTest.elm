@@ -1,7 +1,13 @@
 module QueenRearingTest exposing (suite)
 
 import Expect
-import QueenRearing.Domain as Domain
+import QueenRearing.Analytics as Analytics
+import QueenRearing.Availability as Availability
+import QueenRearing.Batches as Batches
+import QueenRearing.Dates as Dates
+import QueenRearing.Occupancy as Occupancy
+import QueenRearing.Schedule as Schedule
+import QueenRearing.Trello as Trello
 import Json.Decode as Decode
 import Json.Encode as Encode
 import Test exposing (..)
@@ -14,27 +20,27 @@ suite =
     describe "Queen rearing domain"
         [ test "provides the approved defaults" <|
             \_ ->
-                Expect.equal { graftCount = 24, starterDurationDays = 1, isolationDay = 10, emergenceDay = 12 } Domain.defaultSettings
+                Expect.equal { graftCount = 24, starterDurationDays = 1, isolationDay = 10, emergenceDay = 12 } Schedule.defaultSettings
         , test "validates schedule bounds and ordering" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Expect.equal True (Domain.validDefaults Domain.defaultSettings)
-                    , \_ -> Expect.equal False (Domain.validDefaults { graftCount = 0, starterDurationDays = 1, isolationDay = 10, emergenceDay = 12 })
-                    , \_ -> Expect.equal False (Domain.validDefaults { graftCount = 24, starterDurationDays = 11, isolationDay = 12, emergenceDay = 13 })
-                    , \_ -> Expect.equal False (Domain.validDefaults { graftCount = 24, starterDurationDays = 1, isolationDay = 1, emergenceDay = 12 })
-                    , \_ -> Expect.equal False (Domain.validDefaults { graftCount = 24, starterDurationDays = 1, isolationDay = 10, emergenceDay = 9 })
+                    [ \_ -> Expect.equal True (Schedule.validDefaults Schedule.defaultSettings)
+                    , \_ -> Expect.equal False (Schedule.validDefaults { graftCount = 0, starterDurationDays = 1, isolationDay = 10, emergenceDay = 12 })
+                    , \_ -> Expect.equal False (Schedule.validDefaults { graftCount = 24, starterDurationDays = 11, isolationDay = 12, emergenceDay = 13 })
+                    , \_ -> Expect.equal False (Schedule.validDefaults { graftCount = 24, starterDurationDays = 1, isolationDay = 1, emergenceDay = 12 })
+                    , \_ -> Expect.equal False (Schedule.validDefaults { graftCount = 24, starterDurationDays = 1, isolationDay = 10, emergenceDay = 9 })
                     ]
                     ()
         , test "adds calendar days across month and leap-year boundaries" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Expect.equal "2026-03-30" (Domain.addCalendarDays 2 "2026-03-28")
-                    , \_ -> Expect.equal "2024-03-01" (Domain.addCalendarDays 1 "2024-02-29")
+                    [ \_ -> Expect.equal "2026-03-30" (Dates.addCalendarDays 2 "2026-03-28")
+                    , \_ -> Expect.equal "2024-03-01" (Dates.addCalendarDays 1 "2024-02-29")
                     ]
                     ()
         , test "calculates schedule dates without a time" <|
             \_ ->
-                case Domain.calculateSchedule Domain.defaultSettings "2026-05-10" of
+                case Schedule.calculateSchedule Schedule.defaultSettings "2026-05-10" of
                     Just schedule ->
                         Expect.equal ( "2026-05-11", "2026-05-20", "2026-05-22" )
                             ( schedule.starterTransferAt, schedule.isolationAt, schedule.emergenceAt )
@@ -44,45 +50,45 @@ suite =
         , test "validates acceptance and emergence counts" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Expect.equal True (Domain.validAcceptedCount 24 0)
-                    , \_ -> Expect.equal True (Domain.validAcceptedCount 24 24)
-                    , \_ -> Expect.equal False (Domain.validAcceptedCount 24 25)
-                    , \_ -> Expect.equal False (Domain.validAcceptedCount 24 -1)
-                    , \_ -> Expect.equal True (Domain.validEmergenceCount 8 0)
-                    , \_ -> Expect.equal False (Domain.validEmergenceCount 8 9)
+                    [ \_ -> Expect.equal True (Schedule.validAcceptedCount 24 0)
+                    , \_ -> Expect.equal True (Schedule.validAcceptedCount 24 24)
+                    , \_ -> Expect.equal False (Schedule.validAcceptedCount 24 25)
+                    , \_ -> Expect.equal False (Schedule.validAcceptedCount 24 -1)
+                    , \_ -> Expect.equal True (Schedule.validEmergenceCount 8 0)
+                    , \_ -> Expect.equal False (Schedule.validEmergenceCount 8 9)
                     ]
                     ()
         , test "permits only lifecycle transitions and zero acceptance completion" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Expect.equal True (Domain.eligibleTransition Domain.Planned 24 Domain.InStarter)
-                    , \_ -> Expect.equal True (Domain.eligibleTransition Domain.InStarter 1 Domain.InFinisher)
-                    , \_ -> Expect.equal False (Domain.eligibleTransition Domain.InStarter 0 Domain.InFinisher)
-                    , \_ -> Expect.equal True (Domain.eligibleTransition Domain.InStarter 0 Domain.Completed)
-                    , \_ -> Expect.equal False (Domain.eligibleTransition Domain.Completed 2 Domain.InStarter)
+                    [ \_ -> Expect.equal True (Schedule.eligibleTransition Schedule.Planned 24 Schedule.InStarter)
+                    , \_ -> Expect.equal True (Schedule.eligibleTransition Schedule.InStarter 1 Schedule.InFinisher)
+                    , \_ -> Expect.equal False (Schedule.eligibleTransition Schedule.InStarter 0 Schedule.InFinisher)
+                    , \_ -> Expect.equal True (Schedule.eligibleTransition Schedule.InStarter 0 Schedule.Completed)
+                    , \_ -> Expect.equal False (Schedule.eligibleTransition Schedule.Completed 2 Schedule.InStarter)
                     ]
                     ()
         , test "classifies deadline exactly now as overdue and 24 hours as due soon" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Expect.equal Domain.Overdue (Domain.classifyUrgency 1000 (Just 1000))
-                    , \_ -> Expect.equal Domain.DueWithin24Hours (Domain.classifyUrgency 0 (Just (24 * 60 * 60 * 1000)))
-                    , \_ -> Expect.equal Domain.Later (Domain.classifyUrgency 0 (Just (24 * 60 * 60 * 1000 + 1)))
-                    , \_ -> Expect.equal Domain.NoDeadline (Domain.classifyUrgency 0 Nothing)
+                    [ \_ -> Expect.equal Batches.Overdue (Batches.classifyUrgency 1000 (Just 1000))
+                    , \_ -> Expect.equal Batches.DueWithin24Hours (Batches.classifyUrgency 0 (Just (24 * 60 * 60 * 1000)))
+                    , \_ -> Expect.equal Batches.Later (Batches.classifyUrgency 0 (Just (24 * 60 * 60 * 1000 + 1)))
+                    , \_ -> Expect.equal Batches.NoDeadline (Batches.classifyUrgency 0 Nothing)
                     ]
                     ()
         , test "sorts batches by descending series number regardless of status" <|
             \_ ->
                 let
                     batches =
-                        [ { number = "2026/04", status = Domain.Completed, nextActionAt = Nothing }
-                        , { number = "2026/03", status = Domain.Planned, nextActionAt = Nothing }
-                        , { number = "2026/02", status = Domain.InStarter, nextActionAt = Just 3000 }
-                        , { number = "2026/01", status = Domain.InFinisher, nextActionAt = Just 900 }
+                        [ { number = "2026/04", status = Schedule.Completed, nextActionAt = Nothing }
+                        , { number = "2026/03", status = Schedule.Planned, nextActionAt = Nothing }
+                        , { number = "2026/02", status = Schedule.InStarter, nextActionAt = Just 3000 }
+                        , { number = "2026/01", status = Schedule.InFinisher, nextActionAt = Just 900 }
                         ]
                 in
                 Expect.equal [ "2026/04", "2026/03", "2026/02", "2026/01" ]
-                    (List.map .number (Domain.sortBatches 1000 batches))
+                    (List.map .number (Batches.sortBatches 1000 batches))
         , test "decodes legacy colonies with available defaults and encodes owned records" <|
             \_ ->
                 case Decode.decodeString Records.colonyDecoder "{\"id\":\"starter-1\",\"hiveNumber\":1}" of
@@ -100,7 +106,7 @@ suite =
                 case Decode.decodeString Records.batchDecoder batchJson of
                     Ok batch ->
                         Expect.all
-                            [ \_ -> Expect.equal Domain.InStarter batch.status
+                            [ \_ -> Expect.equal Schedule.InStarter batch.status
                             , \_ -> Expect.equal "Europe/Warsaw" batch.timeZone
                             , \_ -> Expect.equal (Just "2026-05-21") batch.emergenceAt
                             , \_ -> Expect.equal True (String.contains "\"starterColonyId\":\"starter-1\"" (Encode.encode 0 (Records.batchEncoder batch)))
@@ -116,7 +122,7 @@ suite =
                     activeBatch =
                         { id = "batch-1"
                         , number = "2026/01"
-                        , status = Domain.InStarter
+                        , status = Schedule.InStarter
                         , graftedAt = "2026-05-10"
                         , starterDurationDays = 1
                         , isolationDay = 10
@@ -127,27 +133,27 @@ suite =
                         }
 
                     completedBatch =
-                        { activeBatch | id = "batch-2", status = Domain.Completed }
+                        { activeBatch | id = "batch-2", status = Schedule.Completed }
 
                     noDateBatch =
                         { activeBatch | id = "batch-3", graftedAt = "" }
 
                     events =
-                        Domain.calculateCalendarEvents [ activeBatch, completedBatch, noDateBatch ]
+                        Schedule.calculateCalendarEvents [ activeBatch, completedBatch, noDateBatch ]
                 in
                 Expect.all
                     [ \_ -> Expect.equal 4 (List.length events)
                     , \_ -> Expect.equal [ "2026-05-10", "2026-05-11", "2026-05-20", "2026-05-22" ] (List.map .date events)
-                    , \_ -> Expect.equal [ Domain.StageGrafting, Domain.StageTransfer, Domain.StageIsolation, Domain.StageEmergence ] (List.map .stage events)
+                    , \_ -> Expect.equal [ Schedule.StageGrafting, Schedule.StageTransfer, Schedule.StageIsolation, Schedule.StageEmergence ] (List.map .stage events)
                     , \_ -> Expect.equal (List.repeat 4 "2026/01") (List.map .batchNumber events)
                     ]
                     ()
         , test "classifies calendar event timing relative to current date" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Expect.equal Domain.EventOverdue (Domain.classifyEventTiming "2026-05-15" "2026-05-14")
-                    , \_ -> Expect.equal Domain.EventToday (Domain.classifyEventTiming "2026-05-15" "2026-05-15")
-                    , \_ -> Expect.equal Domain.EventFuture (Domain.classifyEventTiming "2026-05-15" "2026-05-16")
+                    [ \_ -> Expect.equal Schedule.EventOverdue (Schedule.classifyEventTiming "2026-05-15" "2026-05-14")
+                    , \_ -> Expect.equal Schedule.EventToday (Schedule.classifyEventTiming "2026-05-15" "2026-05-15")
+                    , \_ -> Expect.equal Schedule.EventFuture (Schedule.classifyEventTiming "2026-05-15" "2026-05-16")
                     ]
                     ()
         , test "constructs weekly calendar with Monday-to-Sunday navigation and today highlight" <|
@@ -156,18 +162,18 @@ suite =
                     event =
                         { batchId = "batch-1"
                         , batchNumber = "2026/01"
-                        , stage = Domain.StageGrafting
+                        , stage = Schedule.StageGrafting
                         , date = "2026-11-28"
                         }
 
                     currentWeek =
-                        Domain.getCalendarWeek "2026-11-28" 0 [ event ]
+                        Schedule.getCalendarWeek "2026-11-28" 0 [ event ]
 
                     nextWeek =
-                        Domain.getCalendarWeek "2026-11-28" 1 [ event ]
+                        Schedule.getCalendarWeek "2026-11-28" 1 [ event ]
 
                     prevWeek =
-                        Domain.getCalendarWeek "2026-11-28" -1 [ event ]
+                        Schedule.getCalendarWeek "2026-11-28" -1 [ event ]
                 in
                 Expect.all
                     [ \_ -> Expect.equal "2026-11-23" currentWeek.startDate
@@ -184,14 +190,14 @@ suite =
         , test "provides stage labels in Polish and English" <|
             \_ ->
                 Expect.all
-                    [ \_ -> Expect.equal "Przekładanie" (Domain.stageLabel False Domain.StageGrafting)
-                    , \_ -> Expect.equal "Transfer" (Domain.stageLabel False Domain.StageTransfer)
-                    , \_ -> Expect.equal "Izolacja" (Domain.stageLabel False Domain.StageIsolation)
-                    , \_ -> Expect.equal "Wygryzienie" (Domain.stageLabel False Domain.StageEmergence)
-                    , \_ -> Expect.equal "Grafting" (Domain.stageLabel True Domain.StageGrafting)
-                    , \_ -> Expect.equal "Transfer" (Domain.stageLabel True Domain.StageTransfer)
-                    , \_ -> Expect.equal "Isolation" (Domain.stageLabel True Domain.StageIsolation)
-                    , \_ -> Expect.equal "Emergence" (Domain.stageLabel True Domain.StageEmergence)
+                    [ \_ -> Expect.equal "Przekładanie" (Schedule.stageLabel False Schedule.StageGrafting)
+                    , \_ -> Expect.equal "Transfer" (Schedule.stageLabel False Schedule.StageTransfer)
+                    , \_ -> Expect.equal "Izolacja" (Schedule.stageLabel False Schedule.StageIsolation)
+                    , \_ -> Expect.equal "Wygryzienie" (Schedule.stageLabel False Schedule.StageEmergence)
+                    , \_ -> Expect.equal "Grafting" (Schedule.stageLabel True Schedule.StageGrafting)
+                    , \_ -> Expect.equal "Transfer" (Schedule.stageLabel True Schedule.StageTransfer)
+                    , \_ -> Expect.equal "Isolation" (Schedule.stageLabel True Schedule.StageIsolation)
+                    , \_ -> Expect.equal "Emergence" (Schedule.stageLabel True Schedule.StageEmergence)
                     ]
                     ()
         , test "omits completed batches and batches without computable dates from calendar events" <|
@@ -200,7 +206,7 @@ suite =
                     completedBatch =
                         { id = "batch-completed"
                         , number = "2026/02"
-                        , status = Domain.Completed
+                        , status = Schedule.Completed
                         , graftedAt = "2026-05-10"
                         , starterDurationDays = 1
                         , isolationDay = 10
@@ -213,7 +219,7 @@ suite =
                     plannedWithoutDates =
                         { id = "batch-planned"
                         , number = "2026/03"
-                        , status = Domain.Planned
+                        , status = Schedule.Planned
                         , graftedAt = ""
                         , starterDurationDays = 1
                         , isolationDay = 10
@@ -223,7 +229,7 @@ suite =
                         , emergenceAt = Nothing
                         }
                 in
-                Expect.equal [] (Domain.calculateCalendarEvents [ completedBatch, plannedWithoutDates ])
+                Expect.equal [] (Schedule.calculateCalendarEvents [ completedBatch, plannedWithoutDates ])
         , test "triggers action alert when next action date is today or overdue, respecting day boundaries and timezones" <|
             \_ ->
                 let
@@ -231,7 +237,7 @@ suite =
                         "2026-11-28"
 
                     baseBatch =
-                        { status = Domain.InStarter
+                        { status = Schedule.InStarter
                         , starterTransferAt = Just "2026-11-28"
                         , isolationAt = Nothing
                         , emergenceAt = Nothing
@@ -244,16 +250,16 @@ suite =
                         { baseBatch | starterTransferAt = Just "2026-11-28T23:59" }
 
                     overdueBatch =
-                        { baseBatch | status = Domain.InFinisher, isolationAt = Just "2026-11-27T10:00" }
+                        { baseBatch | status = Schedule.InFinisher, isolationAt = Just "2026-11-27T10:00" }
 
                     futureBatch =
-                        { baseBatch | status = Domain.InIncubator, emergenceAt = Just "2026-11-29T00:01" }
+                        { baseBatch | status = Schedule.InIncubator, emergenceAt = Just "2026-11-29T00:01" }
 
                     plannedBatch =
-                        { baseBatch | status = Domain.Planned }
+                        { baseBatch | status = Schedule.Planned }
 
                     completedBatch =
-                        { baseBatch | status = Domain.Completed }
+                        { baseBatch | status = Schedule.Completed }
 
                     missingDateBatch =
                         { baseBatch | starterTransferAt = Nothing }
@@ -262,35 +268,35 @@ suite =
                         { baseBatch | starterTransferAt = Just "invalid-date" }
                 in
                 Expect.all
-                    [ \_ -> Expect.equal (Just { stage = Domain.StageTransfer, date = "2026-11-28" }) (Domain.batchActionAlert today todayBatch)
-                    , \_ -> Expect.equal (Just { stage = Domain.StageTransfer, date = "2026-11-28T23:59" }) (Domain.batchActionAlert today todayLateBatch)
-                    , \_ -> Expect.equal (Just { stage = Domain.StageIsolation, date = "2026-11-27T10:00" }) (Domain.batchActionAlert today overdueBatch)
-                    , \_ -> Expect.equal Nothing (Domain.batchActionAlert today futureBatch)
-                    , \_ -> Expect.equal Nothing (Domain.batchActionAlert today plannedBatch)
-                    , \_ -> Expect.equal Nothing (Domain.batchActionAlert today completedBatch)
-                    , \_ -> Expect.equal Nothing (Domain.batchActionAlert today missingDateBatch)
-                    , \_ -> Expect.equal Nothing (Domain.batchActionAlert today invalidDateBatch)
+                    [ \_ -> Expect.equal (Just { stage = Schedule.StageTransfer, date = "2026-11-28" }) (Batches.batchActionAlert today todayBatch)
+                    , \_ -> Expect.equal (Just { stage = Schedule.StageTransfer, date = "2026-11-28T23:59" }) (Batches.batchActionAlert today todayLateBatch)
+                    , \_ -> Expect.equal (Just { stage = Schedule.StageIsolation, date = "2026-11-27T10:00" }) (Batches.batchActionAlert today overdueBatch)
+                    , \_ -> Expect.equal Nothing (Batches.batchActionAlert today futureBatch)
+                    , \_ -> Expect.equal Nothing (Batches.batchActionAlert today plannedBatch)
+                    , \_ -> Expect.equal Nothing (Batches.batchActionAlert today completedBatch)
+                    , \_ -> Expect.equal Nothing (Batches.batchActionAlert today missingDateBatch)
+                    , \_ -> Expect.equal Nothing (Batches.batchActionAlert today invalidDateBatch)
                     ]
                     ()
         , test "formats action alert text with action name and date in Polish and English" <|
             \_ ->
                 let
                     transferAlert =
-                        { stage = Domain.StageTransfer, date = "2026-11-28" }
+                        { stage = Schedule.StageTransfer, date = "2026-11-28" }
 
                     isolationAlert =
-                        { stage = Domain.StageIsolation, date = "2026-11-27" }
+                        { stage = Schedule.StageIsolation, date = "2026-11-27" }
 
                     emergenceAlert =
-                        { stage = Domain.StageEmergence, date = "2026-11-28T14:30" }
+                        { stage = Schedule.StageEmergence, date = "2026-11-28T14:30" }
                 in
                 Expect.all
-                    [ \_ -> Expect.equal "Transfer: 2026-11-28" (Domain.formatActionAlert False transferAlert)
-                    , \_ -> Expect.equal "Izolacja: 2026-11-27" (Domain.formatActionAlert False isolationAlert)
-                    , \_ -> Expect.equal "Wygryzienie: 2026-11-28T14:30" (Domain.formatActionAlert False emergenceAlert)
-                    , \_ -> Expect.equal "Transfer: 2026-11-28" (Domain.formatActionAlert True transferAlert)
-                    , \_ -> Expect.equal "Isolation: 2026-11-27" (Domain.formatActionAlert True isolationAlert)
-                    , \_ -> Expect.equal "Emergence: 2026-11-28T14:30" (Domain.formatActionAlert True emergenceAlert)
+                    [ \_ -> Expect.equal "Transfer: 2026-11-28" (Batches.formatActionAlert False transferAlert)
+                    , \_ -> Expect.equal "Izolacja: 2026-11-27" (Batches.formatActionAlert False isolationAlert)
+                    , \_ -> Expect.equal "Wygryzienie: 2026-11-28T14:30" (Batches.formatActionAlert False emergenceAlert)
+                    , \_ -> Expect.equal "Transfer: 2026-11-28" (Batches.formatActionAlert True transferAlert)
+                    , \_ -> Expect.equal "Isolation: 2026-11-27" (Batches.formatActionAlert True isolationAlert)
+                    , \_ -> Expect.equal "Emergence: 2026-11-28T14:30" (Batches.formatActionAlert True emergenceAlert)
                     ]
                     ()
         , test "filters batches by series number case-insensitively and partial match" <|
@@ -300,17 +306,17 @@ suite =
                         [ { id = "q1", hiveNumber = 5 } ]
 
                     batches =
-                        [ { number = "2026/01", status = Domain.Planned, breederQueenId = "q1" }
-                        , { number = "2026/02", status = Domain.InStarter, breederQueenId = "q1" }
-                        , { number = "SERIES-A", status = Domain.InFinisher, breederQueenId = "" }
+                        [ { number = "2026/01", status = Schedule.Planned, breederQueenId = "q1" }
+                        , { number = "2026/02", status = Schedule.InStarter, breederQueenId = "q1" }
+                        , { number = "SERIES-A", status = Schedule.InFinisher, breederQueenId = "" }
                         ]
                 in
                 Expect.all
-                    [ \_ -> Expect.equal [ "2026/01" ] (List.map .number (Domain.filterBatches "01" Nothing breederQueens batches))
-                    , \_ -> Expect.equal [ "SERIES-A" ] (List.map .number (Domain.filterBatches "series-a" Nothing breederQueens batches))
-                    , \_ -> Expect.equal [ "SERIES-A" ] (List.map .number (Domain.filterBatches "ies-a" Nothing breederQueens batches))
-                    , \_ -> Expect.equal [] (Domain.filterBatches "nonexistent" Nothing breederQueens batches)
-                    , \_ -> Expect.equal 3 (List.length (Domain.filterBatches "   " Nothing breederQueens batches))
+                    [ \_ -> Expect.equal [ "2026/01" ] (List.map .number (Batches.filterBatches "01" Nothing breederQueens batches))
+                    , \_ -> Expect.equal [ "SERIES-A" ] (List.map .number (Batches.filterBatches "series-a" Nothing breederQueens batches))
+                    , \_ -> Expect.equal [ "SERIES-A" ] (List.map .number (Batches.filterBatches "ies-a" Nothing breederQueens batches))
+                    , \_ -> Expect.equal [] (Batches.filterBatches "nonexistent" Nothing breederQueens batches)
+                    , \_ -> Expect.equal 3 (List.length (Batches.filterBatches "   " Nothing breederQueens batches))
                     ]
                     ()
         , test "filters batches by assigned breeder queen hive number" <|
@@ -322,15 +328,15 @@ suite =
                         ]
 
                     batches =
-                        [ { number = "2026/01", status = Domain.InStarter, breederQueenId = "q1" }
-                        , { number = "2026/02", status = Domain.InFinisher, breederQueenId = "q2" }
-                        , { number = "2026/03", status = Domain.Completed, breederQueenId = "unknown" }
+                        [ { number = "2026/01", status = Schedule.InStarter, breederQueenId = "q1" }
+                        , { number = "2026/02", status = Schedule.InFinisher, breederQueenId = "q2" }
+                        , { number = "2026/03", status = Schedule.Completed, breederQueenId = "unknown" }
                         ]
                 in
                 Expect.all
-                    [ \_ -> Expect.equal [ "2026/01" ] (List.map .number (Domain.filterBatches "12" Nothing breederQueens batches))
-                    , \_ -> Expect.equal [ "2026/02" ] (List.map .number (Domain.filterBatches "45" Nothing breederQueens batches))
-                    , \_ -> Expect.equal [] (Domain.filterBatches "99" Nothing breederQueens batches)
+                    [ \_ -> Expect.equal [ "2026/01" ] (List.map .number (Batches.filterBatches "12" Nothing breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/02" ] (List.map .number (Batches.filterBatches "45" Nothing breederQueens batches))
+                    , \_ -> Expect.equal [] (Batches.filterBatches "99" Nothing breederQueens batches)
                     ]
                     ()
         , test "filters batches by lifecycle status and combines with search using AND" <|
@@ -342,25 +348,25 @@ suite =
                         ]
 
                     batches =
-                        [ { number = "2026/01", status = Domain.Planned, breederQueenId = "q1" }
-                        , { number = "2026/02", status = Domain.InStarter, breederQueenId = "q1" }
-                        , { number = "2026/03", status = Domain.InFinisher, breederQueenId = "q2" }
-                        , { number = "2026/04", status = Domain.InIncubator, breederQueenId = "q2" }
-                        , { number = "2026/05", status = Domain.Completed, breederQueenId = "q1" }
+                        [ { number = "2026/01", status = Schedule.Planned, breederQueenId = "q1" }
+                        , { number = "2026/02", status = Schedule.InStarter, breederQueenId = "q1" }
+                        , { number = "2026/03", status = Schedule.InFinisher, breederQueenId = "q2" }
+                        , { number = "2026/04", status = Schedule.InIncubator, breederQueenId = "q2" }
+                        , { number = "2026/05", status = Schedule.Completed, breederQueenId = "q1" }
                         ]
                 in
                 Expect.all
-                    [ \_ -> Expect.equal [ "2026/01" ] (List.map .number (Domain.filterBatches "" (Just Domain.Planned) breederQueens batches))
-                    , \_ -> Expect.equal [ "2026/02" ] (List.map .number (Domain.filterBatches "" (Just Domain.InStarter) breederQueens batches))
-                    , \_ -> Expect.equal [ "2026/03" ] (List.map .number (Domain.filterBatches "" (Just Domain.InFinisher) breederQueens batches))
-                    , \_ -> Expect.equal [ "2026/04" ] (List.map .number (Domain.filterBatches "" (Just Domain.InIncubator) breederQueens batches))
-                    , \_ -> Expect.equal [ "2026/05" ] (List.map .number (Domain.filterBatches "" (Just Domain.Completed) breederQueens batches))
+                    [ \_ -> Expect.equal [ "2026/01" ] (List.map .number (Batches.filterBatches "" (Just Schedule.Planned) breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/02" ] (List.map .number (Batches.filterBatches "" (Just Schedule.InStarter) breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/03" ] (List.map .number (Batches.filterBatches "" (Just Schedule.InFinisher) breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/04" ] (List.map .number (Batches.filterBatches "" (Just Schedule.InIncubator) breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/05" ] (List.map .number (Batches.filterBatches "" (Just Schedule.Completed) breederQueens batches))
                     -- AND combination: search matches q1 batches ("2026/01", "2026/02", "2026/05"), status filters to InStarter -> only "2026/02"
-                    , \_ -> Expect.equal [ "2026/02" ] (List.map .number (Domain.filterBatches "7" (Just Domain.InStarter) breederQueens batches))
+                    , \_ -> Expect.equal [ "2026/02" ] (List.map .number (Batches.filterBatches "7" (Just Schedule.InStarter) breederQueens batches))
                     -- AND combination: search matches "2026/03" but status is Planned -> empty
-                    , \_ -> Expect.equal [] (Domain.filterBatches "03" (Just Domain.Planned) breederQueens batches)
+                    , \_ -> Expect.equal [] (Batches.filterBatches "03" (Just Schedule.Planned) breederQueens batches)
                     -- Reset / All statuses: Nothing matches all
-                    , \_ -> Expect.equal 5 (List.length (Domain.filterBatches "" Nothing breederQueens batches))
+                    , \_ -> Expect.equal 5 (List.length (Batches.filterBatches "" Nothing breederQueens batches))
                     ]
                     ()
         , test "preserves existing sorting and handles status conversion strings" <|
@@ -370,21 +376,21 @@ suite =
                         [ { id = "q1", hiveNumber = 10 } ]
 
                     sortedBatches =
-                        [ { number = "2026/05", status = Domain.InStarter, breederQueenId = "q1" }
-                        , { number = "2026/03", status = Domain.InStarter, breederQueenId = "q1" }
-                        , { number = "2026/01", status = Domain.InStarter, breederQueenId = "q1" }
+                        [ { number = "2026/05", status = Schedule.InStarter, breederQueenId = "q1" }
+                        , { number = "2026/03", status = Schedule.InStarter, breederQueenId = "q1" }
+                        , { number = "2026/01", status = Schedule.InStarter, breederQueenId = "q1" }
                         ]
                 in
                 Expect.all
-                    [ \_ -> Expect.equal (Just Domain.Planned) (Domain.batchStatusFromFilterString "ZAPLANOWANA")
-                    , \_ -> Expect.equal (Just Domain.InStarter) (Domain.batchStatusFromFilterString "W_STARTERZE")
-                    , \_ -> Expect.equal (Just Domain.InFinisher) (Domain.batchStatusFromFilterString "W_FINISHERZE")
-                    , \_ -> Expect.equal (Just Domain.InIncubator) (Domain.batchStatusFromFilterString "W_CIEPLARCE")
-                    , \_ -> Expect.equal (Just Domain.Completed) (Domain.batchStatusFromFilterString "ZAKONCZONA")
-                    , \_ -> Expect.equal Nothing (Domain.batchStatusFromFilterString "all")
-                    , \_ -> Expect.equal Nothing (Domain.batchStatusFromFilterString "")
-                    , \_ -> Expect.equal "ZAPLANOWANA" (Domain.batchStatusToFilterString Domain.Planned)
-                    , \_ -> Expect.equal [ "2026/05", "2026/03", "2026/01" ] (List.map .number (Domain.filterBatches "" (Domain.batchStatusFromFilterString "W_STARTERZE") breederQueens sortedBatches))
+                    [ \_ -> Expect.equal (Just Schedule.Planned) (Batches.batchStatusFromFilterString "ZAPLANOWANA")
+                    , \_ -> Expect.equal (Just Schedule.InStarter) (Batches.batchStatusFromFilterString "W_STARTERZE")
+                    , \_ -> Expect.equal (Just Schedule.InFinisher) (Batches.batchStatusFromFilterString "W_FINISHERZE")
+                    , \_ -> Expect.equal (Just Schedule.InIncubator) (Batches.batchStatusFromFilterString "W_CIEPLARCE")
+                    , \_ -> Expect.equal (Just Schedule.Completed) (Batches.batchStatusFromFilterString "ZAKONCZONA")
+                    , \_ -> Expect.equal Nothing (Batches.batchStatusFromFilterString "all")
+                    , \_ -> Expect.equal Nothing (Batches.batchStatusFromFilterString "")
+                    , \_ -> Expect.equal "ZAPLANOWANA" (Batches.batchStatusToFilterString Schedule.Planned)
+                    , \_ -> Expect.equal [ "2026/05", "2026/03", "2026/01" ] (List.map .number (Batches.filterBatches "" (Batches.batchStatusFromFilterString "W_STARTERZE") breederQueens sortedBatches))
                     ]
                     ()
         , test "validates occupancy period conflicts with border-date reuse exception" <|
@@ -394,14 +400,14 @@ suite =
                         { startDate = "2026-05-10", endDate = "2026-05-12" }
                 in
                 Expect.all
-                    [ \_ -> Expect.equal False (Domain.periodsConflict p1 { startDate = "2026-05-12", endDate = "2026-05-14" })
-                    , \_ -> Expect.equal False (Domain.periodsConflict p1 { startDate = "2026-05-08", endDate = "2026-05-10" })
-                    , \_ -> Expect.equal True (Domain.periodsConflict p1 { startDate = "2026-05-11", endDate = "2026-05-13" })
-                    , \_ -> Expect.equal True (Domain.periodsConflict p1 { startDate = "2026-05-09", endDate = "2026-05-11" })
-                    , \_ -> Expect.equal True (Domain.periodsConflict p1 { startDate = "2026-05-10", endDate = "2026-05-12" })
-                    , \_ -> Expect.equal True (Domain.periodsConflict p1 { startDate = "2026-05-09", endDate = "2026-05-13" })
-                    , \_ -> Expect.equal True (Domain.periodsConflict p1 { startDate = "2026-05-10", endDate = "2026-05-11" })
-                    , \_ -> Expect.equal False (Domain.periodsConflict p1 { startDate = "2026-05-13", endDate = "2026-05-15" })
+                    [ \_ -> Expect.equal False (Occupancy.periodsConflict p1 { startDate = "2026-05-12", endDate = "2026-05-14" })
+                    , \_ -> Expect.equal False (Occupancy.periodsConflict p1 { startDate = "2026-05-08", endDate = "2026-05-10" })
+                    , \_ -> Expect.equal True (Occupancy.periodsConflict p1 { startDate = "2026-05-11", endDate = "2026-05-13" })
+                    , \_ -> Expect.equal True (Occupancy.periodsConflict p1 { startDate = "2026-05-09", endDate = "2026-05-11" })
+                    , \_ -> Expect.equal True (Occupancy.periodsConflict p1 { startDate = "2026-05-10", endDate = "2026-05-12" })
+                    , \_ -> Expect.equal True (Occupancy.periodsConflict p1 { startDate = "2026-05-09", endDate = "2026-05-13" })
+                    , \_ -> Expect.equal True (Occupancy.periodsConflict p1 { startDate = "2026-05-10", endDate = "2026-05-11" })
+                    , \_ -> Expect.equal False (Occupancy.periodsConflict p1 { startDate = "2026-05-13", endDate = "2026-05-15" })
                     ]
                     ()
         , test "calculates starter and finisher occupancy periods from batch milestones" <|
@@ -434,16 +440,16 @@ suite =
                 Expect.all
                     [ \_ ->
                         Expect.equal (Just { batchId = "batch-1", batchNumber = "2026/01", startDate = "2026-05-10", endDate = "2026-05-11" })
-                            (Domain.starterOccupancyPeriod batch)
+                            (Occupancy.starterOccupancyPeriod batch)
                     , \_ ->
                         Expect.equal (Just { batchId = "batch-1", batchNumber = "2026/01", startDate = "2026-05-11", endDate = "2026-05-20" })
-                            (Domain.finisherOccupancyPeriod batch)
+                            (Occupancy.finisherOccupancyPeriod batch)
                     , \_ ->
                         Expect.equal (Just { batchId = "batch-2", batchNumber = "2026/02", startDate = "2026-06-01", endDate = "2026-06-03" })
-                            (Domain.starterOccupancyPeriod calculatedBatch)
+                            (Occupancy.starterOccupancyPeriod calculatedBatch)
                     , \_ ->
                         Expect.equal (Just { batchId = "batch-2", batchNumber = "2026/02", startDate = "2026-06-03", endDate = "2026-06-11" })
-                            (Domain.finisherOccupancyPeriod calculatedBatch)
+                            (Occupancy.finisherOccupancyPeriod calculatedBatch)
                     ]
                     ()
         , test "checks starter and finisher colony availability across scheduled batches" <|
@@ -452,7 +458,7 @@ suite =
                     batches =
                         [ { id = "batch-1"
                           , number = "2026/01"
-                          , status = Domain.InStarter
+                          , status = Schedule.InStarter
                           , graftedAt = "2026-05-10"
                           , starterDurationDays = 1
                           , isolationDay = 10
@@ -463,7 +469,7 @@ suite =
                           }
                         , { id = "batch-2"
                           , number = "2026/02"
-                          , status = Domain.InFinisher
+                          , status = Schedule.InFinisher
                           , graftedAt = "2026-05-10"
                           , starterDurationDays = 1
                           , isolationDay = 10
@@ -474,7 +480,7 @@ suite =
                           }
                         , { id = "batch-3"
                           , number = "2026/03"
-                          , status = Domain.Completed
+                          , status = Schedule.Completed
                           , graftedAt = "2026-05-10"
                           , starterDurationDays = 1
                           , isolationDay = 10
@@ -489,52 +495,52 @@ suite =
                     -- Starter: overlapping rejected
                     [ \_ ->
                         Expect.equal False
-                            (Domain.isColonyAvailableForPeriod "starter-1" True Nothing { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
+                            (Occupancy.isColonyAvailableForPeriod "starter-1" True Nothing { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
                     -- Starter: reuse starting on previous end date allowed
                     , \_ ->
                         Expect.equal True
-                            (Domain.isColonyAvailableForPeriod "starter-1" True Nothing { startDate = "2026-05-11", endDate = "2026-05-12" } batches)
+                            (Occupancy.isColonyAvailableForPeriod "starter-1" True Nothing { startDate = "2026-05-11", endDate = "2026-05-12" } batches)
                     -- Starter: earlier period ending on start date allowed
                     , \_ ->
                         Expect.equal True
-                            (Domain.isColonyAvailableForPeriod "starter-1" True Nothing { startDate = "2026-05-09", endDate = "2026-05-10" } batches)
+                            (Occupancy.isColonyAvailableForPeriod "starter-1" True Nothing { startDate = "2026-05-09", endDate = "2026-05-10" } batches)
                     -- Finisher: overlapping rejected
                     , \_ ->
                         Expect.equal False
-                            (Domain.isColonyAvailableForPeriod "finisher-1" False Nothing { startDate = "2026-05-15", endDate = "2026-05-25" } batches)
+                            (Occupancy.isColonyAvailableForPeriod "finisher-1" False Nothing { startDate = "2026-05-15", endDate = "2026-05-25" } batches)
                     -- Finisher: reuse starting on previous isolation date allowed
                     , \_ ->
                         Expect.equal True
-                            (Domain.isColonyAvailableForPeriod "finisher-1" False Nothing { startDate = "2026-05-20", endDate = "2026-05-29" } batches)
+                            (Occupancy.isColonyAvailableForPeriod "finisher-1" False Nothing { startDate = "2026-05-20", endDate = "2026-05-29" } batches)
                     -- Exclude own batch ID (self) when editing
                     , \_ ->
                         Expect.equal True
-                            (Domain.isColonyAvailableForPeriod "starter-1" True (Just "batch-1") { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
+                            (Occupancy.isColonyAvailableForPeriod "starter-1" True (Just "batch-1") { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
                     -- Released resource from completed batch is available
                     , \_ ->
                         Expect.equal True
-                            (Domain.isColonyAvailableForPeriod "starter-released" True Nothing { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
+                            (Occupancy.isColonyAvailableForPeriod "starter-released" True Nothing { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
                     , \_ ->
                         Expect.equal True
-                            (Domain.isColonyAvailableForPeriod "finisher-released" False Nothing { startDate = "2026-05-15", endDate = "2026-05-25" } batches)
+                            (Occupancy.isColonyAvailableForPeriod "finisher-released" False Nothing { startDate = "2026-05-15", endDate = "2026-05-25" } batches)
                     -- Other colony ID is available
                     , \_ ->
                         Expect.equal True
-                            (Domain.isColonyAvailableForPeriod "starter-2" True Nothing { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
+                            (Occupancy.isColonyAvailableForPeriod "starter-2" True Nothing { startDate = "2026-05-10", endDate = "2026-05-11" } batches)
                     ]
                     ()
         , test "calculates outcome analytics for completed batches only and computes rates" <|
             \_ ->
                 let
                     batches =
-                        [ { id = "b1", status = Domain.Completed, graftedAt = "2026-05-10", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 20, emergedCount = Just 15 }
-                        , { id = "b2", status = Domain.Completed, graftedAt = "2026-05-20", breederQueenId = "q2", graftCount = 24, acceptedCount = Just 12, emergedCount = Just 9 }
-                        , { id = "b3", status = Domain.InStarter, graftedAt = "2026-05-15", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 24, emergedCount = Just 24 }
-                        , { id = "b4", status = Domain.Planned, graftedAt = "", breederQueenId = "q1", graftCount = 24, acceptedCount = Nothing, emergedCount = Nothing }
+                        [ { id = "b1", status = Schedule.Completed, graftedAt = "2026-05-10", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 20, emergedCount = Just 15 }
+                        , { id = "b2", status = Schedule.Completed, graftedAt = "2026-05-20", breederQueenId = "q2", graftCount = 24, acceptedCount = Just 12, emergedCount = Just 9 }
+                        , { id = "b3", status = Schedule.InStarter, graftedAt = "2026-05-15", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 24, emergedCount = Just 24 }
+                        , { id = "b4", status = Schedule.Planned, graftedAt = "", breederQueenId = "q1", graftCount = 24, acceptedCount = Nothing, emergedCount = Nothing }
                         ]
 
                     summary =
-                        Domain.calculateOutcomeSummary { startDate = "", endDate = "", breederQueenId = "all" } batches
+                        Analytics.calculateOutcomeSummary { startDate = "", endDate = "", breederQueenId = "all" } batches
                 in
                 Expect.all
                     [ \_ -> Expect.equal 2 summary.batchCount
@@ -543,24 +549,24 @@ suite =
                     , \_ -> Expect.equal 24 summary.totalEmerged
                     , \_ -> Expect.equal 32 summary.acceptanceRate.numerator
                     , \_ -> Expect.equal 48 summary.acceptanceRate.denominator
-                    , \_ -> Expect.equal (Just "66.7%") (Maybe.map Domain.formatPercentage summary.acceptanceRate.percentage)
+                    , \_ -> Expect.equal (Just "66.7%") (Maybe.map Analytics.formatPercentage summary.acceptanceRate.percentage)
                     , \_ -> Expect.equal 24 summary.emergenceRate.numerator
                     , \_ -> Expect.equal 32 summary.emergenceRate.denominator
-                    , \_ -> Expect.equal (Just "75%") (Maybe.map Domain.formatPercentage summary.emergenceRate.percentage)
+                    , \_ -> Expect.equal (Just "75%") (Maybe.map Analytics.formatPercentage summary.emergenceRate.percentage)
                     ]
                     ()
         , test "filters outcome analytics by inclusive graftedAt range and breeder queen" <|
             \_ ->
                 let
                     batches =
-                        [ { id = "b1", status = Domain.Completed, graftedAt = "2026-05-01T08:00:00Z", breederQueenId = "q1", graftCount = 20, acceptedCount = Just 10, emergedCount = Just 8 }
-                        , { id = "b2", status = Domain.Completed, graftedAt = "2026-05-10", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 18, emergedCount = Just 12 }
-                        , { id = "b3", status = Domain.Completed, graftedAt = "2026-05-10", breederQueenId = "q2", graftCount = 24, acceptedCount = Just 20, emergedCount = Just 16 }
-                        , { id = "b4", status = Domain.Completed, graftedAt = "2026-05-20", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 12, emergedCount = Just 6 }
+                        [ { id = "b1", status = Schedule.Completed, graftedAt = "2026-05-01T08:00:00Z", breederQueenId = "q1", graftCount = 20, acceptedCount = Just 10, emergedCount = Just 8 }
+                        , { id = "b2", status = Schedule.Completed, graftedAt = "2026-05-10", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 18, emergedCount = Just 12 }
+                        , { id = "b3", status = Schedule.Completed, graftedAt = "2026-05-10", breederQueenId = "q2", graftCount = 24, acceptedCount = Just 20, emergedCount = Just 16 }
+                        , { id = "b4", status = Schedule.Completed, graftedAt = "2026-05-20", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 12, emergedCount = Just 6 }
                         ]
 
                     summary =
-                        Domain.calculateOutcomeSummary { startDate = "2026-05-01", endDate = "2026-05-10", breederQueenId = "q1" } batches
+                        Analytics.calculateOutcomeSummary { startDate = "2026-05-01", endDate = "2026-05-10", breederQueenId = "q1" } batches
                 in
                 Expect.all
                     [ \_ -> Expect.equal [ "b1", "b2" ] (List.map .id summary.batches)
@@ -574,20 +580,20 @@ suite =
             \_ ->
                 let
                     partialBatches =
-                        [ { id = "b1", status = Domain.Completed, graftedAt = "2026-05-10", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 20, emergedCount = Just 15 }
-                        , { id = "b2", status = Domain.Completed, graftedAt = "2026-05-12", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 10, emergedCount = Nothing }
-                        , { id = "b3", status = Domain.Completed, graftedAt = "2026-05-14", breederQueenId = "q1", graftCount = 24, acceptedCount = Nothing, emergedCount = Nothing }
+                        [ { id = "b1", status = Schedule.Completed, graftedAt = "2026-05-10", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 20, emergedCount = Just 15 }
+                        , { id = "b2", status = Schedule.Completed, graftedAt = "2026-05-12", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 10, emergedCount = Nothing }
+                        , { id = "b3", status = Schedule.Completed, graftedAt = "2026-05-14", breederQueenId = "q1", graftCount = 24, acceptedCount = Nothing, emergedCount = Nothing }
                         ]
 
                     partialSummary =
-                        Domain.calculateOutcomeSummary { startDate = "", endDate = "", breederQueenId = "all" } partialBatches
+                        Analytics.calculateOutcomeSummary { startDate = "", endDate = "", breederQueenId = "all" } partialBatches
 
                     zeroBatches =
-                        [ { id = "z1", status = Domain.Completed, graftedAt = "2026-05-15", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 0, emergedCount = Nothing }
+                        [ { id = "z1", status = Schedule.Completed, graftedAt = "2026-05-15", breederQueenId = "q1", graftCount = 24, acceptedCount = Just 0, emergedCount = Nothing }
                         ]
 
                     zeroSummary =
-                        Domain.calculateOutcomeSummary { startDate = "", endDate = "", breederQueenId = "all" } zeroBatches
+                        Analytics.calculateOutcomeSummary { startDate = "", endDate = "", breederQueenId = "all" } zeroBatches
                 in
                 Expect.all
                     -- b3 has acceptedCount = Nothing, so its graftCount (24) is NOT in acceptance denominator!
@@ -596,13 +602,13 @@ suite =
                     -- b2 has emergedCount = Nothing, so its acceptedCount (10) is NOT in emergence denominator!
                     , \_ -> Expect.equal 15 partialSummary.emergenceRate.numerator
                     , \_ -> Expect.equal 20 partialSummary.emergenceRate.denominator
-                    , \_ -> Expect.equal (Just "75%") (Maybe.map Domain.formatPercentage partialSummary.emergenceRate.percentage)
+                    , \_ -> Expect.equal (Just "75%") (Maybe.map Analytics.formatPercentage partialSummary.emergenceRate.percentage)
                     -- Totals still sum all available values across included batches
                     , \_ -> Expect.equal 72 partialSummary.totalGrafted
                     , \_ -> Expect.equal 30 partialSummary.totalAccepted
                     , \_ -> Expect.equal 15 partialSummary.totalEmerged
                     -- Zero acceptance batch: acceptance rate is 0%, emergence rate is Nothing (no data)
-                    , \_ -> Expect.equal (Just "0%") (Maybe.map Domain.formatPercentage zeroSummary.acceptanceRate.percentage)
+                    , \_ -> Expect.equal (Just "0%") (Maybe.map Analytics.formatPercentage zeroSummary.acceptanceRate.percentage)
                     , \_ -> Expect.equal 0 zeroSummary.emergenceRate.denominator
                     , \_ -> Expect.equal Nothing zeroSummary.emergenceRate.percentage
                     ]
@@ -613,7 +619,7 @@ suite =
                     batches =
                         [ { id = "b1"
                           , number = "2026/01"
-                          , status = Domain.InStarter
+                          , status = Schedule.InStarter
                           , graftedAt = "2026-12-01"
                           , starterDurationDays = 9
                           , isolationDay = 15
@@ -625,16 +631,16 @@ suite =
                         ]
 
                     overlappingStarterCheck =
-                        Domain.checkColonyAssignment "s1" True (Just "b2") { startDate = "2026-12-05", endDate = "2026-12-15" } batches
+                        Occupancy.checkColonyAssignment "s1" True (Just "b2") { startDate = "2026-12-05", endDate = "2026-12-15" } batches
 
                     handoverStarterCheck =
-                        Domain.checkColonyAssignment "s1" True (Just "b2") { startDate = "2026-12-10", endDate = "2026-12-15" } batches
+                        Occupancy.checkColonyAssignment "s1" True (Just "b2") { startDate = "2026-12-10", endDate = "2026-12-15" } batches
 
                     overlappingFinisherFromInStarterCheck =
-                        Domain.checkColonyAssignment "f1" False (Just "b2") { startDate = "2026-12-12", endDate = "2026-12-18" } batches
+                        Occupancy.checkColonyAssignment "f1" False (Just "b2") { startDate = "2026-12-12", endDate = "2026-12-18" } batches
 
                     handoverFinisherCheck =
-                        Domain.checkColonyAssignment "f1" False (Just "b2") { startDate = "2026-12-16", endDate = "2026-12-22" } batches
+                        Occupancy.checkColonyAssignment "f1" False (Just "b2") { startDate = "2026-12-16", endDate = "2026-12-22" } batches
                 in
                 Expect.all
                     [ \_ -> Expect.equal [ "2026/01" ] (List.map .batchNumber overlappingStarterCheck.conflicts)
@@ -652,7 +658,7 @@ suite =
                     batchA =
                         { id = "b1"
                         , number = "2026/01"
-                        , status = Domain.InStarter
+                        , status = Schedule.InStarter
                         , graftedAt = "2026-12-01"
                         , starterDurationDays = 9
                         , isolationDay = 15
@@ -667,7 +673,7 @@ suite =
                     batchB =
                         { id = "b2"
                         , number = "2026/02"
-                        , status = Domain.Planned
+                        , status = Schedule.Planned
                         , graftedAt = "2026-12-10"
                         , starterDurationDays = 5
                         , isolationDay = 12
@@ -686,7 +692,7 @@ suite =
                         [ { id = "f1", name = "Finisher Beta", hiveNumber = 22 } ]
 
                     exportB =
-                        Domain.buildTrelloBatchExport batchB starters finishers [ batchA, batchB ]
+                        Trello.buildTrelloBatchExport batchB starters finishers [ batchA, batchB ]
 
                     encoded =
                         Encode.encode 0 (Records.trelloBatchExportEncoder exportB)
@@ -730,20 +736,20 @@ suite =
                         ]
 
                     batches =
-                        [ { id = "b1", status = Domain.InStarter, breedingFrameId = Just "bf-1" }
-                        , { id = "b2", status = Domain.Planned, breedingFrameId = Just "bf-2" }
-                        , { id = "b3", status = Domain.Completed, breedingFrameId = Just "bf-2" }
+                        [ { id = "b1", status = Schedule.InStarter, breedingFrameId = Just "bf-1" }
+                        , { id = "b2", status = Schedule.Planned, breedingFrameId = Just "bf-2" }
+                        , { id = "b3", status = Schedule.Completed, breedingFrameId = Just "bf-2" }
                         ]
                 in
                 Expect.all
-                    [ \_ -> Expect.equal True (Domain.isBreedingFrameNumberUnique "RF-03" Nothing frames)
-                    , \_ -> Expect.equal False (Domain.isBreedingFrameNumberUnique "rf-01" Nothing frames)
-                    , \_ -> Expect.equal True (Domain.isBreedingFrameNumberUnique "RF-01" (Just "bf-1") frames)
-                    , \_ -> Expect.equal True (Domain.isBreedingFrameNfcTagUnique "TAG-03" Nothing frames)
-                    , \_ -> Expect.equal False (Domain.isBreedingFrameNfcTagUnique "tag-02" Nothing frames)
-                    , \_ -> Expect.equal True (Domain.isBreedingFrameNfcTagUnique "TAG-02" (Just "bf-2") frames)
-                    , \_ -> Expect.equal True (Domain.isBreedingFrameInActiveBatch "bf-1" batches)
-                    , \_ -> Expect.equal False (Domain.isBreedingFrameInActiveBatch "bf-2" batches)
+                    [ \_ -> Expect.equal True (Batches.isBreedingFrameNumberUnique "RF-03" Nothing frames)
+                    , \_ -> Expect.equal False (Batches.isBreedingFrameNumberUnique "rf-01" Nothing frames)
+                    , \_ -> Expect.equal True (Batches.isBreedingFrameNumberUnique "RF-01" (Just "bf-1") frames)
+                    , \_ -> Expect.equal True (Batches.isBreedingFrameNfcTagUnique "TAG-03" Nothing frames)
+                    , \_ -> Expect.equal False (Batches.isBreedingFrameNfcTagUnique "tag-02" Nothing frames)
+                    , \_ -> Expect.equal True (Batches.isBreedingFrameNfcTagUnique "TAG-02" (Just "bf-2") frames)
+                    , \_ -> Expect.equal True (Batches.isBreedingFrameInActiveBatch "bf-1" batches)
+                    , \_ -> Expect.equal False (Batches.isBreedingFrameInActiveBatch "bf-2" batches)
                     ]
                     ()
         , test "resolves breeding frame NFC routing: active batch -> nearest planned batch -> series list" <|
@@ -756,21 +762,21 @@ suite =
                         ]
 
                     batches =
-                        [ { id = "b-planned-late", number = "2026/02", status = Domain.Planned, breedingFrameId = Just "bf-active", graftedAt = "2026-05-12" }
-                        , { id = "b-active", number = "2026/01", status = Domain.InFinisher, breedingFrameId = Just "bf-active", graftedAt = "2026-05-10" }
-                        , { id = "b-planned-no-date", number = "2026/03", status = Domain.Planned, breedingFrameId = Just "bf-planned", graftedAt = "" }
-                        , { id = "b-planned-later", number = "2026/04", status = Domain.Planned, breedingFrameId = Just "bf-planned", graftedAt = "2026-06-01" }
-                        , { id = "b-planned-earliest", number = "2026/05", status = Domain.Planned, breedingFrameId = Just "bf-planned", graftedAt = "2026-05-15" }
-                        , { id = "b-completed", number = "2026/06", status = Domain.Completed, breedingFrameId = Just "bf-idle", graftedAt = "2026-05-01" }
+                        [ { id = "b-planned-late", number = "2026/02", status = Schedule.Planned, breedingFrameId = Just "bf-active", graftedAt = "2026-05-12" }
+                        , { id = "b-active", number = "2026/01", status = Schedule.InFinisher, breedingFrameId = Just "bf-active", graftedAt = "2026-05-10" }
+                        , { id = "b-planned-no-date", number = "2026/03", status = Schedule.Planned, breedingFrameId = Just "bf-planned", graftedAt = "" }
+                        , { id = "b-planned-later", number = "2026/04", status = Schedule.Planned, breedingFrameId = Just "bf-planned", graftedAt = "2026-06-01" }
+                        , { id = "b-planned-earliest", number = "2026/05", status = Schedule.Planned, breedingFrameId = Just "bf-planned", graftedAt = "2026-05-15" }
+                        , { id = "b-completed", number = "2026/06", status = Schedule.Completed, breedingFrameId = Just "bf-idle", graftedAt = "2026-05-01" }
                         ]
                 in
                 Expect.all
-                    [ \_ -> Expect.equal (Domain.TargetBatch "b-active") (Domain.resolveBreedingFrameNfcTarget "bf-active" frames batches)
-                    , \_ -> Expect.equal (Domain.TargetBatch "b-active") (Domain.resolveBreedingFrameNfcTarget "TAG-ACTIVE" frames batches)
-                    , \_ -> Expect.equal (Domain.TargetBatch "b-planned-earliest") (Domain.resolveBreedingFrameNfcTarget "bf-planned" frames batches)
-                    , \_ -> Expect.equal (Domain.TargetBatch "b-planned-earliest") (Domain.resolveBreedingFrameNfcTarget "TAG-PLANNED" frames batches)
-                    , \_ -> Expect.equal Domain.TargetSeriesList (Domain.resolveBreedingFrameNfcTarget "bf-idle" frames batches)
-                    , \_ -> Expect.equal Domain.TargetSeriesList (Domain.resolveBreedingFrameNfcTarget "UNKNOWN-TAG" frames batches)
+                    [ \_ -> Expect.equal (Batches.TargetBatch "b-active") (Batches.resolveBreedingFrameNfcTarget "bf-active" frames batches)
+                    , \_ -> Expect.equal (Batches.TargetBatch "b-active") (Batches.resolveBreedingFrameNfcTarget "TAG-ACTIVE" frames batches)
+                    , \_ -> Expect.equal (Batches.TargetBatch "b-planned-earliest") (Batches.resolveBreedingFrameNfcTarget "bf-planned" frames batches)
+                    , \_ -> Expect.equal (Batches.TargetBatch "b-planned-earliest") (Batches.resolveBreedingFrameNfcTarget "TAG-PLANNED" frames batches)
+                    , \_ -> Expect.equal Batches.TargetSeriesList (Batches.resolveBreedingFrameNfcTarget "bf-idle" frames batches)
+                    , \_ -> Expect.equal Batches.TargetSeriesList (Batches.resolveBreedingFrameNfcTarget "UNKNOWN-TAG" frames batches)
                     ]
                     ()
         , test "builds Free-Tier Trello card payload with name, rich description, labels, due date, dated checklist, and stage target list" <|
@@ -790,7 +796,7 @@ suite =
                     batch =
                         { id = "b-trello"
                         , number = "12"
-                        , status = Domain.InFinisher
+                        , status = Schedule.InFinisher
                         , breederQueenId = "q1"
                         , breedingFrameId = Just "bf-1"
                         , graftCount = 24
@@ -821,7 +827,7 @@ suite =
                         [ { id = "bf-1", number = "RF-12", larvaeCount = 24 } ]
 
                     payload =
-                        Domain.buildTrelloCardPayload False settings batch queens starters finishers frames [ batch ]
+                        Trello.buildTrelloCardPayload False settings batch queens starters finishers frames [ batch ]
 
                     encoded =
                         Encode.encode 0 (Records.trelloCardPayloadEncoder payload)
@@ -830,9 +836,9 @@ suite =
                     [ \_ -> Expect.equal "Seria #12 - Matka: Krainka Karpatka 104" payload.name
                     , \_ -> Expect.equal (Just "2027-12-13T12:00:00.000Z") payload.due
                     , \_ -> Expect.equal "list-finisher" payload.targetListId
-                    , \_ -> Expect.equal "list-default" (Domain.resolveTrelloTargetListId settings Domain.InIncubator)
-                    , \_ -> Expect.equal "list-done" (Domain.resolveTrelloTargetListId settings Domain.Completed)
-                    , \_ -> Expect.equal "[11/12/2027]" (Domain.formatTrelloChecklistDate "2027-12-11")
+                    , \_ -> Expect.equal "list-default" (Trello.resolveTrelloTargetListId settings Schedule.InIncubator)
+                    , \_ -> Expect.equal "list-done" (Trello.resolveTrelloTargetListId settings Schedule.Completed)
+                    , \_ -> Expect.equal "[11/12/2027]" (Trello.formatTrelloChecklistDate "2027-12-11")
                     , \_ -> Expect.equal True (String.contains "Liczba larw (przełożono): 24" payload.description)
                     , \_ -> Expect.equal True (String.contains "Przyjęcia: 18 / 24 (75%)" payload.description)
                     , \_ -> Expect.equal True (String.contains "Nr listwy w cieplarce: 7" payload.description)
@@ -842,9 +848,9 @@ suite =
                     , \_ -> Expect.equal (Just True) (List.head payload.checklistItems |> Maybe.map .checked)
                     , \_ -> Expect.equal True (List.any (\item -> String.startsWith "[11/12/2027] - " item.name && not item.checked) payload.checklistItems)
                     , \_ -> Expect.equal True (String.contains "\"targetListId\":\"list-finisher\"" encoded)
-                    , \_ -> Expect.equal "AbCd1234" (Domain.extractTrelloBoardIdFromUrl "https://trello.com/b/AbCd1234/hodowla-matek")
-                    , \_ -> Expect.equal "AbCd1234" (Domain.extractTrelloBoardIdFromUrl "https://trello.com/b/AbCd1234?filter=none")
-                    , \_ -> Expect.equal "board-1" (Domain.extractTrelloBoardIdFromUrl "  board-1  ")
+                    , \_ -> Expect.equal "AbCd1234" (Trello.extractTrelloBoardIdFromUrl "https://trello.com/b/AbCd1234/hodowla-matek")
+                    , \_ -> Expect.equal "AbCd1234" (Trello.extractTrelloBoardIdFromUrl "https://trello.com/b/AbCd1234?filter=none")
+                    , \_ -> Expect.equal "board-1" (Trello.extractTrelloBoardIdFromUrl "  board-1  ")
                     ]
                     ()
         , describe "Queen line daily availability"
@@ -852,13 +858,13 @@ suite =
                 \_ ->
                     let
                         defaultRange =
-                            Domain.normalizeAvailabilityRange "2026-06-01" "" ""
+                            Availability.normalizeAvailabilityRange "2026-06-01" "" ""
 
                         clampedRange =
-                            Domain.normalizeAvailabilityRange "2026-06-01" "2026-06-01" "2026-12-31"
+                            Availability.normalizeAvailabilityRange "2026-06-01" "2026-06-01" "2026-12-31"
 
                         orderedRange =
-                            Domain.normalizeAvailabilityRange "2026-06-01" "2026-06-20" "2026-06-10"
+                            Availability.normalizeAvailabilityRange "2026-06-01" "2026-06-20" "2026-06-10"
                     in
                     Expect.all
                         [ \_ -> Expect.equal "2026-06-01" defaultRange.startDate
@@ -895,38 +901,38 @@ suite =
                             }
 
                         virgin1 =
-                            Domain.resolveVirginDate batchWithGraft
+                            Availability.resolveVirginDate batchWithGraft
 
                         virgin2 =
-                            Domain.resolveVirginDate batchWithExplicitEmergence
+                            Availability.resolveVirginDate batchWithExplicitEmergence
 
                         virgin3 =
-                            Domain.resolveVirginDate batchWithIsolationOnly
+                            Availability.resolveVirginDate batchWithIsolationOnly
                     in
                     Expect.all
                         [ \_ -> Expect.equal (Just "2026-06-13") virgin1
-                        , \_ -> Expect.equal (Just "2026-06-23") (Domain.resolveMatedDate 10 virgin1 batchWithGraft)
+                        , \_ -> Expect.equal (Just "2026-06-23") (Availability.resolveMatedDate 10 virgin1 batchWithGraft)
                         , \_ -> Expect.equal (Just "2026-06-15") virgin2
-                        , \_ -> Expect.equal (Just "2026-06-25") (Domain.resolveMatedDate 10 virgin2 batchWithExplicitEmergence)
+                        , \_ -> Expect.equal (Just "2026-06-25") (Availability.resolveMatedDate 10 virgin2 batchWithExplicitEmergence)
                         , \_ -> Expect.equal Nothing virgin3
-                        , \_ -> Expect.equal (Just "2026-06-20") (Domain.resolveMatedDate 10 virgin3 batchWithIsolationOnly)
+                        , \_ -> Expect.equal (Just "2026-06-20") (Availability.resolveMatedDate 10 virgin3 batchWithIsolationOnly)
                         ]
                         ()
             , test "resolves count precedence graftCount -> acceptedCount -> emergedCount" <|
                 \_ ->
                     Expect.all
                         [ \_ ->
-                            Expect.equal (Just ( 24, Domain.CountFromGraft ))
-                                (Domain.resolveAvailabilityCount { graftCount = 24, acceptedCount = Just 18, emergedCount = Just 15 })
+                            Expect.equal (Just ( 24, Availability.CountFromGraft ))
+                                (Availability.resolveAvailabilityCount { graftCount = 24, acceptedCount = Just 18, emergedCount = Just 15 })
                         , \_ ->
-                            Expect.equal (Just ( 18, Domain.CountFromAccepted ))
-                                (Domain.resolveAvailabilityCount { graftCount = 0, acceptedCount = Just 18, emergedCount = Just 15 })
+                            Expect.equal (Just ( 18, Availability.CountFromAccepted ))
+                                (Availability.resolveAvailabilityCount { graftCount = 0, acceptedCount = Just 18, emergedCount = Just 15 })
                         , \_ ->
-                            Expect.equal (Just ( 15, Domain.CountFromEmerged ))
-                                (Domain.resolveAvailabilityCount { graftCount = 0, acceptedCount = Nothing, emergedCount = Just 15 })
+                            Expect.equal (Just ( 15, Availability.CountFromEmerged ))
+                                (Availability.resolveAvailabilityCount { graftCount = 0, acceptedCount = Nothing, emergedCount = Just 15 })
                         , \_ ->
                             Expect.equal Nothing
-                                (Domain.resolveAvailabilityCount { graftCount = 0, acceptedCount = Just 0, emergedCount = Nothing })
+                                (Availability.resolveAvailabilityCount { graftCount = 0, acceptedCount = Just 0, emergedCount = Nothing })
                         ]
                         ()
             , test "groups by date and line, excludes completed and past dates, and handles unassigned planned batches" <|
@@ -940,7 +946,7 @@ suite =
                         batches =
                             [ { id = "b1"
                               , number = "2026/01"
-                              , status = Domain.InStarter
+                              , status = Schedule.InStarter
                               , breederQueenId = "q1"
                               , graftCount = 20
                               , acceptedCount = Just 16
@@ -952,7 +958,7 @@ suite =
                               }
                             , { id = "b2"
                               , number = "2026/02"
-                              , status = Domain.Completed
+                              , status = Schedule.Completed
                               , breederQueenId = "q1"
                               , graftCount = 30
                               , acceptedCount = Nothing
@@ -964,7 +970,7 @@ suite =
                               }
                             , { id = "b3"
                               , number = "2026/03"
-                              , status = Domain.Planned
+                              , status = Schedule.Planned
                               , breederQueenId = ""
                               , graftCount = 10
                               , acceptedCount = Nothing
@@ -976,7 +982,7 @@ suite =
                               }
                             , { id = "b-past"
                               , number = "2026/00"
-                              , status = Domain.InIncubator
+                              , status = Schedule.InIncubator
                               , breederQueenId = "q2"
                               , graftCount = 15
                               , acceptedCount = Nothing
@@ -989,7 +995,7 @@ suite =
                             ]
 
                         resultAll =
-                            Domain.calculateLineAvailability
+                            Availability.calculateLineAvailability
                                 { currentDate = "2026-06-10"
                                 , startDate = ""
                                 , endDate = ""
@@ -1001,7 +1007,7 @@ suite =
                                 batches
 
                         resultFiltered =
-                            Domain.calculateLineAvailability
+                            Availability.calculateLineAvailability
                                 { currentDate = "2026-06-10"
                                 , startDate = ""
                                 , endDate = ""
@@ -1013,7 +1019,7 @@ suite =
                                 batches
 
                         resultEmptyFilter =
-                            Domain.calculateLineAvailability
+                            Availability.calculateLineAvailability
                                 { currentDate = "2026-06-10"
                                 , startDate = ""
                                 , endDate = ""
@@ -1025,7 +1031,7 @@ suite =
                                 batches
 
                         resultPastRange =
-                            Domain.calculateLineAvailability
+                            Availability.calculateLineAvailability
                                 { currentDate = "2026-06-10"
                                 , startDate = "2026-05-01"
                                 , endDate = "2026-05-20"
@@ -1048,8 +1054,8 @@ suite =
                                 ]
                                 (List.map (\r -> { date = r.date, line = r.line, virginCount = r.virginCount, matedCount = r.matedCount, totalCount = r.totalCount }) resultAll.rows)
                         , \_ -> Expect.equal 2 (List.length resultFiltered.rows)
-                        , \_ -> Expect.equal (Just Domain.AvailabilityEmptyFiltered) resultEmptyFilter.emptyReason
-                        , \_ -> Expect.equal (Just Domain.AvailabilityEmptyPastRange) resultPastRange.emptyReason
+                        , \_ -> Expect.equal (Just Availability.AvailabilityEmptyFiltered) resultEmptyFilter.emptyReason
+                        , \_ -> Expect.equal (Just Availability.AvailabilityEmptyPastRange) resultPastRange.emptyReason
                         ]
                         ()
             , describe "Queen cell combining (komasowanie)"
@@ -1088,68 +1094,68 @@ suite =
                     \_ ->
                         let
                             source =
-                                { id = "b1", status = Domain.InStarter, graftedAt = "2026-05-10T08:00:00" }
+                                { id = "b1", status = Schedule.InStarter, graftedAt = "2026-05-10T08:00:00" }
 
                             batches =
                                 [ source
-                                , { id = "b2", status = Domain.InStarter, graftedAt = "2026-05-10T10:00:00" }
-                                , { id = "b3", status = Domain.InFinisher, graftedAt = "2026-05-10" }
-                                , { id = "b4", status = Domain.Planned, graftedAt = "2026-05-10" }
-                                , { id = "b5", status = Domain.InIncubator, graftedAt = "2026-05-10" }
-                                , { id = "b6", status = Domain.Completed, graftedAt = "2026-05-10" }
-                                , { id = "b7", status = Domain.InStarter, graftedAt = "2026-05-11" }
+                                , { id = "b2", status = Schedule.InStarter, graftedAt = "2026-05-10T10:00:00" }
+                                , { id = "b3", status = Schedule.InFinisher, graftedAt = "2026-05-10" }
+                                , { id = "b4", status = Schedule.Planned, graftedAt = "2026-05-10" }
+                                , { id = "b5", status = Schedule.InIncubator, graftedAt = "2026-05-10" }
+                                , { id = "b6", status = Schedule.Completed, graftedAt = "2026-05-10" }
+                                , { id = "b7", status = Schedule.InStarter, graftedAt = "2026-05-11" }
                                 ]
                         in
                         Expect.equal [ "b2", "b3" ]
-                            (Domain.eligibleCombineTargets source batches |> List.map .id)
+                            (Batches.eligibleCombineTargets source batches |> List.map .id)
                 , test "calculateCombinedAcceptedCount sums target accepted cells with the source count from the form" <|
                     \_ ->
                         Expect.all
                             [ \_ ->
                                 Expect.equal 10
-                                    (Domain.calculateCombinedAcceptedCount { acceptedCount = Nothing } 10)
+                                    (Batches.calculateCombinedAcceptedCount { acceptedCount = Nothing } 10)
                             , \_ ->
                                 Expect.equal 18
-                                    (Domain.calculateCombinedAcceptedCount { acceptedCount = Just 10 } 8)
+                                    (Batches.calculateCombinedAcceptedCount { acceptedCount = Just 10 } 8)
                             , \_ ->
                                 let
                                     step1 =
-                                        Domain.calculateCombinedAcceptedCount { acceptedCount = Nothing } 5
+                                        Batches.calculateCombinedAcceptedCount { acceptedCount = Nothing } 5
 
                                     step2 =
-                                        Domain.calculateCombinedAcceptedCount { acceptedCount = Just step1 } 5
+                                        Batches.calculateCombinedAcceptedCount { acceptedCount = Just step1 } 5
                                 in
                                 Expect.equal 10 step2
                             , \_ ->
                                 Expect.equal 10
-                                    (Domain.calculateCombinedAcceptedCount { acceptedCount = Just 10 } -3)
+                                    (Batches.calculateCombinedAcceptedCount { acceptedCount = Just 10 } -3)
                             ]
                             ()
                 , test "validAcceptedCount accepts sums within the graft count bounds" <|
                     \_ ->
                         Expect.all
-                            [ \_ -> Expect.equal True (Domain.validAcceptedCount 10 0)
-                            , \_ -> Expect.equal True (Domain.validAcceptedCount 10 10)
-                            , \_ -> Expect.equal False (Domain.validAcceptedCount 10 11)
-                            , \_ -> Expect.equal False (Domain.validAcceptedCount 10 -1)
+                            [ \_ -> Expect.equal True (Schedule.validAcceptedCount 10 0)
+                            , \_ -> Expect.equal True (Schedule.validAcceptedCount 10 10)
+                            , \_ -> Expect.equal False (Schedule.validAcceptedCount 10 11)
+                            , \_ -> Expect.equal False (Schedule.validAcceptedCount 10 -1)
                             ]
                             ()
                 , test "validateCombine enforces starter source, eligible target, same day, and frame assignment" <|
                     \_ ->
                         let
                             source =
-                                { id = "b1", status = Domain.InStarter, graftedAt = "2026-05-10" }
+                                { id = "b1", status = Schedule.InStarter, graftedAt = "2026-05-10" }
 
                             validTarget =
-                                { id = "b2", status = Domain.InFinisher, graftedAt = "2026-05-10", breedingFrameId = Just "f1" }
+                                { id = "b2", status = Schedule.InFinisher, graftedAt = "2026-05-10", breedingFrameId = Just "f1" }
                         in
                         Expect.all
-                            [ \_ -> Expect.equal (Ok ()) (Domain.validateCombine source validTarget)
-                            , \_ -> Expect.err (Domain.validateCombine { source | status = Domain.InFinisher } validTarget)
-                            , \_ -> Expect.err (Domain.validateCombine source { validTarget | id = "b1" })
-                            , \_ -> Expect.err (Domain.validateCombine source { validTarget | status = Domain.Completed })
-                            , \_ -> Expect.err (Domain.validateCombine source { validTarget | graftedAt = "2026-05-11" })
-                            , \_ -> Expect.err (Domain.validateCombine source { validTarget | breedingFrameId = Nothing })
+                            [ \_ -> Expect.equal (Ok ()) (Batches.validateCombine source validTarget)
+                            , \_ -> Expect.err (Batches.validateCombine { source | status = Schedule.InFinisher } validTarget)
+                            , \_ -> Expect.err (Batches.validateCombine source { validTarget | id = "b1" })
+                            , \_ -> Expect.err (Batches.validateCombine source { validTarget | status = Schedule.Completed })
+                            , \_ -> Expect.err (Batches.validateCombine source { validTarget | graftedAt = "2026-05-11" })
+                            , \_ -> Expect.err (Batches.validateCombine source { validTarget | breedingFrameId = Nothing })
                             ]
                             ()
                 ]

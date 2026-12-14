@@ -186,7 +186,7 @@ Widok uli pasieki towarowej SHALL udostępniać przełącznik podwidoków „Ule
 - **THEN** nie widzi przełącznika „Monitorowanie warrozy”
 
 ### Requirement: Multi-hive chart with dates and results
-Podwidok „Monitorowanie warrozy” SHALL rysować wykres z osią X dnia pomiaru i osią Y liczby roztoczy (wynik w jednostce metody pasieki). Wykres SHALL zbierać dane ze wszystkich uli tej pasieki, niezależnie od bieżącej flagi monitorowania ula. Każdy ul z pomiarami SHALL mieć stały kolor, punkty i wykładniczą linię trendu. Wykres SHALL pokazywać wszystkie serie, dopóki użytkownik nie wybierze jednego ula w legendzie.
+Podwidok „Monitorowanie warrozy” SHALL rysować wykres z osią X dnia pomiaru i osią Y liczby roztoczy z jednostką metody pasieki, zbierający dane ze wszystkich jej uli niezależnie od flagi ula. Każdy ul z pomiarami SHALL mieć stały kolor, punkty i wykładniczą linię trendu, a wykres SHALL pokazywać wszystkie serie do wyboru jednego ula w legendzie. Uwaga o wszystkich ulach SHALL być tylko w dymku ikony „i”.
 
 #### Scenario: Multiple hives have measurements
 - **GIVEN** dwa ule w pasiece mają pomiary w bieżącej metodzie
@@ -212,6 +212,11 @@ Podwidok „Monitorowanie warrozy” SHALL rysować wykres z osią X dnia pomiar
 - **THEN** widzi stan pusty z instrukcją dodania pierwszego pomiaru w karcie ula
 - **AND** nie widzi pustego układu osi
 
+#### Scenario: Chart note in info tooltip
+- **WHEN** użytkownik otworzy podwidok monitorowania
+- **THEN** pod wykresem nie ma stałego akapitu z uwagą o zbieraniu pomiarów
+- **AND** ikona „i” pokazuje w dymku tekst, że wykres zbiera pomiary ze wszystkich uli pasieki, a nowy pomiar dodaje się w karcie ula
+
 #### Scenario: Loading and error states
 - **WHEN** aplikacja pobiera notatki pomiarowe
 - **THEN** widok pokazuje stan ładowania
@@ -219,7 +224,7 @@ Podwidok „Monitorowanie warrozy” SHALL rysować wykres z osią X dnia pomiar
 - **THEN** widok pokazuje czytelny błąd i akcję ponowienia
 
 ### Requirement: Chart date range filter
-Wykres SHALL udostępniać nad wykresem pola „Od” i „Do”. Puste pole SHALL nie ograniczać zakresu z tej strony. Punkty, trendy, pasmo, legenda, podsumowanie i tabela danych SHALL obejmować wyłącznie pomiary z zakresu, granice włącznie. Zakres SHALL być stanem sesyjnym resetowanym przy zmianie pasieki, przejściu do „Ule” i wyłączeniu monitorowania; „Wyczyść” SHALL przywracać pełny zakres.
+Wykres SHALL udostępniać nad wykresem pola „Od” i „Do”; puste pole SHALL nie ograniczać zakresu z tej strony, a zakres SHALL obejmować wyłącznie pomiary z zakresu, granice włącznie. Oś X SHALL zaczynać się od „Od” i kończyć na „Do”; przy pustym polu od najwcześniejszego, przy pustym „Do” do najpóźniejszego pomiaru z zakresu. Zakres SHALL resetować się przy zmianie pasieki, przejściu do „Ule” i wyłączeniu monitorowania; „Wyczyść” SHALL przywracać pełny zakres.
 
 #### Scenario: Filter by measurement day range
 - **GIVEN** ul ma pomiary z dni 1 maja i 15 maja
@@ -244,6 +249,12 @@ Wykres SHALL udostępniać nad wykresem pola „Od” i „Do”. Puste pole SHA
 #### Scenario: Clear and reset the range
 - **WHEN** użytkownik kliknie „Wyczyść” albo przejdzie do podwidoku „Ule” i wróci do monitorowania
 - **THEN** pola „Od” i „Do” są puste, a wykres pokazuje wszystkie pomiary
+
+#### Scenario: Axis spans Od to Do
+- **GIVEN** ul ma pomiary z 10 maja i 20 maja
+- **WHEN** użytkownik ustawi „Od” na 1 maja i „Do” na 31 maja
+- **THEN** oś X zaczyna się 1 maja i kończy 31 maja
+- **AND** punkty nadal dotyczą wyłącznie pomiarów z zakresu Od–Do
 
 ### Requirement: Exponential trend and doubling time
 Dla każdego ula z co najmniej dwoma dodatnimi wynikami aplikacja SHALL wyznaczać trend wykładniczy przez regresję liniową `ln(wynik)` względem liczby dni, a następnie SHALL rysować dopasowaną krzywą i podawać wyliczony czas podwojenia w tygodniach. Wyniki zerowe SHALL pozostawać widoczne jako punkty, ale SHALL NOT być używane w logarytmicznym dopasowaniu. Przy mniej niż dwóch dodatnich punktach aplikacja SHALL NOT rysować dopasowanej linii trendu.
@@ -286,7 +297,7 @@ Po wybraniu jednego ula w legendzie wykres SHALL pokazywać pasmo odniesienia mi
 - **AND** opis wykresu nadal zawiera informację o podwojeniu co 3–4 tygodnie
 
 ### Requirement: Legend selects a single hive
-Legenda pod wykresem SHALL zawierać wyłącznie nazwy uli i próbki ich kolorów, bez wartości liczbowych. Kliknięcie nazwy SHALL filtrować wykres do punktów, trendu i pasma wybranego ula. Ponowne kliknięcie tej samej nazwy albo wybór „Wszystkie” SHALL przywracać wszystkie serie. Wybór SHALL być stanem sesyjnym i SHALL resetować się przy wejściu do innej pasieki.
+Legenda pod wykresem SHALL zawierać nazwę każdego ula z próbką jego linii w jego kolorze, bez wartości liczbowych, oraz legendę linii z próbkami i podpisami: pomiar, trend i — przy widocznym paśmie — podwojenie co 3 i co 4 tygodnie. Kliknięcie nazwy SHALL filtrować wykres do tego ula, a ponowne kliknięcie lub „Wszystkie” SHALL przywracać serie; wybór SHALL resetować się przy wejściu do innej pasieki.
 
 #### Scenario: Select one hive
 - **GIVEN** wykres pokazuje wiele uli
@@ -311,6 +322,20 @@ Legenda pod wykresem SHALL zawierać wyłącznie nazwy uli i próbki ich koloró
 - **GIVEN** ul nie ma pomiarów w bieżącej metodzie
 - **WHEN** użytkownik spróbuje kliknąć jego nazwę w legendzie
 - **THEN** wybór nie zmienia wykresu
+
+#### Scenario: Line legend explains chart lines
+- **GIVEN** wykres pokazuje pomiary i trendy uli
+- **WHEN** użytkownik otworzy podwidok monitorowania
+- **THEN** legenda pokazuje próbkę linii z punktem i podpis „Pojedynczy pomiar warrozy (kolor = ul)”
+- **AND** próbkę linii przerywanej z podpisem o trendzie wykładniczym ula w kolorze ula
+- **AND** nad wykresem nie ma pola wyboru ula ani przycisku „Odśwież”
+
+#### Scenario: Reference lines explained only with the band
+- **GIVEN** użytkownik wybrał jeden ul z dodatnim pomiarem
+- **WHEN** pasmo odniesienia jest widoczne
+- **THEN** legenda pokazuje zieloną przerywaną próbkę podwojenia co 3 tygodnie i bursztynową próbkę podwojenia co 4 tygodnie
+- **WHEN** użytkownik wybierze „Wszystkie” i pasmo znika
+- **THEN** wpisy pasma znikają z legendy linii
 
 ### Requirement: Skipped measurements are reported
 Pomiary zapisane metodą inną niż bieżąca metoda pasieki SHALL NOT być rysowane. Podwidok SHALL pokazywać liczbę pominiętych pomiarów i wyjaśnienie, że wracają po przywróceniu poprzedniej metody. Aplikacja SHALL NOT konwertować jednostek automatycznie.

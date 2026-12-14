@@ -1,0 +1,579 @@
+const { test, expect } = require('@playwright/test');
+const { installE2ESession } = require('../../helpers/session');
+const { openApiariesList } = require('../../helpers/navigation');
+
+const fs = require('fs');
+
+// Aplikacja buduje „dzisiaj” z komponentów lokalnych (frontend/src/index.js),
+// nie z UTC — toISOString() różni się o dobę między lokalną północą a UTC.
+function localDateString(date = new Date()) {
+  const pad = n => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function localDateOffset(offsetDays) {
+  const date = new Date();
+  date.setHours(12, 0, 0, 0);
+  date.setDate(date.getDate() + offsetDays);
+  return localDateString(date);
+}
+
+const baseHive = {
+  id: 'hive-breeding',
+  apiaryId: 'apiary-breeding',
+  name: 'Ul Oceny',
+  hiveType: 'korpusowy',
+  frameType: 'Wielkopolska',
+  broodFrameType: 'Wielkopolska',
+  broodFrameCount: 10,
+  maxBroodFrames: 24,
+  hasSuper: false,
+  superFrameType: 'Wielkopolska 1/2',
+  superCount: 0,
+  superFrameCount: 0,
+  maxSuperFrames: 18,
+  nfcLink: '',
+  queen: { hasOpalit: false, color: 'biały', number: '' },
+  pollenTrap: 'brak',
+  order: 0,
+  korpusy: [{ id: 'k1', hasQueen: true, hasExcluderAbove: false, hasFoilAbove: false, hasOpenEntrance: false }],
+  usesWorkFrame: false,
+  workFrameEnabledAt: '',
+  lastWorkFrameSection: 0,
+  lastWorkFrameCutDate: '',
+  breedingEvaluationEnabled: false
+};
+
+const unflaggedHive = {
+  ...baseHive,
+  id: 'hive-unflagged',
+  name: 'Ul Bez Oceny',
+  order: 1,
+  breedingEvaluationEnabled: false
+};
+
+function reviewNoteText(date) {
+  return [
+    '[BeeLog ocena hodowlana v1]',
+    `[DATA] Data przeglądu: ${date}`,
+    '[OCENA] Ocena ogólna (1–10): 3',
+    '[REKOMENDACJA] Rekomendacja: Obserwować',
+    '[Q1] Ile ramek czerwiu krytego znajduje się w gnieździe?: 4',
+    '[UWAGI] Uwagi: —'
+  ].join('\n');
+}
+
+function apiaryWith(hives) {
+  return {
+    id: 'apiary-breeding',
+    name: 'Pasieka Oceny',
+    apiaryType: 'towarowe',
+    adminId: 'breeding-user',
+    order: 0,
+    hives,
+    uliki: []
+  };
+}
+
+async function init(page, hives, notes, userSettings) {
+  await page.addInitScript(() => {
+    window.__E2E__ = true;
+    localStorage.setItem('beelog_language', 'pl');
+  });
+  await page.route('https://accounts.google.com/gsi/client', route => route.fulfill({
+    status: 200,
+    contentType: 'application/javascript',
+    body: 'window.google = { accounts: { id: { initialize() {}, renderButton() {} } } };'
+  }));
+  await page.goto('/');
+  const consent = page.getByRole('button', { name: 'Tylko niezbędne' });
+  if (await consent.isVisible()) await consent.click();
+
+  const apiaries = [apiaryWith(hives)];
+  const today = localDateString();
+  await page.evaluate(({ apiaries, hives, notes, today, userSettings }) => {
+    localStorage.setItem('__E2E_STATE__', JSON.stringify({
+      apiaries,
+      hives: { [apiaries[0].id]: hives },
+      notes: notes || {},
+      uliki: {},
+      userSettings: userSettings || undefined,
+      queenRearing: { breederQueens: [], starterColonies: [], finisherColonies: [], breedingFrames: [], rearingBatches: [], sequences: {} }
+    }));
+    window.__TODAY__ = today;
+  }, { apiaries, hives, notes, today, userSettings });
+
+  await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'breeding-user', email: 'breeding@beelog.test' }));
+  // Po zalogowaniu domyślnym widokiem jest To-Do; jego przycisk wstecz
+  // (pusta historia) prowadzi do połączonej listy pasieczysk.
+  await page.getByRole('button', { name: '← Powrót' }).click();
+  await expect(page.getByTestId('apiary-card')).toHaveCount(1);
+  await page.evaluate((apiaries) => window.app.ports.apiariesReceived.send(apiaries), apiaries);
+  await expect(page.getByTestId('apiary-card')).toContainText('Pasieka Oceny');
+}
+
+async function openHive(page) {
+  const hiveHeading = page.getByRole('heading', { name: /Karta Ula: Ul Oceny/ });
+  await expect(page.getByTestId('apiary-card').or(hiveHeading)).toBeVisible({ timeout: 5000 });
+  if (await hiveHeading.isVisible()) return;
+  await page.getByTestId('apiary-card').locator('h3').click();
+  await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Oceny/ })).toBeVisible();
+  await page.getByTestId('commercial-hive-card').locator('h3').click();
+  await expect(page.getByRole('heading', { name: /Karta Ula: Ul Oceny/ })).toBeVisible();
+}
+
+async function enableGlobalBreeding(page) {
+  await page.getByTestId('main-menu-toggle').click();
+  await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
+  await page.getByTestId('settings-section-toggle-pasieczyska').click();
+  await page.getByTestId('breeding-evaluation-toggle').check();
+  await page.getByRole('button', { name: 'Powrót' }).click();
+}
+
+async function enableHiveBreeding(page) {
+  await page.getByTestId('hive-section-toggle-settings').click();
+  await page.getByTestId('hive-breeding-evaluation-toggle').check();
+  await expect(page.getByTestId('hive-breeding-evaluation-toggle')).toBeChecked();
+}
+
+test.beforeEach(async ({ page }) => {
+  await installE2ESession(page);
+});
+
+test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 'openspec/specs/ui-ux-hive-detail/spec.md — Formularz danych technicznych czytelny na każdym ekranie' }] }, () => {
+  test('15. Generowanie linku NFC, pole readonly oraz kopiowanie', async ({ page }) => {
+      await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
+      await page.reload();
+      await page.evaluate(() => {
+        if (window.app && window.app.ports && window.app.ports.authStateChanged) {
+          window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
+        }
+      });
+
+      await openApiariesList(page);
+
+      // Dodaj Pasieczysko
+      await page.click('text=+ Dodaj Pasieczysko');
+      await page.fill('input[placeholder="Nazwa pasieczyska"]', 'Pasieka NFC');
+      await page.click('button:has-text("Zapisz")');
+      await page.click('text=Pasieka NFC');
+
+      // Dodaj Ul
+      await page.click('text=+ Dodaj Nowy Ul');
+      await page.fill('input[placeholder="np. Ul #04"]', 'Ul NFC');
+      await page.click('button:has-text("Zapisz")');
+      await page.click('text=Ul NFC');
+      await page.getByTestId('hive-section-toggle-settings').click();
+
+      // Sprawdź, czy pole linku NFC jest widoczne i ma wygenerowany link zawierający #hive/
+      const nfcInput = page.locator('label:has-text("Link do NFC:") + div input[readonly]');
+      await expect(nfcInput).toBeVisible();
+      const linkVal = await nfcInput.inputValue();
+      expect(linkVal).toContain('#hive/');
+
+      // Sprawdź przycisk kopiowania
+      await page.click('button:has-text("📋 Kopiuj link do NFC")');
+    });
+
+  test('17. Edytor korpusów w ulu towarowym', async ({ page }) => {
+      await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
+      await page.reload();
+      await page.evaluate(() => {
+        if (window.app && window.app.ports && window.app.ports.authStateChanged) {
+          window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
+        }
+      });
+
+      await openApiariesList(page);
+
+      // Dodaj pasieczysko towarowe
+      await page.click('text=+ Dodaj Pasieczysko');
+      await page.fill('input[placeholder="Nazwa pasieczyska"]', 'Pasieka Korpusowa');
+      await page.click('button:has-text("Zapisz")');
+      await page.click('text=Pasieka Korpusowa');
+
+      // Dodaj ul
+      await page.click('text=+ Dodaj Nowy Ul');
+      await page.fill('input[placeholder="np. Ul #04"]', 'Ul Korpusowy');
+      await page.click('button:has-text("Zapisz")');
+      await page.click('text=Ul Korpusowy');
+
+      await expect(page.locator('text=Edytor Korpusów')).toBeVisible();
+      await expect(page.locator('text=Korpus #1')).toBeVisible();
+
+      const korpusOrder = async () => page.locator('[data-korpus-id]').evaluateAll(
+        nodes => nodes.map(node => node.getAttribute('data-korpus-id'))
+      );
+      const dragKorpusTo = async (sourceSelector, targetSelector) => {
+        const sourceLocator = page.locator(sourceSelector).locator('[data-korpus-drag-handle]');
+        const targetLocator = page.locator(targetSelector);
+        await sourceLocator.scrollIntoViewIfNeeded();
+        const source = await sourceLocator.boundingBox();
+        await page.mouse.move(source.x + source.width / 2, source.y + source.height / 2);
+        await page.mouse.down();
+        await targetLocator.scrollIntoViewIfNeeded();
+        const target = await targetLocator.boundingBox();
+        await page.mouse.move(target.x + target.width / 2, target.y + target.height / 2, { steps: 8 });
+        await page.mouse.up();
+      };
+
+      await expect.poll(korpusOrder).toEqual(['1']);
+
+      // Dodanie nad wskazanym korpusem (również gdy nie jest pierwszy).
+      await page.locator('[data-korpus-id="1"] button[title="Dodaj korpus nad"]').click();
+      await expect.poll(korpusOrder).toEqual(['2', '1']);
+
+      // Dodanie pod wskazanym korpusem.
+      await page.locator('[data-korpus-id="2"] button[title="Dodaj korpus pod"]').click();
+      await expect.poll(korpusOrder).toEqual(['2', '3', '1']);
+
+      // Dodanie nad i pod korpusem ze środka stosu.
+      await page.locator('[data-korpus-id="3"] button[title="Dodaj korpus nad"]').click();
+      await expect.poll(korpusOrder).toEqual(['2', '4', '3', '1']);
+      await page.locator('[data-korpus-id="4"] button[title="Dodaj korpus pod"]').click();
+      await expect.poll(korpusOrder).toEqual(['2', '4', '5', '3', '1']);
+      await expect(page.locator('[data-korpus-id="1"]')).toContainText('Korpus #1');
+
+      // Dane matki i kraty pozostają przy tym samym korpusie.
+      const korpus3 = page.locator('[data-korpus-id="3"]');
+      await korpus3.locator('label:has-text("Matka") input[type="checkbox"]').check();
+      await korpus3.locator('label:has-text("Krata") input[type="checkbox"]').check();
+      await korpus3.locator('label:has-text("Folia na korpusie") input[type="checkbox"]').check();
+      await korpus3.locator('label:has-text("Otwarty wylotek w korpusie") input[type="checkbox"]').check();
+      await expect(korpus3.locator('label:has-text("Matka") input[type="checkbox"]')).toBeChecked();
+      await expect(korpus3.locator('label:has-text("Krata") input[type="checkbox"]')).toBeChecked();
+      await expect(korpus3.locator('label:has-text("Folia na korpusie") input[type="checkbox"]')).toBeChecked();
+      await expect(korpus3.locator('label:has-text("Otwarty wylotek w korpusie") input[type="checkbox"]')).toBeChecked();
+      await expect(korpus3).toContainText('Szczelna folia nad korpusem');
+      await page.locator('button[title="Zapisz pełny stan ula jako notatkę"]').click();
+      await expect(page.locator('body')).toContainText('Korpusy (od góry):');
+      await expect(page.locator('body')).toContainText('Korpus #3: matka tak, krata nad korpusem tak, folia nad korpusem tak, otwarty wylotek tak');
+
+      // Usunięcie korpusu ze środka usuwa jego ID, nie najniższy korpus.
+      await page.locator('[data-korpus-id="4"] button[title="Usuń ten korpus"]').click();
+      await expect.poll(korpusOrder).toEqual(['2', '5', '3', '1']);
+      await expect(page.locator('[data-korpus-id="3"] label:has-text("Matka") input[type="checkbox"]')).toBeChecked();
+      await expect(page.locator('[data-korpus-id="3"] label:has-text("Krata") input[type="checkbox"]')).toBeChecked();
+      await expect(page.locator('[data-korpus-id="3"] label:has-text("Folia na korpusie") input[type="checkbox"]')).toBeChecked();
+      await expect(page.locator('[data-korpus-id="3"] label:has-text("Otwarty wylotek w korpusie") input[type="checkbox"]')).toBeChecked();
+
+      // Upuszczenie w górnej strefie przesuwa korpus nad cel.
+      await dragKorpusTo('[data-korpus-id="1"]', '[data-korpus-id="3"] [data-korpus-drop$="|before"]');
+      await expect.poll(korpusOrder).toEqual(['2', '5', '1', '3']);
+      await expect(page.locator('[data-korpus-id="1"]')).toContainText('Korpus #1');
+
+      // Przy aktualnym zachowaniu ula upuszczenie pod korpusem z matką nie zmienia kolejności.
+      await dragKorpusTo('[data-korpus-id="1"]', '[data-korpus-id="3"] [data-korpus-drop$="|after"]');
+      await expect.poll(korpusOrder).toEqual(['2', '5', '1', '3']);
+      await expect(page.locator('[data-korpus-id="1"]')).toContainText('Korpus #1');
+
+      // Pozostałe usunięcia oraz blokada usunięcia ostatniego korpusu.
+      await page.locator('[data-korpus-id="3"] button[title="Usuń ten korpus"]').click();
+      await expect.poll(korpusOrder).toEqual(['2', '5', '1']);
+      await page.locator('[data-korpus-id="1"] button[title="Usuń ten korpus"]').click();
+      await expect.poll(korpusOrder).toEqual(['2', '5']);
+      await page.locator('[data-korpus-id="2"] button[title="Usuń ten korpus"]').click();
+      await expect.poll(korpusOrder).toEqual(['5']);
+      await expect(page.locator('[data-korpus-id="5"] button[disabled]')).toHaveCount(1);
+    });
+
+  test('6.5. Tworzenie i konfiguracja uli typu leżak i kombinowany', async ({ page }) => {
+      await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
+      await page.reload();
+      await page.evaluate(() => {
+        if (window.app && window.app.ports && window.app.ports.authStateChanged) {
+          window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
+        }
+      });
+
+      await openApiariesList(page);
+
+      // Dodaj pasieczysko
+      await page.click('text=+ Dodaj Pasieczysko');
+      await page.fill('input[placeholder="Nazwa pasieczyska"]', 'Pasieka Leżakowa');
+      await page.click('button:has-text("Zapisz")');
+
+      await page.click('text=Pasieka Leżakowa');
+      await expect(page.locator('text=Pasieka: Pasieka Leżakowa')).toBeVisible();
+
+      // Dodaj ul leżak z nadstawką
+      await page.click('text=+ Dodaj Nowy Ul');
+      await page.fill('input[placeholder="np. Ul #04"]', 'Ul Leżak 1');
+      await page.selectOption('select', { value: 'lezak' });
+      await page.check('input#newHiveHasSuperCheck');
+      await page.click('button:has-text("Zapisz")');
+      await expect(page.locator('text=Ul Leżak 1')).toBeVisible();
+
+      // Wejdź w kartę ula leżaka i sprawdź konfigurację
+      await page.click('text=Ul Leżak 1');
+      await expect(page.locator('text=Karta Ula: Ul Leżak 1')).toBeVisible();
+      await page.getByTestId('hive-section-toggle-settings').click();
+      await expect(page.locator('text=Konfiguracja Gniazda i Nadstawek')).toBeVisible();
+      await expect(page.locator('text=Maks. pojemność: 24 ramek')).toBeVisible();
+      await expect(page.locator('text=10 / 24')).toBeVisible();
+
+      // Zwiększ liczbę ramek w gnieździe przyciskiem ➕
+      await page.click('button:has-text("➕")');
+      await expect(page.locator('text=11 / 24')).toBeVisible();
+
+      // Zmniejsz liczbę ramek w gnieździe przyciskiem ➖
+      await page.click('button:has-text("➖")');
+      await expect(page.locator('text=10 / 24')).toBeVisible();
+
+      // Sprawdź przełączanie pola "Czy jest nadstawka" w widoku ula
+      await expect(page.locator('input#detailHasSuperCheck')).toBeChecked();
+      await page.uncheck('input#detailHasSuperCheck');
+      await expect(page.locator('input#detailHasSuperCheck')).not.toBeChecked();
+      await expect(page.locator('text=Brak nadstawki')).toBeVisible();
+      await page.check('input#detailHasSuperCheck');
+      await expect(page.locator('input#detailHasSuperCheck')).toBeChecked();
+      await expect(page.locator('text=Typ ramki nadstawkowej')).toBeVisible();
+
+      // Wróć do listy uli i dodaj ul kombinowany
+      await page.click('button:has-text("← Powrót")');
+      await page.click('text=+ Dodaj Nowy Ul');
+      await page.fill('input[placeholder="np. Ul #04"]', 'Ul Kombinowany 1');
+      await page.selectOption('select', { value: 'kombinowany' });
+      await page.click('button:has-text("Zapisz")');
+      await expect(page.locator('text=Ul Kombinowany 1')).toBeVisible();
+
+      // Wejdź w kartę ula kombinowanego i przetestuj przyciski nadstawek
+      await page.click('text=Ul Kombinowany 1');
+      await expect(page.locator('text=Karta Ula: Ul Kombinowany 1')).toBeVisible();
+      await expect(page.locator('text=Liczba nadstawek: 1')).toBeVisible();
+
+      // Kliknij "Dodaj nadstawkę"
+      await page.click('button:has-text("➕ Dodaj nadstawkę")');
+      await expect(page.locator('text=Liczba nadstawek: 2')).toBeVisible();
+
+      // Kliknij "Zabierz nadstawkę"
+      await page.click('button:has-text("➖ Zabierz nadstawkę")');
+      await expect(page.locator('text=Liczba nadstawek: 1')).toBeVisible();
+    });
+
+  test('enabling flags shows the evaluation panel and saving creates one tagged review note', async ({ page }) => {
+    await init(page, [baseHive], {});
+    await openHive(page);
+
+    await expect(page.getByTestId('hive-section-toggle-evaluation')).toHaveCount(0);
+
+    await enableGlobalBreeding(page);
+    await openHive(page);
+    await enableHiveBreeding(page);
+
+    const stateAfterEnable = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    expect(stateAfterEnable.userSettings.enableBreedingEvaluation).toBe(true);
+    expect(stateAfterEnable.hives['apiary-breeding'].find(h => h.id === 'hive-breeding').breedingEvaluationEnabled).toBe(true);
+
+    const toggle = page.getByTestId('hive-section-toggle-evaluation');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('breeding-evaluation-form')).toBeHidden();
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('breeding-evaluation-form')).toBeVisible();
+
+    const today = await page.evaluate(() => window.__TODAY__);
+    await expect(page.getByTestId('breeding-evaluation-date')).toHaveValue(today);
+    await page.getByTestId('breeding-evaluation-Q1').fill('6');
+    await page.getByTestId('breeding-evaluation-Q3').selectOption('5');
+    await page.getByTestId('breeding-evaluation-Q7').selectOption('Nie');
+    await page.getByTestId('breeding-evaluation-Q9a').fill('0');
+    await page.getByTestId('breeding-evaluation-Q9b').fill('0');
+
+    await page.getByTestId('breeding-evaluation-Q17-add').click();
+    await page.getByTestId('breeding-evaluation-Q17-add').click();
+    await page.getByTestId('breeding-evaluation-Q17-name-0').fill('rzepak');
+    await page.getByTestId('breeding-evaluation-Q17-kg-0').fill('12');
+    await page.getByTestId('breeding-evaluation-Q17-name-1').fill('akacja');
+    await page.getByTestId('breeding-evaluation-Q17-kg-1').fill('8');
+    await expect(page.getByTestId('breeding-evaluation-Q17-total')).toContainText('20');
+
+    await page.getByTestId('breeding-evaluation-Q20-1').check();
+    await page.getByTestId('breeding-evaluation-Q21a').fill('2.5');
+    await page.getByTestId('breeding-evaluation-Q21b').selectOption('Test alkoholem');
+    await page.getByTestId('breeding-evaluation-Q22').fill('90');
+    await page.getByTestId('breeding-evaluation-score').selectOption('4');
+    await page.getByTestId('breeding-evaluation-recommendation').selectOption('Zostawić matkę');
+    await page.getByTestId('breeding-evaluation-notes').fill('Rodzina spokojna.');
+
+    await page.getByTestId('breeding-evaluation-save').click();
+
+    await expect(page.getByTestId('hive-section-toggle-evaluation')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('body')).toContainText('[BeeLog ocena hodowlana v1]');
+    await expect(page.locator('body')).toContainText('rzepak: 12 kg; akacja: 8 kg');
+
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    expect(state.notes['hive-breeding']).toHaveLength(1);
+    expect(state.notes['hive-breeding'][0].tags).toEqual([]);
+    expect(state.notes['hive-breeding'][0].text).toContain('[DATA] Data przeglądu: ' + today);
+    expect(state.notes['hive-breeding'][0].text).toContain('[Q17T]');
+
+    await expect(page.getByTestId('breeding-evaluation-Q1')).toHaveValue('');
+  });
+
+  test('validation blocks saving and keeps entered data', async ({ page }) => {
+    await init(page, [{ ...baseHive, breedingEvaluationEnabled: true }], {});
+    await enableGlobalBreeding(page);
+    await openHive(page);
+    await page.getByTestId('hive-section-toggle-evaluation').click();
+
+    await page.getByTestId('breeding-evaluation-Q22').fill('101');
+    await page.getByTestId('breeding-evaluation-Q21a').fill('3');
+    await page.getByTestId('breeding-evaluation-save').click();
+    await expect(page.getByTestId('breeding-evaluation-error-Q22')).toBeVisible();
+    await expect(page.getByTestId('breeding-evaluation-error-Q21b')).toBeVisible();
+    await expect(page.getByTestId('breeding-evaluation-Q22')).toHaveValue('101');
+
+    let state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    expect(state.notes['hive-breeding'] || []).toHaveLength(0);
+
+    const tomorrow = localDateOffset(1);
+    await page.getByTestId('breeding-evaluation-date').fill(tomorrow);
+    await page.getByTestId('breeding-evaluation-save').click();
+    await expect(page.getByTestId('breeding-evaluation-error-DATA')).toBeVisible();
+
+    state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    expect(state.notes['hive-breeding'] || []).toHaveLength(0);
+  });
+
+  test('per-hive export downloads CSV and an empty range keeps the dialog open', async ({ page }) => {
+    const today = localDateString();
+    await init(page, [{ ...baseHive, breedingEvaluationEnabled: true }], {
+      'hive-breeding': [
+        { id: 'note-breeding-1', text: reviewNoteText(today), authorId: 'breeding-user', authorEmail: 'breeding@beelog.test', timestamp: today, timestampEpoch: 0, timestampDate: today, tags: [] },
+        { id: 'note-ordinary', text: 'Zwykła notatka', authorId: 'breeding-user', authorEmail: 'breeding@beelog.test', timestamp: today, timestampEpoch: 0, timestampDate: today, tags: [] }
+      ]
+    }, { frameTypes: ['Wielkopolska'], enableBreedingEvaluation: true, enablePasieczyskaTowarowe: true });
+
+    await openHive(page);
+    await page.getByTestId('hive-section-toggle-evaluation').click();
+
+    const exportButton = page.getByTestId('hive-evaluation-export');
+    await exportButton.click();
+    await expect(page.getByTestId('evaluation-export-dialog')).toBeVisible();
+    await expect(page.getByTestId('evaluation-export-from')).toBeFocused();
+    await expect(page.getByTestId('evaluation-export-from')).toHaveValue(today.slice(0, 4) + '-01-01');
+    await expect(page.getByTestId('evaluation-export-to')).toHaveValue(today);
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('evaluation-export-confirm').click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe(`beelog-ocena-hodowlana-hive-breeding-${today.slice(0, 4)}-01-01-${today}.csv`);
+    const csvPath = await download.path();
+    const csv = fs.readFileSync(csvPath, 'utf8');
+    expect(csv.startsWith('\uFEFF')).toBe(true);
+    expect(csv).toContain('Data przeglądu');
+    expect(csv).toContain('hive-breeding');
+    expect(csv).toContain('note-breeding-1');
+    expect(csv).not.toContain('note-ordinary');
+    await expect(page.getByTestId('evaluation-export-dialog')).toHaveCount(0);
+    await expect(exportButton).toBeFocused();
+
+    await exportButton.click();
+    await page.getByTestId('evaluation-export-from').fill('2000-01-01');
+    await page.getByTestId('evaluation-export-to').fill('2000-01-02');
+    await page.getByTestId('evaluation-export-confirm').click();
+    await expect(page.getByTestId('evaluation-export-error')).toBeVisible();
+    await expect(page.getByTestId('evaluation-export-dialog')).toBeVisible();
+
+    await page.getByTestId('evaluation-export-from').press('Escape');
+    await expect(page.getByTestId('evaluation-export-dialog')).toHaveCount(0);
+    await expect(exportButton).toBeFocused();
+  });
+
+  test('settings export includes only flagged hives from commercial apiaries', async ({ page }) => {
+    const today = localDateString();
+    await init(page, [{ ...baseHive, breedingEvaluationEnabled: true }, unflaggedHive], {
+      'hive-breeding': [
+        { id: 'note-flagged', text: reviewNoteText(today), authorId: 'breeding-user', authorEmail: 'breeding@beelog.test', timestamp: today, timestampEpoch: 0, timestampDate: today, tags: [] }
+      ],
+      'hive-unflagged': [
+        { id: 'note-unflagged', text: reviewNoteText(today), authorId: 'breeding-user', authorEmail: 'breeding@beelog.test', timestamp: today, timestampEpoch: 0, timestampDate: today, tags: [] }
+      ]
+    }, { frameTypes: ['Wielkopolska'], enableBreedingEvaluation: true, enablePasieczyskaTowarowe: true });
+
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
+    await page.getByTestId('settings-section-toggle-pasieczyska').click();
+    const exportButton = page.getByTestId('breeding-evaluation-export');
+    await expect(exportButton).toBeEnabled();
+    await exportButton.click();
+    await expect(page.getByTestId('evaluation-export-dialog')).toBeVisible();
+
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByTestId('evaluation-export-confirm').click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe(`beelog-ocena-hodowlana-wszystkie-ule-${today.slice(0, 4)}-01-01-${today}.csv`);
+    const csv = fs.readFileSync(await download.path(), 'utf8');
+    expect(csv).toContain('note-flagged');
+    expect(csv).not.toContain('note-unflagged');
+    await expect(page.getByTestId('evaluation-export-dialog')).toHaveCount(0);
+    await expect(exportButton).toBeFocused();
+  });
+
+  test('spacing between settings and evaluation tabs matches spacing between evaluation and varroa tabs', async ({ page }) => {
+    await init(page, [{ ...baseHive, breedingEvaluationEnabled: true, varroaMonitoringEnabled: true }], {}, { frameTypes: ['Wielkopolska'], enableBreedingEvaluation: true, enableVarroaMonitoring: true, enablePasieczyskaTowarowe: true });
+    await openHive(page);
+
+    const settingsToggle = page.getByTestId('hive-section-toggle-settings');
+    const evaluationToggle = page.getByTestId('hive-section-toggle-evaluation');
+    const varroaToggle = page.getByTestId('hive-section-toggle-varroa');
+    await expect(settingsToggle).toBeVisible();
+    await expect(evaluationToggle).toBeVisible();
+    await expect(varroaToggle).toBeVisible();
+
+    const settingsBox = await settingsToggle.boundingBox();
+    const evaluationBox = await evaluationToggle.boundingBox();
+    const varroaBox = await varroaToggle.boundingBox();
+    expect(settingsBox).not.toBeNull();
+    expect(evaluationBox).not.toBeNull();
+    expect(varroaBox).not.toBeNull();
+
+    const settingsToEvaluation = evaluationBox.y - (settingsBox.y + settingsBox.height);
+    const evaluationToVarroa = varroaBox.y - (evaluationBox.y + evaluationBox.height);
+    expect(Math.abs(settingsToEvaluation - evaluationToVarroa)).toBeLessThanOrEqual(1);
+    expect(settingsToEvaluation).toBeLessThanOrEqual(12);
+  });
+
+  test('cold deep link #hive waits for sign-in and opens the hive (NEW-05)', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('__E2E_STATE__', JSON.stringify({
+      apiaries: [{ id: 'ap-cold-hive', name: 'Pasieka Zimnego Linku', apiaryType: 'towarowe', adminId: 'cold-hive-user', order: 0, hives: [] }],
+      hives: { 'ap-cold-hive': [{ id: 'hive-cold-1', apiaryId: 'ap-cold-hive', name: 'Ul Zimny', hiveType: 'korpusowy', frameType: 'Wielkopolska', broodFrameType: 'Wielkopolska', broodFrameCount: 10, maxBroodFrames: 24, hasSuper: false, superFrameType: '', superCount: 0, superFrameCount: 0, maxSuperFrames: 18, nfcLink: '', queen: { hasOpalit: false, color: 'biały', number: '' }, pollenTrap: 'brak', order: 0, korpusy: [], usesWorkFrame: false, workFrameEnabledAt: '', lastWorkFrameSection: 0, lastWorkFrameCutDate: '' }] },
+      uliki: {}, notes: {}
+    })));
+    await page.evaluate(() => { window.location.hash = '#hive/ap-cold-hive/hive-cold-1'; });
+    await page.reload();
+    await expect(page.getByTestId('public-login-button')).toBeVisible();
+    await page.getByTestId('public-login-button').click();
+    await page.locator('#google-signin-button').waitFor({ state: 'attached' });
+    await page.evaluate(() => {
+      const container = document.getElementById('google-signin-button');
+      if (container && window.google?.accounts?.id) {
+        window.google.accounts.id.initialize({});
+        window.google.accounts.id.renderButton(container, { locale: 'pl' });
+      }
+    });
+    await expect(page.getByTestId('google-signin-button')).toBeVisible();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'cold-hive-user', email: 'coldhive@beelog.test' }));
+    await expect(page.locator('text=Karta Ula: Ul Zimny')).toBeVisible();
+  });
+
+  test('page reload on hive detail falls back to the default view after sign-in (NEW-10)', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('__E2E_STATE__', JSON.stringify({
+      apiaries: [{ id: 'ap-reload-hive', name: 'Pasieka Reload', apiaryType: 'towarowe', adminId: 'reload-hive-user', order: 0, hives: [] }],
+      hives: { 'ap-reload-hive': [{ id: 'hive-reload-1', apiaryId: 'ap-reload-hive', name: 'Ul Reload', hiveType: 'korpusowy', frameType: 'Wielkopolska', broodFrameType: 'Wielkopolska', broodFrameCount: 10, maxBroodFrames: 24, hasSuper: false, superFrameType: '', superCount: 0, superFrameCount: 0, maxSuperFrames: 18, nfcLink: '', queen: { hasOpalit: false, color: 'biały', number: '' }, pollenTrap: 'brak', order: 0, korpusy: [], usesWorkFrame: false, workFrameEnabledAt: '', lastWorkFrameSection: 0, lastWorkFrameCutDate: '' }] },
+      uliki: {}, notes: {}
+    })));
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'reload-hive-user', email: 'reloadhive@beelog.test' }));
+    await openApiariesList(page);
+    await page.getByText('Pasieka Reload').click();
+    await page.getByText('Ul Reload').click();
+    await expect(page.locator('text=Karta Ula: Ul Reload')).toBeVisible();
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'reload-hive-user', email: 'reloadhive@beelog.test' }));
+    await expect(page.locator('text=Karta Ula: Ul Reload')).toBeHidden();
+    await expect(page.getByTestId('todo-view').or(page.getByText('Twoje Pasieczyska'))).toBeVisible();
+  });
+
+});

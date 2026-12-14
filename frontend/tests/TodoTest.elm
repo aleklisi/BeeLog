@@ -2,10 +2,15 @@ module TodoTest exposing (suite)
 
 import Dict
 import Expect
-import QueenRearing.Domain as Domain
+import QueenRearing.Occupancy as Occupancy
+import QueenRearing.Schedule as Schedule
 import Test exposing (..)
 import Todo.Rules as Rules
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
+import Types.Language exposing (..)
+import Types.Note exposing (..)
+import Types.Ulik exposing (..)
 import Types.QueenRearing as QR
 import Types.Todo exposing (..)
 
@@ -82,7 +87,7 @@ baseUlik id name state =
     }
 
 
-baseBatch : String -> String -> Domain.BatchStatus -> QR.RepeatingBatch
+baseBatch : String -> String -> Schedule.BatchStatus -> QR.RepeatingBatch
 baseBatch id number status =
     { id = id
     , number = number
@@ -116,8 +121,8 @@ baseBatch id number status =
 fullQrData : List QR.RepeatingBatch -> QR.QueenRearingData
 fullQrData batches =
     { breederQueens = [ { id = "bq-1", breed = "Carnica", line = "Galicja", markingColor = "biały", markingCode = "1", hiveNumber = 1, active = True } ]
-    , starterColonies = [ { id = "st-1", name = "Starter 1", hiveNumber = 2, availability = Domain.Reserved, completedSeries = 0, activeBatchId = Nothing } ]
-    , finisherColonies = [ { id = "fn-1", name = "Finisher 1", hiveNumber = 3, availability = Domain.Reserved, completedSeries = 0, activeBatchId = Nothing } ]
+    , starterColonies = [ { id = "st-1", name = "Starter 1", hiveNumber = 2, availability = Occupancy.Reserved, completedSeries = 0, activeBatchId = Nothing } ]
+    , finisherColonies = [ { id = "fn-1", name = "Finisher 1", hiveNumber = 3, availability = Occupancy.Reserved, completedSeries = 0, activeBatchId = Nothing } ]
     , breedingFrames = [ { id = "bf-1", number = "RH-1", larvaeCount = 20, nfcTagId = "", nfcLink = "" } ]
     , rearingBatches = batches
     }
@@ -435,19 +440,19 @@ suite =
                     let
                         bOverdue =
                             let
-                                b = baseBatch "b1" "S-01" Domain.InStarter
+                                b = baseBatch "b1" "S-01" Schedule.InStarter
                             in
                             { b | starterTransferAt = Just "2026-06-14" }
 
                         bSoon =
                             let
-                                b = baseBatch "b2" "S-02" Domain.InStarter
+                                b = baseBatch "b2" "S-02" Schedule.InStarter
                             in
                             { b | starterTransferAt = Just "2026-06-15" }
 
                         bDeadline =
                             let
-                                b = baseBatch "b3" "S-03" Domain.InIncubator
+                                b = baseBatch "b3" "S-03" Schedule.InIncubator
                             in
                             { b
                                 | emergenceAt = Nothing
@@ -470,25 +475,25 @@ suite =
                     let
                         bStarter =
                             let
-                                b = baseBatch "bs" "S-ST" Domain.InStarter
+                                b = baseBatch "bs" "S-ST" Schedule.InStarter
                             in
                             { b | graftedAt = "2026-06-15", starterDurationDays = 5, starterColonyId = Nothing }
 
                         bFinisher =
                             let
-                                b = baseBatch "bf" "S-FN" Domain.InFinisher
+                                b = baseBatch "bf" "S-FN" Schedule.InFinisher
                             in
                             { b | graftedAt = "2026-06-15", isolationDay = 10, finisherColonyId = Nothing }
 
                         bIncubator =
                             let
-                                b = baseBatch "bi" "S-IN" Domain.InIncubator
+                                b = baseBatch "bi" "S-IN" Schedule.InIncubator
                             in
                             { b | graftedAt = "2026-06-15", emergenceDay = 12, incubatorBar = Nothing }
 
                         bPlanned =
                             let
-                                b = baseBatch "bp" "S-PL" Domain.Planned
+                                b = baseBatch "bp" "S-PL" Schedule.Planned
                             in
                             { b | starterColonyId = Nothing, breedingFrameId = Nothing }
 

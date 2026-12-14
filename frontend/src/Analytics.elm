@@ -3,6 +3,7 @@ module Analytics exposing (viewSectionInfo, trackSectionViewCmd, trackFeatureUse
 import Ports exposing (..)
 import Json.Encode as Encode
 import Types.Core exposing (..)
+import Types.Language exposing (..)
 
 viewSectionInfo : ViewState -> Maybe { section : String, screenName : String }
 viewSectionInfo vs =

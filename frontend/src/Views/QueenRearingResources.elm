@@ -4,13 +4,14 @@ import Dict
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
-import I18n exposing (Translations)
-import QueenRearing.Domain as QueenDomain
+import I18n.Common exposing (CommonTranslations)
+import QueenRearing.Schedule as Schedule
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
 import Ui.Components as Ui
 
 
-queenRearingResourcesView : Translations -> Model -> Html Msg
+queenRearingResourcesView : CommonTranslations -> Model -> Html Msg
 queenRearingResourcesView t model =
     let
         english =
@@ -300,14 +301,14 @@ queenRearingResourcesView t model =
                                 graftDate
 
                             else
-                                QueenDomain.resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays graftDate
+                                Schedule.resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays graftDate
 
                         endDate =
                             if starters then
-                                QueenDomain.resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays graftDate
+                                Schedule.resolveMilestoneDate batch.starterTransferAt batch.starterDurationDays graftDate
 
                             else
-                                QueenDomain.resolveMilestoneDate batch.isolationAt batch.isolationDay graftDate
+                                Schedule.resolveMilestoneDate batch.isolationAt batch.isolationDay graftDate
                     in
                     div [ class "rounded border p-3", attribute "data-testid" ("qr-occupancy-" ++ batch.id) ]
                         [ strong [] [ text (tr "Batch " "Seria " ++ batch.number) ]
@@ -316,19 +317,19 @@ queenRearingResourcesView t model =
                             [ text
                                 (tr "Status: " "Status: "
                                     ++ (case batch.status of
-                                            QueenDomain.Planned ->
+                                            Schedule.Planned ->
                                                 tr "Planned" "Zaplanowana"
 
-                                            QueenDomain.InStarter ->
+                                            Schedule.InStarter ->
                                                 tr "In starter" "W starterze"
 
-                                            QueenDomain.InFinisher ->
+                                            Schedule.InFinisher ->
                                                 tr "In finisher" "W finisherze"
 
-                                            QueenDomain.InIncubator ->
+                                            Schedule.InIncubator ->
                                                 tr "In incubator" "W cieplarce"
 
-                                            QueenDomain.Completed ->
+                                            Schedule.Completed ->
                                                 tr "Completed" "Zakończona"
                                        )
                                 )

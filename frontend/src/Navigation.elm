@@ -1,4 +1,4 @@
-module Navigation exposing (maxNavigationHistory, NavigationHistoryMode(..), isRecordableView, recordHistory, applyNavigation)
+module Navigation exposing (maxNavigationHistory, NavigationHistoryMode(..), isRecordableView, recordHistory, applyNavigation, pushPathCmd, navigateToView)
 
 import Browser.Navigation as Nav
 import Dict
@@ -7,11 +7,45 @@ import Maybe exposing (..)
 import Ports exposing (..)
 import Route
 import Types.Core exposing (..)
+import Types.User exposing (..)
 import ModelSync exposing (syncApiaryContents, refreshTodo)
 
 maxNavigationHistory : Int
 maxNavigationHistory =
     20
+
+
+pushPathCmd : Model -> String -> Cmd Msg
+pushPathCmd model path =
+    case model.key of
+        Just key ->
+            Nav.pushUrl key path
+
+        Nothing ->
+            Cmd.none
+
+
+navigateToView : ViewState -> Model -> ( Model, Cmd Msg )
+navigateToView state model =
+    let
+        ( navModel, navCmd ) =
+            applyNavigation RecordView state model
+
+        resetModel =
+            case state of
+                HiveListView { apiaryId } ->
+                    { navModel
+                        | commercialHiveSubView = CHSubViewHives
+                        , varroaSelectedHiveId = Nothing
+                        , varroaChartDateFrom = ""
+                        , varroaChartDateTo = ""
+                        , varroaLoadedApiaryId = Nothing
+                    }
+
+                _ ->
+                    navModel
+    in
+    ( resetModel, navCmd )
 
 
 type NavigationHistoryMode

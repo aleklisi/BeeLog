@@ -5,13 +5,14 @@ import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Json.Decode as Decode
 import Types.Core exposing (..)
+import Types.Language exposing (..)
 import Types.Todo exposing (TodoGroup, TodoItem, TodoSeverity(..), TodoTarget(..))
 import Todo.Rules as TodoRules
-import I18n exposing (Translations)
+import I18n.Common exposing (CommonTranslations)
 import Ui.Components as Ui
 
 
-todoView : Translations -> Model -> Html Msg
+todoView : CommonTranslations -> Model -> Html Msg
 todoView t model =
     let
         english =
@@ -133,7 +134,7 @@ loadingState english cardBg textColor =
         ]
 
 
-groupSection : Translations -> Bool -> String -> String -> String -> String -> TodoGroup -> Html Msg
+groupSection : CommonTranslations -> Bool -> String -> String -> String -> String -> TodoGroup -> Html Msg
 groupSection t english cardBg textColor headingColor borderColor group =
     section
         [ attribute "aria-label" group.sectionTitle
@@ -148,7 +149,7 @@ groupSection t english cardBg textColor headingColor borderColor group =
         ]
 
 
-todoItemView : Translations -> Bool -> String -> String -> String -> String -> TodoItem -> Html Msg
+todoItemView : CommonTranslations -> Bool -> String -> String -> String -> String -> TodoItem -> Html Msg
 todoItemView t english cardBg textColor headingColor _ item =
     let
         onClickMsg =

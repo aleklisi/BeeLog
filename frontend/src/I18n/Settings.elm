@@ -1,0 +1,109 @@
+module I18n.Settings exposing (SettingsTranslations, english, localizeSettings, polish, translationValues)
+
+import Types.Language exposing (Language(..))
+
+
+type alias SettingsTranslations =
+    { localize : String -> String
+    , isEnglish : Bool
+    , general : String
+    , language : String
+    , polish : String
+    , english : String
+    , darkMode : String
+    , lightMode : String
+    , account : String
+    , appearance : String
+    , signedInEmail : String
+    , sectionCommercial : String
+    , enableCommercial : String
+    , commercialHelp : String
+    , frameTypes : String
+    , frameTypesHelp : String
+    , newFrameType : String
+    , sectionMating : String
+    , enableMating : String
+    , matingHelp : String
+    , ulikTypes : String
+    , ulikTypesHelp : String
+    , newUlikType : String
+    , breedLines : String
+    , breedLinesHelp : String
+    , newBreedLine : String
+    , hatchingMatingDays : String
+    , hatchingMatingHelp : String
+    , maxHistory : String
+    , maxHistoryHelp : String
+    , enableQueenRearing : String
+    , queenRearingDefaults : String
+    , graftCount : String
+    , starterDuration : String
+    , isolationDay : String
+    , emergenceDay : String
+    , publicProfile : String
+    , publicProfileDescription : String
+    , publicAddressSlug : String
+    , displayName : String
+    , descriptionMarkdown : String
+    , descriptionCharCount : String
+    , addressText : String
+    , phoneOptional : String
+    , choosePhoto : String
+    , removePhoto : String
+    , photoPreview : String
+    , publishProfile : String
+    , previewPublicPage : String
+    , copyPublicLink : String
+    , confirmSlugChangeTitle : String
+    , confirmSlugChangeText : String
+    , confirmSlugChangeButton : String
+    , cancelButton : String
+    , deleteProfile : String
+    , slugHelper : String
+    , enableVarroaMonitoring : String
+    , varroaMonitoringHelp : String
+    , varroaMonitoringDisabledHelp : String
+    , back : String
+    , settings : String
+    , add : String
+    , save : String
+    , remove : String
+    , queenRearing : String
+    }
+
+
+polish : SettingsTranslations
+polish =
+    { localize = localizeSettings PL, isEnglish = False, general = "Ogólne", language = "Język", polish = "Polski", english = "English", darkMode = "✨ Zmień na tryb ciemny", lightMode = "☀️ Zmień na tryb jasny", account = "Konto użytkownika", appearance = "Wygląd i motyw", signedInEmail = "Zalogowany adres e-mail:", sectionCommercial = "Pasieczyska towarowe", enableCommercial = "Włącz Pasieczyska Towarowe", commercialHelp = "Włącza lub wyłącza widoczność pasieczysk towarowych na głównej liście oraz w menu nawigacyjnym.", frameTypes = "Rodzaje ramek (Pasieka Towarowa)", frameTypesHelp = "Umożliwia konfigurację listy dostępnych rodzajów ramek (np. Dadant, Wielkopolski) dla uli towarowych.", newFrameType = "Nowy rodzaj ramki (np. Dadant)", sectionMating = "Trutowiska", enableMating = "Włącz Trutowiska", matingHelp = "Włącza lub wyłącza widoczność trutowisk oraz ulików weselnych w aplikacji.", ulikTypes = "Typy ulików weselnych", ulikTypesHelp = "Umożliwia konfigurację listy dostępnych typów ulików weselnych (np. Mini plus, Apidea).", newUlikType = "Nowy typ uliku (np. Apidea)", breedLines = "Rasy i linie matek pszczelich", breedLinesHelp = "Umożliwia konfigurację listy ras i linii matek pszczelich dostępnych przy obsłudze ulików weselnych.", newBreedLine = "Nowa rasa/linia (np. car. Galicja)", hatchingMatingDays = "Liczba dni od spodziewanego wygryzienia do spodziewanego unasiennienia", hatchingMatingHelp = "Określa liczbę dni (1-30) od wygryzienia matki do spodziewanej daty jej unasiennienia.", maxHistory = "Maksymalna liczba wydarzeń w historii ulika weselnego", maxHistoryHelp = "Ustala maksymalną liczbę wpisów historii przechowywanych dla pojedynczego ulika weselnego (10-60).", enableQueenRearing = "Włącz hodowlę matek", queenRearingDefaults = "Wartości domyślne dla nowo rozpoczętych serii. Izolacja musi nastąpić po przeniesieniu do startera, a wygryzienie nie może poprzedzać izolacji.", graftCount = "Domyślna liczba larw do przełożenia", starterDuration = "Czas pracy startera (1–10 dni)", isolationDay = "Dzień izolacji", emergenceDay = "Przewidywany dzień wygryzienia", publicProfile = "Publiczny profil pszczelarza", publicProfileDescription = "Publiczne są tylko te pola. E-mail i ewidencja pasiek nie są wyświetlane.", publicAddressSlug = "Adres publiczny (slug)", displayName = "Nazwa wyświetlana", descriptionMarkdown = "Opis (Markdown, maks. 2000 znaków)", descriptionCharCount = "/2000", addressText = "Adres", phoneOptional = "Telefon (opcjonalny i publiczny)", choosePhoto = "Wybierz zdjęcie profilu (kompresowane do 400 KB)", removePhoto = "Usuń zdjęcie", photoPreview = "Podgląd zdjęcia profilu", publishProfile = "Opublikuj mój profil", previewPublicPage = "Podgląd strony publicznej", copyPublicLink = "Kopiuj link publiczny", confirmSlugChangeTitle = "Potwierdź zmianę adresu", confirmSlugChangeText = "Stary link i tag NFC przestaną działać. Kontynuować?", confirmSlugChangeButton = "Potwierdź zmianę adresu", cancelButton = "Anuluj", deleteProfile = "Usuń profil", slugHelper = "Slug to końcowa część publicznego adresu profilu, np. pasieka-lisiecka w https://<host>/pasieka-lisiecka. Dozwolone: małe litery, cyfry i myślniki, długość 3–40 znaków.", enableVarroaMonitoring = "Włącz monitorowanie warrozy", varroaMonitoringHelp = "Włącza podwidok monitorowania warrozy z wykresem i trendami dla pasieczysk towarowych.", varroaMonitoringDisabledHelp = "Najpierw włącz Pasieczyska Towarowe.", back = "", settings = "", add = "", save = "", remove = "", queenRearing = "" }
+
+
+english : SettingsTranslations
+english =
+    { localize = localizeSettings EN, isEnglish = True, general = "General", language = "Language", polish = "Polski", english = "English", darkMode = "✨ Switch to dark mode", lightMode = "☀️ Switch to light mode", account = "User account", appearance = "Appearance and theme", signedInEmail = "Signed-in email:", sectionCommercial = "Commercial Apiaries", enableCommercial = "Enable commercial apiaries", commercialHelp = "Show or hide commercial apiaries on the main list and navigation menu.", frameTypes = "Frame types (Commercial apiary)", frameTypesHelp = "Configure available frame types (for example, Dadant or Wielkopolski) for commercial hives.", newFrameType = "New frame type (for example, Dadant)", sectionMating = "Mating Apiaries", enableMating = "Enable mating apiaries", matingHelp = "Show or hide mating apiaries and mating hives in the app.", ulikTypes = "Mating hive types", ulikTypesHelp = "Configure available mating hive types (for example, Mini plus or Apidea).", newUlikType = "New mating hive type (for example, Apidea)", breedLines = "Queen breeds and lines", breedLinesHelp = "Configure queen breeds and lines available when managing mating hives.", newBreedLine = "New breed/line (for example, car. Galicja)", hatchingMatingDays = "Days from expected emergence to expected mating", hatchingMatingHelp = "Number of days (1–30) from queen emergence to the expected mating date.", maxHistory = "Maximum mating hive history events", maxHistoryHelp = "Maximum history entries stored for one mating hive (10–60).", enableQueenRearing = "Enable queen rearing", queenRearingDefaults = "Defaults for new batches. Isolating must follow transfer to the starter, and emergence cannot happen before isolation.", graftCount = "Default graft count", starterDuration = "Starter duration (1–10 days)", isolationDay = "Isolation day", emergenceDay = "Expected emergence day", publicProfile = "Public beekeeper profile", publicProfileDescription = "Only these fields are public. Your email and apiary records are never shown.", publicAddressSlug = "Public address (slug)", displayName = "Display name", descriptionMarkdown = "Description (Markdown, up to 2,000 characters)", descriptionCharCount = "/2000", addressText = "Address", phoneOptional = "Phone (optional and public)", choosePhoto = "Choose profile photo (compressed to 400 KB)", removePhoto = "Remove photo", photoPreview = "Profile photo preview", publishProfile = "Publish my profile", previewPublicPage = "Preview public page", copyPublicLink = "Copy public link", confirmSlugChangeTitle = "Confirm address change", confirmSlugChangeText = "The old public link and NFC tag will stop working. Continue?", confirmSlugChangeButton = "Confirm address change", cancelButton = "Cancel", deleteProfile = "Delete profile", slugHelper = "The slug is the last part of your public profile URL, e.g. pasieka-lisiecka in https://<host>/pasieka-lisiecka. Allowed: lowercase letters, numbers, and hyphens, 3–40 characters.", enableVarroaMonitoring = "Enable varroa monitoring", varroaMonitoringHelp = "Enables the varroa monitoring subview with chart and trends for commercial apiaries.", varroaMonitoringDisabledHelp = "First enable commercial apiaries.", back = "", settings = "", add = "", save = "", remove = "", queenRearing = "" }
+
+
+localizeSettings : Language -> String -> String
+localizeSettings language value =
+    case language of
+        PL ->
+            value
+
+        EN ->
+            case value of
+                "Prywatność i zgody" -> "Privacy & Consent"
+                "Niezbędna pamięć przeglądarki" -> "Essential browser storage"
+                "Zawsze aktywna: logowanie Firebase, ustawienia interfejsu i zapis tej decyzji." -> "Always active: Firebase sign-in, interface preferences and this choice."
+                "Zawsze aktywne" -> "Always active"
+                "Opcjonalna diagnostyka i analityka" -> "Optional diagnostics and analytics"
+                "Opcja jest domyślnie wyłączona. Zmiana zostaje zapisana w tej przeglądarce." -> "Off by default. Your choice is saved in this browser."
+                "Włącza podwidok monitorowania warrozy z wykresem i trendami dla pasieczysk towarowych. Metodę oceny porażenia warrozą (naturalny osyp albo test pudrowy) wybiera się dla każdej pasieki w sekcji „Monitorowanie warrozy” w karcie ula albo w oknie jej edycji (przycisk ✏️ na liście pasieczysk)." -> "Enables the varroa monitoring subview with chart and trends for commercial apiaries. The varroa infestation assessment method (natural mite drop or powder test) is chosen for each apiary in the “Varroa monitoring” section of a hive card or in its edit window (the ✏️ button on the apiary list)."
+                "Włącz ule w ocenie hodowlanej" -> "Enable breeding evaluation for hives"
+                "Włącza formularz oceny hodowlanej dla wybranych uli towarowych." -> "Enables the breeding evaluation form for selected commercial hives."
+                "Najpierw włącz Pasieczyska Towarowe." -> "Enable Commercial Apiaries first."
+                _ ->
+                    value
+
+
+translationValues : SettingsTranslations -> List String
+translationValues t =
+    [t.general, t.language, t.polish, t.english, t.darkMode, t.lightMode, t.account, t.appearance, t.signedInEmail, t.sectionCommercial, t.enableCommercial, t.commercialHelp, t.frameTypes, t.frameTypesHelp, t.newFrameType, t.sectionMating, t.enableMating, t.matingHelp, t.ulikTypes, t.ulikTypesHelp, t.newUlikType, t.breedLines, t.breedLinesHelp, t.newBreedLine, t.hatchingMatingDays, t.hatchingMatingHelp, t.maxHistory, t.maxHistoryHelp, t.enableQueenRearing, t.queenRearingDefaults, t.graftCount, t.starterDuration, t.isolationDay, t.emergenceDay, t.publicProfile, t.publicProfileDescription, t.publicAddressSlug, t.displayName, t.descriptionMarkdown, t.descriptionCharCount, t.addressText, t.phoneOptional, t.choosePhoto, t.removePhoto, t.photoPreview, t.publishProfile, t.previewPublicPage, t.copyPublicLink, t.confirmSlugChangeTitle, t.confirmSlugChangeText, t.confirmSlugChangeButton, t.cancelButton, t.deleteProfile, t.slugHelper, t.enableVarroaMonitoring, t.varroaMonitoringHelp, t.varroaMonitoringDisabledHelp]

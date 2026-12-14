@@ -3,7 +3,9 @@ module TrutowiskoTest exposing (suite)
 import Expect
 import I18n exposing (translationsFor)
 import Test exposing (..)
-import Types.Core exposing (Language(..), UlikWeselny)
+import Types.Core
+import Types.Language exposing (Language(..))
+import Types.Ulik exposing (UlikWeselny)
 import Views.Trutowisko exposing (attentionReason, attentionReasons, attentionSummaryText, attentionUlikNames, ulikAttentionReasons)
 
 
@@ -162,8 +164,8 @@ suite =
                         t = translationsFor PL
                     in
                     Expect.all
-                        [ \_ -> Expect.equal "Uliki wymagające akcji: Ulik A" (attentionSummaryText t [ "Ulik A" ])
-                        , \_ -> Expect.equal "Uliki wymagające akcji: Ulik A, Ulik B" (attentionSummaryText t [ "Ulik A", "Ulik B" ])
+                        [ \_ -> Expect.equal "Uliki wymagające akcji: Ulik A" (attentionSummaryText t.apiaryList.localize [ "Ulik A" ])
+                        , \_ -> Expect.equal "Uliki wymagające akcji: Ulik A, Ulik B" (attentionSummaryText t.apiaryList.localize [ "Ulik A", "Ulik B" ])
                         ]
                         ()
             , test "attentionSummaryText formats names in English" <|
@@ -171,7 +173,7 @@ suite =
                     let
                         t = translationsFor EN
                     in
-                    Expect.equal "Hives requiring action: Hive 1, Hive 2" (attentionSummaryText t [ "Hive 1", "Hive 2" ])
+                    Expect.equal "Hives requiring action: Hive 1, Hive 2" (attentionSummaryText t.apiaryList.localize [ "Hive 1", "Hive 2" ])
             , test "PNU triggers mating overdue and 30-day deadline alerts while PUNC triggers none" <|
                 \_ ->
                     Expect.all

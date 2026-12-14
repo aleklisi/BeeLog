@@ -5,9 +5,11 @@ import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Json.Decode as Decode
 import Types.Core exposing (..)
+import Types.Ulik exposing (..)
+import Types.User exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
-import I18n exposing (Translations)
+import I18n.UlikDetail exposing (UlikDetailTranslations)
 import Ui.Components as Ui
 
 
@@ -36,8 +38,8 @@ statusColors state =
             ( "#16a085", "#ffffff" )
 
 
-statusBadge : Translations -> UlikState -> Html Msg
-statusBadge t state =
+statusBadge : (String -> String) -> UlikState -> Html Msg
+statusBadge localize state =
     let
         ( background, foreground ) =
             statusColors state
@@ -52,9 +54,9 @@ statusBadge t state =
         , style "border" "2px solid currentColor"
         , attribute "data-testid" "mating-hive-current-status"
         ]
-        [ text (t.localize (ulikStateLabel state)) ]
+        [ text (localize (ulikStateLabel state)) ]
 
-ulikTimelineView : Translations -> Model -> UlikWeselny -> Html Msg
+ulikTimelineView : UlikDetailTranslations -> Model -> UlikWeselny -> Html Msg
 ulikTimelineView t model ulik =
     if ulik.expectedHatchDate == "" then
         div [ style "font-size" "12px", style "color" (if model.darkMode then "#888" else "#777"), style "font-style" "italic", style "margin-top" "5px" ]
@@ -127,7 +129,7 @@ ulikTimelineView t model ulik =
             _ ->
                 text (t.localize "")
 
-ulikDetailView : Translations -> User -> { apiaryId : String, ulikId : String, ulikName : String } -> Model -> Html Msg
+ulikDetailView : UlikDetailTranslations -> User -> { apiaryId : String, ulikId : String, ulikName : String } -> Model -> Html Msg
 ulikDetailView t user info model =
     let
         maybeUlik = List.head (List.filter (\u -> u.id == info.ulikId) model.uliki)
@@ -292,7 +294,7 @@ ulikDetailView t user info model =
                     , div [ style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
                         [ p [ style "font-weight" "bold" ]
                             [ text (t.localize "Aktualny stan: ")
-                            , statusBadge t (getUlikState ulik)
+                            , statusBadge t.localize (getUlikState ulik)
                             ]
                         , div [ class "state-transition-buttons", style "display" "flex", style "flex-direction" "column", style "gap" "8px", style "margin-bottom" "15px" ]
                             (case getUlikState ulik of
@@ -363,7 +365,7 @@ ulikDetailView t user info model =
         _ ->
             div [] [ text (if t.matingHives == "Mating hives" then "Loading mating hive..." else "Ładowanie uliku...") ]
 
-historyEntryView : Translations -> Model -> UlikHistoryEntry -> Html Msg
+historyEntryView : UlikDetailTranslations -> Model -> UlikHistoryEntry -> Html Msg
 historyEntryView t model entry =
     let
         cardBg = if model.darkMode then "#1f3326" else "#ecfccb"

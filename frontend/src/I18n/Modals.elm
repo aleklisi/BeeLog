@@ -1,0 +1,71 @@
+module I18n.Modals exposing (ModalsTranslations, english, localizeModals, polish, translationValues)
+
+import Types.Language exposing (Language(..))
+
+
+type alias ModalsTranslations =
+    { localize : String -> String
+    , isEnglish : Bool
+    }
+
+
+polish : ModalsTranslations
+polish =
+    { localize = localizeModals PL, isEnglish = False }
+
+
+english : ModalsTranslations
+english =
+    { localize = localizeModals EN, isEnglish = True }
+
+
+localizeModals : Language -> String -> String
+localizeModals language value =
+    case language of
+        PL ->
+            value
+
+        EN ->
+            case value of
+                "Czy na pewno chcesz usunąć pasieczysko \"" -> "Are you sure you want to delete apiary \""
+                "\" wraz ze wszystkimi ulami i notatkami?" -> "\" and all its hives and notes?"
+                "Czy na pewno chcesz usunąć ul \"" -> "Are you sure you want to delete hive \""
+                "Czy na pewno chcesz usunąć ulik \"" -> "Are you sure you want to delete mating hive \""
+                "Przenieś ulik: " -> "Move mating hive: "
+                "Typ ramki:" -> "Frame type:"
+                "Początkowa liczba ramek w gnieździe:" -> "Initial brood frame count:"
+                "Początkowa liczba ramek w nadstawce:" -> "Initial super frame count:"
+                "Początkowa liczba nadstawek:" -> "Initial number of supers:"
+                "Czy posiada nadstawkę?" -> "Has a super?"
+                "Metoda pomiaru warrozy" -> "Varroa measurement method"
+                "Nowe Pasieczysko" -> "New apiary"
+                "Nazwa pasieczyska:" -> "Apiary name:"
+                "Typ pasieczyska:" -> "Apiary type:"
+                "Pasieczysko towarowe" -> "Commercial apiary"
+                "Trutowisko (uliki weselne)" -> "Mating apiary (mating hives)"
+                "Edytuj Nazwę Pasieczyska" -> "Edit apiary name"
+                "Usuń Pasieczysko" -> "Delete apiary"
+                "Nowy Ul" -> "New hive"
+                "Nazwa / Numer ula:" -> "Hive name / number:"
+                "np. Ul #04" -> "e.g. Hive #04"
+                "Usuń ul" -> "Delete hive"
+                "Zmień nazwę ula" -> "Rename hive"
+                "Nowy Ulik Weselny" -> "New mating hive"
+                "np. Ulik #01" -> "e.g. Mating hive #01"
+                "Usuń ulik weselny" -> "Delete mating hive"
+                "Zmień nazwę uliku" -> "Rename mating hive"
+                "Wybierz docelowe trutowisko:" -> "Choose destination mating apiary:"
+                "Brak innych trutowisk do wyboru." -> "No other mating apiaries available."
+                "Przenieś" -> "Move"
+                "Czy opalitkowana?" -> "Is the queen marked?"
+                "np. 42" -> "e.g. 42"
+                "Potwierdź usunięcie" -> "Confirm deletion"
+                "Eksportuj" -> "Export"
+                "Eksportowanie…" -> "Exporting…"
+                _ ->
+                    value
+
+
+translationValues : ModalsTranslations -> List String
+translationValues _ =
+    []

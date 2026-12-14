@@ -2,7 +2,9 @@ port module Ports exposing (..)
 
 import Json.Decode as Decode exposing (Value)
 import Maybe exposing (Maybe)
-import Types.Core exposing (Hive, UlikWeselny)
+import Types.Core
+import Types.Hive exposing (Hive)
+import Types.Ulik exposing (UlikWeselny)
 import Types.QueenRearing as QR exposing (CombineRef)
 
 

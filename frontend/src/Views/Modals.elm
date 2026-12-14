@@ -4,11 +4,11 @@ import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Json.Decode as Decode
-import I18n exposing (Translations)
+import I18n.Modals exposing (ModalsTranslations)
 import Ui.Components as Ui
 import Types.Core exposing (..)
 
-modalsView : Translations -> Model -> Html Msg
+modalsView : ModalsTranslations -> Model -> Html Msg
 modalsView t model =
     let
         cardBg =

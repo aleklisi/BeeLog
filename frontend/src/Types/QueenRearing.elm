@@ -21,7 +21,9 @@ module Types.QueenRearing exposing
 
 import Json.Decode as Decode
 import Json.Encode as Encode
-import QueenRearing.Domain as Domain
+import QueenRearing.Occupancy as Occupancy
+import QueenRearing.Schedule as Schedule
+import QueenRearing.Trello as Trello
 
 
 type alias BreederQueen =
@@ -39,7 +41,7 @@ type alias Colony =
     { id : String
     , name : String
     , hiveNumber : Int
-    , availability : Domain.ColonyAvailability
+    , availability : Occupancy.ColonyAvailability
     , completedSeries : Int
     , activeBatchId : Maybe String
     }
@@ -63,7 +65,7 @@ type alias CombineRef =
 type alias RepeatingBatch =
     { id : String
     , number : String
-    , status : Domain.BatchStatus
+    , status : Schedule.BatchStatus
     , breederQueenId : String
     , breedingFrameId : Maybe String
     , starterColonyId : Maybe String
@@ -140,10 +142,10 @@ colonyDecoder =
                 |> Decode.map
                     (\value ->
                         if value == "ZAJETY" then
-                            Domain.Reserved
+                            Occupancy.Reserved
 
                         else
-                            Domain.Available
+                            Occupancy.Available
                     )
             )
         |> andMap (fieldDefault "completedSeries" Decode.int 0)
@@ -158,7 +160,7 @@ colonyEncoder colony =
         , ( "hiveNumber", Encode.int colony.hiveNumber )
         , ( "availability"
           , Encode.string
-                (if colony.availability == Domain.Reserved then
+                (if colony.availability == Occupancy.Reserved then
                     "ZAJETY"
 
                  else
@@ -307,45 +309,45 @@ maybeInt value =
     Maybe.withDefault Encode.null (Maybe.map Encode.int value)
 
 
-decodeStatus : String -> Domain.BatchStatus
+decodeStatus : String -> Schedule.BatchStatus
 decodeStatus value =
     case value of
         "W_STARTERZE" ->
-            Domain.InStarter
+            Schedule.InStarter
 
         "W_FINISHERZE" ->
-            Domain.InFinisher
+            Schedule.InFinisher
 
         "W_CIEPLARCE" ->
-            Domain.InIncubator
+            Schedule.InIncubator
 
         "ZAKONCZONA" ->
-            Domain.Completed
+            Schedule.Completed
 
         _ ->
-            Domain.Planned
+            Schedule.Planned
 
 
-encodeStatus : Domain.BatchStatus -> String
+encodeStatus : Schedule.BatchStatus -> String
 encodeStatus status =
     case status of
-        Domain.Planned ->
+        Schedule.Planned ->
             "ZAPLANOWANA"
 
-        Domain.InStarter ->
+        Schedule.InStarter ->
             "W_STARTERZE"
 
-        Domain.InFinisher ->
+        Schedule.InFinisher ->
             "W_FINISHERZE"
 
-        Domain.InIncubator ->
+        Schedule.InIncubator ->
             "W_CIEPLARCE"
 
-        Domain.Completed ->
+        Schedule.Completed ->
             "ZAKONCZONA"
 
 
-trelloResourceAssignmentEncoder : Domain.TrelloResourceAssignment -> Encode.Value
+trelloResourceAssignmentEncoder : Trello.TrelloResourceAssignment -> Encode.Value
 trelloResourceAssignmentEncoder assignment =
     Encode.object
         [ ( "colonyId", Encode.string assignment.colonyId )
@@ -359,7 +361,7 @@ trelloResourceAssignmentEncoder assignment =
         ]
 
 
-trelloBatchExportEncoder : Domain.TrelloBatchExport -> Encode.Value
+trelloBatchExportEncoder : Trello.TrelloBatchExport -> Encode.Value
 trelloBatchExportEncoder exportData =
     Encode.object
         [ ( "batchId", Encode.string exportData.batchId )
@@ -376,7 +378,7 @@ trelloBatchExportEncoder exportData =
         ]
 
 
-trelloChecklistItemEncoder : Domain.TrelloChecklistItem -> Encode.Value
+trelloChecklistItemEncoder : Trello.TrelloChecklistItem -> Encode.Value
 trelloChecklistItemEncoder item =
     Encode.object
         [ ( "name", Encode.string item.name )
@@ -384,7 +386,7 @@ trelloChecklistItemEncoder item =
         ]
 
 
-trelloLabelSpecEncoder : Domain.TrelloLabelSpec -> Encode.Value
+trelloLabelSpecEncoder : Trello.TrelloLabelSpec -> Encode.Value
 trelloLabelSpecEncoder labelSpec =
     Encode.object
         [ ( "name", Encode.string labelSpec.name )
@@ -392,7 +394,7 @@ trelloLabelSpecEncoder labelSpec =
         ]
 
 
-trelloCardPayloadEncoder : Domain.TrelloCardPayload -> Encode.Value
+trelloCardPayloadEncoder : Trello.TrelloCardPayload -> Encode.Value
 trelloCardPayloadEncoder payload =
     Encode.object
         [ ( "batchId", Encode.string payload.batchId )

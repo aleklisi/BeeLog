@@ -3,7 +3,8 @@ module ApiaryMapTest exposing (suite)
 import ApiaryMap exposing (MapLocation)
 import Expect
 import Test exposing (..)
-import Types.Core exposing (PublicProfile)
+import Types.Core
+import Types.User exposing (PublicProfile)
 
 
 profile : String -> String -> PublicProfile

@@ -2,7 +2,8 @@ module PublicProfile exposing (decodeProfile, reservedSlug, validSlug)
 
 import Json.Decode as Decode
 import String
-import Types.Core exposing (PublicProfile)
+import Types.Core
+import Types.User exposing (PublicProfile)
 
 
 reservedSlug : String -> Bool

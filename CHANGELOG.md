@@ -1,5 +1,37 @@
 # Changelog
 
+## [2026-12-13] Podział testów E2E na pliki per widok (OpenSpec `split-e2e-tests-by-view`)
+
+- Rozdzielono monolity E2E na `e2e/views/<grupa>/`, `e2e/cross-cutting/` i współdzielone `e2e/helpers/` (session/factories/csv/navigation); pokrycie OpenSpec spisano w `e2e/README.md` (macierz 358 wymagań).
+- Dopisano scenariusze P0 NEW-01…NEW-10 (części NEW-01/NEW-08 odłożone jako luki funkcjonalne aplikacji); suita wzrosła z 121 do 140 testów. Zimne linki `#hive/`/`#ulik/` wymagają teraz przetrwania pendingu do zalogowania (`Update/Data.elm`).
+
+## [2026-12-13] Podział i18n na plastry per widok (OpenSpec `split-i18n-by-view`)
+
+- `frontend/src/I18n.elm` sprowadzono do fasady-kompozytora (122 linie); teksty PL/EN podzielono na plastry `I18n/{Common,Errors,ApiaryList,HiveDetail,Modals,UlikDetail,MatingApiary,CommercialHives,Settings}.elm` z łańcuchem fallbacków plaster→Common→Errors, bez zmiany tekstów (test równoważności 348 gałęzi).
+
+## [2026-12-13] Refactor `Main.elm` — fazy 4–8 i 10–11 ukończone (OpenSpec `refactor-main-module-split`)
+
+- Podzielono `QueenRearing/Domain.elm`, `Views/QueenRearing.elm`, `Views/HiveDetail.elm`, `Todo/Rules.elm`, `frontend/src/index.js` (bootstrap + `js/*.mjs`, pokrycie portów 107/107) i `Types/Core.elm` (hub + `Types/{Language,User,Hive,Ulik,Note}.elm`; Elm nie re-eksportuje nazw, więc importy przepisano mechanicznie). Bez zmiany zachowania; fazę 9 realizuje `split-i18n-by-view`.
+
+## [2026-12-13] Wykres warrozy — legenda linii, oś Od–Do, dymek „i”
+
+- Dodano legendę linii pod wykresem warrozy: próbki linii z podpisami dla pojedynczego pomiaru (kolor = ul), trendu wykładniczego ula (linia przerywana w kolorze ula) oraz — przy wybranym jednym ulu — pasma podwojenia co 3 i co 4 tygodnie; przy nazwie ula w legendzie filtrującej próbkę koloru zastąpiono kawałkiem linii z punktem w kolorze ula.
+- Oś X wykresu zaczyna się teraz od daty pola „Od” i kończy na dacie pola „Do” (puste pole = najwcześniejszy/najpóźniejszy pomiar z zakresu; `Varroa.Chart.xAxisRange` z testami Elm).
+- Usunięto górne pole „Wybierz ul:” i przycisk „Odśwież” z podwidoku monitorowania (wybór ula odbywa się w legendzie; ponowienie pozostało w komunikacie błędu), a uwagę o zbieraniu pomiarów ze wszystkich uli przeniesiono do dymku ikony „i” (`varroa-chart-info`); zaktualizowano specyfikację `varroa-monitoring`, README, kolejkę specyfikacji (korekta 5) oraz testy Elm/E2E.
+
+## [2026-12-13] Równe odstępy między zakładkami karty ula towarowego
+
+- Usunięto dodatkowy `margin-bottom: 20px` opakowania sekcji „Ustawienia” w karcie ula towarowego (`frontend/src/Views/HiveDetail.elm`), przez który odstęp między „Ustawieniami” a kolejnymi rozwijanymi zakładkami był większy niż między „Przegląd do oceny” a „Monitorowaniem warrozy”; teraz wszystkie te odstępy wynoszą 10px z marginesu `Ui.collapsibleSection`. Dodano test E2E mierzący oba odstępy (`boundingBox` przełączników sekcji).
+
+## [2026-12-13] Refactor `Main.elm` — faza 3: handlery `Update/*` podłączone (OpenSpec `refactor-main-module-split`)
+
+- Podłączono handlery `Update/*` do routera `updateModel` w `Main.elm`: ramiona przepisano 1:1 z dotychczasowego `updateModel` (266 komunikatów, każdy w dokładnie jednej domenie, w tym nowe `Update.BreedingEvaluation`, `Update.Varroa` i `Update.QueenRearingFilters`); `Main.elm` z 5748 do 951 linii, `Navigation.navigateToView`/`pushPathCmd`, `ModelSync.applyHiveFrameTypeDelta` i `QueenRearing.Forms` wydzielone bez importów cyklicznych. Zachowanie aplikacji bez zmian; `make elm_test` 317/317.
+- Zaktualizowano artefakty zmiany i kolejkę specyfikacji: faza 9 (I18n per język) oznaczona jako zastąpiona przez `split-i18n-by-view`; fazy 4–8, 10–11 pozostają osobno zatwierdzane. README przejrzane — refactor wewnętrzny, bez potrzeby aktualizacji.
+
+## [2026-12-13] Domyślny zakres dat monitorowania warrozy: marzec–listopad
+
+- Domyślny zakres dat filtra wykresu warrozy to teraz od 1 marca do 30 listopada bieżącego roku (sezon pszczelarski). Zakres ustawia się automatycznie przy pierwszym otwarciu podwidoku „Monitorowanie warrozy” dla danej pasieki.
+
 ## [2026-12-13] Wykres warrozy — czytelne osie z wartościami i linia trendu
 
 - Doprecyzowano rysowanie osi wykresu warrozy: dodano dolną linię osi X, pogrubiono podpisy „Dzień pomiaru” i „Liczba roztoczy (jednostka)”, a wartości podziałek (daty pomiarów na osi X oraz liczby roztoczy na osi Y) oznaczono identyfikatorami `varroa-axis-x-tick`/`varroa-axis-y-tick`.

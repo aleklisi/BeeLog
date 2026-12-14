@@ -1,4 +1,4 @@
-module ModelSync exposing (isPublicView, savePublicProfile, syncApiaryContents, refreshTodo, applyUlikStateDelta, evaluateModelUliki, openApiaryDeepLink, saveSettings)
+module ModelSync exposing (isPublicView, savePublicProfile, syncApiaryContents, refreshTodo, applyUlikStateDelta, applyHiveFrameTypeDelta, evaluateModelUliki, openApiaryDeepLink, saveSettings)
 
 import Basics exposing (max)
 import Dict exposing (..)
@@ -9,6 +9,8 @@ import String exposing (..)
 import Todo.Rules as TodoRules
 import Tuple exposing (..)
 import Types.Core exposing (..)
+import Types.Language exposing (..)
+import Types.User exposing (..)
 import PublicProfile exposing (validSlug)
 import Types.Helpers exposing (evaluateUlikDateTransitions)
 import Hive.Snapshot exposing (encodeUlikFields)
@@ -222,6 +224,32 @@ applyUlikStateDelta apiaryId previousState nextState apiaries =
                 { apiary
                     | ulikStateCounts =
                         change nextState 1 (change previousState -1 apiary.ulikStateCounts)
+                }
+
+            else
+                apiary
+        )
+        apiaries
+
+
+applyHiveFrameTypeDelta : String -> String -> String -> List Apiary -> List Apiary
+applyHiveFrameTypeDelta apiaryId previousFrameType nextFrameType apiaries =
+    let
+        change frameType amount counts =
+            if frameType == "" then
+                counts
+
+            else
+                Dict.update frameType
+                    (\current -> Just (Basics.max 0 (Maybe.withDefault 0 current + amount)))
+                    counts
+    in
+    List.map
+        (\apiary ->
+            if apiary.id == apiaryId && previousFrameType /= nextFrameType && not (Dict.isEmpty apiary.frameTypeCounts) then
+                { apiary
+                    | frameTypeCounts =
+                        change nextFrameType 1 (change previousFrameType -1 apiary.frameTypeCounts)
                 }
 
             else

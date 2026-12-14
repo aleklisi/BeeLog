@@ -24,9 +24,14 @@ module Performance exposing
     , seriesMetrics
     )
 
-import QueenRearing.Domain as Domain
+import QueenRearing.Batches as Batches
+import QueenRearing.Dates as Dates
+import QueenRearing.Schedule as Schedule
 import QueenRearing.Csv as Csv
-import Types.Core as Core exposing (Apiary, Language, Note, UlikWeselny)
+import Types.Core as Core exposing (Apiary)
+import Types.Language as Language exposing (Language(..))
+import Types.Note exposing (Note)
+import Types.Ulik as Ulik exposing (UlikWeselny)
 import Types.QueenRearing exposing (QueenRearingData, RepeatingBatch)
 import Types.Helpers as Helpers exposing (ulikStateFromString)
 
@@ -72,8 +77,8 @@ periodCode period =
 languageCode : Language -> String
 languageCode language =
     case language of
-        Core.PL -> "pl"
-        Core.EN -> "en"
+        Language.PL -> "pl"
+        Language.EN -> "en"
 
 
 type alias ApiaryMetrics =
@@ -155,10 +160,10 @@ periodStart : Period -> String -> String
 periodStart period today =
     case period of
         Last30 ->
-            Domain.addCalendarDays -30 today
+            Dates.addCalendarDays -30 today
 
         Last90 ->
-            Domain.addCalendarDays -90 today
+            Dates.addCalendarDays -90 today
 
         CurrentSeason ->
             String.left 4 today ++ "-01-01"
@@ -222,13 +227,13 @@ oneApiary today period notesByHive apiary =
 countUlik : UlikWeselny -> { b : Int, m : Int, n : Int, unc : Int, p : Int, pnu : Int, punc : Int } -> { b : Int, m : Int, n : Int, unc : Int, p : Int, pnu : Int, punc : Int }
 countUlik ulik counts =
     case ulikStateFromString ulik.state of
-        Core.Bezmatek -> { counts | b = counts.b + 1 }
-        Core.ZMatecznikiem -> { counts | m = counts.m + 1 }
-        Core.MatkaWygryziona -> { counts | n = counts.n + 1 }
-        Core.MatkaCzerwi -> { counts | unc = counts.unc + 1 }
-        Core.PustyUlik -> { counts | p = counts.p + 1 }
-        Core.PotentiallyUnmated -> { counts | pnu = counts.pnu + 1 }
-        Core.PotentiallyMatedLaying -> { counts | punc = counts.punc + 1 }
+        Ulik.Bezmatek -> { counts | b = counts.b + 1 }
+        Ulik.ZMatecznikiem -> { counts | m = counts.m + 1 }
+        Ulik.MatkaWygryziona -> { counts | n = counts.n + 1 }
+        Ulik.MatkaCzerwi -> { counts | unc = counts.unc + 1 }
+        Ulik.PustyUlik -> { counts | p = counts.p + 1 }
+        Ulik.PotentiallyUnmated -> { counts | pnu = counts.pnu + 1 }
+        Ulik.PotentiallyMatedLaying -> { counts | punc = counts.punc + 1 }
 
 
 daysSinceIntroduction : String -> UlikWeselny -> Maybe Int
@@ -290,9 +295,9 @@ inseminationMetrics today period uliki =
         anyIntroCount = List.length (List.filter (\u -> u.queenIntroducedAt /= Nothing) uliki)
         withoutIntroCount = totalUliki - anyIntroCount
         isActiveState st =
-            st == Core.ZMatecznikiem || st == Core.MatkaWygryziona || st == Core.MatkaCzerwi
+            st == Ulik.ZMatecznikiem || st == Ulik.MatkaWygryziona || st == Ulik.MatkaCzerwi
         allActive = List.filter (\u -> isActiveState (ulikStateFromString u.state)) uliki
-        allMated = List.filter (\u -> ulikStateFromString u.state == Core.MatkaCzerwi) allActive
+        allMated = List.filter (\u -> ulikStateFromString u.state == Ulik.MatkaCzerwi) allActive
         overallRate =
             if List.isEmpty allActive then
                 Nothing
@@ -309,7 +314,7 @@ inseminationMetrics today period uliki =
             let
                 inBucket = List.filter (\( _, _, bk ) -> bk == b) ulikiWithDays
                 activeInBucket = List.filter (\( u, _, _ ) -> isActiveState (ulikStateFromString u.state)) inBucket
-                matedInBucket = List.filter (\( u, _, _ ) -> ulikStateFromString u.state == Core.MatkaCzerwi) activeInBucket
+                matedInBucket = List.filter (\( u, _, _ ) -> ulikStateFromString u.state == Ulik.MatkaCzerwi) activeInBucket
                 overdueInBucket =
                     if b == Bucket30Plus then
                         List.filter
@@ -317,7 +322,7 @@ inseminationMetrics today period uliki =
                                 let
                                     st = ulikStateFromString u.state
                                 in
-                                st == Core.ZMatecznikiem || st == Core.MatkaWygryziona
+                                st == Ulik.ZMatecznikiem || st == Ulik.MatkaWygryziona
                             )
                             activeInBucket
                     else
@@ -339,7 +344,7 @@ inseminationMetrics today period uliki =
         uncDurations =
             List.filterMap
                 (\u ->
-                    if ulikStateFromString u.state == Core.MatkaCzerwi then
+                    if ulikStateFromString u.state == Ulik.MatkaCzerwi then
                         case u.queenIntroducedAt of
                             Just introDate ->
                                 let
@@ -395,10 +400,10 @@ seriesMetrics today period data =
             batches
                 |> List.filterMap (\batch -> data.breederQueens |> List.filter (\queen -> queen.id == batch.breederQueenId) |> List.head |> Maybe.map (\queen -> ( queen.breed ++ " " ++ queen.line, batch.emergedCount |> Maybe.withDefault 0, 1 )))
                 |> aggregateLines
-        inStarter = countStatus Domain.InStarter batches
-        inFinisher = countStatus Domain.InFinisher batches
-        inIncubator = countStatus Domain.InIncubator batches
-        completed = countStatus Domain.Completed batches
+        inStarter = countStatus Schedule.InStarter batches
+        inFinisher = countStatus Schedule.InFinisher batches
+        inIncubator = countStatus Schedule.InIncubator batches
+        completed = countStatus Schedule.Completed batches
     in
     { batchCount = List.length batches
     , totalGrafted = List.sum (List.map .graftCount batches)
@@ -406,7 +411,7 @@ seriesMetrics today period data =
     , totalEmerged = if List.isEmpty knownEmerged then Nothing else Just (List.sum (List.map Tuple.second knownEmerged))
     , acceptanceRate = rate knownAccepted
     , emergenceRate = rate knownEmerged
-    , plannedCount = countStatus Domain.Planned batches
+    , plannedCount = countStatus Schedule.Planned batches
     , inStarterCount = inStarter
     , inFinisherCount = inFinisher
     , inIncubatorCount = inIncubator
@@ -425,7 +430,7 @@ duration : RepeatingBatch -> Maybe Float
 duration batch =
     case batch.emergenceAt of
         Just date ->
-            if batch.status == Domain.Completed then
+            if batch.status == Schedule.Completed then
                 Maybe.map2 (\a b -> toFloat (b - a)) (validDate batch.graftedAt) (validDate date)
             else
                 Nothing
@@ -437,7 +442,7 @@ onTime : RepeatingBatch -> Maybe Bool
 onTime batch =
     case batch.emergenceAt of
         Just date ->
-            if batch.status == Domain.Completed then
+            if batch.status == Schedule.Completed then
                 Maybe.map2 (\grafted emerged -> emerged <= grafted + batch.emergenceDay) (validDate batch.graftedAt) (validDate date)
             else
                 Nothing
@@ -465,7 +470,7 @@ mean values =
     if List.isEmpty values then Nothing else Just (List.sum values / toFloat (List.length values))
 
 
-countStatus : Domain.BatchStatus -> List RepeatingBatch -> Int
+countStatus : Schedule.BatchStatus -> List RepeatingBatch -> Int
 countStatus status batches = List.filter (\batch -> batch.status == status) batches |> List.length
 
 
@@ -511,7 +516,7 @@ dataFingerprint apiaries notesByHive data =
             ++ List.map (\queen -> "q:" ++ queen.id ++ ":" ++ queen.breed ++ ":" ++ queen.line) data.breederQueens
             ++ List.map (\colony -> "s:" ++ colony.id) data.starterColonies
             ++ List.map (\colony -> "f:" ++ colony.id) data.finisherColonies
-            ++ List.map (\batch -> "b:" ++ batch.id ++ ":" ++ Domain.batchStatusToFilterString batch.status ++ ":" ++ batch.breederQueenId ++ ":" ++ batch.graftedAt ++ ":" ++ String.fromInt batch.graftCount ++ ":" ++ Maybe.withDefault "?" batch.starterColonyId ++ ":" ++ Maybe.withDefault "?" batch.finisherColonyId ++ ":" ++ Maybe.withDefault "?" (Maybe.map String.fromInt batch.acceptedCount) ++ ":" ++ Maybe.withDefault "?" (Maybe.map String.fromInt batch.emergedCount) ++ ":" ++ Maybe.withDefault "?" batch.emergenceAt) data.rearingBatches
+            ++ List.map (\batch -> "b:" ++ batch.id ++ ":" ++ Batches.batchStatusToFilterString batch.status ++ ":" ++ batch.breederQueenId ++ ":" ++ batch.graftedAt ++ ":" ++ String.fromInt batch.graftCount ++ ":" ++ Maybe.withDefault "?" batch.starterColonyId ++ ":" ++ Maybe.withDefault "?" batch.finisherColonyId ++ ":" ++ Maybe.withDefault "?" (Maybe.map String.fromInt batch.acceptedCount) ++ ":" ++ Maybe.withDefault "?" (Maybe.map String.fromInt batch.emergedCount) ++ ":" ++ Maybe.withDefault "?" batch.emergenceAt) data.rearingBatches
         )
 
 

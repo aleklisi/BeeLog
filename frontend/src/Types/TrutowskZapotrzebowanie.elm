@@ -16,7 +16,8 @@ module Types.TrutowskZapotrzebowanie exposing
 
 
 import Dict exposing (Dict)
-import Types.Core exposing (UlikWeselny)
+import Types.Core
+import Types.Ulik exposing (UlikWeselny)
 import Types.Helpers exposing (dateToDays, parseDate)
 
 

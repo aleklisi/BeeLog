@@ -1,148 +1,384 @@
 module Update.Notes exposing (updateNotes)
 
-import Types.Core exposing (Model, Msg(..), User, ViewState(..), Note, AuthState(..))
-import Ports exposing (..)
 import Analytics exposing (..)
+import Dict
+import ModelSync exposing (..)
 import Notes.Tags as NoteTags
-import Dict exposing (Dict)
+import Ports exposing (..)
+import Types.Core exposing (..)
+import Types.Language exposing (..)
+import Types.User exposing (..)
+import Types.Helpers exposing (..)
 
 
 updateNotes : Msg -> Model -> Maybe ( Model, Cmd Msg )
 updateNotes msg model =
     case msg of
         UpdateNewNoteText text ->
-            Just ( { model | newNoteText = text }, Cmd.none )
+            Just
+                ( { model | newNoteText = text }, Cmd.none )
 
-        StartSpeechDictation apiaryId hiveId context noteId ->
-            Just ( { model | isDictating = True, dictationContext = Just { apiaryId = apiaryId, hiveId = hiveId, authorId = "", authorEmail = "" } }, jsStartSpeechRecognition () )
+        StartSpeechDictation apiaryId hiveId authorId authorEmail ->
+            Just
+                (if model.isDictating then
+                    ( model, jsStopSpeechRecognition () )
+
+                 else
+                    ( { model
+                        | isDictating = True
+                        , dictationContext = Just { apiaryId = apiaryId, hiveId = hiveId, authorId = authorId, authorEmail = authorEmail }
+                      }
+                    , jsStartSpeechRecognition ()
+                    )
+                )
 
         SpeechResultReceived text ->
-            case model.dictationContext of
-                Just ctx ->
-                    if ctx.apiaryId /= "" then
-                        Just ( { model | newNoteText = model.newNoteText ++ " " ++ text, isDictating = False }, Cmd.none )
-                    else
-                        Just ( { model | editNoteText = model.editNoteText ++ " " ++ text, isDictating = False }, Cmd.none )
-
-                Nothing ->
-                    Just ( { model | isDictating = False }, Cmd.none )
+            Just
+                ( { model | newNoteText = model.newNoteText ++ " " ++ text }, Cmd.none )
 
         SpeechRecognitionEnded ->
-            Just ( { model | isDictating = False, dictationContext = Nothing }, Cmd.none )
+            Just
+                (let
+                    idleModel =
+                        { model | isDictating = False, dictationContext = Nothing }
+                 in
+                 case ( model.isDictating, model.dictationContext ) of
+                    ( True, Just context ) ->
+                        if String.trim model.newNoteText == "" then
+                            ( idleModel, Cmd.none )
 
-        SubmitSaveNote apiaryId hiveId noteId authorId authorEmail ->
-            if String.trim model.newNoteText /= "" then
-                case model.authState of
-                    LoggedIn user ->
-                        Just ( { model | newNoteText = "" }, jsSaveNote { apiaryId = apiaryId, hiveId = hiveId, text = String.trim model.newNoteText, authorId = user.uid, authorEmail = user.email, tags = [] } )
+                        else
+                            case updateNotes (SubmitSaveNote context.apiaryId context.hiveId model.newNoteText context.authorId context.authorEmail) idleModel of
+                                Just result ->
+                                    result
+
+                                Nothing ->
+                                    ( idleModel, Cmd.none )
 
                     _ ->
-                        Just ( model, Cmd.none )
-            else
-                Just ( model, Cmd.none )
+                        ( idleModel, Cmd.none )
+                )
+
+        SubmitSaveNote apiaryId hiveId text authorId authorEmail ->
+            Just
+                (if String.isEmpty text then
+                    ( model, Cmd.none )
+
+                 else
+                    ( { model | newNoteText = "", isDictating = False, dictationContext = Nothing }
+                    , Cmd.batch
+                        [ jsSaveNote { apiaryId = apiaryId, hiveId = hiveId, text = text, authorId = authorId, authorEmail = authorEmail, tags = [] }
+                        , trackFeatureUsedCmd "commercial_hives" "log_inspection"
+                        , if model.isDictating then
+                            jsStopSpeechRecognition ()
+
+                          else
+                            Cmd.none
+                        ]
+                    )
+                )
 
         StartEditNote note ->
-            Just ( { model | editingNoteId = Just note.id, editNoteText = note.text }, Cmd.none )
+            Just
+                ( { model | editingNoteId = Just note.id, editNoteText = note.text, noteTagPickerNoteId = Nothing }, Cmd.none )
 
         CancelEditNote ->
-            Just ( { model | editingNoteId = Nothing, editNoteText = "" }, Cmd.none )
+            Just
+                ( { model | editingNoteId = Nothing, editNoteText = "" }, Cmd.none )
 
         UpdateEditNoteText text ->
-            Just ( { model | editNoteText = text }, Cmd.none )
+            Just
+                ( { model | editNoteText = text }, Cmd.none )
 
         SubmitUpdateNote apiaryId hiveId noteId ->
-            if String.trim model.editNoteText /= "" then
-                case model.authState of
-                    LoggedIn user ->
-                        Just ( { model | editingNoteId = Nothing, editNoteText = "" }, jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = String.trim model.editNoteText, tags = [] } )
+            Just
+                (if String.isEmpty model.editNoteText then
+                    ( model, Cmd.none )
 
-                    _ ->
-                        Just ( model, Cmd.none )
-            else
-                Just ( model, Cmd.none )
+                 else
+                    let
+                        currentTags =
+                            model.notes
+                                |> List.filter (\n -> n.id == noteId)
+                                |> List.head
+                                |> Maybe.map .tags
+                                |> Maybe.withDefault []
+                    in
+                    ( { model | editingNoteId = Nothing, editNoteText = "" }
+                    , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = model.editNoteText, tags = currentTags }
+                    )
+                )
 
         SubmitDeleteNote apiaryId hiveId noteId ->
-            case model.authState of
-                LoggedIn user ->
-                    Just ( model, jsDeleteNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId } )
-
-                _ ->
-                    Just ( model, Cmd.none )
+            Just
+                ( model, jsDeleteNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId } )
 
         ToggleNoteTagPicker noteId ->
-            let
-                pickerNoteId =
-                    if model.noteTagPickerNoteId == Just noteId then
-                        Nothing
-                    else
-                        Just noteId
-            in
-            Just ( { model | noteTagPickerNoteId = pickerNoteId }, Cmd.none )
+            Just
+                ( { model
+                    | noteTagPickerNoteId =
+                        if model.noteTagPickerNoteId == Just noteId then
+                            Nothing
 
-        AddTagToNote apiaryId hiveId noteId tag ->
-            case model.authState of
-                LoggedIn user ->
-                    let
-                        updatedTags = getNoteTags model.notes noteId ++ [ tag ]
-                        saveCmd = jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = "", tags = updatedTags }
-                    in
-                    Just ( { model | noteTagPickerNoteId = Nothing }, saveCmd )
+                        else
+                            Just noteId
+                  }
+                , Cmd.none
+                )
 
-                _ ->
-                    Just ( model, Cmd.none )
+        AddTagToNote apiaryId hiveId noteId key ->
+            Just
+                (case model.notes |> List.filter (\n -> n.id == noteId) |> List.head of
+                    Just note ->
+                        case NoteTags.addTag key note.tags of
+                            Ok tags ->
+                                let
+                                    updatedNotes =
+                                        List.map
+                                            (\n ->
+                                                if n.id == noteId then
+                                                    { n | tags = tags }
+
+                                                else
+                                                    n
+                                            )
+                                            model.notes
+                                in
+                                ( refreshTodo { model | notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
+                                , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = note.text, tags = tags }
+                                )
+
+                            Err _ ->
+                                ( model, Cmd.none )
+
+                    Nothing ->
+                        ( model, Cmd.none )
+                )
 
         RemoveTagFromNote apiaryId hiveId noteId tag ->
-            case model.authState of
-                LoggedIn user ->
-                    let
-                        updatedTags = List.filter (\t -> t /= tag) (getNoteTags model.notes noteId)
-                        saveCmd = jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = "", tags = updatedTags }
-                    in
-                    Just ( { model | noteTagPickerNoteId = Nothing }, saveCmd )
+            Just
+                (case model.notes |> List.filter (\n -> n.id == noteId) |> List.head of
+                    Just note ->
+                        let
+                            tags =
+                                NoteTags.removeTag tag note.tags
+                        in
+                        if tags == note.tags then
+                            ( model, Cmd.none )
 
-                _ ->
-                    Just ( model, Cmd.none )
+                        else
+                            let
+                                updatedNotes =
+                                    List.map
+                                        (\n ->
+                                            if n.id == noteId then
+                                                { n | tags = tags }
+
+                                            else
+                                                n
+                                        )
+                                        model.notes
+                            in
+                            ( refreshTodo { model | notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
+                            , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = note.text, tags = tags }
+                            )
+
+                    Nothing ->
+                        ( model, Cmd.none )
+                )
 
         SetNoteTagFilter maybeTag ->
-            Just ( { model | noteTagFilter = maybeTag }, Cmd.none )
+            Just
+                ( { model | noteTagFilter = maybeTag }, Cmd.none )
 
         ToggleWorkFrame apiaryId hiveId ->
-            Just ( { model | workFrameCutDate = model.currentDate, workFrameSelectedSection = 0, workFrameError = Nothing, workFrameSaving = False }, Cmd.none )
+            Just
+                (case List.head (List.filter (\h -> h.id == hiveId) model.hives) of
+                    Just hive ->
+                        let
+                            enabling =
+                                not hive.usesWorkFrame
 
-        UpdateWorkFrameCutDate date ->
-            Just ( { model | workFrameCutDate = date }, Cmd.none )
+                            setEnabledAt =
+                                enabling && hive.lastWorkFrameSection == 0 && String.trim hive.workFrameEnabledAt == ""
 
-        UpdateWorkFrameSection section ->
-            Just ( { model | workFrameSelectedSection = section }, Cmd.none )
+                            enabledAt =
+                                if setEnabledAt then
+                                    model.currentDate
+
+                                else
+                                    hive.workFrameEnabledAt
+
+                            updatedHives =
+                                List.map
+                                    (\h ->
+                                        if h.id == hiveId then
+                                            { h | usesWorkFrame = enabling, workFrameEnabledAt = enabledAt }
+
+                                        else
+                                            h
+                                    )
+                                    model.hives
+                        in
+                        ( refreshTodo
+                            { model
+                                | hives = updatedHives
+                                , apiaries = syncApiaryContents { model | hives = updatedHives }
+                                , performanceCacheKey = ""
+                                , workFrameCutDate = ""
+                                , workFrameSelectedSection = 0
+                                , workFrameError = Nothing
+                            }
+                        , Cmd.batch
+                            [ jsUpdateHive
+                                { apiaryId = apiaryId
+                                , hiveId = hiveId
+                                , field = "usesWorkFrame"
+                                , value =
+                                    if enabling then
+                                        "true"
+
+                                    else
+                                        "false"
+                                }
+                            , if setEnabledAt && enabledAt /= "" then
+                                jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "workFrameEnabledAt", value = enabledAt }
+
+                              else
+                                Cmd.none
+                            ]
+                        )
+
+                    Nothing ->
+                        ( model, Cmd.none )
+                )
+
+        UpdateWorkFrameCutDate value ->
+            Just
+                ( { model | workFrameCutDate = value, workFrameError = Nothing }, Cmd.none )
+
+        UpdateWorkFrameSection value ->
+            Just
+                ( { model | workFrameSelectedSection = value, workFrameError = Nothing }, Cmd.none )
 
         CutWorkFrameSection apiaryId hiveId ->
-            case model.authState of
-                LoggedIn user ->
-                    let
-                        noteText = "Ramka pracy: wycięto sekcję " ++ String.fromInt (model.workFrameSelectedSection + 1) ++ " (" ++ model.workFrameCutDate ++ ")"
-                        note =
-                            { apiaryId = apiaryId
-                            , hiveId = hiveId
-                            , text = noteText
-                            , authorId = user.uid
-                            , authorEmail = user.email
-                            , tags = [ "Ramka pracy" ]
-                            }
-                    in
-                    Just ( { model | workFrameSaving = True }, jsSaveNote note )
+            Just
+                (case List.head (List.filter (\h -> h.id == hiveId) model.hives) of
+                    Just hive ->
+                        let
+                            english =
+                                model.language == EN
 
-                _ ->
-                    Just ( { model | workFrameError = Just "Nie jesteś zalogowany." }, Cmd.none )
+                            cutDate =
+                                if String.trim model.workFrameCutDate == "" then
+                                    model.currentDate
 
-        WorkFrameCutSaved envelope ->
-            Just ( { model | workFrameSaving = False, workFrameError = Nothing }, Cmd.none )
+                                else
+                                    String.trim model.workFrameCutDate
+
+                            section =
+                                if model.workFrameSelectedSection >= 1 && model.workFrameSelectedSection <= 3 then
+                                    model.workFrameSelectedSection
+
+                                else
+                                    nextWorkFrameSection hive.lastWorkFrameSection
+
+                            errorMessage =
+                                if String.trim cutDate == "" || not (isValidWorkFrameDate cutDate) then
+                                    Just
+                                        (if english then
+                                            "Enter a valid cut date."
+
+                                         else
+                                            "Podaj prawidłową datę wycięcia."
+                                        )
+
+                                else if isFutureWorkFrameDate model.currentDate cutDate then
+                                    Just
+                                        (if english then
+                                            "The cut date cannot be in the future."
+
+                                         else
+                                            "Data wycięcia nie może być z przyszłości."
+                                        )
+
+                                else if section < 1 || section > 3 then
+                                    Just
+                                        (if english then
+                                            "Select a section from 1 to 3."
+
+                                         else
+                                            "Wybierz sekcję od 1 do 3."
+                                        )
+
+                                else
+                                    Nothing
+                        in
+                        case errorMessage of
+                            Just message ->
+                                ( { model | workFrameError = Just message }, Cmd.none )
+
+                            Nothing ->
+                                case model.authState of
+                                    LoggedIn user ->
+                                        ( { model | workFrameError = Nothing, workFrameSaving = True }
+                                        , jsCutWorkFrameSection
+                                            { apiaryId = apiaryId
+                                            , hiveId = hiveId
+                                            , text = workFrameNoteText section cutDate
+                                            , authorId = user.uid
+                                            , authorEmail = user.email
+                                            , tags = [ workFrameTag ]
+                                            , section = section
+                                            , cutDate = cutDate
+                                            }
+                                        )
+
+                                    LoggedOut ->
+                                        ( model, Cmd.none )
+
+                    Nothing ->
+                        ( model, Cmd.none )
+                )
+
+        WorkFrameCutSaved { apiaryId, hiveId, section, cutDate } ->
+            Just
+                (let
+                    english =
+                        model.language == EN
+
+                    updatedHives =
+                        List.map
+                            (\h ->
+                                if h.id == hiveId then
+                                    { h | lastWorkFrameSection = section, lastWorkFrameCutDate = cutDate }
+
+                                else
+                                    h
+                            )
+                            model.hives
+                 in
+                 ( refreshTodo
+                    { model
+                        | hives = updatedHives
+                        , apiaries = syncApiaryContents { model | hives = updatedHives }
+                        , performanceCacheKey = ""
+                        , workFrameCutDate = ""
+                        , workFrameSelectedSection = 0
+                        , workFrameError = Nothing
+                        , workFrameSaving = False
+                        , successMessage =
+                            Just
+                                (if english then
+                                    "Saved cut of work frame section " ++ String.fromInt section ++ "."
+
+                                 else
+                                    "Zapisano wycięcie sekcji " ++ String.fromInt section ++ " ramki pracy."
+                                )
+                    }
+                 , Cmd.none
+                 )
+                )
 
         _ ->
             Nothing
-
-
-getNoteTags : List Note -> String -> List String
-getNoteTags notes noteId =
-    case List.filter (\n -> n.id == noteId) notes |> List.head of
-        Just note -> note.tags
-        Nothing -> []

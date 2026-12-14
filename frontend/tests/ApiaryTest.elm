@@ -7,6 +7,10 @@ import Main exposing (init, update)
 import Url
 import Test exposing (..)
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
+import Types.Language exposing (..)
+import Types.Ulik exposing (..)
+import Types.User exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (addDaysToDateString, ulikStateShortLabel)
 

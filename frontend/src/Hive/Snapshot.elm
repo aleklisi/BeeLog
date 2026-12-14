@@ -2,7 +2,9 @@ module Hive.Snapshot exposing (hiveSnapshotText, snapshotKorpusText, ulikSnapsho
 
 import Json.Encode as Encode
 import List exposing (..)
-import Types.Core exposing (Hive, Korpus, UlikWeselny, UlikHistoryEntry)
+import Types.Core
+import Types.Hive exposing (Hive, Korpus)
+import Types.Ulik exposing (UlikWeselny, UlikHistoryEntry)
 import Types.Helpers exposing (ulikStateLabel, getUlikState)
 
 encodeUlikHistoryEntry : UlikHistoryEntry -> Encode.Value

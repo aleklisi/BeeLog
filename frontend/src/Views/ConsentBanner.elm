@@ -3,11 +3,11 @@ module Views.ConsentBanner exposing (consentBannerView)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
-import I18n exposing (Translations)
+import I18n.Common exposing (CommonTranslations)
 import Ui.Components as Ui
 import Types.Core exposing (Model, Msg(..))
 
-consentBannerView : Translations -> Model -> Html Msg
+consentBannerView : CommonTranslations -> Model -> Html Msg
 consentBannerView t model =
     if model.consentDecided then
         text ""

@@ -3,11 +3,11 @@ module Views.Notifications exposing (notificationsView)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
-import I18n exposing (Translations)
+import I18n.Common exposing (CommonTranslations)
 import Ui.Components as Ui
 import Types.Core exposing (Model, Msg(..))
 
-notificationsView : Translations -> Model -> Html Msg
+notificationsView : CommonTranslations -> Model -> Html Msg
 notificationsView t model =
     div []
         [ case model.errorMessage of

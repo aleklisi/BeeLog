@@ -7,10 +7,12 @@ import Json.Decode as Decode
 import Dict
 import Notes.Tags as NoteTags
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
+import Types.User exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Views.HiveDetail exposing (hiveDetailView)
-import I18n exposing (Translations)
+import I18n.CommercialHives exposing (CommercialHivesTranslations)
 import Ui.Components as Ui
 import Varroa.Chart as Chart
 
@@ -32,7 +34,7 @@ keyboardReorder apiaryId hiveId =
                 )
         )
 
-hiveListView : Translations -> User -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
+hiveListView : CommercialHivesTranslations -> User -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
 hiveListView t user info model =
     div []
         [ Ui.pageHeader
@@ -66,7 +68,7 @@ hiveListView t user info model =
             ]
         ]
 
-subviewTab : Translations -> Model -> String -> String -> CommercialHiveSubView -> String -> Html Msg
+subviewTab : CommercialHivesTranslations -> Model -> String -> String -> CommercialHiveSubView -> String -> Html Msg
 subviewTab t model apiaryId testId subView label =
     let
         active = model.commercialHiveSubView == subView
@@ -88,7 +90,7 @@ subviewTab t model apiaryId testId subView label =
         ]
         [ text label ]
 
-varroaView : Translations -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
+varroaView : CommercialHivesTranslations -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
 varroaView t info model =
     let
         apiaryId = info.apiaryId
@@ -132,6 +134,9 @@ varroaView t info model =
                 Nothing ->
                     relevantMeasurements
 
+        chartInfoText =
+            t.localize "Wykres zbiera pomiary warrozy ze wszystkich uli tej pasieki. Nowy pomiar dodasz w karcie ula, w sekcji „Monitorowanie warrozy”."
+
         chartContent =
             Chart.chartView
                 { apiaryId = apiaryId
@@ -161,39 +166,30 @@ varroaView t info model =
                 }
     in
     div [ attribute "data-testid" "varroa-chart-view" ]
-        [ div [ style "display" "flex", style "align-items" "center", style "gap" "8px", style "margin-bottom" "12px" ]
-            [ label [ style "font-size" "14px", style "font-weight" "500", style "color" (if model.darkMode then "#e0e0e0" else "#333") ] [ text (t.localize "Wybierz ul:") ]
-            , select
-                [ class "settings-select"
-                , attribute "data-testid" "varroa-hive-select"
-                , value (Maybe.withDefault "" selectedHiveId)
-                , onInput SelectVarroaHive
-                ]
-                (option [ value "", selected (selectedHiveId == Nothing) ] [ text (t.localize "Wszystkie ule") ]
-                ::
-                List.map
-                    (\hive ->
-                        option [ value hive.id, selected (selectedHiveId == Just hive.id) ] [ text hive.name ]
-                    )
-                    hives
-                )
-            , button
-                [ type_ "button"
-                , class "settings-primary-action"
-                , style "margin-left" "auto"
-                , attribute "data-testid" "varroa-refresh"
-                , onClick VarroaLoadMeasurements
-                ]
-                [ text (t.localize "Odśwież") ]
-            ]
-        , case model.varroaError of
+        [ case model.varroaError of
             Just err ->
                 div [ style "color" "#dc2626", style "font-size" "14px", style "margin-bottom" "12px" ] [ text err ]
             Nothing ->
                 text ""
         , chartContent
-        , p [ style "margin-top" "12px", style "font-size" "13px", style "color" (if model.darkMode then "#9ca3af" else "#6b7280") ]
-            [ text (t.localize "Wykres zbiera pomiary warrozy ze wszystkich uli tej pasieki. Nowy pomiar dodasz w karcie ula, w sekcji „Monitorowanie warrozy”.") ]
+        , div [ style "display" "flex", style "margin-top" "12px" ]
+            [ span
+                [ title chartInfoText
+                , attribute "aria-label" chartInfoText
+                , attribute "data-testid" "varroa-chart-info"
+                , style "cursor" "help"
+                , style "font-size" "12px"
+                , style "color" (if model.darkMode then "#888" else "#666")
+                , style "border" "1px solid #888"
+                , style "border-radius" "50%"
+                , style "width" "18px"
+                , style "height" "18px"
+                , style "display" "inline-flex"
+                , style "align-items" "center"
+                , style "justify-content" "center"
+                ]
+                [ text "i" ]
+            ]
         , if model.varroaIgnoredCount > 0 then
             p [ style "margin-top" "6px", style "font-size" "13px", style "color" (if model.darkMode then "#fbbf24" else "#92400e"), attribute "data-testid" "varroa-ignored-count" ]
                 [ text (t.localize "Pominięto " ++ String.fromInt model.varroaIgnoredCount ++ " pomiarów zapisanych inną metodą lub o nieprawidłowym formacie.") ]
@@ -203,7 +199,7 @@ varroaView t info model =
         ]
 
 
-hiveCardView : Translations -> String -> Model -> Hive -> Html Msg
+hiveCardView : CommercialHivesTranslations -> String -> Model -> Hive -> Html Msg
 hiveCardView t apiaryId model hive =
     let
         cardBg = if model.darkMode then "#17231b" else "#f0fdf4"

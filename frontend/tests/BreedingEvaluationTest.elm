@@ -4,7 +4,8 @@ import Dict exposing (Dict)
 import Expect
 import Hive.BreedingEvaluation as Breeding exposing (BreedingReview)
 import Test exposing (Test, describe, test)
-import Types.Core exposing (BreedingExportGroup, BreedingHoneyFlow, Note)
+import Types.Core exposing (BreedingExportGroup, BreedingHoneyFlow)
+import Types.Note exposing (Note)
 
 
 note : String -> String -> String -> Note

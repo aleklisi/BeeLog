@@ -1,7 +1,8 @@
 module ApiaryMap exposing (GeocodeCandidate, MapLocation, candidatesFromProfiles, decodeSnapshot, isAddressUsable, mergeLocation, statusText)
 
 import Json.Decode as Decode
-import Types.Core exposing (ApiaryMapLocation, ApiaryMapSnapshot, PublicProfile)
+import Types.Core
+import Types.User exposing (ApiaryMapLocation, ApiaryMapSnapshot, PublicProfile)
 
 
 type alias GeocodeCandidate =

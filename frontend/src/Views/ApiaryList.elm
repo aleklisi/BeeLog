@@ -6,13 +6,14 @@ import Html.Events exposing (..)
 import Json.Decode as Decode
 import Dict
 import Types.Core exposing (..)
+import Types.Ulik exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Views.Trutowisko exposing (attentionSummaryText, attentionUlikNames, zapotrzebowanieSection)
-import I18n exposing (Translations)
+import I18n.ApiaryList exposing (ApiaryListTranslations)
 import Ui.Components as Ui
 
-apiariesView : Translations -> Model -> Html Msg
+apiariesView : ApiaryListTranslations -> Model -> Html Msg
 apiariesView t model =
     let
         filteredApiaries =
@@ -55,7 +56,7 @@ apiariesView t model =
             (List.map (apiaryCardView t model) filteredApiaries)
         ]
 
-apiaryCardView : Translations -> Model -> Apiary -> Html Msg
+apiaryCardView : ApiaryListTranslations -> Model -> Apiary -> Html Msg
 apiaryCardView t model apiary =
     let
         cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
@@ -162,7 +163,7 @@ apiaryCardView t model apiary =
                         ++ (if not (List.isEmpty attentionNames) then
                                 let
                                     alertText =
-                                        attentionSummaryText t attentionNames
+                                        attentionSummaryText t.localize attentionNames
                                 in
                                 [ button
                                     [ type_ "button"

@@ -3,11 +3,11 @@ module Views.Login exposing (loginView)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
-import I18n exposing (Translations)
+import I18n.Common exposing (CommonTranslations)
 import Ui.Components as Ui
 import Types.Core exposing (Model, Msg(..))
 
-loginView : Translations -> Model -> Html Msg
+loginView : CommonTranslations -> Model -> Html Msg
 loginView t model =
     let
         cardBg =

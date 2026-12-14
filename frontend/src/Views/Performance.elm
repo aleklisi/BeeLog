@@ -7,11 +7,13 @@ import Html.Events exposing (onClick, onInput)
 import Html.Lazy
 import Performance as Metrics
 import Types.Core exposing (..)
-import I18n exposing (Translations)
+import Types.Hive exposing (..)
+import Types.Language exposing (..)
+import I18n.Common exposing (CommonTranslations)
 import Ui.Components as Ui
 
 
-performanceView : Translations -> Model -> Html Msg
+performanceView : CommonTranslations -> Model -> Html Msg
 performanceView translations model =
     let
         english = model.language == EN
@@ -21,7 +23,7 @@ performanceView translations model =
     Html.Lazy.lazy2 (\_ current -> body translations current) cacheKey model
 
 
-body : Translations -> Model -> Html Msg
+body : CommonTranslations -> Model -> Html Msg
 body _ model =
     let
         english = model.language == EN

@@ -2,7 +2,9 @@ module TrutowskZapotrzebowanieTest exposing (suite)
 
 import Expect
 import Test exposing (..)
-import Types.Core exposing (Language(..), UlikWeselny)
+import Types.Core
+import Types.Language exposing (Language(..))
+import Types.Ulik exposing (UlikWeselny)
 import Types.TrutowskZapotrzebowanie as TZ
 
 

@@ -3,9 +3,10 @@ module Views.PublicDirectory exposing (publicDirectoryView)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
-import I18n exposing (Translations)
+import I18n.Common exposing (CommonTranslations)
 import ApiaryMap
 import Types.Core exposing (..)
+import Types.Language exposing (..)
 
 publicDirectoryView : Model -> Html Msg
 publicDirectoryView model =

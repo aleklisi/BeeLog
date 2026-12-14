@@ -2,7 +2,7 @@ module QueenRearingCsvTest exposing (suite)
 
 import Expect
 import QueenRearing.Csv as Csv
-import QueenRearing.Domain as Domain
+import QueenRearing.Schedule as Schedule
 import String
 import Test exposing (..)
 
@@ -24,7 +24,7 @@ suite =
             \_ ->
                 let
                     batch =
-                        { id = "b1", number = "2026/01", status = Domain.InStarter, breederQueenId = "q1"
+                        { id = "b1", number = "2026/01", status = Schedule.InStarter, breederQueenId = "q1"
                         , breedingFrameId = Nothing, starterColonyId = Nothing, finisherColonyId = Nothing
                         , graftCount = 24, acceptedCount = Just 18, emergedCount = Nothing, incubatorBar = Nothing
                         , graftedAt = "2026-05-10T23:30:00-07:00", timeZone = "America/Los_Angeles", starterDurationDays = 1

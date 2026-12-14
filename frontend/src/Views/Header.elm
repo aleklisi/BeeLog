@@ -3,13 +3,15 @@ module Views.Header exposing (headerView)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
-import I18n exposing (Translations)
+import I18n.Common exposing (CommonTranslations)
 import Todo.Rules as TodoRules
 import Ui.Components as Ui
 import Views.PublicHeader exposing (publicHeaderView)
 import Types.Core exposing (..)
+import Types.Language exposing (..)
+import Types.User exposing (..)
 
-headerView : Translations -> Model -> Html Msg
+headerView : CommonTranslations -> Model -> Html Msg
 headerView t model =
     let
         menuItem emoji label action =

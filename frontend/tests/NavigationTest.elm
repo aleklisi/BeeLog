@@ -5,6 +5,7 @@ import Main exposing (Flags, init, update)
 import Url
 import Test exposing (..)
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
 
 
 

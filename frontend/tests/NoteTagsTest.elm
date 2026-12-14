@@ -7,6 +7,9 @@ import Url
 import Notes.Tags as NoteTags
 import Test exposing (..)
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
+import Types.Language exposing (..)
+import Types.Note exposing (..)
 import Types.Decoders exposing (decodeNotes)
 
 

@@ -35,6 +35,8 @@ import Json.Decode as Decode
 import List
 import QueenRearing.Csv as QueenCsv
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
+import Types.Note exposing (..)
 import Types.Decoders exposing (decodeNotes)
 
 

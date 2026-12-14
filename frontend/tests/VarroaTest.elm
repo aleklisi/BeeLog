@@ -6,7 +6,10 @@ import Json.Decode as Decode
 import Main exposing (Flags, init, update)
 import Test exposing (..)
 import Types.Core exposing (..)
+import Types.Hive exposing (..)
+import Types.User exposing (..)
 import Types.Decoders exposing (decodeHives, decodeVarroaMeasurementsPayload)
+import Types.Helpers exposing (dateToDays)
 import Url
 import Varroa.Chart as VarroaChart
 import Varroa.Measurement as VarroaMeasurement
@@ -99,6 +102,11 @@ baseModel method =
 applyMsgs : List Msg -> Model -> Model
 applyMsgs msgs model =
     List.foldl (\msg current -> Tuple.first (update msg current)) model msgs
+
+
+dayNumber : Int -> Int -> Int -> Float
+dayNumber year month day =
+    toFloat (dateToDays year month day)
 
 
 suite : Test
@@ -243,6 +251,31 @@ suite =
                         , \_ -> VarroaChart.isInvalidDateRange "2026-05-01" "2026-05-01" |> Expect.equal False
                         , \_ -> VarroaChart.isInvalidDateRange "" "2026-05-01" |> Expect.equal False
                         , \_ -> VarroaChart.isInvalidDateRange "2026-05-01" "" |> Expect.equal False
+                        ]
+                        ()
+            , test "xAxisRange starts at Od and ends at Do regardless of points" <|
+                \_ ->
+                    Expect.all
+                        [ \_ ->
+                            VarroaChart.xAxisRange "2026-05-01" "2026-05-31" [ dayNumber 2026 5 10, dayNumber 2026 5 20 ]
+                                |> Expect.equal (Just ( dayNumber 2026 5 1, dayNumber 2026 5 31 ))
+                        , \_ ->
+                            VarroaChart.xAxisRange "2026-05-01" "" [ dayNumber 2026 5 10, dayNumber 2026 5 20 ]
+                                |> Expect.equal (Just ( dayNumber 2026 5 1, dayNumber 2026 5 20 ))
+                        , \_ ->
+                            VarroaChart.xAxisRange "" "2026-05-31" [ dayNumber 2026 5 10, dayNumber 2026 5 20 ]
+                                |> Expect.equal (Just ( dayNumber 2026 5 10, dayNumber 2026 5 31 ))
+                        , \_ ->
+                            VarroaChart.xAxisRange "" "" [ dayNumber 2026 5 10, dayNumber 2026 5 20 ]
+                                |> Expect.equal (Just ( dayNumber 2026 5 10, dayNumber 2026 5 20 ))
+                        , \_ ->
+                            VarroaChart.xAxisRange "2026-05-01" "2026-05-31" []
+                                |> Expect.equal (Just ( dayNumber 2026 5 1, dayNumber 2026 5 31 ))
+                        , \_ ->
+                            VarroaChart.xAxisRange "" "" [] |> Expect.equal Nothing
+                        , \_ ->
+                            VarroaChart.xAxisRange "2026-05-31" "2026-05-01" []
+                                |> Expect.equal (Just ( dayNumber 2026 5 1, dayNumber 2026 5 31 ))
                         ]
                         ()
             ]

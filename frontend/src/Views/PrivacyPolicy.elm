@@ -3,10 +3,10 @@ module Views.PrivacyPolicy exposing (privacyPolicyView)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
-import I18n exposing (Translations)
+import I18n.Common exposing (CommonTranslations)
 import Types.Core exposing (Model, Msg(..))
 
-privacyPolicyView : Translations -> Model -> Html Msg
+privacyPolicyView : CommonTranslations -> Model -> Html Msg
 privacyPolicyView t model =
     if not model.showPrivacyPolicy then
         text ""

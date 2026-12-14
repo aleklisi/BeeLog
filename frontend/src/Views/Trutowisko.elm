@@ -5,11 +5,15 @@ import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Json.Decode as Decode
 import Types.Core exposing (..)
+import Types.Language exposing (..)
+import Types.Ulik exposing (..)
+import Types.User exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Dict exposing (Dict)
 import Views.UlikDetail exposing (statusBadge, ulikDetailView)
-import I18n exposing (Translations)
+import I18n.ApiaryList exposing (ApiaryListTranslations)
+import I18n.MatingApiary exposing (MatingApiaryTranslations)
 import Ui.Components as Ui
 import Types.TrutowskZapotrzebowanie as TZ
 
@@ -69,9 +73,9 @@ attentionUlikNames currentDate uliki =
         |> List.map .name
 
 
-attentionSummaryText : Translations -> List String -> String
-attentionSummaryText t names =
-    t.localize "Uliki wymagające akcji: " ++ String.join ", " names
+attentionSummaryText : (String -> String) -> List String -> String
+attentionSummaryText localize names =
+    localize "Uliki wymagające akcji: " ++ String.join ", " names
 
 
 isDueOrBeforeToday : String -> String -> Bool
@@ -95,7 +99,7 @@ validDateDays dateString =
                     Nothing
             )
 
-ulikListView : Translations -> User -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
+ulikListView : MatingApiaryTranslations -> User -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
 ulikListView t user info model =
     let
         cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
@@ -186,7 +190,7 @@ ulikListView t user info model =
             text ""
         ]
 
-ulikTimelineView : Translations -> Model -> UlikWeselny -> Html Msg
+ulikTimelineView : MatingApiaryTranslations -> Model -> UlikWeselny -> Html Msg
 ulikTimelineView t model ulik =
     if ulik.expectedHatchDate == "" then
         div [ style "font-size" "12px", style "color" (if model.darkMode then "#888" else "#777"), style "font-style" "italic", style "margin-top" "5px" ]
@@ -284,14 +288,14 @@ ulikTimelineView t model ulik =
                 text (t.localize "")
 
 
-timelineLegendRow : Translations -> String -> String -> Html Msg
+timelineLegendRow : MatingApiaryTranslations -> String -> String -> Html Msg
 timelineLegendRow t color description =
     div [ style "display" "flex", style "align-items" "flex-start", style "gap" "7px", style "margin-bottom" "6px" ]
         [ span [ style "flex" "0 0 12px", style "height" "12px", style "margin-top" "2px", style "border-radius" "3px", style "background" color, attribute "aria-hidden" "true" ] []
         , span [] [ text (t.localize description) ]
         ]
 
-ulikCardView : Translations -> String -> Model -> UlikWeselny -> Html Msg
+ulikCardView : MatingApiaryTranslations -> String -> Model -> UlikWeselny -> Html Msg
 ulikCardView t apiaryId model ulik =
     let
         cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
@@ -349,7 +353,7 @@ ulikCardView t apiaryId model ulik =
         , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.localize "Typ ula: " ++ t.localize ulik.hiveType) ]
         , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ]
             [ text (t.localize "Stan: ")
-            , statusBadge t (getUlikState ulik)
+            , statusBadge t.localize (getUlikState ulik)
             ]
         , div [ style "margin-top" "10px", style "font-size" "12px", style "background" metaBg, style "padding" "6px", style "border-radius" "4px", style "color" textColor ]
             [ text (t.localize "Matka: " ++ (if ulik.hasQueen then (if ulik.queen.hasOpalit then t.localize "Opalit " ++ t.localize ulik.queen.color ++ " #" ++ ulik.queen.number else t.localize "Bez opalitka") ++ (if ulik.queen.breedLine /= "" then " (" ++ ulik.queen.breedLine ++ ")" else "") else t.localize "Brak matki")) ]
@@ -357,7 +361,7 @@ ulikCardView t apiaryId model ulik =
         ]
 
 
-zapotrzebowanieSection : Translations -> Model -> Html Msg
+zapotrzebowanieSection : ApiaryListTranslations -> Model -> Html Msg
 zapotrzebowanieSection t model =
     let
         cardBg = if model.darkMode then "#17231b" else "#f0fdf4"

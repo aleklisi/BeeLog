@@ -3,13 +3,14 @@ module Views.QueenAvailability exposing (queenAvailabilityView)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
-import I18n exposing (Translations)
-import QueenRearing.Domain as Domain
+import I18n.Common exposing (CommonTranslations)
+import QueenRearing.Availability as Availability
+import QueenRearing.Schedule as Schedule
 import Types.Core exposing (Model, Msg(..), QueenRearingSubView(..))
 import Ui.Components as Ui
 
 
-queenAvailabilityView : Translations -> Model -> Html Msg
+queenAvailabilityView : CommonTranslations -> Model -> Html Msg
 queenAvailabilityView t model =
     let
         english =
@@ -26,7 +27,7 @@ queenAvailabilityView t model =
             tText "(no line)" "(brak linii)"
 
         availability =
-            Domain.calculateLineAvailability
+            Availability.calculateLineAvailability
                 { currentDate = model.currentDate
                 , startDate = model.queenRearingAvailabilityStartDate
                 , endDate = model.queenRearingAvailabilityEndDate
@@ -95,35 +96,35 @@ queenAvailabilityView t model =
 
         statusLabel status =
             case status of
-                Domain.Planned ->
+                Schedule.Planned ->
                     tText "Planned" "Zaplanowana"
 
-                Domain.InStarter ->
+                Schedule.InStarter ->
                     tText "In starter" "W starterze"
 
-                Domain.InFinisher ->
+                Schedule.InFinisher ->
                     tText "In finisher" "W finisherze"
 
-                Domain.InIncubator ->
+                Schedule.InIncubator ->
                     tText "In incubator" "W inkubatorze"
 
-                Domain.Completed ->
+                Schedule.Completed ->
                     tText "Completed" "Zakończona"
 
         countSourceLabel src =
             case src of
-                Domain.CountFromGraft ->
+                Availability.CountFromGraft ->
                     tText "grafted" "larwy"
 
-                Domain.CountFromAccepted ->
+                Availability.CountFromAccepted ->
                     tText "accepted" "przyjęte"
 
-                Domain.CountFromEmerged ->
+                Availability.CountFromEmerged ->
                     tText "emerged" "wygryzione"
 
         kindBadge kind =
             case kind of
-                Domain.AvailabilityVirgin ->
+                Availability.AvailabilityVirgin ->
                     span
                         [ class
                             ("inline-block rounded px-1.5 py-0.5 text-xs font-semibold "
@@ -137,7 +138,7 @@ queenAvailabilityView t model =
                         ]
                         [ text (tText "Virgin (N)" "Nieunasienniona (N)") ]
 
-                Domain.AvailabilityMated ->
+                Availability.AvailabilityMated ->
                     span
                         [ class
                             ("inline-block rounded px-1.5 py-0.5 text-xs font-semibold "
@@ -269,25 +270,25 @@ queenAvailabilityView t model =
             let
                 ( titleText, bodyText, showClearLines ) =
                     case reason of
-                        Domain.AvailabilityNoCurrentDate ->
+                        Availability.AvailabilityNoCurrentDate ->
                             ( tText "Waiting for today's date." "Oczekiwanie na dzisiejszą datę."
                             , tText "Availability will be calculated once the local application date is available." "Dostępność zostanie wyliczona po ustaleniu lokalnej daty aplikacji."
                             , False
                             )
 
-                        Domain.AvailabilityEmptyPastRange ->
+                        Availability.AvailabilityEmptyPastRange ->
                             ( tText "No future dates in the selected range." "Brak przyszłych terminów w wybranym zakresie."
                             , tText "Past dates are hidden. Choose a range that includes today or future days." "Daty przeszłe są ukryte. Wybierz zakres obejmujący dzień bieżący lub przyszłe dni."
                             , False
                             )
 
-                        Domain.AvailabilityEmptyFiltered ->
+                        Availability.AvailabilityEmptyFiltered ->
                             ( tText "No availability for the selected lines." "Brak dostępności dla wybranych linii."
                             , tText "Try clearing the line filter or expanding the date range." "Wyczyść filtr linii lub rozszerz zakres dat."
                             , True
                             )
 
-                        Domain.AvailabilityEmptyNoBatches ->
+                        Availability.AvailabilityEmptyNoBatches ->
                             ( tText "No planned queens in this date range." "Brak zaplanowanych matek w tym zakresie."
                             , tText "Active non-completed batches with emergence or isolation dates will appear here." "Aktywne (niezakończone) serie z datą wygryzienia lub izolacji pojawią się tutaj."
                             , False

@@ -1,6 +1,7 @@
 module Types.Helpers exposing (..)
 
-import Types.Core exposing (UlikHistoryEntry, UlikState(..), UlikWeselny)
+import Types.Core
+import Types.Ulik exposing (UlikHistoryEntry, UlikState(..), UlikWeselny)
 
 
 toggleHiveSection : String -> List String -> List String
@@ -205,6 +206,20 @@ addDaysToDateString days dateStr =
             String.fromInt ny ++ "-" ++ pad nm ++ "-" ++ pad nd
         Nothing ->
             ""
+
+
+defaultVarroaDateRange : String -> ( String, String )
+defaultVarroaDateRange currentDate =
+    case parseDate currentDate of
+        Just (y, _, _) ->
+            let
+                pad n = (if n < 10 then "0" else "") ++ String.fromInt n
+            in
+            ( String.fromInt y ++ "-" ++ pad 3 ++ "-01", String.fromInt y ++ "-" ++ pad 11 ++ "-30" )
+
+        Nothing ->
+            ( "", "" )
+
 
 getUlikState : UlikWeselny -> UlikState
 getUlikState u =

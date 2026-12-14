@@ -1,321 +1,356 @@
 module Update.Korpus exposing (updateKorpus)
 
-import Types.Core exposing (Model, Msg(..), User, ViewState(..), OrderCollection(..), AuthState(..))
-import Types.Decoders exposing (OrderDrop, decodeOrderDrop)
-import Ports exposing (..)
-import Analytics exposing (..)
 import Hive.Korpus exposing (..)
-import Ordering exposing (..)
 import Json.Decode as Decode
-import List
+import Ordering exposing (..)
+import Ports exposing (..)
+import Types.Core exposing (..)
+import Types.Hive exposing (..)
+import Types.Decoders exposing (..)
 
 
 updateKorpus : Msg -> Model -> Maybe ( Model, Cmd Msg )
 updateKorpus msg model =
     case msg of
         AddKorpusAbove apiaryId hiveId korpusId ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then { h | korpusy = addKorpusAbove korpusId h.korpusy } else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives }, saveCmd )
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
 
-                _ ->
-                    Just ( model, Cmd.none )
+                    korpusy =
+                        case maybeHive of
+                            Just h ->
+                                h.korpusy
+
+                            Nothing ->
+                                [ { id = "1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
+
+                    newKorpusy =
+                        addKorpusAbove korpusId korpusy
+                 in
+                 updateKorpusyForHive apiaryId hiveId newKorpusy model
+                )
 
         AddKorpusBelow apiaryId hiveId korpusId ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then { h | korpusy = addKorpusBelow korpusId h.korpusy } else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives }, saveCmd )
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
 
-                _ ->
-                    Just ( model, Cmd.none )
+                    korpusy =
+                        case maybeHive of
+                            Just h ->
+                                h.korpusy
 
-        AddKorpusBetween apiaryId hiveId index ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then { h | korpusy = addKorpusBetween index h.korpusy } else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives }, saveCmd )
+                            Nothing ->
+                                [ { id = "1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
 
-                _ ->
-                    Just ( model, Cmd.none )
+                    newKorpusy =
+                        addKorpusBelow korpusId korpusy
+                 in
+                 updateKorpusyForHive apiaryId hiveId newKorpusy model
+                )
+
+        AddKorpusBetween apiaryId hiveId idx ->
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+
+                    korpusy =
+                        case maybeHive of
+                            Just h ->
+                                h.korpusy
+
+                            Nothing ->
+                                [ { id = "1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
+
+                    newKorpusy =
+                        addKorpusBetween idx korpusy
+                 in
+                 updateKorpusyForHive apiaryId hiveId newKorpusy model
+                )
 
         DeleteKorpus apiaryId hiveId korpusId ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then { h | korpusy = deleteKorpus korpusId h.korpusy } else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives }, saveCmd )
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
 
-                _ ->
-                    Just ( model, Cmd.none )
+                    korpusy =
+                        case maybeHive of
+                            Just h ->
+                                h.korpusy
 
-        ToggleKorpusQueen apiaryId hiveId korpusId ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then { h | korpusy = toggleKorpusQueen korpusId h.korpusy } else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives }, saveCmd )
+                            Nothing ->
+                                [ { id = "1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
 
-                _ ->
-                    Just ( model, Cmd.none )
-
-        ToggleKorpusExcluder apiaryId hiveId korpusId ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then { h | korpusy = toggleKorpusExcluder korpusId h.korpusy } else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives }, saveCmd )
-
-                _ ->
-                    Just ( model, Cmd.none )
-
-        ToggleKorpusFoil apiaryId hiveId korpusId ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then { h | korpusy = toggleKorpusFoil korpusId h.korpusy } else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives }, saveCmd )
-
-                _ ->
-                    Just ( model, Cmd.none )
-
-        ToggleKorpusEntrance apiaryId hiveId korpusId ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then { h | korpusy = toggleKorpusEntrance korpusId h.korpusy } else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives }, saveCmd )
-
-                _ ->
-                    Just ( model, Cmd.none )
-
-        StartKorpusDrag korpusId ->
-            Just ( { model | draggedKorpusId = Just korpusId }, Cmd.none )
+                    newKorpusy =
+                        deleteKorpus korpusId korpusy
+                 in
+                 updateKorpusyForHive apiaryId hiveId newKorpusy model
+                )
 
         MoveKorpusByKeyboard apiaryId hiveId korpusId direction ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then moveKorpusByKeyboard hiveId korpusId direction h else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives }, saveCmd )
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId && h.apiaryId == apiaryId) model.hives)
+                 in
+                 case maybeHive of
+                    Just hive ->
+                        let
+                            korpusy =
+                                hive.korpusy
 
-                _ ->
-                    Just ( model, Cmd.none )
+                            target =
+                                findIndex (\k -> k.id == korpusId) korpusy
+                                    |> Maybe.andThen (\currentIndex -> List.drop (currentIndex + direction) korpusy |> List.head)
 
-        DropKorpusOn apiaryId hiveId targetKorpusId ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then dropKorpusOn hiveId targetKorpusId h else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives, draggedKorpusId = Nothing }, saveCmd )
+                            reordered =
+                                case target of
+                                    Just adjacent ->
+                                        if direction < 0 then
+                                            moveKorpusBefore korpusId adjacent.id korpusy
 
-                _ ->
-                    Just ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                                        else
+                                            moveKorpusAfter korpusId adjacent.id korpusy
 
-        DropKorpusAfter apiaryId hiveId targetKorpusId ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then dropKorpusAfter hiveId targetKorpusId h else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives, draggedKorpusId = Nothing }, saveCmd )
+                                    Nothing ->
+                                        korpusy
+                        in
+                        if reordered == korpusy then
+                            ( model, Cmd.none )
 
-                _ ->
-                    Just ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                        else
+                            updateKorpusyForHive apiaryId hiveId reordered model
 
-        EndKorpusDrag ->
-            Just ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                    Nothing ->
+                        ( model, Cmd.none )
+                )
 
-        KorpusDropReceived value ->
-            case Decode.decodeValue decodeOrderDrop value of
-                Ok drop ->
-                    let
-                        updatedHives = applyKorpusDrop drop model.hives
-                    in
-                    Just ( { model | hives = updatedHives, draggedKorpusId = Nothing }, Cmd.none )
+        ToggleKorpusQueen apiaryId hiveId korpusId ->
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
 
-                Err _ ->
-                    Just ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                    korpusy =
+                        case maybeHive of
+                            Just h ->
+                                h.korpusy
 
-        StartOrderDrag collection apiaryId hiveId ->
-            Just ( { model | draggedOrderItem = Just { collection = collection, apiaryId = apiaryId, id = hiveId } }, Cmd.none )
+                            Nothing ->
+                                [ { id = "1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
+
+                    newKorpusy =
+                        toggleKorpusQueen korpusId korpusy
+                 in
+                 updateKorpusyForHive apiaryId hiveId newKorpusy model
+                )
+
+        ToggleKorpusExcluder apiaryId hiveId korpusId ->
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+
+                    korpusy =
+                        case maybeHive of
+                            Just h ->
+                                h.korpusy
+
+                            Nothing ->
+                                [ { id = "1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
+
+                    newKorpusy =
+                        toggleKorpusExcluder korpusId korpusy
+                 in
+                 updateKorpusyForHive apiaryId hiveId newKorpusy model
+                )
+
+        ToggleKorpusFoil apiaryId hiveId korpusId ->
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+
+                    korpusy =
+                        case maybeHive of
+                            Just h ->
+                                h.korpusy
+
+                            Nothing ->
+                                [ { id = "1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
+
+                    newKorpusy =
+                        toggleKorpusFoil korpusId korpusy
+                 in
+                 updateKorpusyForHive apiaryId hiveId newKorpusy model
+                )
+
+        ToggleKorpusEntrance apiaryId hiveId korpusId ->
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+
+                    korpusy =
+                        case maybeHive of
+                            Just h ->
+                                h.korpusy
+
+                            Nothing ->
+                                [ { id = "1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
+
+                    newKorpusy =
+                        toggleKorpusEntrance korpusId korpusy
+                 in
+                 updateKorpusyForHive apiaryId hiveId newKorpusy model
+                )
+
+        StartKorpusDrag korpusId ->
+            Just
+                ( { model | draggedKorpusId = Just korpusId }, Cmd.none )
+
+        StartOrderDrag collection apiaryId id ->
+            Just
+                ( { model | draggedOrderItem = Just { collection = collection, apiaryId = apiaryId, id = id }, suppressCardClick = False }, Cmd.none )
 
         MoveCommercialHiveByKeyboard apiaryId hiveId direction ->
-            case model.authState of
-                LoggedIn _ ->
-                    let
-                        updatedHives = List.map (\h -> if h.id == hiveId then moveCommercialHiveByKeyboard hiveId direction h else h) model.hives
-                        saveCmd = jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "korpusy", value = encodeKorpusyForHive updatedHives hiveId }
-                    in
-                    Just ( { model | hives = updatedHives }, saveCmd )
+            Just
+                (let
+                    hivesInApiary =
+                        List.filter (\hive -> hive.apiaryId == apiaryId) model.hives
 
-                _ ->
-                    Just ( model, Cmd.none )
+                    target =
+                        findIndex (\hive -> hive.id == hiveId) hivesInApiary
+                            |> Maybe.andThen (\currentIndex -> List.drop (currentIndex + direction) hivesInApiary |> List.head)
+                 in
+                 case target of
+                    Just adjacent ->
+                        let
+                            after =
+                                direction > 0
 
-        OrderDragOver collection apiaryId hiveId ->
-            Just ( { model | draggedOrderItem = Just { collection = collection, apiaryId = apiaryId, id = hiveId } }, Cmd.none )
+                            modelWithDrag =
+                                { model | draggedOrderItem = Just { collection = CommercialHives, apiaryId = apiaryId, id = hiveId } }
+                        in
+                        reorderDraggedItem CommercialHives apiaryId adjacent.id after modelWithDrag
+
+                    Nothing ->
+                        ( model, Cmd.none )
+                )
+
+        OrderDragOver _ _ _ ->
+            Just
+                ( model, Cmd.none )
 
         EndOrderDrag ->
-            Just ( { model | draggedOrderItem = Nothing }, Cmd.none )
+            Just
+                ( { model | draggedOrderItem = Nothing }, Cmd.none )
 
-        OrderDropReceived value ->
-            case Decode.decodeValue decodeOrderDrop value of
-                Ok drop ->
-                    let
-                        updatedHives = applyOrderDrop drop model.hives
-                    in
-                    Just ( { model | hives = updatedHives, draggedOrderItem = Nothing }, Cmd.none )
+        OrderDropReceived payload ->
+            Just
+                (case Decode.decodeValue decodeOrderDrop payload of
+                    Ok drop ->
+                        let
+                            dragModel =
+                                { model | draggedOrderItem = Just { collection = drop.collection, apiaryId = drop.apiaryId, id = drop.draggedId } }
+                        in
+                        reorderDraggedItem drop.collection drop.apiaryId drop.targetId drop.after dragModel
 
-                Err _ ->
-                    Just ( { model | draggedOrderItem = Nothing }, Cmd.none )
+                    Err _ ->
+                        ( { model | draggedOrderItem = Nothing }, Cmd.none )
+                )
+
+        DropKorpusOn apiaryId hiveId targetKorpusId ->
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                 in
+                 case ( model.draggedKorpusId, maybeHive ) of
+                    ( Just draggedKorpusId, Just hive ) ->
+                        let
+                            reordered =
+                                moveKorpusBefore draggedKorpusId targetKorpusId hive.korpusy
+
+                            clearedModel =
+                                { model | draggedKorpusId = Nothing }
+                        in
+                        if reordered == hive.korpusy then
+                            ( clearedModel, Cmd.none )
+
+                        else
+                            updateKorpusyForHive apiaryId hiveId reordered clearedModel
+
+                    _ ->
+                        ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                )
+
+        DropKorpusAfter apiaryId hiveId targetKorpusId ->
+            Just
+                (let
+                    maybeHive =
+                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                 in
+                 case ( model.draggedKorpusId, maybeHive ) of
+                    ( Just draggedKorpusId, Just hive ) ->
+                        let
+                            reordered =
+                                moveKorpusAfter draggedKorpusId targetKorpusId hive.korpusy
+
+                            clearedModel =
+                                { model | draggedKorpusId = Nothing }
+                        in
+                        if reordered == hive.korpusy then
+                            ( clearedModel, Cmd.none )
+
+                        else
+                            updateKorpusyForHive apiaryId hiveId reordered clearedModel
+
+                    _ ->
+                        ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                )
+
+        EndKorpusDrag ->
+            Just
+                ( { model | draggedKorpusId = Nothing }, Cmd.none )
+
+        KorpusDropReceived payload ->
+            Just
+                (case
+                    Decode.decodeValue
+                        (Decode.map4 (\apiaryId hiveId korpusId after -> { apiaryId = apiaryId, hiveId = hiveId, korpusId = korpusId, after = after })
+                            (Decode.field "apiaryId" Decode.string)
+                            (Decode.field "hiveId" Decode.string)
+                            (Decode.field "korpusId" Decode.string)
+                            (Decode.field "after" Decode.bool)
+                        )
+                        payload
+                 of
+                    Ok drop ->
+                        case
+                            updateKorpus
+                                (if drop.after then
+                                    DropKorpusAfter drop.apiaryId drop.hiveId drop.korpusId
+
+                                 else
+                                    DropKorpusOn drop.apiaryId drop.hiveId drop.korpusId
+                                )
+                                model
+                        of
+                            Just result ->
+                                result
+
+                            Nothing ->
+                                ( { model | draggedKorpusId = Nothing }, Cmd.none )
+
+                    Err _ ->
+                        ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                )
 
         _ ->
             Nothing
-
-
-encodeKorpusyForHive : List Types.Core.Hive -> String -> String
-encodeKorpusyForHive hives hiveId =
-    case List.filter (\h -> h.id == hiveId) hives |> List.head of
-        Just hive ->
-            hive.korpusy
-                |> List.map (\k -> k.id ++ ":" ++ boolToString k.hasQueen ++ ":" ++ boolToString k.hasExcluderAbove ++ ":" ++ boolToString k.hasFoilAbove ++ ":" ++ boolToString k.hasOpenEntrance)
-                |> String.join ","
-
-        Nothing ->
-            ""
-
-
-moveKorpusByKeyboard : String -> String -> Int -> Types.Core.Hive -> Types.Core.Hive
-moveKorpusByKeyboard hiveId korpusId direction hive =
-    let
-        korpusy =
-            hive.korpusy
-
-        target =
-            List.indexedMap (\i k -> ( i, k )) korpusy
-                |> List.filter (\( _, k ) -> k.id == korpusId)
-                |> List.head
-                |> Maybe.andThen (\( currentIndex, _ ) ->
-                    List.drop (currentIndex + direction) korpusy
-                        |> List.head
-                        |> Maybe.map (\adjacent -> ( direction, adjacent ))
-                )
-
-        reordered =
-            case target of
-                Just ( dir, adjacent ) ->
-                    if dir < 0 then
-                        moveKorpusBefore korpusId adjacent.id korpusy
-                    else
-                        moveKorpusAfter korpusId adjacent.id korpusy
-
-                Nothing ->
-                    korpusy
-    in
-    { hive | korpusy = reordered }
-
-
-dropKorpusOn : String -> String -> Types.Core.Hive -> Types.Core.Hive
-dropKorpusOn hiveId targetKorpusId hive =
-    let
-        reordered =
-            moveKorpusBefore hiveId targetKorpusId hive.korpusy
-    in
-    { hive | korpusy = reordered }
-
-
-dropKorpusAfter : String -> String -> Types.Core.Hive -> Types.Core.Hive
-dropKorpusAfter hiveId targetKorpusId hive =
-    let
-        reordered =
-            moveKorpusAfter hiveId targetKorpusId hive.korpusy
-    in
-    { hive | korpusy = reordered }
-
-
-boolToString : Bool -> String
-boolToString b =
-    if b then "true" else "false"
-
-
-moveCommercialHiveByKeyboard : String -> Int -> Types.Core.Hive -> Types.Core.Hive
-moveCommercialHiveByKeyboard hiveId direction hive =
-    -- For now, just return the hive unchanged
-    -- This would need to be implemented to move commercial hives within an apiary
-    hive
-
-
-applyKorpusDrop : OrderDrop -> List Types.Core.Hive -> List Types.Core.Hive
-applyKorpusDrop drop hives =
-    case drop.collection of
-        CommercialHives ->
-            let
-                updatedHives = List.map (\h -> if h.id == drop.targetId then reorderKorpusy drop h else h) hives
-            in
-            updatedHives
-
-        Apiaries ->
-            let
-                updatedHives = List.map (\h -> reorderCommercialHive drop h) hives
-            in
-            updatedHives
-
-        MatingHives ->
-            hives -- Ulik ordering handled elsewhere
-
-
-reorderKorpusy : OrderDrop -> Types.Core.Hive -> Types.Core.Hive
-reorderKorpusy drop hive =
-    let
-        korpusy = hive.korpusy
-
-        reordered =
-            if drop.after then
-                moveKorpusAfter drop.draggedId drop.targetId korpusy
-            else
-                moveKorpusBefore drop.draggedId drop.targetId korpusy
-    in
-    { hive | korpusy = reordered }
-
-
-reorderCommercialHive : OrderDrop -> Types.Core.Hive -> Types.Core.Hive
-reorderCommercialHive drop hive =
-    hive -- Simplified
-
-
-applyOrderDrop : OrderDrop -> List Types.Core.Hive -> List Types.Core.Hive
-applyOrderDrop drop hives =
-    case drop.collection of
-        CommercialHives ->
-            List.map (\h -> if h.id == drop.targetId then reorderKorpusy drop h else h) hives
-
-        Apiaries ->
-            hives
-
-        MatingHives ->
-            hives

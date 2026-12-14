@@ -4,171 +4,14 @@ import Browser
 import Browser.Navigation as Nav
 import Dict exposing (Dict)
 import Json.Decode as Decode
+import Types.Hive exposing (..)
+import Types.Language exposing (..)
+import Types.Note exposing (..)
 import Types.QueenRearing as QR
 import Types.Todo exposing (TodoItem)
+import Types.Ulik exposing (..)
+import Types.User exposing (..)
 import Url
-
-
-type alias User =
-    { uid : String
-    , email : String
-    }
-
-
-type alias PublicProfile =
-    { slug : String
-    , displayName : String
-    , descriptionMarkdown : String
-    , photoDataUrl : String
-    , addressText : String
-    , phone : String
-    , published : Bool
-    }
-
-
-type alias ApiaryMapLocation =
-    { slug : String
-    , displayName : String
-    , addressText : String
-    , lat : Float
-    , lng : Float
-    }
-
-
-type alias ApiaryMapSnapshot =
-    { locations : List ApiaryMapLocation
-    , pending : Int
-    , failed : Int
-    }
-
-
-type Language
-    = PL
-    | EN
-
-
-languageFromString : String -> Language
-languageFromString value =
-    if String.toLower value == "en" then
-        EN
-
-    else
-        PL
-
-
-languageToString : Language -> String
-languageToString language =
-    case language of
-        PL ->
-            "pl"
-
-        EN ->
-            "en"
-
-
-type alias Queen =
-    { hasOpalit : Bool
-    , color : String
-    , number : String
-    }
-
-
-type alias Korpus =
-    { id : String
-    , hasQueen : Bool
-    , hasExcluderAbove : Bool
-    , hasFoilAbove : Bool
-    , hasOpenEntrance : Bool
-    }
-
-
-type alias Hive =
-    { id : String
-    , apiaryId : String
-    , name : String
-    , hiveType : String
-    , frameType : String
-    , broodFrameType : String
-    , broodFrameCount : Int
-    , maxBroodFrames : Int
-    , hasSuper : Bool
-    , superFrameType : String
-    , superCount : Int
-    , superFrameCount : Int
-    , maxSuperFrames : Int
-    , nfcLink : String
-    , queen : Queen
-    , pollenTrap : String
-    , order : Int
-    , korpusy : List Korpus
-    , usesWorkFrame : Bool
-    , workFrameEnabledAt : String
-    , lastWorkFrameSection : Int
-    , lastWorkFrameCutDate : String
-    , breedingEvaluationEnabled : Bool
-    , varroaMonitoringEnabled : Bool
-    }
-
-
-type UlikState
-    = Bezmatek
-    | ZMatecznikiem
-    | MatkaWygryziona
-    | MatkaCzerwi
-    | PustyUlik
-    | PotentiallyUnmated
-    | PotentiallyMatedLaying
-
-
-type alias UlikQueen =
-    { breedLine : String
-    , hasOpalit : Bool
-    , color : String
-    , number : String
-    }
-
-
-type alias UlikHistoryEntry =
-    { timestamp : String
-    , prevState : String
-    , state : String
-    , description : String
-    , breedLine : String
-    , expectedHatchDate : String
-    , expectedMatingDate : String
-    , hasOpalit : Bool
-    , color : String
-    , number : String
-    }
-
-
-type alias UlikWeselny =
-    { id : String
-    , apiaryId : String
-    , name : String
-    , hiveType : String
-    , hasQueen : Bool
-    , queen : UlikQueen
-    , state : String
-    , expectedHatchDate : String
-    , expectedMatingDate : String
-    , queenIntroducedAt : Maybe String
-    , nfcLink : String
-    , order : Int
-    , history : List UlikHistoryEntry
-    }
-
-
-type alias Note =
-    { id : String
-    , text : String
-    , authorId : String
-    , authorEmail : String
-    , timestamp : String
-    , timestampEpoch : Int
-    , timestampDate : String
-    , tags : List String
-    }
 
 
 type alias Apiary =
@@ -187,12 +30,10 @@ type alias Apiary =
     , varroaMonitoringMethod : String
     }
 
-
 type OrderCollection
     = Apiaries
     | CommercialHives
     | MatingHives
-
 
 type alias UserSettings =
     { frameTypes : List String
@@ -222,18 +63,11 @@ type alias UserSettings =
     , enableVarroaMonitoring : Bool
     }
 
-
-type AuthState
-    = LoggedOut
-    | LoggedIn User
-
-
 type alias CombinePopupState =
     { sourceBatchId : String
     , selectedTargetId : Maybe String
     , acceptedCountInput : String
     }
-
 
 type ViewState
     = LoginView
@@ -255,7 +89,6 @@ type ViewState
     | PublicProfileView String
     | PublicDirectoryView
 
-
 type QueenRearingSubView
     = QRSubViewList
     | QRSubViewCalendar
@@ -263,24 +96,20 @@ type QueenRearingSubView
     | QRSubViewExport
     | QRSubViewAvailability
 
-
 type CommercialHiveSubView
     = CHSubViewHives
     | CHSubViewVarroa
-
 
 type UlikModalType
     = ModalPoddajMatecznik
     | ModalPoddajMatkeNieunasiennioną
     | ModalZaopalitkuj
 
-
 type PendingDeepLink
     = PendingHive { apiaryId : String, hiveId : String }
     | PendingUlik { apiaryId : String, ulikId : String }
     | PendingApiary String
     | PendingBreedingFrame String
-
 
 type SettingsSection
     = SectionPublicProfile
@@ -293,7 +122,6 @@ type SettingsSection
     | SectionFinishers
     | SectionBreedingFrames
     | SectionPrywatnosc
-
 
 type alias Model =
     { authState : AuthState
@@ -491,12 +319,10 @@ type alias Model =
     , varroaLoadedApiaryId : Maybe String
     }
 
-
 type alias BreedingHoneyFlow =
     { name : String
     , kg : String
     }
-
 
 type alias BreedingExportGroup =
     { apiaryId : String
@@ -506,12 +332,10 @@ type alias BreedingExportGroup =
     , notes : List Note
     }
 
-
 type alias BreedingExportPayload =
     { scope : String
     , groups : List BreedingExportGroup
     }
-
 
 type alias BreedingExportDialog =
     { scope : String
@@ -524,7 +348,6 @@ type alias BreedingExportDialog =
     , returnFocusTestId : String
     }
 
-
 type alias ZapotrzebowanieEntry =
     { ulikId : String
     , ulikName : String
@@ -532,7 +355,6 @@ type alias ZapotrzebowanieEntry =
     , reason : String
     , breedLine : String
     }
-
 
 type Msg
     = LinkClicked Browser.UrlRequest

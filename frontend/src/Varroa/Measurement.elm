@@ -1,6 +1,7 @@
 module Varroa.Measurement exposing (Measurement, parseNote, formatNoteOsyp, formatNotePowder, calcOsypResult, calcPowderResult, marker)
 
-import Types.Core exposing (Note)
+import Types.Core
+import Types.Note exposing (Note)
 import Types.Helpers exposing (isValidWorkFrameDate)
 
 

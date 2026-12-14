@@ -3,10 +3,12 @@ module Views.PublicProfile exposing (publicProfileView)
 import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
-import I18n exposing (Translations)
+import I18n.Common exposing (CommonTranslations)
 import Json.Encode as Encode
 import ApiaryMap
 import Types.Core exposing (..)
+import Types.Language exposing (..)
+import Types.User exposing (..)
 
 publicProfileView : Model -> String -> Html Msg
 publicProfileView model slug =
