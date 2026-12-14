@@ -22,6 +22,8 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
     const defaultIsolationDay = 10;
     const defaultEmergenceDay = 12;
     if (window.__E2E__) {
+        window.__E2E_AUTH_SEEN__ = true;
+        try { localStorage.setItem('__E2E_AUTH__', JSON.stringify({ uid, email: email || '' })); } catch (e) {}
         const state = getE2EState();
         const settings = state.userSettings || {
             frameTypes: defaultFrameTypes,

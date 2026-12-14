@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026-12-14] Naprawa niestabilnego testu kalendarza hodowli matek (sesja E2E po przeładowaniu)
+
+- Wstrzyknięta w testach sesja E2E (`__E2E_AUTH__`) jest zapisywana przy ładowaniu ustawień i odtwarzana przy starcie aplikacji w trybie `__E2E__` (`frontend/src/js/settings.mjs`, `frontend/src/js/auth.mjs`; czyszczona przy wylogowaniu), dzięki czemu pełne przeładowanie strony (np. HMR Vite) nie wylogowuje użytkownika w trakcie testu — naprawa timeoutu `main-menu-toggle` w `e2e/views/queen-rearing/calendar.spec.js`; setup testu dodatkowo czeka na gotowość portów Elm i widoczność przycisku menu.
+- Test trwałości języka (`e2e/views/settings/settings.spec.js`) czyści `__E2E_AUTH__` przed odświeżeniem, zachowując oczekiwanie ekranu logowania w stanie wylogowanym. `make e2e_test`: 140/140.
+
 ## [2026-12-13] Podział testów E2E na pliki per widok (OpenSpec `split-e2e-tests-by-view`)
 
 - Rozdzielono monolity E2E na `e2e/views/<grupa>/`, `e2e/cross-cutting/` i współdzielone `e2e/helpers/` (session/factories/csv/navigation); pokrycie OpenSpec spisano w `e2e/README.md` (macierz 358 wymagań).

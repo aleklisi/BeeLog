@@ -163,7 +163,17 @@ onAuthStateChanged(auth, (user) => {
     if (user) {
         document.getElementById('google-signin-button')?.replaceChildren();
     }
-    if (window.__E2E__) return;
+    if (window.__E2E__) {
+        if (!window.__E2E_AUTH_SEEN__) {
+            try {
+                const savedAuth = JSON.parse(localStorage.getItem('__E2E_AUTH__') || 'null');
+                if (savedAuth && savedAuth.uid) {
+                    app.ports.authStateChanged.send({ uid: savedAuth.uid, email: savedAuth.email || '' });
+                }
+            } catch (e) {}
+        }
+        return;
+    }
     if (user) {
         app.ports.authStateChanged.send({
             uid: user.uid,
@@ -181,6 +191,9 @@ onAuthStateChanged(auth, (user) => {
 
 // Outgoing port handlers from Elm
 app.ports.jsLogout.subscribe(async () => {
+    if (window.__E2E__) {
+        try { localStorage.removeItem('__E2E_AUTH__'); } catch (e) {}
+    }
     releaseAllSubscriptions();
     try {
         await signOut(auth);

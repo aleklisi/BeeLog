@@ -116,7 +116,9 @@ test.describe('QueenRearingView (kalendarz)', { annotation: [{ type: 'openspec',
       });
 
       await page.reload();
+      await page.waitForFunction(() => window.app && window.app.ports && window.app.ports.authStateChanged);
       await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-calendar-user', email: 'calendar@beelog.test' }));
+      await expect(page.getByTestId('main-menu-toggle')).toBeVisible();
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
@@ -210,12 +212,16 @@ test.describe('QueenRearingView (kalendarz)', { annotation: [{ type: 'openspec',
   test('queen-rearing starter and finisher calendar availability: conflict rejection, boundary date reuse, and calendar update on batch deletion', async ({ page }) => {
       await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
       await page.reload();
+      await page.waitForFunction(() => window.app && window.app.ports && window.app.ports.authStateChanged);
       await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'queen-calendar-conflict-user', email: 'calendar-conflict@beelog.test' }));
 
+      await expect(page.getByTestId('main-menu-toggle')).toBeVisible();
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
       await page.getByTestId('settings-section-toggle-queen-rearing').click();
       await page.getByTestId('queen-rearing-toggle').check();
+      await expect(page.getByTestId('queen-rearing-toggle')).toBeChecked();
+      await expect(page.getByTestId('main-menu-toggle')).toBeVisible();
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 

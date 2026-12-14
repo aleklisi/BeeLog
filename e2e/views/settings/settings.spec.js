@@ -74,7 +74,10 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
       await page.getByTestId('settings-section-toggle-ogolne').click();
       await page.getByTestId('language-select').selectOption('en');
       await expect(page.getByRole('heading', { name: '⚙️ Settings' })).toBeVisible();
-      await page.evaluate(() => sessionStorage.setItem('__PRESERVE_LANGUAGE__', 'true'));
+      await page.evaluate(() => {
+        sessionStorage.setItem('__PRESERVE_LANGUAGE__', 'true');
+        localStorage.removeItem('__E2E_AUTH__');
+      });
       await page.reload();
       // URL is the source of truth: refresh restores the settings route,
       // which shows the (English) login screen while signed out.
