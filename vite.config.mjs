@@ -30,6 +30,7 @@ export default defineConfig({
   ],
   root: '.',
   server: {
+    host: '127.0.0.1',
     port: ports[worktree] || 3000,
     hmr: {
       overlay: false

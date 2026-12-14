@@ -122,6 +122,12 @@ Klasyfikacja per specyfikacja: `E2E` wskazuje plik(i) widoku ze scenariuszami po
 | commercial-hive-breeding-evaluation — Eksport wszystkich uli w ocenie z Ustawień | E2E + Elm | views/commercial/hive-detail.spec.js | frontend/tests/BreedingEvaluationTest.elm |  |
 | commercial-hive-breeding-evaluation — Bezpieczeństwo, prywatność i trwałość danych | E2E + Elm | views/commercial/hive-detail.spec.js | frontend/tests/BreedingEvaluationTest.elm |  |
 | commercial-hive-breeding-evaluation — Dostępność, języki i motywy | E2E + Elm | views/commercial/hive-detail.spec.js | frontend/tests/BreedingEvaluationTest.elm |  |
+| commercial-hive-detail-tabs — Pasek zakładek Karty ula towarowego | E2E + Elm | views/commercial/hive-detail.spec.js, views/commercial/hive-list.spec.js | frontend/tests/HiveSectionsTest.elm |  |
+| commercial-hive-detail-tabs — Warunkowa dostępność zakładek funkcji | E2E + Elm | views/commercial/hive-detail.spec.js, views/commercial/work-frame.spec.js, views/commercial/varroa.spec.js | frontend/tests/HiveSectionsTest.elm |  |
+| commercial-hive-detail-tabs — Zakładka „Matka” i „Ustawienia” z przełącznikami funkcji na górze | E2E + Elm | views/commercial/hive-detail.spec.js | frontend/tests/HiveSectionsTest.elm |  |
+| commercial-hive-detail-tabs — Placeholder zakładki „Poławianie pyłku” | E2E + Elm | views/commercial/hive-detail.spec.js | frontend/tests/HiveSectionsTest.elm |  |
+| commercial-hive-detail-tabs — Odfiltrowane listy notatek i stany ładowania w zakładkach specjalnych | E2E + Elm | views/commercial/hive-detail.spec.js, views/commercial/work-frame.spec.js, views/commercial/varroa.spec.js | frontend/tests/HiveSectionsTest.elm |  |
+| commercial-hive-detail-tabs — Sesyjny stan zakładki, dostępność i responsywność | E2E + Elm | views/commercial/hive-detail.spec.js, views/commercial/hive-list.spec.js | frontend/tests/HiveSectionsTest.elm |  |
 | commercial-hive-ordering — Reorder commercial hives by drag and drop | E2E + Elm | views/commercial/hive-list.spec.js | frontend/tests/OrderTest.elm |  |
 | commercial-hive-ordering — Persist commercial hive order per apiary | E2E + Elm | views/commercial/hive-list.spec.js | frontend/tests/OrderTest.elm |  |
 | commercial-hive-ordering — Keep hive actions separate from dragging | E2E + Elm | views/commercial/hive-list.spec.js | frontend/tests/OrderTest.elm |  |

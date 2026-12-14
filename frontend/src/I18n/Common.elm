@@ -119,7 +119,7 @@ localizeCommon language value =
                 "Obie metody" -> "Both methods"
                 "Pomiar – naturalny osyp (szt./dzień): kółko" -> "Measurement – natural mite drop (mites/day): circle"
                 "Pomiar – test pudrowy (roztocze na 100 pszczół): kwadrat" -> "Measurement – powder test (mites per 100 bees): square"
-                "Wspólna dla wszystkich uli tej pasieki. Pomiary zapisane poprzednią metodą nie znikają — wykres pokaże je razem z pomiarami bieżącej metody (albo osobno po wybraniu metody w selektorze podglądu na wykresie)." -> "Shared by all hives in this apiary. Measurements recorded with the previous method do not disappear — the chart shows them together with measurements of the current method (or separately after choosing a method in the chart preview selector)."
+                "Wspólna dla wszystkich uli tej pasieki. Pomiary zapisane poprzednią metodą nie znikają — możesz je podejrzeć, wybierając metodę w selektorze podglądu na wykresie." -> "Shared by all hives in this apiary. Measurements recorded with the previous method do not disappear — you can view them by selecting the method in the chart preview selector."
                 "Liczba roztoczy" -> "Mite count"
                 "Odśwież" -> "Refresh"
                 "Data" -> "Date"

@@ -22,6 +22,7 @@ import Varroa.Chart as VarroaChart
 import Varroa.Measurement as VarroaMeasurement
 import Varroa.Thresholds as VarroaThresholds
 import Varroa.Treatment as VarroaTreatment
+import Views.PasieczyskoTowarowe as PasieczyskoTowarowe
 import Views.VarroaPanel as VarroaPanel
 
 
@@ -153,35 +154,6 @@ thresholdChartHtml thresholds measurements =
         , method = "osyp"
         , thresholds = thresholds
         }
-
-
-bothMethodsChartHtml : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float, method : String } } -> Html Msg
-bothMethodsChartHtml measurements =
-    VarroaChart.chartView
-        { apiaryId = "apiary-1"
-        , hives = [ baseHive ]
-        , measurements = measurements
-        , selectedHiveId = Nothing
-        , loading = False
-        , error = Nothing
-        , darkMode = False
-        , localize = identity
-        , isEnglish = False
-        , unit = "szt./dzień · %"
-        , dateFrom = "2026-06-01"
-        , dateTo = "2026-06-30"
-        , onSelectHive = \_ -> NoOp
-        , onSelectMethod = \_ -> NoOp
-        , onRefresh = NoOp
-        , onDateFromChange = \_ -> NoOp
-        , onDateToChange = \_ -> NoOp
-        , onClearDateRange = NoOp
-        , onWholeSeason = NoOp
-        , method = "wszystkie"
-        , thresholds = VarroaThresholds.defaults
-        }
-
-
 byTestId : String -> Selector.Selector
 byTestId testId =
     Selector.attribute (Attr.attribute "data-testid" testId)
@@ -869,7 +841,7 @@ suite =
                             baseModel method
                     in
                     VarroaPanel.varroaMonitoringPanel (translationsFor PL).hiveDetail
-                        { base | notes = notes, expandedHiveSections = [ "varroa" ] }
+                        { base | notes = notes, hiveDetailTab = VarroaTab }
                         baseHive
                         "apiary-1"
                         method
@@ -1140,13 +1112,20 @@ suite =
                         , \_ -> Expect.equal (Just "osyp") apiaryMethod
                         ]
                         model
-            , test "invalid preview method falls back to osyp" <|
+            , test "invalid or legacy wszystkie preview method falls back to osyp" <|
                 \_ ->
                     let
-                        model =
+                        modelBogus =
                             applyMsgs [ SelectVarroaChartMethod "bogus" ] (baseModel "na100pszczol")
+
+                        modelWszystkie =
+                            applyMsgs [ SelectVarroaChartMethod "wszystkie" ] (baseModel "na100pszczol")
                     in
-                    Expect.equal (Just "osyp") model.varroaChartMethod
+                    Expect.all
+                        [ \_ -> Expect.equal (Just "osyp") modelBogus.varroaChartMethod
+                        , \_ -> Expect.equal (Just "osyp") modelWszystkie.varroaChartMethod
+                        ]
+                        ()
             , test "entering the varroa subview resets the preview override" <|
                 \_ ->
                     let
@@ -1181,9 +1160,9 @@ suite =
                     let
                         measurements =
                             [ { hiveId = "h-1"
-                              , hiveName = "Ul 1"
-                              , measurements = [ { date = "2026-06-01", result = 2 } ]
-                              }
+                               , hiveName = "Ul 1"
+                               , measurements = [ { date = "2026-06-01", result = 2 } ]
+                               }
                             ]
 
                         query =
@@ -1192,44 +1171,59 @@ suite =
                     Expect.all
                         [ \_ -> Query.has [ byTestId "varroa-method-option-osyp", Selector.text "Naturalny osyp (szt./dzień)" ] query
                         , \_ -> Query.has [ byTestId "varroa-method-option-na100pszczol", Selector.text "Test pudrowy (roztocze na 100 pszczół)" ] query
-                        , \_ -> Query.has [ byTestId "varroa-method-option-wszystkie", Selector.text "Obie metody" ] query
                         ]
                         ()
-            , test "selecting both methods sets the wszystkie preview override" <|
+            , test "varroa info icon includes chart description and other-method points do not trigger ignored count" <|
                 \_ ->
                     let
+                        base =
+                            baseModel "osyp"
+
                         model =
-                            applyMsgs [ SelectVarroaChartMethod "wszystkie" ] (baseModel "osyp")
-                    in
-                    Expect.equal (Just "wszystkie") model.varroaChartMethod
-            , test "both methods chart draws points and trends of both methods without threshold lines" <|
-                \_ ->
-                    let
-                        measurements =
-                            [ { hiveId = "h-1"
-                              , hiveName = "Ul 1"
-                              , measurements =
-                                    [ { date = "2026-06-01", result = 1, method = "osyp" }
-                                    , { date = "2026-06-15", result = 2, method = "osyp" }
-                                    , { date = "2026-06-01", result = 2, method = "na100pszczol" }
-                                    , { date = "2026-06-15", result = 4, method = "na100pszczol" }
+                            { base
+                                | commercialHiveSubView = CHSubViewVarroa
+                                , varroaLoadedApiaryId = Just "apiary-1"
+                                , varroaMeasurements =
+                                    [ { hiveId = "h-1"
+                                      , hiveName = "Ul 1"
+                                      , measurements =
+                                            [ { date = "2026-06-01", result = 2, method = "osyp" }
+                                            , { date = "2026-06-05", result = 4, method = "na100pszczol" }
+                                            ]
+                                      }
                                     ]
-                              }
-                            ]
+                                , varroaIgnoredCount = 0
+                            }
+
+                        user =
+                            { uid = "user-1", email = "user@example.test" }
+
+                        t =
+                            (translationsFor PL).commercialHives
 
                         query =
-                            Query.fromHtml (bothMethodsChartHtml measurements)
+                            Query.fromHtml (PasieczyskoTowarowe.hiveListView t user { apiaryId = "apiary-1", apiaryName = "Pasieka 1" } model)
+
+                        modelWithInvalid =
+                            { model | varroaIgnoredCount = 1 }
+
+                        queryWithInvalid =
+                            Query.fromHtml (PasieczyskoTowarowe.hiveListView t user { apiaryId = "apiary-1", apiaryName = "Pasieka 1" } modelWithInvalid)
                     in
                     Expect.all
-                        [ \_ -> Query.has [ byTestId "varroa-point-osyp" ] query
-                        , \_ -> Query.has [ byTestId "varroa-point-na100pszczol" ] query
-                        , \_ -> Query.hasNot [ byTestId "varroa-threshold-safe-line" ] query
-                        , \_ -> Query.hasNot [ byTestId "varroa-legend-threshold-safe" ] query
-                        , \_ -> Query.has [ byTestId "varroa-legend-method-osyp", Selector.text "kółko" ] query
-                        , \_ -> Query.has [ byTestId "varroa-legend-method-na100pszczol", Selector.text "kwadrat" ] query
-                        , \_ -> Query.has [ byTestId "varroa-data-table", Selector.text "1 szt./dzień" ] query
-                        , \_ -> Query.has [ byTestId "varroa-data-table", Selector.text "4 %" ] query
-                        , \_ -> Query.has [ byTestId "varroa-trend-line" ] query
+                        [ \_ ->
+                            query
+                                |> Query.find [ byTestId "varroa-chart-info" ]
+                                |> Query.has
+                                    [ Selector.attribute (Attr.attribute "title" "Wykres zbiera pomiary warrozy ze wszystkich uli tej pasieki. Nowy pomiar dodasz w karcie ula, w sekcji „Monitorowanie warrozy”. Wszystkie serie widoczne. Oczekiwane podwojenie populacji to 3–4 tygodnie. Kliknij nazwę ula w legendzie, aby filtrować. Zielone i czerwone linie oraz strefy pokazują bezpieczny i alarmowy próg porażenia z Ustawień (wspólne dla wszystkich pasieczysk), interpolowane między miesiącami.")
+                                    ]
+                        , \_ ->
+                            query
+                                |> Query.findAll [ byTestId "varroa-ignored-count" ]
+                                |> Query.count (Expect.equal 0)
+                        , \_ ->
+                            queryWithInvalid
+                                |> Query.has [ byTestId "varroa-ignored-count", Selector.text "Pominięto 1 pomiarów o nieprawidłowym formacie." ]
                         ]
                         ()
             ]

@@ -1,9 +1,32 @@
 # Changelog
 
-## [2026-12-14] Wykres warrozy pokazuje pomiary obu metod naraz
+## [2026-12-14] Naprawa niestabilnych połączeń w testach E2E (`ERR_CONNECTION_REFUSED`)
 
-- Naprawiono pomijanie pomiarów drugiego rodzaju na wykresie warrozy: bez ręcznego wyboru wykres domyślnie pokazuje pomiary obu metod naraz, gdy pasieka ma dane obu rodzajów (a wyłącznie jednej metody — pomiary tej metody), więc dodanie pomiarów jedną metodą nie ukrywa starszych pomiarów drugą metodą (`Views/PasieczyskoTowarowe.elm`); selektor podglądu ma trzecią opcję „Obie metody” (`varroa-method-option-wszystkie`), a ręczny wybór jednej metody zachowuje dotychczasowe filtrowanie, jednostkę, progi i licznik pominiętych (`Update/Varroa.elm`, `Varroa/Chart.elm`).
-- W widoku obu metod punkty osyp rysowane są jako kółka, a testu pudrowego jako kwadraty (z wpisami w legendzie), trendy i pasmo odniesienia liczone są osobno per ul i metoda, tabela danych podaje jednostkę per punkt, a linie i strefy progów nie są rysowane (progi obu metod mają różne jednostki); zaktualizowano podpowiedź o zmianie metody pasieki, specyfikację `varroa-monitoring` (zapisane Grill me), README oraz testy Elm i E2E.
+- Ustawiono jawnie `host: '127.0.0.1'` w `vite.config.mjs` oraz `http://127.0.0.1:${port}` w `playwright.config.js`, aby uniknąć rozbieżności IPv4/IPv6 dla `localhost` powodującej `net::ERR_CONNECTION_REFUSED` podczas pełnego przebiegu `make e2e_test` (158/158 testów E2E przechodzi).
+
+## [2026-12-14] Poprawki monitorowania warrozy: brak ostrzeżeń dla innej metody i pełny opis pod „(i)”
+
+- Usunięto przestarzałą obsługę wariantu `"wszystkie"` z `SelectVarroaChartMethod` (`Update/Varroa.elm`) oraz zaktualizowano podpowiedź przy selektorze metody pasieki (`Views/Modals.elm`, `Views/VarroaPanel.elm`, `I18n/Common.elm`).
+- Pomiary zapisane drugą metodą nie zwiększają już licznika pominiętych w `Views/PasieczyskoTowarowe.elm` — komunikat `varroa-ignored-count` wyświetla się wyłącznie dla notatek o nieprawidłowym formacie (`Pominięto N pomiarów o nieprawidłowym formacie.`).
+- Rozszerzono dymek ikony `(i)` (`varroa-chart-info` w `Views/PasieczyskoTowarowe.elm`, tłumaczenia w `I18n/CommercialHives.elm`) o opis serii, oczekiwanego podwojenia populacji (3–4 tygodnie), filtrowania legendą oraz interpolowanych progów porażenia; zaktualizowano testy Elm (`VarroaTest.elm`, `LanguageTest.elm`) i E2E (`e2e/views/commercial/varroa.spec.js`).
+
+## [2026-12-14] Zakładki Karty ula towarowego (OpenSpec `karta-ula-towarowego-zakladki`)
+
+- Zastąpiono zwijane sekcje Karty ula towarowego paskiem zakładek (`Views/HiveDetail.elm`, `Hive/DetailTabs.elm`, `Types/Core.elm`, `Navigation.elm`, `Update/Hive.elm`): zawsze obecne „Stan ula i notatki” (korpusy, „Szybka notatka” zamiast „Akcje”, notatki), „Matka” (wyłącznie pola opalitka) i „Ustawienia” (przełączniki funkcji na górze przed „Dane Techniczne”) oraz warunkowe „Ramka pracy”, „Monitorowanie warrozy”, „Ocena” i placeholder „Poławianie pyłku”; ulik weselny zachowuje zwijane sekcje.
+- Dodano pola pomocnicze `workFrameCut` (`js/hives.mjs`) i `breedingEvaluation` (`js/notes.mjs`) oraz port `jsLoadHiveSpecialNotes` / `hiveSpecialNotesReceived` (`Ports.elm`, `Main.elm`, `Types/Decoders.elm`, `Update/Notes.elm`, `Update/Varroa.elm`, `Update/BreedingEvaluation.elm`) do wyświetlania odfiltrowanych list notatek z deduplikacją, fallbackiem legacy, stanami ładowania/błędu/ponowienia i odświeżaniem po zapisie lub edycji.
+- Dodano tłumaczenia PL/EN (`I18n/HiveDetail.elm`, `I18n/HiveActions.elm`), testy Elm (`HiveSectionsTest.elm`, `LanguageTest.elm`, `VarroaTest.elm`) i E2E (`hive-detail.spec.js`, `hive-list.spec.js`, `work-frame.spec.js`, `varroa.spec.js`, `component-standards.spec.js`, `cross-view-data-sync.spec.js`), a także zaktualizowano `README.md`, `e2e/README.md` i kolejkę specyfikacji.
+
+## [2026-12-14] OpenSpec: zakładki Karty ula towarowego (`karta-ula-towarowego-zakladki`)
+
+- Dodano zmianę OpenSpec zastępującą zwijane sekcje Karty ula towarowego zakładkami wzorowanymi na podwidokach hodowli matek: „Stan ula i notatki” (z „Szybką notatką” zamiast „Akcje”), „Matka”, warunkowe „Ramka pracy”/„Monitorowanie warrozy”/„Ocena” z odfiltrowanymi listami notatek, placeholder „Poławiania pyłku” i „Ustawienia” z tickami funkcji na górze; ulik weselny bez zmian.
+- Zaprojektowano pola pomocnicze notatek `workFrameCut` i `breedingEvaluation` (warroza ma już `varroaMeasurement`) z fallbackiem legacy po markerach/tagach, sesyjny stan zakładki z resetem oraz delty do `collapsible-hive-settings`, `akcje-ule-towarowe`, `commercial-hive-work-frame`, `commercial-hive-breeding-evaluation`, `varroa-monitoring` i `ui-ux-hive-detail`; przeprowadzono przegląd Grill me, zaktualizowano kolejkę specyfikacji i sekcję „Planowane” w README. Bez zmian w kodzie aplikacji.
+
+## [2026-12-14] Wykres warrozy: domyślny widok = metoda pasieki, selektor tylko osyp/test pudrowy
+
+- Naprawiono pomijanie pomiarów drugiego rodzaju: domyślny widok wykresu to metoda pasieki (naturalny osyp, chyba że pasieka ma test pudrowy), a nie automatyczne wykrywanie obu metod; usunięto opcję „Obie metody” z selektora podglądu (`Views/PasieczyskoTowarowe.elm`, `Varroa/Chart.elm`).
+- Selektor ma teraz tylko dwie opcje: „Naturalny osyp” i „Test pudrowy”; ręczny wybór filtruje pomiary drugiej metody, zmienia jednostkę i progi, a pomiary innej metody są liczone jako pominięte (`Update/Varroa.elm`).
+- Gdy pasieka ma osyp i użytkownik ręcznie przełącza na test pudrowy, osyp znika z wykresu i pojawia się komunikat o pominiętych pomiarach; powrót do osyp przywraca osyp i chowa test pudrowy – starsze dane nigdy nie są usuwane, tylko filtrowane w widoku (`Varroa/Chart.elm`).
+- Usunięto logikę rysowania kwadratów dla testu pudrowego i dwóch trendów per ul (trend jest teraz tylko jeden, dla aktualnie wybranej metody); zaktualizowano podpowiedź o zmianie metody, specyfikację `varroa-monitoring` (Grill me), README, testy Elm (423) i E2E (10/10).
 
 ## [2026-12-14] Selektor podglądu metody na wykresie warrozy
 

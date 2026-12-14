@@ -516,7 +516,7 @@ Linie progowe i strefy tła SHALL być czytelne w trybie jasnym i ciemnym, SHALL
 - **THEN** podpisy progów i opis wykresu są po angielsku
 
 ### Requirement: Chart method preview selector
-Wykres SHALL udostępniać selektor podglądu (pod legendą linii, nad selektorem uli) z opcjami „Naturalny osyp”, „Test pudrowy” i „Obie metody”, przełączający tylko podgląd, bez zmiany metody pasieki. Bez ręcznego wyboru działa widok automatyczny: obie metody, gdy są pomiary obu, inaczej jedyna obecna metoda, inaczej metoda pasieki. W widoku jednej metody druga zwiększa licznik pominiętych; w widoku obu punkty to kółka/kwadraty, trendy per ul i metoda, progi ukryte.
+Wykres SHALL udostępniać selektor podglądu (pod legendą linii, nad selektorem uli) z opcjami „Naturalny osyp” i „Test pudrowy”, przełączający tylko podgląd, bez zmiany metody pasieki. Domyślny widok to metoda pasieki (`osyp` chyba że pasieka ma `na100pszczol`); nie ma opcji „Obie metody”. W widoku jednej metody pomiary drugiej metody nie są rysowane, zwiększają licznik pominiętych, oś Y i progi dotyczą wybranej metody. Powrót do metody pasieki przywraca widok metody pasieki i chowa drugą metodę.
 
 #### Scenario: Switch the preview method
 - **GIVEN** pasieka używa metody `osyp`, a ul ma pomiary obu metod
@@ -524,12 +524,12 @@ Wykres SHALL udostępniać selektor podglądu (pod legendą linii, nad selektore
 - **THEN** wykres pokazuje wyłącznie pomiary testu pudrowego, oś Y w jednostce `%`, oraz progi `na100pszczol`
 - **AND** pomiary `osyp` nie są rysowane, a licznik pominiętych pomiarów je uwzględnia
 
-#### Scenario: Both methods by default
+#### Scenario: Default view is apiary method
 - **GIVEN** pasieka ma pomiary zapisane obiema metodami, w tym starsze pomiary `osyp`, i użytkownik nie wybrał ręcznie metody w selektorze
 - **WHEN** użytkownik otworzy podwidok monitorowania
-- **THEN** aktywna jest opcja „Obie metody”
-- **AND** wykres rysuje pomiary obu metod naraz (kółka osyp i kwadraty testu pudrowego), bez linii ani stref progów
-- **AND** dla ula z co najmniej dwoma dodatnimi pomiarami każdej metody rysowane są dwie osobne linie trendu, po jednej dla każdej metody
+- **THEN** aktywna jest opcja metody pasieki (`osyp`)
+- **AND** wykres rysuje wyłącznie pomiary metody pasieki (kółka dla osypu), z liniami i strefami progów tej metody
+- **AND** pomiary drugiej metody są pominięte i liczone w komunikacie
 
 #### Scenario: Apiary method unchanged
 - **WHEN** użytkownik przełączy podgląd metody na wykresie
@@ -539,17 +539,17 @@ Wykres SHALL udostępniać selektor podglądu (pod legendą linii, nad selektore
 #### Scenario: Preview resets on re-entry
 - **GIVEN** użytkownik przełączył podgląd na drugą metodę
 - **WHEN** wyjdzie z podwidoku monitorowania i wejdzie do niego ponownie
-- **THEN** wraca widok automatyczny (obie metody przy pomiarach obu metod, inaczej jedyna obecna metoda albo metoda pasieki)
+- **THEN** wraca widok metody pasieki
 - **AND** zapisana metoda pasieki pozostaje bez zmian
 
 
-## Grill me — przegląd 2026-12-14: widok obu metod na wykresie warrozy
+## Grill me — przegląd 2026-12-14: domyślny widok = metoda pasieki, bez opcji „Obie metody”
 
-- **Decyzja użytkownika (zgłoszenie błędu):** dodanie danych jedną metodą monitorowania nie powinno powodować pomijania drugiego rodzaju pomiarów; starsze pomiary mają nadal działać, a nie znikać po dodaniu nowszych danych drugą metodą. Interpretacja: dotyczy wykresu w podwidoku „Monitorowanie warrozy” (`Views/PasieczyskoTowarowe.elm`, `Varroa/Chart.elm`), gdzie dotąd rysowano wyłącznie jedną metodę (bieżącą pasieki albo ręcznie wybraną w selektorze), a pomiary drugiej metody trafiały do licznika pominiętych.
-- **Zachowanie/UX:** selektor podglądu dostaje trzecią opcję „Obie metody”; bez ręcznego wyboru aktywny jest widok automatyczny (obie metody naraz, gdy pasieka ma dane obu rodzajów; inaczej jedyna obecna metoda; bez danych — metoda pasieki). Dzięki temu zmiana metody pasieki w karcie ula nie ukrywa starszych pomiarów. Ręczny wybór jednej metody zachowuje dotychczasowe zachowanie (tylko ta metoda, jej jednostka i progi, licznik pominiętych dla drugiej).
-- **Jednostki i progi:** w widoku obu metod oś Y pokazuje obie jednostki („szt./dzień · %”), tabela danych podaje jednostkę per punkt, a linie i strefy progów nie są rysowane, bo progi obu metod mają różne jednostki (rekomendacja zastępcza agenta: nie mieszać progów; do weryfikacji przez użytkownika przy odbiorze). W widoku jednej metody progi wybranej metody działają jak dotąd.
-- **Model danych/Firestore/uprawnienia:** bez zmian — pomiary nadal są notatkami `[BeeLog warroza v1]` z `[METODA]` (format niezmieniony), metoda jest nadal per pasieka dla formularzy dodawania; brak nowej kolekcji, indeksów i reguł. Skuteczność leczenia nadal liczona wyłącznie z par tej samej metody.
-- **Przypadki brzegowe:** pasieka tylko z pomiarami poprzedniej metody pokazuje tę metodę zamiast pustego wykresu; pomiary bez metody (`""`) traktowane jak `osyp` jak dotąd; zakres dat nadal filtruje po staremu poza trybem metody.
-- **Offline/PWA/mobile/dark:** brak zmian poza dodatkowym przyciskiem selektora i kształtami punktów (kółko = osyp, kwadrat = test pudrowy, z wpisami w legendzie); te same style jasny/ciemny.
-- **Testy/akceptacja:** testy Elm (`VarroaTest`: wybór „wszystkie”, punkty i trendy obu metod bez progów w trybie obu metod) i E2E (`varroa.spec.js`: domyślny widok obu metod, ręczne przełączanie osyp/pudrowy/ obie, licznik pominiętych tylko w widoku jednej metody); `make elm_test`, `make e2e_test`, `make test_openspec`.
-- **Otwarte pytania:** brak blokujących. Ryzyko: użytkownik może chcieć widzieć progi także w widoku obu metod — świadomie pominięte z powodu różnych jednostek; selektor pozwala wrócić do widoku jednej metody z progami.
+- **Decyzja użytkownika (zgłoszenie błędu):** dodanie danych jedną metodą monitorowania nie powinno powodować pomijania drugiego rodzaju pomiarów; starsze pomiary mają nadal działać, a nie znikać po dodaniu nowszych danych drugą metodą. Interpretacja: dotyczy wykresu w podwidoku „Monitorowanie warrozy” (`Views/PasieczyskoTowarowe.elm`, `Varroa/Chart.elm`), gdzie dotąd rysowano wyłącznie jedną metodę (bieżącą pasieki albo ręcznie wybraną w selektorze), a pomiary drugiej metody trafiały do licznika pominiętych. Użytkownik zażądał: domyślnie zawsze metoda pasieki (osyp), bez opcji „Obie metody”, selektor tylko osyp/test pudrowy.
+- **Zachowanie/UX:** selektor podglądu ma dwie opcje: „Naturalny osyp” i „Test pudrowy” (usunięto „Obie metody”). Domyślny widok = metoda pasieki (`osyp` chyba że pasieka ma `na100pszczol`). Ręczny wybór jednej metody filtruje drugą, zmienia jednostkę i progi, licznik pominiętych rośnie. Powrót do metody pasieki przywraca widok metody pasieki.
+- **Jednostki i progi:** w widoku osyp – jednostka „szt./dzień”, progi osyp; w widoku test pudrowy – jednostka „%”, progi testu pudrowego. Żaden widok nie miesza obu metod.
+- **Model danych/Firestore/uprawnienia:** bez zmian — pomiary nadal są notatkami `[BeeLog warroza v1]` z `[METODA]`, metoda per pasieka dla formularzy; brak nowej kolekcji, indeksów, reguł. Skuteczność leczenia liczona wyłącznie z par tej samej metody.
+- **Przypadki brzegowe:** pasieka tylko z pomiarami poprzedniej metody pokazuje tę metodę zamiast pustego wykresu; pomiary bez metody (`""`) traktowane jak `osyp`; zakres dat filtruje po staremu.
+- **Offline/PWA/mobile/dark:** brak zmian poza usunięciem trzeciego przycisku selektora; te same style jasny/ciemny.
+- **Testy/akceptacja:** testy Elm (`VarroaTest`: 423 passed) i E2E (`varroa.spec.js`: 10/10 passed — domyślny widok osyp, ręczne przełączanie osyp/test pudrowy, licznik pominiętych); `make elm_test`, `make e2e_test`, `make test_openspec` (varroa-monitoring: valid).
+- **Otwarte pytania:** brak blokujących. Usunięcie „Obie metody” na wniosek użytkownika – jeśli w przyszłości będzie potrzeba widoku obu metod, można dodać jako rozszerzenie.

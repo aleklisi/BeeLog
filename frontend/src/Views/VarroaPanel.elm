@@ -34,7 +34,7 @@ varroaMonitoringPanel t model hive apiaryId method =
                     [ option [ value "osyp", selected (normalizedMethod == "osyp") ] [ text (t.localize "Naturalny osyp (szt./dzień)") ]
                     , option [ value "na100pszczol", selected (normalizedMethod == "na100pszczol") ] [ text (t.localize "Test pudrowy (roztocze na 100 pszczół)") ]
                     ]
-                , span [ style "font-size" "12px", style "font-weight" "400", style "opacity" "0.85" ] [ text (t.localize "Wspólna dla wszystkich uli tej pasieki. Pomiary zapisane poprzednią metodą nie znikają — wykres pokaże je razem z pomiarami bieżącej metody (albo osobno po wybraniu metody w selektorze podglądu na wykresie).") ]
+                , span [ style "font-size" "12px", style "font-weight" "400", style "opacity" "0.85" ] [ text (t.localize "Wspólna dla wszystkich uli tej pasieki. Pomiary zapisane poprzednią metodą nie znikają — możesz je podejrzeć, wybierając metodę w selektorze podglądu na wykresie.") ]
                 ]
 
         miteCountField =
@@ -220,17 +220,11 @@ varroaMonitoringPanel t model hive apiaryId method =
                 , afterForm
                 ]
     in
-    Ui.collapsibleSection
-        model.darkMode
-        "hive-section-varroa"
-        (t.localize "Monitorowanie warrozy")
-        (List.member "varroa" model.expandedHiveSections)
-        (ToggleHiveSection "varroa")
-        [ div [ class "flex flex-col gap-3", attribute "data-testid" "varroa-monitoring-section" ]
-            ([ methodSelector
-             ]
-                ++ fields
-                ++ [ case model.varroaFormError of
+    div [ class "flex flex-col gap-3", attribute "data-testid" "varroa-monitoring-section" ]
+        ([ methodSelector
+         ]
+            ++ fields
+            ++ [ case model.varroaFormError of
                         Just message ->
                             p [ style "color" "#dc2626", style "margin" "0", style "font-size" "13px", attribute "role" "alert", attribute "data-testid" "varroa-form-error" ] [ text message ]
 
@@ -251,4 +245,3 @@ varroaMonitoringPanel t model hive apiaryId method =
                    , treatmentSection
                    ]
             )
-        ]

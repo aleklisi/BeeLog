@@ -5,11 +5,13 @@ import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Html.Keyed as Keyed
 import Json.Decode as Decode
+import Hive.DetailTabs as DetailTabs
 import I18n.HiveDetail exposing (HiveDetailTranslations)
 import I18n.HiveActions exposing (HiveActionsTranslations)
 import Notes.Tags as NoteTags
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
+import Types.Note exposing (Note)
 import Types.User exposing (..)
 import Ui.Components as Ui
 import Views.BreedingEvaluationForm as BreedingEvaluationForm
@@ -95,6 +97,18 @@ hiveDetailView t a user info model =
     in
     case maybeHive of
         Just hive ->
+            let
+                availableTabs =
+                    DetailTabs.availableHiveDetailTabs model hive
+
+                activeTab =
+                    DetailTabs.effectiveHiveDetailTab model hive
+
+                apiaryMethod =
+                    maybeApiary
+                        |> Maybe.map .varroaMonitoringMethod
+                        |> Maybe.withDefault "osyp"
+            in
             Ui.card []
                 [ Ui.pageHeader
                     [ Ui.backButton [] (NavigateBack (HiveListView { apiaryId = actualApiaryId, apiaryName = apiaryName })) t.back
@@ -102,13 +116,221 @@ hiveDetailView t a user info model =
                     ]
                     []
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px" ]
-                    [ Ui.collapsibleSection model.darkMode
-                        "hive-section-settings"
-                        (t.localize "Ustawienia")
-                        (List.member "settings" model.expandedHiveSections)
-                        (ToggleHiveSection "settings")
-                        (List.concat
-                            [ [ div []
+                    [ hiveDetailTabsBar t model availableTabs activeTab
+                    , case activeTab of
+                        StateTab ->
+                            div []
+                                [
+                                hiveStateByTypeView t model hive actualApiaryId headingColor textColor
+                                , hiveActionsSection t a hive actualApiaryId user model
+                                , actionPopupView t a hive actualApiaryId user model
+                                , hr [] []
+                                , notesSectionView t model actualApiaryId info.hiveId user headingColor filteredNotes
+                                ]
+
+                        QueenTab ->
+                            queenView t model hive actualApiaryId headingColor inputBg inputColor inputBorder
+
+                        WorkFrameTab ->
+                            div []
+                                [ workFramePanel t model hive actualApiaryId
+                                , specialNotesView t model hive actualApiaryId WorkFrameTab
+                                ]
+
+                        VarroaTab ->
+                            div []
+                                [ VarroaPanel.varroaMonitoringPanel t model hive actualApiaryId apiaryMethod
+                                , specialNotesView t model hive actualApiaryId VarroaTab
+                                ]
+
+                        EvaluationTab ->
+                            div [ attribute "data-testid" "hive-evaluation-section" ]
+                                [ h3 [ style "color" headingColor ] [ text (t.localize "Przegląd do oceny") ]
+                                , BreedingEvaluationForm.breedingEvaluationFormView t model actualApiaryId hive user
+                                , specialNotesView t model hive actualApiaryId EvaluationTab
+                                ]
+
+                        PollenTab ->
+                            pollenPlaceholderView t
+
+                        SettingsTab ->
+                            settingsView t model hive actualApiaryId headingColor inputBg inputColor inputBorder
+                    ]
+                ]
+
+        _ ->
+            div []
+                [ text
+                    (if t.hive == "Hive" then
+                        "Loading hive..."
+
+                     else
+                        "Ładowanie ula..."
+                    )
+                ]
+
+
+hiveDetailTabsBar : HiveDetailTranslations -> Model -> List HiveDetailTab -> HiveDetailTab -> Html Msg
+hiveDetailTabsBar t model availableTabs activeTab =
+    div [ attribute "data-testid" "hive-detail-tabs", class "flex flex-wrap gap-2" ]
+        (List.map (hiveDetailTabButton t model activeTab) availableTabs)
+
+
+hiveDetailTabButton : HiveDetailTranslations -> Model -> HiveDetailTab -> HiveDetailTab -> Html Msg
+hiveDetailTabButton t model activeTab tab =
+    let
+        ( testId, labelKey ) =
+            case tab of
+                StateTab ->
+                    ( "hive-detail-tab-state", "Stan ula i notatki" )
+
+                QueenTab ->
+                    ( "hive-detail-tab-queen", "Matka" )
+
+                WorkFrameTab ->
+                    ( "hive-detail-tab-work-frame", "Ramka pracy" )
+
+                VarroaTab ->
+                    ( "hive-detail-tab-varroa", "Monitorowanie warrozy" )
+
+                EvaluationTab ->
+                    ( "hive-detail-tab-evaluation", "Ocena" )
+
+                PollenTab ->
+                    ( "hive-detail-tab-pollen", "Poławianie pyłku" )
+
+                SettingsTab ->
+                    ( "hive-detail-tab-settings", "Ustawienia" )
+
+        isActive =
+            tab == activeTab
+    in
+    button
+        [ onClick (SetHiveDetailTab tab)
+        , attribute "data-testid" testId
+        , attribute "aria-selected"
+            (if isActive then
+                "true"
+
+             else
+                "false"
+            )
+        , type_ "button"
+        , class
+            ("qr-custom-btn px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer min-h-11 "
+                ++ (if isActive then
+                        "bg-emerald-700 text-white shadow-sm"
+
+                    else if model.darkMode then
+                        "bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700"
+
+                    else
+                        "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300"
+                   )
+            )
+        ]
+        [ text (t.localize labelKey) ]
+
+
+queenView : HiveDetailTranslations -> Model -> Hive -> String -> String -> String -> String -> String -> Html Msg
+queenView t model hive actualApiaryId headingColor inputBg inputColor inputBorder =
+    div []
+        [ h3 [ style "color" headingColor ] [ text (t.localize "Matka Pszczela") ]
+        , label [] [ text (t.localize "Obecność Opalitka:") ]
+        , select [ attribute "data-testid" "hive-queen-has-opalit", onInput (\val -> UpdateHiveField actualApiaryId hive.id "queen.hasOpalit" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+            [ option [ value "true", selected hive.queen.hasOpalit ] [ text (t.localize "Tak (Opalitka)") ]
+            , option [ value "false", selected (not hive.queen.hasOpalit) ] [ text (t.localize "Nie / Czarny opalitek") ]
+            ]
+        , if hive.queen.hasOpalit then
+            div []
+                [ label [] [ text (t.localize "Kolor Opalitka:") ]
+                , select [ attribute "data-testid" "hive-queen-color", onInput (\val -> UpdateHiveField actualApiaryId hive.id "queen.color" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                    [ option [ value "Biały", selected (hive.queen.color == "Biały") ] [ text (t.localize "Biały") ]
+                    , option [ value "Żółty", selected (hive.queen.color == "Żółty") ] [ text (t.localize "Żółty") ]
+                    , option [ value "Czerwony", selected (hive.queen.color == "Czerwony") ] [ text (t.localize "Czerwony") ]
+                    , option [ value "Zielony", selected (hive.queen.color == "Zielony") ] [ text (t.localize "Zielony") ]
+                    , option [ value "Niebieski", selected (hive.queen.color == "Niebieski") ] [ text (t.localize "Niebieski") ]
+                    ]
+                , label [] [ text (t.localize "Numer Opalitka:") ]
+                , input [ attribute "data-testid" "hive-queen-number", type_ "text", value hive.queen.number, onInput (\val -> UpdateHiveField actualApiaryId hive.id "queen.number" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
+                ]
+
+          else
+            text (t.localize "")
+        ]
+
+
+settingsView : HiveDetailTranslations -> Model -> Hive -> String -> String -> String -> String -> String -> Html Msg
+settingsView t model hive actualApiaryId headingColor inputBg inputColor inputBorder =
+    let
+        workFrameToggle =
+            label [ style "margin-top" "5px", style "margin-bottom" "12px", style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "font-weight" "bold" ]
+                [ input [ type_ "checkbox", checked hive.usesWorkFrame, onCheck (\_ -> ToggleWorkFrame actualApiaryId hive.id), attribute "data-testid" "work-frame-toggle", id "detailUsesWorkFrameCheck" ] []
+                , span [] [ text (t.localize "Używa ramki pracy") ]
+                ]
+
+        varroaToggle =
+            label [ class "flex min-h-11 items-center gap-3 font-semibold" ]
+                [ input
+                    [ type_ "checkbox"
+                    , checked hive.varroaMonitoringEnabled
+                    , onCheck
+                        (\enabled ->
+                            UpdateHiveField actualApiaryId
+                                hive.id
+                                "varroaMonitoringEnabled"
+                                (if enabled then
+                                    "true"
+
+                                 else
+                                    "false"
+                                )
+                        )
+                    , attribute "data-testid" "hive-varroa-monitoring-toggle"
+                    ]
+                    []
+                , text (t.localize "Monitorowanie warrozy")
+                ]
+
+        evaluationToggle =
+            label [ class "flex min-h-11 items-center gap-3 font-semibold" ]
+                [ input
+                    [ type_ "checkbox"
+                    , checked hive.breedingEvaluationEnabled
+                    , onCheck
+                        (\enabled ->
+                            UpdateHiveField actualApiaryId
+                                hive.id
+                                "breedingEvaluationEnabled"
+                                (if enabled then
+                                    "true"
+
+                                 else
+                                    "false"
+                                )
+                        )
+                    , attribute "data-testid" "hive-breeding-evaluation-toggle"
+                    ]
+                    []
+                , text (t.localize "Ul w ocenie")
+                ]
+
+        functionToggles =
+            [ workFrameToggle ]
+                ++ (if model.enableVarroaMonitoring then
+                        [ varroaToggle ]
+
+                    else
+                        [])
+                ++ (if model.enableBreedingEvaluation then
+                        [ evaluationToggle ]
+
+                    else
+                        [])
+    in
+    div []
+        ([ div [ attribute "data-testid" "hive-function-toggles", class "flex flex-col gap-1" ] functionToggles
+         ,                             div []
                                     [ h3 [ style "color" headingColor ]
                                         [ text
                                             (if t.hive == "Hive" then
@@ -186,394 +408,386 @@ hiveDetailView t a user info model =
                                                 (List.map (\ft -> option [ value ft, selected (hive.superFrameType == ft) ] [ text ft ]) model.frameTypes)
                                             ]
                                     ]
-                              ]
-                            , [ label [ style "margin-top" "5px", style "margin-bottom" "12px", style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "font-weight" "bold" ]
-                                    [ input [ type_ "checkbox", checked hive.usesWorkFrame, onCheck (\_ -> ToggleWorkFrame actualApiaryId hive.id), attribute "data-testid" "work-frame-toggle", id "detailUsesWorkFrameCheck" ] []
-                                    , span [] [ text (t.localize "Używa ramki pracy") ]
-                                    ]
-                              ]
-                            , [ div []
-                                    [ h3 [ style "color" headingColor ] [ text (t.localize "Matka Pszczela") ]
-                                    , label [] [ text (t.localize "Obecność Opalitka:") ]
-                                    , select [ attribute "data-testid" "hive-queen-has-opalit", onInput (\val -> UpdateHiveField actualApiaryId hive.id "queen.hasOpalit" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                        [ option [ value "true", selected hive.queen.hasOpalit ] [ text (t.localize "Tak (Opalitka)") ]
-                                        , option [ value "false", selected (not hive.queen.hasOpalit) ] [ text (t.localize "Nie / Czarny opalitek") ]
-                                        ]
-                                    , if hive.queen.hasOpalit then
-                                        div []
-                                            [ label [] [ text (t.localize "Kolor Opalitka:") ]
-                                            , select [ attribute "data-testid" "hive-queen-color", onInput (\val -> UpdateHiveField actualApiaryId hive.id "queen.color" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                                [ option [ value "Biały", selected (hive.queen.color == "Biały") ] [ text (t.localize "Biały") ]
-                                                , option [ value "Żółty", selected (hive.queen.color == "Żółty") ] [ text (t.localize "Żółty") ]
-                                                , option [ value "Czerwony", selected (hive.queen.color == "Czerwony") ] [ text (t.localize "Czerwony") ]
-                                                , option [ value "Zielony", selected (hive.queen.color == "Zielony") ] [ text (t.localize "Zielony") ]
-                                                , option [ value "Niebieski", selected (hive.queen.color == "Niebieski") ] [ text (t.localize "Niebieski") ]
-                                                ]
-                                            , label [] [ text (t.localize "Numer Opalitka:") ]
-                                            , input [ attribute "data-testid" "hive-queen-number", type_ "text", value hive.queen.number, onInput (\val -> UpdateHiveField actualApiaryId hive.id "queen.number" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
-                                            ]
+         , Ui.fieldLabel (t.localize "Link do NFC:")
+         , div [ class "ui-action-group", style "margin-bottom" "10px" ]
+            [ input [ class Ui.inputClass, type_ "text", value hive.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
+            , Ui.actionButton Ui.Nfc [ onClick (CopyText hive.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
+            ]
+         , label [] [ text (t.localize "Poławiacz pyłku:") ]
+         , select [ attribute "data-testid" "hive-pollen-trap-select", onInput (\val -> UpdatePollenTrap actualApiaryId hive.id val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+            [ option [ value "brak", selected (hive.pollenTrap == "brak") ] [ text (t.localize "Brak") ]
+            , option [ value "powałkowy", selected (hive.pollenTrap == "powałkowy") ] [ text (t.localize "Powałkowy") ]
+            , option [ value "dennicowy", selected (hive.pollenTrap == "dennicowy") ] [ text (t.localize "Dennicowy") ]
+            ]
+         ]
+        )
 
-                                      else
-                                        text (t.localize "")
-                                    ]
-                              ]
-                            , [ Ui.fieldLabel (t.localize "Link do NFC:")
-                              , div [ class "ui-action-group", style "margin-bottom" "10px" ]
-                                    [ input [ class Ui.inputClass, type_ "text", value hive.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
-                                    , Ui.actionButton Ui.Nfc [ onClick (CopyText hive.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
-                                    ]
-                              ]
-                            , [ label [] [ text (t.localize "Poławiacz pyłku:") ]
-                              , select [ onInput (\val -> UpdatePollenTrap actualApiaryId hive.id val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                    [ option [ value "brak", selected (hive.pollenTrap == "brak") ] [ text (t.localize "Brak") ]
-                                    , option [ value "powałkowy", selected (hive.pollenTrap == "powałkowy") ] [ text (t.localize "Powałkowy") ]
-                                    , option [ value "dennicowy", selected (hive.pollenTrap == "dennicowy") ] [ text (t.localize "Dennicowy") ]
-                                    ]
-                              ]
-                            , if model.enableBreedingEvaluation then
-                                [ label [ class "flex min-h-11 items-center gap-3 font-semibold" ]
-                                    [ input
-                                        [ type_ "checkbox"
-                                        , checked hive.breedingEvaluationEnabled
-                                        , onCheck
-                                            (\enabled ->
-                                                UpdateHiveField actualApiaryId
-                                                    hive.id
-                                                    "breedingEvaluationEnabled"
-                                                    (if enabled then
-                                                        "true"
 
-                                                     else
-                                                        "false"
-                                                    )
-                                            )
-                                        , attribute "data-testid" "hive-breeding-evaluation-toggle"
-                                        ]
-                                        []
-                                    , text (t.localize "Ul w ocenie")
-                                    ]
-                                ]
+pollenPlaceholderView : HiveDetailTranslations -> Html Msg
+pollenPlaceholderView t =
+    div [ attribute "data-testid" "hive-pollen-placeholder" ]
+        [ p [] [ text (t.localize "Poławianie pyłku będzie dostępne wkrótce.") ] ]
 
-                              else
-                                []
-                            , if model.enableVarroaMonitoring then
-                                [ label [ class "flex min-h-11 items-center gap-3 font-semibold" ]
-                                    [ input
-                                        [ type_ "checkbox"
-                                        , checked hive.varroaMonitoringEnabled
-                                        , onCheck
-                                            (\enabled ->
-                                                UpdateHiveField actualApiaryId
-                                                    hive.id
-                                                    "varroaMonitoringEnabled"
-                                                    (if enabled then
-                                                        "true"
 
-                                                     else
-                                                        "false"
-                                                    )
-                                            )
-                                        , attribute "data-testid" "hive-varroa-monitoring-toggle"
-                                        ]
-                                        []
-                                    , text (t.localize "Monitorowanie warrozy")
-                                    ]
-                                ]
+specialNotesView : HiveDetailTranslations -> Model -> Hive -> String -> HiveDetailTab -> Html Msg
+specialNotesView t model hive apiaryId tab =
+    let
+        slotMatches =
+            model.hiveSpecialNotesHiveId == hive.id && model.hiveSpecialNotesKind == Just tab
 
-                              else
-                                []
+        fetchedNotes =
+            if slotMatches then
+                case model.hiveSpecialNotesStatus of
+                    SpecialNotesLoaded notes ->
+                        notes
+
+                    _ ->
+                        []
+
+            else
+                []
+
+        mergedNotes =
+            DetailTabs.mergeSpecialNotes tab fetchedNotes model.notes
+
+        headingKey =
+            case tab of
+                WorkFrameTab ->
+                    "Wycięcia ramki pracy"
+
+                VarroaTab ->
+                    "Pomiary warrozy"
+
+                EvaluationTab ->
+                    "Przeglądy oceny"
+
+                _ ->
+                    ""
+
+        emptyKey =
+            case tab of
+                WorkFrameTab ->
+                    "Brak zapisanych wycięć ramki pracy."
+
+                VarroaTab ->
+                    "Brak zapisanych pomiarów warrozy."
+
+                EvaluationTab ->
+                    "Brak zapisanych przeglądów oceny."
+
+                _ ->
+                    ""
+
+        isFailed =
+            slotMatches
+                && (case model.hiveSpecialNotesStatus of
+                        SpecialNotesFailed _ ->
+                            True
+
+                        _ ->
+                            False
+                   )
+
+        isLoading =
+            not slotMatches
+                || (case model.hiveSpecialNotesStatus of
+                        SpecialNotesLoading ->
+                            True
+
+                        _ ->
+                            False
+                   )
+
+        statusView =
+            if isFailed then
+                div [ attribute "data-testid" "hive-special-notes-error", attribute "role" "alert" ]
+                    [ p [ style "margin" "0 0 8px 0" ] [ text (t.localize "Nie udało się wczytać listy notatek.") ]
+                    , Ui.actionButton Ui.Secondary [ onClick RetryHiveSpecialNotes, attribute "data-testid" "hive-special-notes-retry" ] [ text (t.localize "Ponów") ]
+                    ]
+
+            else if isLoading then
+                p [ attribute "data-testid" "hive-special-notes-loading", attribute "role" "status" ]
+                    [ text (t.localize "Ładowanie listy notatek…") ]
+
+            else
+                text ""
+
+        listView =
+            if List.isEmpty mergedNotes && not isFailed && not isLoading then
+                [ p [ attribute "data-testid" "hive-special-notes-empty", attribute "role" "status" ] [ text (t.localize emptyKey) ] ]
+
+            else
+                List.map (noteItemView t apiaryId hive.id model) mergedNotes
+    in
+    div [ attribute "data-testid" "hive-special-notes", style "margin-top" "20px" ]
+        ([ h3 [ style "margin-top" "0" ] [ text (t.localize headingKey) ]
+         , statusView
+         ]
+            ++ listView
+        )
+
+
+
+
+
+
+notesSectionView : HiveDetailTranslations -> Model -> String -> String -> User -> String -> List Note -> Html Msg
+notesSectionView t model actualApiaryId hiveId user headingColor filteredNotes =
+    div []
+        [                     h3 [ style "color" headingColor ] [ text (t.localize "Notatki") ]
+    , div [ style "margin-bottom" "15px" ]
+        [ textarea [ class Ui.textareaClass, value model.newNoteText, onInput UpdateNewNoteText, placeholder (t.localize "Wpisz notatkę lub użyj dyktowania głosowego...") ] []
+        , div [ class "ui-action-group", style "margin-top" "10px" ]
+            [ Ui.actionButton Ui.Voice
+                [ onClick (StartSpeechDictation actualApiaryId hiveId user.uid user.email) ]
+                [ text
+                    (if model.isDictating then
+                        t.localize "⏹ Zakończ"
+    
+                     else
+                        t.localize "🎤 Dyktuj"
+                    )
+                ]
+            , Ui.actionButton Ui.Save [ onClick (SubmitSaveNote actualApiaryId hiveId model.newNoteText user.uid user.email) ] [ text (t.localize "Zapisz Notatkę") ]
+            , Ui.actionButton Ui.Secondary [ onClick (SubmitHiveSnapshot actualApiaryId hiveId user), title (t.localize "Zapisz pełny stan ula jako notatkę") ] [ text (t.localize "📸 Zrzut Ula") ]
+            ]
+        ]
+    , noteTagFilterBar t model
+    , div []
+        (if List.isEmpty filteredNotes && model.noteTagFilter /= Nothing then
+            [ div [ class "note-tag-empty", attribute "data-testid" "note-tag-empty", attribute "role" "status" ]
+                [ text (t.localize "Brak notatek z tym tagiem")
+                , button [ type_ "button", class "note-tag-chip", attribute "data-testid" "note-tag-filter-clear", onClick (SetNoteTagFilter Nothing) ] [ text (t.localize "Wszystkie") ]
+                ]
+            ]
+    
+         else
+            List.map (noteItemView t actualApiaryId hiveId model) filteredNotes
+        )
+    , if model.notesHasMore then
+        div [ class "ui-action-group", style "margin-top" "10px" ]
+            [ Ui.actionButton Ui.Secondary [ onClick LoadMoreNotes, attribute "data-testid" "load-more-notes" ] [ text (t.localize "Pokaż więcej") ] ]
+    
+      else
+        text ""
+        ]
+
+hiveStateByTypeView : HiveDetailTranslations -> Model -> Hive -> String -> String -> String -> Html Msg
+hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
+    if hive.hiveType == "korpusowy" then
+        div []
+            [ h3 [ style "color" headingColor ]
+                [ text (t.localize "Edytor Korpusów")
+                , span
+                    [ title
+                        (t.localize "Zarządzaj korpusami ula, obecnością matki w poszczególnych korpusach oraz kratami odgrodowymi."
+                            ++ " "
+                            ++ t.localize "Przeciągnij korpus i upuść w górnej strefie, aby przenieść go nad inny, lub w dolnej strefie, aby umieścić go pod nim."
+                        )
+                    , attribute "aria-label" (t.localize "Informacje o edytorze korpusów")
+                    , style "display" "inline-flex"
+                    , style "align-items" "center"
+                    , style "justify-content" "center"
+                    , style "width" "18px"
+                    , style "height" "18px"
+                    , style "margin-left" "8px"
+                    , style "border" "1px solid currentColor"
+                    , style "border-radius" "50%"
+                    , style "font-size" "12px"
+                    , style "cursor" "help"
+                    ]
+                    [ text "i" ]
+                ]
+            , div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px", style "margin-bottom" "15px", style "margin-top" "10px" ]
+                [ Keyed.node "div"
+                    []
+                    (List.map
+                        (\korpus -> ( korpus.id, korpusItemView t actualApiaryId hive.id (List.length hive.korpusy) model korpus ))
+                        hive.korpusy
+                    )
+                ]
+            ]
+    
+      else if hive.hiveType == "lezak" then
+        div []
+            [ h3 [ style "color" headingColor ] [ text (t.localize "Konfiguracja Gniazda i Nadstawek") ]
+            , div
+                [ style "background"
+                    (if model.darkMode then
+                        "#242424"
+    
+                     else
+                        "#fdfefe"
+                    )
+                , style "border"
+                    ("1px solid "
+                        ++ (if model.darkMode then
+                                "#444"
+    
+                            else
+                                "#dcdde1"
+                           )
+                    )
+                , style "padding" "14px"
+                , style "border-radius" "6px"
+                , style "margin-bottom" "10px"
+                , style "color" textColor
+                ]
+                [ p [ style "font-weight" "bold", style "margin-top" "0" ] [ text (t.localize "Gniazdo:") ]
+                , p [] [ text (t.localize "Ramka: " ++ hive.broodFrameType ++ t.localize " | Maks. pojemność: " ++ String.fromInt hive.maxBroodFrames ++ t.localize " ramek") ]
+                , div [ style "display" "flex", style "flex-wrap" "wrap", style "align-items" "center", style "gap" "10px", style "margin-top" "10px" ]
+                    [ text (t.localize "Liczba ramek:")
+                    , Ui.compactButton Ui.Neutral
+                        [ onClick (UpdateHiveField actualApiaryId hive.id "broodFrameCount" (String.fromInt (Basics.max 1 (hive.broodFrameCount - 1))))
+                        , attribute "aria-label" (t.localize "Zmniejsz liczbę ramek")
+                        ]
+                        [ text (t.localize "➖") ]
+                    , span [ style "font-weight" "bold", style "font-size" "18px" ] [ text (String.fromInt hive.broodFrameCount ++ " / " ++ String.fromInt hive.maxBroodFrames) ]
+                    , Ui.compactButton Ui.Neutral
+                        [ onClick (UpdateHiveField actualApiaryId hive.id "broodFrameCount" (String.fromInt (Basics.min hive.maxBroodFrames (hive.broodFrameCount + 1))))
+                        , attribute "aria-label" (t.localize "Zwiększ liczbę ramek")
+                        ]
+                        [ text (t.localize "➕") ]
+                    ]
+                ]
+            , if hive.hasSuper then
+                div
+                    [ style "background"
+                        (if model.darkMode then
+                            "#242424"
+    
+                         else
+                            "#fdfefe"
+                        )
+                    , style "border"
+                        ("1px solid "
+                            ++ (if model.darkMode then
+                                    "#444"
+    
+                                else
+                                    "#dcdde1"
+                               )
+                        )
+                    , style "padding" "14px"
+                    , style "border-radius" "6px"
+                    , style "margin-bottom" "15px"
+                    , style "color" textColor
+                    ]
+                    [ p [ style "font-weight" "bold", style "margin-top" "0" ] [ text (t.localize "Nadstawka:") ]
+                    , p [] [ text (t.localize "Ramka nadstawki: " ++ hive.superFrameType ++ t.localize " | Maks. pojemność: " ++ String.fromInt hive.maxSuperFrames ++ t.localize " ramek") ]
+                    , div [ style "display" "flex", style "flex-wrap" "wrap", style "align-items" "center", style "gap" "10px", style "margin-top" "10px" ]
+                        [ text (t.localize "Liczba ramek w nadstawce:")
+                        , Ui.compactButton Ui.Neutral
+                            [ onClick (UpdateHiveField actualApiaryId hive.id "superFrameCount" (String.fromInt (Basics.max 1 (hive.superFrameCount - 1))))
+                            , attribute "aria-label" (t.localize "Zmniejsz liczbę ramek w nadstawce")
                             ]
+                            [ text (t.localize "➖") ]
+                        , span [ style "font-weight" "bold", style "font-size" "18px" ] [ text (String.fromInt hive.superFrameCount ++ " / " ++ String.fromInt hive.maxSuperFrames) ]
+                        , Ui.compactButton Ui.Neutral
+                            [ onClick (UpdateHiveField actualApiaryId hive.id "superFrameCount" (String.fromInt (Basics.min hive.maxSuperFrames (hive.superFrameCount + 1))))
+                            , attribute "aria-label" (t.localize "Zwiększ liczbę ramek w nadstawce")
+                            ]
+                            [ text (t.localize "➕") ]
+                        ]
+                    ]
+    
+              else
+                div
+                    [ style "background"
+                        (if model.darkMode then
+                            "#242424"
+    
+                         else
+                            "#fdfefe"
+                        )
+                    , style "border"
+                        ("1px solid "
+                            ++ (if model.darkMode then
+                                    "#444"
+    
+                                else
+                                    "#dcdde1"
+                               )
+                        )
+                    , style "padding" "14px"
+                    , style "border-radius" "6px"
+                    , style "margin-bottom" "15px"
+                    , style "color"
+                        (if model.darkMode then
+                            "#aaa"
+    
+                         else
+                            "#777"
                         )
                     ]
-                , if model.enableBreedingEvaluation && hive.breedingEvaluationEnabled then
-                    div [ attribute "data-testid" "hive-evaluation-section" ]
-                        [ Ui.collapsibleSection model.darkMode
-                            "hive-section-evaluation"
-                            (t.localize "Przegląd do oceny")
-                            (List.member "evaluation" model.expandedHiveSections)
-                            (ToggleHiveSection "evaluation")
-                            [ BreedingEvaluationForm.breedingEvaluationFormView t model actualApiaryId hive user ]
+                    [ p [ style "margin" "0", style "font-style" "italic" ] [ text (t.localize "Brak nadstawki (zaznacz pole „Czy jest nadstawka” w Danych Technicznych powyżej, aby dodać).") ] ]
+            ]
+    
+      else
+        div []
+            [ h3 [ style "color" headingColor ] [ text (t.localize "Konfiguracja Gniazda i Nadstawek") ]
+            , div
+                [ style "background"
+                    (if model.darkMode then
+                        "#242424"
+    
+                     else
+                        "#fdfefe"
+                    )
+                , style "border"
+                    ("1px solid "
+                        ++ (if model.darkMode then
+                                "#444"
+    
+                            else
+                                "#dcdde1"
+                           )
+                    )
+                , style "padding" "14px"
+                , style "border-radius" "6px"
+                , style "margin-bottom" "10px"
+                , style "color" textColor
+                ]
+                [ p [ style "font-weight" "bold", style "margin-top" "0" ] [ text (t.localize "Gniazdo:") ]
+                , p [] [ text (t.localize "Ramka: " ++ hive.broodFrameType ++ t.localize " | Liczba ramek: " ++ String.fromInt hive.broodFrameCount) ]
+                ]
+            , div
+                [ style "background"
+                    (if model.darkMode then
+                        "#242424"
+    
+                     else
+                        "#fdfefe"
+                    )
+                , style "border"
+                    ("1px solid "
+                        ++ (if model.darkMode then
+                                "#444"
+    
+                            else
+                                "#dcdde1"
+                           )
+                    )
+                , style "padding" "14px"
+                , style "border-radius" "6px"
+                , style "margin-bottom" "15px"
+                , style "color" textColor
+                ]
+                [ p [ style "font-weight" "bold", style "margin-top" "0" ] [ text (t.localize "Nadstawki:") ]
+                , p [] [ text (t.localize "Ramka nadstawki: " ++ hive.superFrameType ++ t.localize " | Liczba nadstawek: " ++ String.fromInt hive.superCount) ]
+                , div [ class "ui-action-group", style "margin-top" "10px" ]
+                    [ Ui.actionButton Ui.Primary
+                        [ onClick (UpdateHiveField actualApiaryId hive.id "superCount" (String.fromInt (hive.superCount + 1)))
                         ]
-
-                  else
-                    text ""
-                , if model.enableVarroaMonitoring && hive.varroaMonitoringEnabled then
-                    VarroaPanel.varroaMonitoringPanel t model hive actualApiaryId (maybeApiary |> Maybe.map .varroaMonitoringMethod |> Maybe.withDefault "osyp")
-
-                  else
-                    text ""
-                , if hive.usesWorkFrame then
-                    workFramePanel t model hive actualApiaryId
-
-                  else
-                    text ""
-                , hr [] []
-                , if hive.hiveType == "korpusowy" then
-                    div []
-                        [ h3 [ style "color" headingColor ]
-                            [ text (t.localize "Edytor Korpusów")
-                            , span
-                                [ title
-                                    (t.localize "Zarządzaj korpusami ula, obecnością matki w poszczególnych korpusach oraz kratami odgrodowymi."
-                                        ++ " "
-                                        ++ t.localize "Przeciągnij korpus i upuść w górnej strefie, aby przenieść go nad inny, lub w dolnej strefie, aby umieścić go pod nim."
-                                    )
-                                , attribute "aria-label" (t.localize "Informacje o edytorze korpusów")
-                                , style "display" "inline-flex"
-                                , style "align-items" "center"
-                                , style "justify-content" "center"
-                                , style "width" "18px"
-                                , style "height" "18px"
-                                , style "margin-left" "8px"
-                                , style "border" "1px solid currentColor"
-                                , style "border-radius" "50%"
-                                , style "font-size" "12px"
-                                , style "cursor" "help"
-                                ]
-                                [ text "i" ]
-                            ]
-                        , div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                            [ Keyed.node "div"
-                                []
-                                (List.map
-                                    (\korpus -> ( korpus.id, korpusItemView t actualApiaryId hive.id (List.length hive.korpusy) model korpus ))
-                                    hive.korpusy
-                                )
-                            ]
+                        [ text (t.localize "➕ Dodaj nadstawkę") ]
+                    , Ui.actionButton Ui.Destructive
+                        [ onClick (UpdateHiveField actualApiaryId hive.id "superCount" (String.fromInt (Basics.max 0 (hive.superCount - 1))))
+                        , disabled (hive.superCount <= 0)
                         ]
-
-                  else if hive.hiveType == "lezak" then
-                    div []
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Konfiguracja Gniazda i Nadstawek") ]
-                        , div
-                            [ style "background"
-                                (if model.darkMode then
-                                    "#242424"
-
-                                 else
-                                    "#fdfefe"
-                                )
-                            , style "border"
-                                ("1px solid "
-                                    ++ (if model.darkMode then
-                                            "#444"
-
-                                        else
-                                            "#dcdde1"
-                                       )
-                                )
-                            , style "padding" "14px"
-                            , style "border-radius" "6px"
-                            , style "margin-bottom" "10px"
-                            , style "color" textColor
-                            ]
-                            [ p [ style "font-weight" "bold", style "margin-top" "0" ] [ text (t.localize "Gniazdo:") ]
-                            , p [] [ text (t.localize "Ramka: " ++ hive.broodFrameType ++ t.localize " | Maks. pojemność: " ++ String.fromInt hive.maxBroodFrames ++ t.localize " ramek") ]
-                            , div [ style "display" "flex", style "flex-wrap" "wrap", style "align-items" "center", style "gap" "10px", style "margin-top" "10px" ]
-                                [ text (t.localize "Liczba ramek:")
-                                , Ui.compactButton Ui.Neutral
-                                    [ onClick (UpdateHiveField actualApiaryId hive.id "broodFrameCount" (String.fromInt (Basics.max 1 (hive.broodFrameCount - 1))))
-                                    , attribute "aria-label" (t.localize "Zmniejsz liczbę ramek")
-                                    ]
-                                    [ text (t.localize "➖") ]
-                                , span [ style "font-weight" "bold", style "font-size" "18px" ] [ text (String.fromInt hive.broodFrameCount ++ " / " ++ String.fromInt hive.maxBroodFrames) ]
-                                , Ui.compactButton Ui.Neutral
-                                    [ onClick (UpdateHiveField actualApiaryId hive.id "broodFrameCount" (String.fromInt (Basics.min hive.maxBroodFrames (hive.broodFrameCount + 1))))
-                                    , attribute "aria-label" (t.localize "Zwiększ liczbę ramek")
-                                    ]
-                                    [ text (t.localize "➕") ]
-                                ]
-                            ]
-                        , if hive.hasSuper then
-                            div
-                                [ style "background"
-                                    (if model.darkMode then
-                                        "#242424"
-
-                                     else
-                                        "#fdfefe"
-                                    )
-                                , style "border"
-                                    ("1px solid "
-                                        ++ (if model.darkMode then
-                                                "#444"
-
-                                            else
-                                                "#dcdde1"
-                                           )
-                                    )
-                                , style "padding" "14px"
-                                , style "border-radius" "6px"
-                                , style "margin-bottom" "15px"
-                                , style "color" textColor
-                                ]
-                                [ p [ style "font-weight" "bold", style "margin-top" "0" ] [ text (t.localize "Nadstawka:") ]
-                                , p [] [ text (t.localize "Ramka nadstawki: " ++ hive.superFrameType ++ t.localize " | Maks. pojemność: " ++ String.fromInt hive.maxSuperFrames ++ t.localize " ramek") ]
-                                , div [ style "display" "flex", style "flex-wrap" "wrap", style "align-items" "center", style "gap" "10px", style "margin-top" "10px" ]
-                                    [ text (t.localize "Liczba ramek w nadstawce:")
-                                    , Ui.compactButton Ui.Neutral
-                                        [ onClick (UpdateHiveField actualApiaryId hive.id "superFrameCount" (String.fromInt (Basics.max 1 (hive.superFrameCount - 1))))
-                                        , attribute "aria-label" (t.localize "Zmniejsz liczbę ramek w nadstawce")
-                                        ]
-                                        [ text (t.localize "➖") ]
-                                    , span [ style "font-weight" "bold", style "font-size" "18px" ] [ text (String.fromInt hive.superFrameCount ++ " / " ++ String.fromInt hive.maxSuperFrames) ]
-                                    , Ui.compactButton Ui.Neutral
-                                        [ onClick (UpdateHiveField actualApiaryId hive.id "superFrameCount" (String.fromInt (Basics.min hive.maxSuperFrames (hive.superFrameCount + 1))))
-                                        , attribute "aria-label" (t.localize "Zwiększ liczbę ramek w nadstawce")
-                                        ]
-                                        [ text (t.localize "➕") ]
-                                    ]
-                                ]
-
-                          else
-                            div
-                                [ style "background"
-                                    (if model.darkMode then
-                                        "#242424"
-
-                                     else
-                                        "#fdfefe"
-                                    )
-                                , style "border"
-                                    ("1px solid "
-                                        ++ (if model.darkMode then
-                                                "#444"
-
-                                            else
-                                                "#dcdde1"
-                                           )
-                                    )
-                                , style "padding" "14px"
-                                , style "border-radius" "6px"
-                                , style "margin-bottom" "15px"
-                                , style "color"
-                                    (if model.darkMode then
-                                        "#aaa"
-
-                                     else
-                                        "#777"
-                                    )
-                                ]
-                                [ p [ style "margin" "0", style "font-style" "italic" ] [ text (t.localize "Brak nadstawki (zaznacz pole „Czy jest nadstawka” w Danych Technicznych powyżej, aby dodać).") ] ]
-                        ]
-
-                  else
-                    div []
-                        [ h3 [ style "color" headingColor ] [ text (t.localize "Konfiguracja Gniazda i Nadstawek") ]
-                        , div
-                            [ style "background"
-                                (if model.darkMode then
-                                    "#242424"
-
-                                 else
-                                    "#fdfefe"
-                                )
-                            , style "border"
-                                ("1px solid "
-                                    ++ (if model.darkMode then
-                                            "#444"
-
-                                        else
-                                            "#dcdde1"
-                                       )
-                                )
-                            , style "padding" "14px"
-                            , style "border-radius" "6px"
-                            , style "margin-bottom" "10px"
-                            , style "color" textColor
-                            ]
-                            [ p [ style "font-weight" "bold", style "margin-top" "0" ] [ text (t.localize "Gniazdo:") ]
-                            , p [] [ text (t.localize "Ramka: " ++ hive.broodFrameType ++ t.localize " | Liczba ramek: " ++ String.fromInt hive.broodFrameCount) ]
-                            ]
-                        , div
-                            [ style "background"
-                                (if model.darkMode then
-                                    "#242424"
-
-                                 else
-                                    "#fdfefe"
-                                )
-                            , style "border"
-                                ("1px solid "
-                                    ++ (if model.darkMode then
-                                            "#444"
-
-                                        else
-                                            "#dcdde1"
-                                       )
-                                )
-                            , style "padding" "14px"
-                            , style "border-radius" "6px"
-                            , style "margin-bottom" "15px"
-                            , style "color" textColor
-                            ]
-                            [ p [ style "font-weight" "bold", style "margin-top" "0" ] [ text (t.localize "Nadstawki:") ]
-                            , p [] [ text (t.localize "Ramka nadstawki: " ++ hive.superFrameType ++ t.localize " | Liczba nadstawek: " ++ String.fromInt hive.superCount) ]
-                            , div [ class "ui-action-group", style "margin-top" "10px" ]
-                                [ Ui.actionButton Ui.Primary
-                                    [ onClick (UpdateHiveField actualApiaryId hive.id "superCount" (String.fromInt (hive.superCount + 1)))
-                                    ]
-                                    [ text (t.localize "➕ Dodaj nadstawkę") ]
-                                , Ui.actionButton Ui.Destructive
-                                    [ onClick (UpdateHiveField actualApiaryId hive.id "superCount" (String.fromInt (Basics.max 0 (hive.superCount - 1))))
-                                    , disabled (hive.superCount <= 0)
-                                    ]
-                                    [ text (t.localize "➖ Zabierz nadstawkę") ]
-                                ]
-                            ]
-                        ]
-                , hiveActionsSection t a hive actualApiaryId user model
-                , actionPopupView t a hive actualApiaryId user model
-                , hr [] []
-                , h3 [ style "color" headingColor ] [ text (t.localize "Notatki") ]
-                , div [ style "margin-bottom" "15px" ]
-                    [ textarea [ class Ui.textareaClass, value model.newNoteText, onInput UpdateNewNoteText, placeholder (t.localize "Wpisz notatkę lub użyj dyktowania głosowego...") ] []
-                    , div [ class "ui-action-group", style "margin-top" "10px" ]
-                        [ Ui.actionButton Ui.Voice
-                            [ onClick (StartSpeechDictation actualApiaryId info.hiveId user.uid user.email) ]
-                            [ text
-                                (if model.isDictating then
-                                    t.localize "⏹ Zakończ"
-
-                                 else
-                                    t.localize "🎤 Dyktuj"
-                                )
-                            ]
-                        , Ui.actionButton Ui.Save [ onClick (SubmitSaveNote actualApiaryId info.hiveId model.newNoteText user.uid user.email) ] [ text (t.localize "Zapisz Notatkę") ]
-                        , Ui.actionButton Ui.Secondary [ onClick (SubmitHiveSnapshot actualApiaryId info.hiveId user), title (t.localize "Zapisz pełny stan ula jako notatkę") ] [ text (t.localize "📸 Zrzut Ula") ]
-                        ]
+                        [ text (t.localize "➖ Zabierz nadstawkę") ]
                     ]
-                , noteTagFilterBar t model
-                , div []
-                    (if List.isEmpty filteredNotes && model.noteTagFilter /= Nothing then
-                        [ div [ class "note-tag-empty", attribute "data-testid" "note-tag-empty", attribute "role" "status" ]
-                            [ text (t.localize "Brak notatek z tym tagiem")
-                            , button [ type_ "button", class "note-tag-chip", attribute "data-testid" "note-tag-filter-clear", onClick (SetNoteTagFilter Nothing) ] [ text (t.localize "Wszystkie") ]
-                            ]
-                        ]
-
-                     else
-                        List.map (noteItemView t actualApiaryId info.hiveId model) filteredNotes
-                    )
-                , if model.notesHasMore then
-                    div [ class "ui-action-group", style "margin-top" "10px" ]
-                        [ Ui.actionButton Ui.Secondary [ onClick LoadMoreNotes, attribute "data-testid" "load-more-notes" ] [ text (t.localize "Pokaż więcej") ] ]
-
-                  else
-                    text ""
                 ]
-
-        _ ->
-            div []
-                [ text
-                    (if t.hive == "Hive" then
-                        "Loading hive..."
-
-                     else
-                        "Ładowanie ula..."
-                    )
-                ]
-
+            ]
 
 hiveActionsSection : HiveDetailTranslations -> HiveActionsTranslations -> Hive -> String -> User -> Model -> Html Msg
 hiveActionsSection t a hive apiaryId user model =
@@ -594,7 +808,7 @@ hiveActionsSection t a hive apiaryId user model =
             ]
     in
     div [ style "margin-top" "20px", style "margin-bottom" "20px" ]
-        [ h3 [ style "color" headingColor ] [ text (a.localize "Akcje") ]
+        [ h3 [ style "color" headingColor ] [ text (a.localize "Szybka notatka") ]
         , div [ class "ui-action-group", style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px" ]
             (List.map
                 (\( action, testId ) ->

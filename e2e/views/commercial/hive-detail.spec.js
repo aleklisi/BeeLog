@@ -131,7 +131,7 @@ async function enableGlobalBreeding(page) {
 }
 
 async function enableHiveBreeding(page) {
-  await page.getByTestId('hive-section-toggle-settings').click();
+  await page.getByTestId('hive-detail-tab-settings').click();
   await page.getByTestId('hive-breeding-evaluation-toggle').check();
   await expect(page.getByTestId('hive-breeding-evaluation-toggle')).toBeChecked();
 }
@@ -163,7 +163,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
       await page.fill('input[placeholder="np. Ul #04"]', 'Ul NFC');
       await page.click('button:has-text("Zapisz")');
       await page.click('text=Ul NFC');
-      await page.getByTestId('hive-section-toggle-settings').click();
+      await page.getByTestId('hive-detail-tab-settings').click();
 
       // Sprawdź, czy pole linku NFC jest widoczne i ma wygenerowany link zawierający #hive/
       const nfcInput = page.locator('label:has-text("Link do NFC:") + div input[readonly]');
@@ -307,7 +307,6 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
       // Wejdź w kartę ula leżaka i sprawdź konfigurację
       await page.click('text=Ul Leżak 1');
       await expect(page.locator('text=Karta Ula: Ul Leżak 1')).toBeVisible();
-      await page.getByTestId('hive-section-toggle-settings').click();
       await expect(page.locator('text=Konfiguracja Gniazda i Nadstawek')).toBeVisible();
       await expect(page.locator('text=Maks. pojemność: 24 ramek')).toBeVisible();
       await expect(page.locator('text=10 / 24')).toBeVisible();
@@ -320,11 +319,14 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
       await page.click('button:has-text("➖")');
       await expect(page.locator('text=10 / 24')).toBeVisible();
 
-      // Sprawdź przełączanie pola "Czy jest nadstawka" w widoku ula
+      // Sprawdź przełączanie pola "Czy jest nadstawka" w zakładce Ustawienia
+      await page.getByTestId('hive-detail-tab-settings').click();
       await expect(page.locator('input#detailHasSuperCheck')).toBeChecked();
       await page.uncheck('input#detailHasSuperCheck');
       await expect(page.locator('input#detailHasSuperCheck')).not.toBeChecked();
+      await page.getByTestId('hive-detail-tab-state').click();
       await expect(page.locator('text=Brak nadstawki')).toBeVisible();
+      await page.getByTestId('hive-detail-tab-settings').click();
       await page.check('input#detailHasSuperCheck');
       await expect(page.locator('input#detailHasSuperCheck')).toBeChecked();
       await expect(page.locator('text=Typ ramki nadstawkowej')).toBeVisible();
@@ -355,7 +357,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     await init(page, [baseHive], {});
     await openHive(page);
 
-    await expect(page.getByTestId('hive-section-toggle-evaluation')).toHaveCount(0);
+    await expect(page.getByTestId('hive-detail-tab-evaluation')).toHaveCount(0);
 
     await enableGlobalBreeding(page);
     await openHive(page);
@@ -365,11 +367,11 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     expect(stateAfterEnable.userSettings.enableBreedingEvaluation).toBe(true);
     expect(stateAfterEnable.hives['apiary-breeding'].find(h => h.id === 'hive-breeding').breedingEvaluationEnabled).toBe(true);
 
-    const toggle = page.getByTestId('hive-section-toggle-evaluation');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(page.getByTestId('breeding-evaluation-form')).toBeHidden();
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const evalTab = page.getByTestId('hive-detail-tab-evaluation');
+    await expect(evalTab).toHaveAttribute('aria-selected', 'false');
+    await expect(page.getByTestId('breeding-evaluation-form')).toHaveCount(0);
+    await evalTab.click();
+    await expect(evalTab).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('breeding-evaluation-form')).toBeVisible();
 
     const today = await page.evaluate(() => window.__TODAY__);
@@ -398,13 +400,14 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
 
     await page.getByTestId('breeding-evaluation-save').click();
 
-    await expect(page.getByTestId('hive-section-toggle-evaluation')).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.locator('body')).toContainText('[BeeLog ocena hodowlana v1]');
-    await expect(page.locator('body')).toContainText('rzepak: 12 kg; akacja: 8 kg');
+    await expect(page.getByTestId('hive-detail-tab-evaluation')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('hive-special-notes')).toContainText('[BeeLog ocena hodowlana v1]');
+    await expect(page.getByTestId('hive-special-notes')).toContainText('rzepak: 12 kg; akacja: 8 kg');
 
     const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
     expect(state.notes['hive-breeding']).toHaveLength(1);
     expect(state.notes['hive-breeding'][0].tags).toEqual([]);
+    expect(state.notes['hive-breeding'][0].breedingEvaluation).toBe(true);
     expect(state.notes['hive-breeding'][0].text).toContain('[DATA] Data przeglądu: ' + today);
     expect(state.notes['hive-breeding'][0].text).toContain('[Q17T]');
 
@@ -415,7 +418,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     await init(page, [{ ...baseHive, breedingEvaluationEnabled: true }], {});
     await enableGlobalBreeding(page);
     await openHive(page);
-    await page.getByTestId('hive-section-toggle-evaluation').click();
+    await page.getByTestId('hive-detail-tab-evaluation').click();
 
     await page.getByTestId('breeding-evaluation-Q22').fill('101');
     await page.getByTestId('breeding-evaluation-Q21a').fill('3');
@@ -446,7 +449,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     }, { frameTypes: ['Wielkopolska'], enableBreedingEvaluation: true, enablePasieczyskaTowarowe: true });
 
     await openHive(page);
-    await page.getByTestId('hive-section-toggle-evaluation').click();
+    await page.getByTestId('hive-detail-tab-evaluation').click();
 
     const exportButton = page.getByTestId('hive-evaluation-export');
     await exportButton.click();
@@ -511,28 +514,23 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     await expect(exportButton).toBeFocused();
   });
 
-  test('spacing between settings and evaluation tabs matches spacing between evaluation and varroa tabs', async ({ page }) => {
-    await init(page, [{ ...baseHive, breedingEvaluationEnabled: true, varroaMonitoringEnabled: true }], {}, { frameTypes: ['Wielkopolska'], enableBreedingEvaluation: true, enableVarroaMonitoring: true, enablePasieczyskaTowarowe: true });
+  test('detail tabs meet 44px touch target and wrap cleanly on mobile', async ({ page }) => {
+    await init(page, [{ ...baseHive, usesWorkFrame: true, breedingEvaluationEnabled: true, varroaMonitoringEnabled: true, pollenTrap: 'powalkowy' }], {}, { frameTypes: ['Wielkopolska'], enableBreedingEvaluation: true, enableVarroaMonitoring: true, enablePasieczyskaTowarowe: true });
+    await page.setViewportSize({ width: 375, height: 812 });
     await openHive(page);
 
-    const settingsToggle = page.getByTestId('hive-section-toggle-settings');
-    const evaluationToggle = page.getByTestId('hive-section-toggle-evaluation');
-    const varroaToggle = page.getByTestId('hive-section-toggle-varroa');
-    await expect(settingsToggle).toBeVisible();
-    await expect(evaluationToggle).toBeVisible();
-    await expect(varroaToggle).toBeVisible();
-
-    const settingsBox = await settingsToggle.boundingBox();
-    const evaluationBox = await evaluationToggle.boundingBox();
-    const varroaBox = await varroaToggle.boundingBox();
-    expect(settingsBox).not.toBeNull();
-    expect(evaluationBox).not.toBeNull();
-    expect(varroaBox).not.toBeNull();
-
-    const settingsToEvaluation = evaluationBox.y - (settingsBox.y + settingsBox.height);
-    const evaluationToVarroa = varroaBox.y - (evaluationBox.y + evaluationBox.height);
-    expect(Math.abs(settingsToEvaluation - evaluationToVarroa)).toBeLessThanOrEqual(1);
-    expect(settingsToEvaluation).toBeLessThanOrEqual(12);
+    const tabBar = page.getByTestId('hive-detail-tabs');
+    await expect(tabBar).toBeVisible();
+    const tabButtons = tabBar.locator('button');
+    await expect(tabButtons).toHaveCount(7);
+    for (let i = 0; i < 7; i += 1) {
+      const box = await tabButtons.nth(i).boundingBox();
+      expect(box).not.toBeNull();
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width).toBeLessThanOrEqual(375);
+    }
+    const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(hasOverflow).toBe(false);
   });
 
   test('cold deep link #hive waits for sign-in and opens the hive (NEW-05)', async ({ page }) => {
@@ -583,7 +581,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
       await init(page, [baseHive], {});
       await openHive(page);
 
-      await expect(page.locator('text=Akcje')).toBeVisible();
+      await expect(page.getByText('Szybka notatka')).toBeVisible();
       await expect(page.getByTestId('hive-action-odklad-bez-matki')).toBeVisible();
       await expect(page.getByTestId('hive-action-odklad-z-matka')).toBeVisible();
       await expect(page.getByTestId('hive-action-zsyaniec')).toBeVisible();
@@ -705,6 +703,81 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
 
       const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
       expect(state.notes['hive-breeding']).toHaveLength(1);
+    });
+  });
+
+  test.describe('Zakładki Karty ula towarowego (commercial-hive-detail-tabs)', { annotation: [{ type: 'openspec', description: 'openspec/changes/karta-ula-towarowego-zakladki/specs/commercial-hive-detail-tabs/spec.md — Pasek zakładek, warunkowa dostępność, Matka, Ustawienia, placeholder pyłku, listy specjalne' }] }, () => {
+    test('tab order, conditional visibility, queen vs settings separation, and pollen placeholder', async ({ page }) => {
+      await init(
+        page,
+        [{ ...baseHive, usesWorkFrame: true, varroaMonitoringEnabled: true, breedingEvaluationEnabled: true, pollenTrap: 'powalkowy' }],
+        {},
+        { frameTypes: ['Wielkopolska'], enableVarroaMonitoring: true, enableBreedingEvaluation: true, enablePasieczyskaTowarowe: true }
+      );
+      await openHive(page);
+
+      const tabIds = await page.getByTestId('hive-detail-tabs').locator('button').evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')));
+      expect(tabIds).toEqual([
+        'hive-detail-tab-state',
+        'hive-detail-tab-queen',
+        'hive-detail-tab-work-frame',
+        'hive-detail-tab-varroa',
+        'hive-detail-tab-evaluation',
+        'hive-detail-tab-pollen',
+        'hive-detail-tab-settings'
+      ]);
+
+      await expect(page.getByText('Szybka notatka')).toBeVisible();
+
+      // Queen fields only in Queen tab
+      await page.getByTestId('hive-detail-tab-queen').click();
+      await expect(page.getByTestId('hive-queen-has-opalit')).toBeVisible();
+      await expect(page.getByTestId('hive-function-toggles')).toHaveCount(0);
+
+      // Pollen placeholder
+      await page.getByTestId('hive-detail-tab-pollen').click();
+      await expect(page.getByTestId('hive-pollen-placeholder')).toContainText('Poławianie pyłku będzie dostępne wkrótce.');
+
+      // Settings: function toggles at top before Dane Techniczne, no queen fields
+      await page.getByTestId('hive-detail-tab-settings').click();
+      await expect(page.getByTestId('hive-queen-has-opalit')).toHaveCount(0);
+      const togglesBox = await page.getByTestId('hive-function-toggles').boundingBox();
+      const techBox = await page.getByText('Dane Techniczne').first().boundingBox();
+      expect(togglesBox.y).toBeLessThan(techBox.y);
+
+      // Disabling pollen trap hides Pollen tab
+      await page.getByTestId('hive-pollen-trap-select').selectOption('brak');
+      await expect(page.getByTestId('hive-detail-tab-pollen')).toHaveCount(0);
+
+      // Re-opening hive resets active tab to StateTab
+      await page.getByRole('button', { name: '← Powrót' }).click();
+      await page.getByTestId('commercial-hive-card').first().click();
+      await expect(page.getByTestId('hive-detail-tab-state')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    test('special tabs show empty state and filter legacy notes without helper field while excluding plain notes', async ({ page }) => {
+      const today = localDateString();
+      await init(
+        page,
+        [{ ...baseHive, usesWorkFrame: true, breedingEvaluationEnabled: true }],
+        {
+          'hive-breeding': [
+            { id: 'wf-legacy', text: '[BeeLog ramka pracy v1] Wycięto sekcję 1', authorId: 'breeding-user', authorEmail: 'breeding@beelog.test', timestamp: today, timestampEpoch: 100, timestampDate: today, tags: ['Ramka pracy'] },
+            { id: 'plain-1', text: 'Zwykła notatka o ramce pracy', authorId: 'breeding-user', authorEmail: 'breeding@beelog.test', timestamp: today, timestampEpoch: 200, timestampDate: today, tags: [] }
+          ]
+        },
+        { frameTypes: ['Wielkopolska'], enableBreedingEvaluation: true, enablePasieczyskaTowarowe: true }
+      );
+      await openHive(page);
+
+      // WorkFrameTab: legacy note shown, plain note excluded
+      await page.getByTestId('hive-detail-tab-work-frame').click();
+      await expect(page.getByTestId('hive-special-notes')).toContainText('[BeeLog ramka pracy v1] Wycięto sekcję 1');
+      await expect(page.getByTestId('hive-special-notes')).not.toContainText('Zwykła notatka o ramce pracy');
+
+      // EvaluationTab: empty state shown
+      await page.getByTestId('hive-detail-tab-evaluation').click();
+      await expect(page.getByTestId('hive-special-notes-empty')).toBeVisible();
     });
   });
 

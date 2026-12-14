@@ -1,11 +1,13 @@
-module Update.Hive exposing (updateHive)
+module Update.Hive exposing (refreshSpecialNotesForHive, updateHive)
 
 import Analytics exposing (..)
+import Hive.DetailTabs as DetailTabs
 import Hive.Snapshot exposing (..)
 import ModelSync exposing (..)
 import Ports exposing (..)
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
+import Types.Note exposing (Note)
 
 
 updateHive : Msg -> Model -> Maybe ( Model, Cmd Msg )
@@ -277,5 +279,148 @@ updateHive msg model =
                  )
                 )
 
+        SetHiveDetailTab tab ->
+            Just (enterHiveDetailTab tab model False)
+
+        RetryHiveSpecialNotes ->
+            Just (enterHiveDetailTab model.hiveDetailTab model True)
+
+        HiveSpecialNotesReceived result ->
+            Just (handleHiveSpecialNotesReceived result model)
+
         _ ->
             Nothing
+
+
+hiveDetailInfo : Model -> Maybe { apiaryId : String, hiveId : String }
+hiveDetailInfo model =
+    case model.viewState of
+        HiveDetailView info ->
+            Just { apiaryId = info.apiaryId, hiveId = info.hiveId }
+
+        _ ->
+            Nothing
+
+
+enterHiveDetailTab : HiveDetailTab -> Model -> Bool -> ( Model, Cmd Msg )
+enterHiveDetailTab tab model force =
+    let
+        baseModel =
+            { model | hiveDetailTab = tab }
+    in
+    if not (DetailTabs.isSpecialHiveDetailTab tab) then
+        ( baseModel, Cmd.none )
+
+    else
+        case hiveDetailInfo model of
+            Nothing ->
+                ( baseModel, Cmd.none )
+
+            Just info ->
+                let
+                    apiaryId =
+                        model.hives
+                            |> List.filter (\h -> h.id == info.hiveId)
+                            |> List.head
+                            |> Maybe.map .apiaryId
+                            |> Maybe.andThen (\value -> if value /= "" then Just value else Nothing)
+                            |> Maybe.withDefault info.apiaryId
+
+                    slotMatches =
+                        model.hiveSpecialNotesHiveId == info.hiveId
+                            && model.hiveSpecialNotesKind == Just tab
+
+                    alreadySettled =
+                        case model.hiveSpecialNotesStatus of
+                            SpecialNotesLoaded _ ->
+                                True
+
+                            SpecialNotesLoading ->
+                                True
+
+                            _ ->
+                                False
+
+                    shouldLoad =
+                        force || not (slotMatches && alreadySettled)
+                in
+                if shouldLoad then
+                    ( { baseModel
+                        | hiveSpecialNotesHiveId = info.hiveId
+                        , hiveSpecialNotesKind = Just tab
+                        , hiveSpecialNotesStatus = SpecialNotesLoading
+                      }
+                    , jsLoadHiveSpecialNotes
+                        { apiaryId = apiaryId
+                        , hiveId = info.hiveId
+                        , kind = DetailTabs.hiveDetailTabKind tab
+                        }
+                    )
+
+                else
+                    ( baseModel, Cmd.none )
+
+
+handleHiveSpecialNotesReceived : Result String { hiveId : String, kind : String, notes : List Note, error : Maybe String } -> Model -> ( Model, Cmd Msg )
+handleHiveSpecialNotesReceived result model =
+    case result of
+        Ok payload ->
+            case DetailTabs.hiveDetailTabForKind payload.kind of
+                Just tab ->
+                    if model.hiveSpecialNotesHiveId == payload.hiveId && model.hiveSpecialNotesKind == Just tab then
+                        case payload.error of
+                            Just message ->
+                                ( { model | hiveSpecialNotesStatus = SpecialNotesFailed message }, Cmd.none )
+
+                            Nothing ->
+                                ( { model
+                                    | hiveSpecialNotesStatus =
+                                        SpecialNotesLoaded (DetailTabs.sortNotesDescending payload.notes)
+                                  }
+                                , Cmd.none
+                                )
+
+                    else
+                        ( model, Cmd.none )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        Err message ->
+            case model.hiveSpecialNotesStatus of
+                SpecialNotesLoading ->
+                    ( { model | hiveSpecialNotesStatus = SpecialNotesFailed message }, Cmd.none )
+
+                _ ->
+                    ( model, Cmd.none )
+
+
+{-| Reload special notes when viewing the matching special tab, otherwise invalidate the cached slot.
+-}
+refreshSpecialNotesForHive : String -> String -> Maybe HiveDetailTab -> Model -> ( Model, Cmd Msg )
+refreshSpecialNotesForHive apiaryId hiveId maybeTab model =
+    let
+        isCurrentHive =
+            case hiveDetailInfo model of
+                Just info ->
+                    info.hiveId == hiveId
+
+                Nothing ->
+                    False
+
+        matchesActiveTab =
+            case maybeTab of
+                Just targetTab ->
+                    model.hiveDetailTab == targetTab
+
+                Nothing ->
+                    DetailTabs.isSpecialHiveDetailTab model.hiveDetailTab
+    in
+    if isCurrentHive && matchesActiveTab then
+        enterHiveDetailTab model.hiveDetailTab model True
+
+    else if model.hiveSpecialNotesHiveId == hiveId && (maybeTab == Nothing || model.hiveSpecialNotesKind == maybeTab) then
+        ( { model | hiveSpecialNotesStatus = SpecialNotesNotLoaded }, Cmd.none )
+
+    else
+        ( model, Cmd.none )

@@ -131,6 +131,12 @@ port jsDeleteNote : { apiaryId : String, hiveId : String, noteId : String } -> C
 port jsCutWorkFrameSection : { apiaryId : String, hiveId : String, text : String, authorId : String, authorEmail : String, tags : List String, section : Int, cutDate : String } -> Cmd msg
 
 
+port jsLoadHiveSpecialNotes : { apiaryId : String, hiveId : String, kind : String } -> Cmd msg
+
+
+port hiveSpecialNotesReceived : (Value -> msg) -> Sub msg
+
+
 port workFrameCutSaved : ({ apiaryId : String, hiveId : String, section : Int, cutDate : String } -> msg) -> Sub msg
 
 

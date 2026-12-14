@@ -99,17 +99,18 @@ test.describe('HiveDetailView (ramka pracy)', { annotation: [{ type: 'openspec',
     await openHive(page);
 
     await expect(page.getByTestId('work-frame-panel')).toHaveCount(0);
+    await expect(page.getByTestId('hive-detail-tab-work-frame')).toHaveCount(0);
 
-    await page.getByTestId('hive-section-toggle-settings').click();
+    await page.getByTestId('hive-detail-tab-settings').click();
     const toggle = page.getByTestId('work-frame-toggle');
     await toggle.check();
     await expect(toggle).toBeChecked();
 
-    const workFrameSection = page.getByTestId('hive-section-toggle-work-frame');
-    await expect(workFrameSection).toBeVisible();
-    await expect(workFrameSection).toHaveAttribute('aria-expanded', 'false');
-    await workFrameSection.click();
-    await expect(workFrameSection).toHaveAttribute('aria-expanded', 'true');
+    const workFrameTab = page.getByTestId('hive-detail-tab-work-frame');
+    await expect(workFrameTab).toBeVisible();
+    await expect(workFrameTab).toHaveAttribute('aria-selected', 'false');
+    await workFrameTab.click();
+    await expect(workFrameTab).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('work-frame-panel')).toBeVisible();
     await expect(page.getByTestId('work-frame-next')).toContainText('1');
 
@@ -119,8 +120,8 @@ test.describe('HiveDetailView (ramka pracy)', { annotation: [{ type: 'openspec',
     await page.getByTestId('work-frame-cut').click();
 
     await expect(page.getByTestId('work-frame-next')).toContainText('2');
+    await expect(page.getByTestId('hive-special-notes')).toContainText('[BeeLog ramka pracy v1] Wycięto sekcję 1 ramki pracy. [SEKCJA] 1 [DATA] ' + today);
     await expect(page.getByTestId('note-tag-Ramka pracy')).toBeVisible();
-    await expect(page.getByText('[BeeLog ramka pracy v1] Wycięto sekcję 1 ramki pracy. [SEKCJA] 1 [DATA] ' + today)).toBeVisible();
 
     const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
     const hive = state.hives['apiary-work-frame'].find(h => h.id === 'hive-work-frame');
@@ -129,6 +130,7 @@ test.describe('HiveDetailView (ramka pracy)', { annotation: [{ type: 'openspec',
     expect(hive.lastWorkFrameSection).toBe(1);
     expect(hive.lastWorkFrameCutDate).toBe(today);
     expect(state.notes['hive-work-frame'][0].tags).toEqual(['Ramka pracy']);
+    expect(state.notes['hive-work-frame'][0].workFrameCut).toBe(true);
   });
 
   test('overdue work frame produces a critical To-Do item only after more than 7 days', async ({ page }) => {
@@ -151,7 +153,7 @@ test.describe('HiveDetailView (ramka pracy)', { annotation: [{ type: 'openspec',
     await expect(page.getByTestId('todo-item-hive:hive-on-time:work-frame-overdue')).toHaveCount(0);
 
     await overdueItem.click();
-    await page.getByTestId('hive-section-toggle-work-frame').click();
+    await page.getByTestId('hive-detail-tab-work-frame').click();
     await expect(page.getByTestId('work-frame-panel')).toBeVisible();
     await expect(page.getByTestId('work-frame-next')).toContainText('2');
   });

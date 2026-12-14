@@ -6,6 +6,7 @@ import Types.Hive exposing (..)
 import Types.Language exposing (..)
 import Types.User exposing (..)
 import Types.Helpers exposing (..)
+import Update.Hive exposing (refreshSpecialNotesForHive)
 import Varroa.Measurement as VarroaMeasurement
 import Varroa.Treatment as VarroaTreatment
 
@@ -139,9 +140,6 @@ updateVarroa msg model =
                         Just
                             (if rawMethod == "na100pszczol" then
                                 "na100pszczol"
-
-                             else if rawMethod == "wszystkie" then
-                                "wszystkie"
 
                              else
                                 "osyp"
@@ -577,11 +575,15 @@ updateVarroa msg model =
 
                             _ ->
                                 { cleared | varroaTreatmentPendingStage = Nothing }
+
+                    ( refreshedModel, specialNotesCmd ) =
+                        refreshSpecialNotesForHive apiaryId hiveId (Just VarroaTab) savedModel
                  in
-                 ( savedModel
+                 ( refreshedModel
                  , Cmd.batch
                     [ jsLoadVarroaMeasurements { apiaryId = apiaryId }
                     , jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
+                    , specialNotesCmd
                     ]
                  )
                 )

@@ -102,6 +102,21 @@ type CommercialHiveSubView
     = CHSubViewHives
     | CHSubViewVarroa
 
+type HiveDetailTab
+    = StateTab
+    | QueenTab
+    | WorkFrameTab
+    | VarroaTab
+    | EvaluationTab
+    | PollenTab
+    | SettingsTab
+
+type HiveSpecialNotesStatus
+    = SpecialNotesNotLoaded
+    | SpecialNotesLoading
+    | SpecialNotesLoaded (List Note)
+    | SpecialNotesFailed String
+
 type UlikModalType
     = ModalPoddajMatecznik
     | ModalPoddajMatkeNieunasiennioną
@@ -284,6 +299,10 @@ type alias Model =
     , editingQueenResource : Maybe { kind : String, id : String }
     , expandedSettingsSections : List SettingsSection
     , expandedHiveSections : List String
+    , hiveDetailTab : HiveDetailTab
+    , hiveSpecialNotesHiveId : String
+    , hiveSpecialNotesKind : Maybe HiveDetailTab
+    , hiveSpecialNotesStatus : HiveSpecialNotesStatus
     , showAccountDeletion : Bool
     , deletionPhrase : String
     , deletionError : Maybe String
@@ -512,6 +531,9 @@ type Msg
     | ToggleQueenRearingAvailabilityRow String
     | ToggleSettingsSection SettingsSection
     | ToggleHiveSection String
+    | SetHiveDetailTab HiveDetailTab
+    | RetryHiveSpecialNotes
+    | HiveSpecialNotesReceived (Result String { hiveId : String, kind : String, notes : List Note, error : Maybe String })
     | OpenPrivacyPolicy
     | ClosePrivacyPolicy
     | SetConsent { necessary : Bool, analytics : Bool }

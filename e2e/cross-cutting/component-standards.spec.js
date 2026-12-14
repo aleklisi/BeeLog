@@ -109,24 +109,23 @@ test.describe('Unified component and button standards', { annotation: [{ type: '
     await page.fill('input[placeholder="np. Ul #04"]', 'Ul Kolorowy');
     await page.getByRole('button', { name: 'Zapisz' }).click();
     await page.locator('text=Ul Kolorowy').click();
-    await page.getByTestId('hive-section-toggle-settings').click();
 
-    const nfcBtn = page.getByRole('button', { name: /Kopiuj link do NFC/ });
     const voiceBtn = page.getByRole('button', { name: /Dyktuj/ });
     const saveNoteBtn = page.getByRole('button', { name: 'Zapisz Notatkę' });
-
-    await expect(nfcBtn).toHaveClass(/ui-btn-nfc/);
     await expect(voiceBtn).toHaveClass(/ui-btn-voice/);
     await expect(saveNoteBtn).toHaveClass(/save-action/);
-
-    const nfcBg = await nfcBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
     const voiceBg = await voiceBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
     const saveBg = await saveNoteBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(new Set([nfcBg, voiceBg, saveBg]).size).toBe(3);
 
     // Keyboard focus check
     await saveNoteBtn.focus();
     await expect(saveNoteBtn).toBeFocused();
+
+    await page.getByTestId('hive-detail-tab-settings').click();
+    const nfcBtn = page.getByRole('button', { name: /Kopiuj link do NFC/ });
+    await expect(nfcBtn).toHaveClass(/ui-btn-nfc/);
+    const nfcBg = await nfcBtn.evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(new Set([nfcBg, voiceBg, saveBg]).size).toBe(3);
   });
 
   test('mobile viewport wraps action groups without overlap or horizontal overflow', async ({ page }) => {

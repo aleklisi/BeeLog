@@ -302,7 +302,8 @@ app.ports.jsCutWorkFrameSection.subscribe(async ({ apiaryId, hiveId, text, autho
             timestamp: now.toLocaleString(),
             timestampEpoch: now.getTime(),
             timestampDate: timestampDate,
-            tags: safeTags
+            tags: safeTags,
+            workFrameCut: true
         });
         if (state.hives && state.hives[apiaryId]) {
             state.hives[apiaryId] = state.hives[apiaryId].map(h => h.id === hiveId ? { ...h, lastWorkFrameSection: section, lastWorkFrameCutDate: cutDate } : h);
@@ -325,7 +326,8 @@ app.ports.jsCutWorkFrameSection.subscribe(async ({ apiaryId, hiveId, text, autho
             apiaryId: apiaryId,
             adminId: authorId,
             timestamp: new Date(),
-            tags: safeTags
+            tags: safeTags,
+            workFrameCut: true
         });
         await updateDoc(doc(db, "hives", hiveId), {
             lastWorkFrameSection: section,

@@ -276,6 +276,10 @@ initWithKey flags url navKey =
       , editingQueenResource = Nothing
       , expandedSettingsSections = []
       , expandedHiveSections = []
+      , hiveDetailTab = StateTab
+      , hiveSpecialNotesHiveId = ""
+      , hiveSpecialNotesKind = Nothing
+      , hiveSpecialNotesStatus = SpecialNotesNotLoaded
       , breedingEvaluationForm = Dict.empty
       , breedingEvaluationHoneyFlows = []
       , breedingEvaluationErrors = Dict.empty
@@ -513,6 +517,7 @@ subscriptions _ =
         , breedingEvaluationSaved BreedingEvaluationSaved
         , breedingEvaluationNotesReceived
             (\val -> BreedingExportNotesReceived (Result.mapError Decode.errorToString (Decode.decodeValue Breeding.decodeExportPayload val)))
+        , hiveSpecialNotesReceived (\val -> HiveSpecialNotesReceived (decodeHiveSpecialNotesPayload val))
         , hivesHasMore HivesHasMoreChanged
         , ulikiHasMore UlikiHasMoreChanged
         , notesHasMore NotesHasMoreChanged

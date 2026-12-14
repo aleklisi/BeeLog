@@ -52,7 +52,7 @@ type alias HiveSeries =
     , hiveName : String
     , color : String
     , points : List Pt
-    , trends : List { method : String, curve : List Pt, doublingWeeks : Maybe Float }
+    , trend : Maybe { curve : List Pt, doublingWeeks : Maybe Float }
     }
 
 
@@ -66,8 +66,8 @@ pointMethod method =
 
 
 isSingleMethodView : ChartModel msg -> Bool
-isSingleMethodView model =
-    model.method == "osyp" || model.method == "na100pszczol"
+isSingleMethodView _ =
+    True
 
 
 parseDay : String -> Maybe Float
@@ -324,8 +324,12 @@ chartView model =
                                         ++ thresholdLinesEl model xPos yPos safeCurve alarmCurve
                                         ++ List.concatMap
                                             (\s ->
-                                                List.map (\trend -> trendPath s trend xPos yPos) s.trends
-                                                    ++ [ pointsEl s xPos yPos model ]
+                                                case s.trend of
+                                                    Just trend ->
+                                                        [ trendPath s trend xPos yPos, pointsEl s xPos yPos model ]
+
+                                                    Nothing ->
+                                                        [ pointsEl s xPos yPos model ]
                                             )
                                             series
                                             ++ [ referenceBandEl series xPos yPos model ]
@@ -747,7 +751,7 @@ thresholdLinesEl model xPos yPos safeCurve alarmCurve =
         ]
 
 
-trendPath : HiveSeries -> { method : String, curve : List Pt, doublingWeeks : Maybe Float } -> (Float -> Float) -> (Float -> Float) -> Svg msg
+trendPath : HiveSeries -> { curve : List Pt, doublingWeeks : Maybe Float } -> (Float -> Float) -> (Float -> Float) -> Svg msg
 trendPath series trend xPos yPos =
     path
         [ attribute "d" (pathData (\pt -> { x = xPos pt.x, y = yPos pt.result }) trend.curve)
@@ -757,7 +761,6 @@ trendPath series trend xPos yPos =
         , attribute "stroke-dasharray" "6,4"
         , attribute "data-testid" "varroa-trend-line"
         , attribute "data-hive-id" series.hiveId
-        , attribute "data-method" trend.method
         ]
         []
 
@@ -776,32 +779,17 @@ pointsEl series xPos yPos model =
                 testId =
                     "varroa-point-" ++ pt.method
             in
-            if model.method == "wszystkie" && pt.method == "na100pszczol" then
-                rect
-                    [ SvgAttr.x (floatToStr (cx - 4.0))
-                    , SvgAttr.y (floatToStr (cy - 4.0))
-                    , SvgAttr.width "8"
-                    , SvgAttr.height "8"
-                    , SvgAttr.fill series.color
-                    , SvgAttr.stroke (strokeColor model)
-                    , attribute "stroke-width" "1.5"
-                    , attribute "data-testid" testId
-                    , attribute "data-method" pt.method
-                    ]
-                    []
-
-            else
-                circle
-                    [ SvgAttr.cx (floatToStr cx)
-                    , SvgAttr.cy (floatToStr cy)
-                    , SvgAttr.r "4"
-                    , SvgAttr.fill series.color
-                    , SvgAttr.stroke (strokeColor model)
-                    , attribute "stroke-width" "1.5"
-                    , attribute "data-testid" testId
-                    , attribute "data-method" pt.method
-                    ]
-                    []
+            circle
+                [ SvgAttr.cx (floatToStr cx)
+                , SvgAttr.cy (floatToStr cy)
+                , SvgAttr.r "4"
+                , SvgAttr.fill series.color
+                , SvgAttr.stroke (strokeColor model)
+                , attribute "stroke-width" "1.5"
+                , attribute "data-testid" testId
+                , attribute "data-method" pt.method
+                ]
+                []
     in
     g [] (List.map pointEl series.points)
 
@@ -813,13 +801,10 @@ lineLegendEl series model =
             List.any (\s -> not (List.isEmpty s.points)) series
 
         hasTrend =
-            List.any (\s -> not (List.isEmpty s.trends)) series
+            List.any (\s -> s.trend /= Nothing) series
 
         showThresholdLegend =
-            hasPoints && isSingleMethodView model
-
-        showBothMethodsLegend =
-            hasPoints && model.method == "wszystkie"
+            hasPoints
 
         showReference =
             List.any
@@ -862,16 +847,6 @@ lineLegendEl series model =
                     (item "varroa-legend-measurement"
                         (legendPointSample "#6b7280")
                         (model.localize "Pojedynczy pomiar warrozy (kolor = ul)")
-                    )
-                ++ whenItem showBothMethodsLegend
-                    (item "varroa-legend-method-osyp"
-                        (legendPointSample "#6b7280")
-                        (model.localize "Pomiar – naturalny osyp (szt./dzień): kółko")
-                    )
-                ++ whenItem showBothMethodsLegend
-                    (item "varroa-legend-method-na100pszczol"
-                        (legendSquareSample "#6b7280")
-                        (model.localize "Pomiar – test pudrowy (roztocze na 100 pszczół): kwadrat")
                     )
                 ++ whenItem hasTrend
                     (item "varroa-legend-trend"
@@ -993,35 +968,6 @@ legendPointSample color =
         ]
 
 
-legendSquareSample : String -> Html msg
-legendSquareSample color =
-    Svg.svg
-        [ SvgAttr.viewBox "0 0 36 12"
-        , SvgAttr.width "36"
-        , SvgAttr.height "12"
-        , attribute "aria-hidden" "true"
-        , attribute "data-testid" "varroa-legend-square-sample"
-        ]
-        [ Svg.line
-            [ SvgAttr.x1 "2"
-            , SvgAttr.y1 "6"
-            , SvgAttr.x2 "34"
-            , SvgAttr.y2 "6"
-            , SvgAttr.stroke color
-            , attribute "stroke-width" "2.5"
-            ]
-            []
-        , Svg.rect
-            [ SvgAttr.x "14"
-            , SvgAttr.y "2"
-            , SvgAttr.width "8"
-            , SvgAttr.height "8"
-            , SvgAttr.fill color
-            ]
-            []
-        ]
-
-
 methodSelectorEl : ChartModel msg -> Html msg
 methodSelectorEl model =
     let
@@ -1046,7 +992,6 @@ methodSelectorEl model =
     div [ attribute "data-testid" "varroa-method-selector", style "display" "flex", style "flex-wrap" "wrap", style "gap" "10px", style "margin-top" "12px" ]
         [ optionButton "osyp" "varroa-method-option-osyp" (model.localize "Naturalny osyp (szt./dzień)")
         , optionButton "na100pszczol" "varroa-method-option-na100pszczol" (model.localize "Test pudrowy (roztocze na 100 pszczół)")
-        , optionButton "wszystkie" "varroa-method-option-wszystkie" (model.localize "Obie metody")
         ]
 
 
@@ -1106,29 +1051,6 @@ doublingSummary series model =
         withData =
             List.filter (\s -> not (List.isEmpty s.points)) series
 
-        methodLabel method =
-            if method == "na100pszczol" then
-                model.localize "Test pudrowy (roztocze na 100 pszczół)"
-
-            else
-                model.localize "Naturalny osyp (szt./dzień)"
-
-        entryForTrend s trend =
-            let
-                prefix =
-                    if model.method == "wszystkie" then
-                        s.hiveName ++ " (" ++ methodLabel trend.method ++ "): "
-
-                    else
-                        s.hiveName ++ ": "
-            in
-            case trend.doublingWeeks of
-                Just weeks ->
-                    prefix ++ model.localize "podwojenie co " ++ formatNumber model.isEnglish weeks ++ model.localize " tyg."
-
-                Nothing ->
-                    prefix ++ model.localize "trend nie rośnie – brak czasu podwojenia"
-
         entry s =
             let
                 positiveCount =
@@ -1141,12 +1063,18 @@ doublingSummary series model =
                 s.hiveName ++ ": " ++ model.localize "za mało dodatnich pomiarów do trendu"
 
         entriesForSeries s =
-            case s.trends of
-                [] ->
+            case s.trend of
+                Nothing ->
                     [ entry s ]
 
-                trends ->
-                    List.map (entryForTrend s) trends
+                Just trend ->
+                    [ case trend.doublingWeeks of
+                        Just weeks ->
+                            s.hiveName ++ ": " ++ model.localize "podwojenie co " ++ formatNumber model.isEnglish weeks ++ model.localize " tyg."
+
+                        Nothing ->
+                            s.hiveName ++ ": " ++ model.localize "trend nie rośnie – brak czasu podwojenia"
+                    ]
 
         content =
             if List.isEmpty withData then
@@ -1173,42 +1101,39 @@ referenceBandEl series xPos yPos model =
         Just selectedId ->
             case List.filter (\s -> s.hiveId == selectedId) series of
                 s :: _ ->
-                    let
-                        bandForGroup groupPoints =
-                            case List.filter (\p -> p.result > 0) groupPoints of
-                                firstPositive :: _ ->
-                                    let
-                                        bandPoints weeks =
-                                            List.map
-                                                (\d ->
-                                                    { x = xPos (firstPositive.x + toFloat d)
-                                                    , y = yPos (firstPositive.result * (Basics.e ^ (Basics.logBase Basics.e 2 * toFloat d / weeks)))
-                                                    }
-                                                )
-                                                [ 0, 7, 14, 21, 28, 35, 42 ]
-                                    in
-                                    [ path
-                                        [ attribute "d" (pathData identity (bandPoints 21.0))
-                                        , SvgAttr.stroke "#10b981"
-                                        , attribute "stroke-width" "1.5"
-                                        , SvgAttr.fill "none"
-                                        , attribute "stroke-dasharray" "4,4"
-                                        ]
-                                        []
-                                    , path
-                                        [ attribute "d" (pathData identity (bandPoints 28.0))
-                                        , SvgAttr.stroke "#f59e0b"
-                                        , attribute "stroke-width" "1.5"
-                                        , SvgAttr.fill "none"
-                                        , attribute "stroke-dasharray" "4,4"
-                                        ]
-                                        []
+                    case List.filter (\p -> p.result > 0) s.points of
+                        firstPositive :: _ ->
+                            let
+                                bandPoints weeks =
+                                    List.map
+                                        (\d ->
+                                            { x = xPos (firstPositive.x + toFloat d)
+                                            , y = yPos (firstPositive.result * (Basics.e ^ (Basics.logBase Basics.e 2 * toFloat d / weeks)))
+                                            }
+                                        )
+                                        [ 0, 7, 14, 21, 28, 35, 42 ]
+                            in
+                            g []
+                                [ path
+                                    [ attribute "d" (pathData identity (bandPoints 21.0))
+                                    , SvgAttr.stroke "#10b981"
+                                    , attribute "stroke-width" "1.5"
+                                    , SvgAttr.fill "none"
+                                    , attribute "stroke-dasharray" "4,4"
                                     ]
-
-                                _ ->
                                     []
-                    in
-                    g [] (List.concatMap (\(_, groupPoints) -> bandForGroup groupPoints) (groupPointsByMethod s.points))
+                                , path
+                                    [ attribute "d" (pathData identity (bandPoints 28.0))
+                                    , SvgAttr.stroke "#f59e0b"
+                                    , attribute "stroke-width" "1.5"
+                                    , SvgAttr.fill "none"
+                                    , attribute "stroke-dasharray" "4,4"
+                                    ]
+                                    []
+                                ]
+
+                        _ ->
+                            g [] []
 
                 _ ->
                     g [] []
@@ -1252,17 +1177,6 @@ hiddenDataTable model series =
             , style "border" "0"
             ]
 
-        pointUnit p =
-            if model.method == "wszystkie" then
-                if p.method == "na100pszczol" then
-                    "%"
-
-                else
-                    model.localize "szt./dzień"
-
-            else
-                model.unit
-
         rows =
             List.concatMap
                 (\s ->
@@ -1271,7 +1185,7 @@ hiddenDataTable model series =
                             Html.tr []
                                 [ Html.td [] [ text s.hiveName ]
                                 , Html.td [] [ text p.date ]
-                                , Html.td [] [ text (formatNumber model.isEnglish p.result ++ " " ++ pointUnit p) ]
+                                , Html.td [] [ text (formatNumber model.isEnglish p.result ++ " " ++ model.unit) ]
                                 ]
                         )
                         s.points
@@ -1345,54 +1259,24 @@ buildSeries model =
                     List.filterMap identity pts
                         |> List.filter (\p -> dateInRange model.dateFrom model.dateTo p.date)
 
-                trends =
-                    groupPointsByMethod validPts
-                        |> List.filterMap
-                            (\( method, groupPoints ) ->
-                                let
-                                    positivePts =
-                                        List.filter (\p -> p.result > 0) groupPoints
-                                in
-                                if List.length positivePts >= 2 then
-                                    Just { method = method, curve = calcTrendCurve positivePts, doublingWeeks = calcDoublingWeeks positivePts }
+                positivePts =
+                    List.filter (\p -> p.result > 0) validPts
 
-                                else
-                                    Nothing
-                            )
+                trend =
+                    if List.length positivePts >= 2 then
+                        Just { curve = calcTrendCurve positivePts, doublingWeeks = calcDoublingWeeks positivePts }
+
+                    else
+                        Nothing
             in
             { hiveId = entry.hiveId
             , hiveName = entry.hiveName
             , color = colorFor entry.hiveId
             , points = validPts
-            , trends = trends
+            , trend = trend
             }
         )
         filteredMeasurements
-
-
-groupPointsByMethod : List Pt -> List ( String, List Pt )
-groupPointsByMethod points =
-    List.foldl
-        (\pt acc ->
-            let
-                insertInto ( method, groupPoints ) =
-                    if method == pt.method then
-                        ( method, groupPoints ++ [ pt ] )
-
-                    else
-                        ( method, groupPoints )
-
-                updated =
-                    List.map insertInto acc
-            in
-            if List.any (\entry -> Tuple.first entry == pt.method) updated then
-                updated
-
-            else
-                acc ++ [ ( pt.method, [ pt ] ) ]
-        )
-        []
-        points
 
 
 calcTrendCurve : List Pt -> List Pt

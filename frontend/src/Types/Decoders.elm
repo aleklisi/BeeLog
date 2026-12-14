@@ -233,6 +233,19 @@ decodeNotesEnvelope =
         (Decode.field "notes" decodeNotes)
 
 
+decodeHiveSpecialNotesPayload : Decode.Value -> Result String { hiveId : String, kind : String, notes : List Note, error : Maybe String }
+decodeHiveSpecialNotesPayload value =
+    let
+        decoder =
+            Decode.map4 (\hiveId kind notes error -> { hiveId = hiveId, kind = kind, notes = notes, error = error })
+                (Decode.field "hiveId" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+                (Decode.field "kind" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+                (Decode.field "notes" decodeNotes |> Decode.maybe |> Decode.map (Maybe.withDefault []))
+                (Decode.field "error" (Decode.nullable Decode.string) |> Decode.maybe |> Decode.map (Maybe.andThen identity))
+    in
+    Decode.decodeValue decoder value |> Result.mapError Decode.errorToString
+
+
 decodeVarroaMeasurementsPayload : Decode.Decoder { apiaryId : String, hives : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float, method : String } }, ignoredCount : Int }
 decodeVarroaMeasurementsPayload =
     let

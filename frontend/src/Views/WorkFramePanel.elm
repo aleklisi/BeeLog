@@ -51,14 +51,8 @@ workFramePanel t model hive apiaryId =
             else
                 "1px solid #ccc"
     in
-    Ui.collapsibleSection
-        model.darkMode
-        "hive-section-work-frame"
-        (t.localize "Ramka pracy")
-        (List.member "work-frame" model.expandedHiveSections)
-        (ToggleHiveSection "work-frame")
-        [ div [ attribute "data-testid" "work-frame-panel" ]
-            [ p [ style "margin-top" "0", style "font-weight" "bold", attribute "data-testid" "work-frame-next" ]
+    div [ attribute "data-testid" "work-frame-panel" ]
+        [ p [ style "margin-top" "0", style "font-weight" "bold", attribute "data-testid" "work-frame-next" ]
                 [ text (t.localize "Kolejna sekcja do wycięcia: " ++ String.fromInt nextSection) ]
             , label [ style "display" "block", style "margin-bottom" "6px" ] [ text (t.localize "Sekcja do wycięcia:") ]
             , select
@@ -122,5 +116,4 @@ workFramePanel t model hive apiaryId =
                             ++ ")"
                         )
                     ]
-            ]
         ]

@@ -124,23 +124,8 @@ varroaView t info model =
             else
                 "osyp"
 
-        presentMethods =
-            relevantMeasurements
-                |> List.concatMap .measurements
-                |> List.map .method
-                |> List.filter (\m -> m == "osyp" || m == "na100pszczol")
-
-        hasOsypMeasurements =
-            List.member "osyp" presentMethods
-
-        hasPowderMeasurements =
-            List.member "na100pszczol" presentMethods
-
         method =
             case model.varroaChartMethod of
-                Just "wszystkie" ->
-                    "wszystkie"
-
                 Just explicitMethod ->
                     if explicitMethod == "na100pszczol" then
                         "na100pszczol"
@@ -149,57 +134,27 @@ varroaView t info model =
                         "osyp"
 
                 Nothing ->
-                    if hasOsypMeasurements && hasPowderMeasurements then
-                        "wszystkie"
-
-                    else if hasPowderMeasurements then
-                        "na100pszczol"
-
-                    else if hasOsypMeasurements then
-                        "osyp"
-
-                    else
-                        normalizedApiaryMethod
+                    normalizedApiaryMethod
 
         unit =
             if method == "na100pszczol" then
                 "%"
 
-            else if method == "wszystkie" then
-                t.localize "szt./dzień" ++ " · %"
-
             else
                 t.localize "szt./dzień"
 
         methodFilteredMeasurements =
-            if method == "wszystkie" then
+            List.map
+                (\entry ->
+                    { entry
+                        | measurements =
+                            List.filter (\point -> point.method == "" || point.method == method) entry.measurements
+                    }
+                )
                 relevantMeasurements
-
-            else
-                List.map
-                    (\entry ->
-                        { entry
-                            | measurements =
-                                List.filter (\point -> point.method == "" || point.method == method) entry.measurements
-                        }
-                    )
-                    relevantMeasurements
-
-        otherMethodCount =
-            if method == "wszystkie" then
-                0
-
-            else
-                relevantMeasurements
-                    |> List.map
-                        (\entry ->
-                            List.length
-                                (List.filter (\point -> point.method /= "" && point.method /= method) entry.measurements)
-                        )
-                    |> List.sum
 
         ignoredCount =
-            model.varroaIgnoredCount + otherMethodCount
+            model.varroaIgnoredCount
 
         chartMeasurements =
             List.map
@@ -224,6 +179,10 @@ varroaView t info model =
 
         chartInfoText =
             t.localize "Wykres zbiera pomiary warrozy ze wszystkich uli tej pasieki. Nowy pomiar dodasz w karcie ula, w sekcji „Monitorowanie warrozy”."
+                ++ " "
+                ++ t.localize "Wszystkie serie widoczne. Oczekiwane podwojenie populacji to 3–4 tygodnie. Kliknij nazwę ula w legendzie, aby filtrować."
+                ++ " "
+                ++ t.localize "Zielone i czerwone linie oraz strefy pokazują bezpieczny i alarmowy próg porażenia z Ustawień (wspólne dla wszystkich pasieczysk), interpolowane między miesiącami."
 
         chartContent =
             Chart.chartView
@@ -284,7 +243,7 @@ varroaView t info model =
             ]
         , if ignoredCount > 0 then
             p [ style "margin-top" "6px", style "font-size" "13px", style "color" (if model.darkMode then "#fbbf24" else "#92400e"), attribute "data-testid" "varroa-ignored-count" ]
-                [ text (t.localize "Pominięto " ++ String.fromInt ignoredCount ++ " pomiarów zapisanych inną metodą lub o nieprawidłowym formacie.") ]
+                [ text (t.localize "Pominięto " ++ String.fromInt ignoredCount ++ t.localize " pomiarów o nieprawidłowym formacie.") ]
 
           else
             text ""

@@ -322,7 +322,8 @@ app.ports.jsSaveBreedingEvaluation.subscribe(async ({ apiaryId, hiveId, text, au
             timestamp: now.toLocaleString(),
             timestampEpoch: now.getTime(),
             timestampDate: [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'),
-            tags: safeTags
+            tags: safeTags,
+            breedingEvaluation: true
         });
         saveE2EState(state);
         app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
@@ -337,7 +338,8 @@ app.ports.jsSaveBreedingEvaluation.subscribe(async ({ apiaryId, hiveId, text, au
             apiaryId: apiaryId,
             adminId: authorId,
             timestamp: new Date(),
-            tags: safeTags
+            tags: safeTags,
+            breedingEvaluation: true
         });
         trackWrite(1);
         app.ports.breedingEvaluationSaved.send({ apiaryId, hiveId });
@@ -517,4 +519,44 @@ app.ports.jsLoadVarroaMeasurements.subscribe(async ({ apiaryId }) => {
         app.ports.operationError.send(error.message);
     }
 });
+
+const specialNotesFieldByKind = {
+    "work-frame": "workFrameCut",
+    "varroa": "varroaMeasurement",
+    "evaluation": "breedingEvaluation"
+};
+
+if (app.ports?.jsLoadHiveSpecialNotes) {
+    app.ports.jsLoadHiveSpecialNotes.subscribe(async ({ apiaryId, hiveId, kind }) => {
+        const field = specialNotesFieldByKind[kind] || "";
+        const normalizeNote = (note) => ({
+            id: note.id || "",
+            text: note.text || "",
+            authorId: note.authorId || "",
+            authorEmail: note.authorEmail || "",
+            timestamp: note.timestamp || "",
+            timestampEpoch: note.timestampEpoch || 0,
+            timestampDate: note.timestampDate || "",
+            tags: Array.isArray(note.tags) ? note.tags : []
+        });
+        if (window.__E2E__) {
+            const state = getE2EState();
+            const notes = (((state.notes && state.notes[hiveId]) || []).filter(n => field !== "" && n[field] === true))
+                .map(normalizeNote)
+                .sort((a, b) => b.timestampEpoch - a.timestampEpoch);
+            app.ports.hiveSpecialNotesReceived?.send({ hiveId, kind, notes, error: null });
+            return;
+        }
+        try {
+            if (!field) throw new Error("Unknown special notes kind.");
+            const notesSnap = await getDocs(query(collection(db, "hives", hiveId, "notes"), where(field, "==", true)));
+            trackReads(notesSnap.size);
+            const notes = notesSnap.docs.map(mapBreedingExportNote)
+                .sort((a, b) => b.timestampEpoch - a.timestampEpoch);
+            app.ports.hiveSpecialNotesReceived?.send({ hiveId, kind, notes, error: null });
+        } catch (error) {
+            app.ports.hiveSpecialNotesReceived?.send({ hiveId, kind, notes: [], error: error.message });
+        }
+    });
+}
 }

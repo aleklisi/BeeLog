@@ -63,8 +63,10 @@ localizeCommercialHives language value =
                 "Pomiar zapisuje się jako notatka tego ula i pojawi się na wykresie warrozy na pasieczysku." -> "The measurement is saved as a note of this hive and will appear on the apiary varroa chart."
                 "szt./dzień" -> "mites/day"
                 "Wykres zbiera pomiary warrozy ze wszystkich uli tej pasieki. Nowy pomiar dodasz w karcie ula, w sekcji „Monitorowanie warrozy”." -> "The chart collects varroa measurements from all hives in this apiary. Add a new measurement in the hive card, in the “Varroa monitoring” section."
+                "Wszystkie serie widoczne. Oczekiwane podwojenie populacji to 3–4 tygodnie. Kliknij nazwę ula w legendzie, aby filtrować." -> "All series visible. The expected population doubling is 3–4 weeks. Click a hive name in the legend to filter."
+                "Zielone i czerwone linie oraz strefy pokazują bezpieczny i alarmowy próg porażenia z Ustawień (wspólne dla wszystkich pasieczysk), interpolowane między miesiącami." -> "The green and red lines and zones show the safe and alarm infestation thresholds from Settings (shared by all apiaries), interpolated between months."
                 "Pominięto " -> "Skipped "
-                " pomiarów zapisanych inną metodą lub o nieprawidłowym formacie." -> " measurements recorded with another method or in an invalid format."
+                " pomiarów o nieprawidłowym formacie." -> " measurements in an invalid format."
                 "Zadanie do zrobienia" -> "To-do task"
                 _ ->
                     value

@@ -7,8 +7,10 @@ import Notes.Tags as NoteTags
 import Ports exposing (..)
 import Types.Core exposing (..)
 import Types.Language exposing (..)
+import Types.Note exposing (Note)
 import Types.User exposing (..)
 import Types.Helpers exposing (..)
+import Update.Hive exposing (refreshSpecialNotesForHive)
 
 
 updateNotes : Msg -> Model -> Maybe ( Model, Cmd Msg )
@@ -97,21 +99,35 @@ updateNotes msg model =
 
                  else
                     let
+                        slotNotes =
+                            case model.hiveSpecialNotesStatus of
+                                SpecialNotesLoaded notes ->
+                                    notes
+
+                                _ ->
+                                    []
+
                         currentTags =
-                            model.notes
+                            (model.notes ++ slotNotes)
                                 |> List.filter (\n -> n.id == noteId)
                                 |> List.head
                                 |> Maybe.map .tags
                                 |> Maybe.withDefault []
                     in
-                    ( { model | editingNoteId = Nothing, editNoteText = "" }
+                    ( { model
+                        | editingNoteId = Nothing
+                        , editNoteText = ""
+                        , hiveSpecialNotesStatus = mapSpecialNotes hiveId (\n -> if n.id == noteId then { n | text = model.editNoteText } else n) model
+                      }
                     , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = model.editNoteText, tags = currentTags }
                     )
                 )
 
         SubmitDeleteNote apiaryId hiveId noteId ->
             Just
-                ( model, jsDeleteNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId } )
+                ( { model | hiveSpecialNotesStatus = filterSpecialNotes hiveId (\n -> n.id /= noteId) model }
+                , jsDeleteNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId }
+                )
 
         ToggleNoteTagPicker noteId ->
             Just
@@ -128,7 +144,7 @@ updateNotes msg model =
 
         AddTagToNote apiaryId hiveId noteId key ->
             Just
-                (case model.notes |> List.filter (\n -> n.id == noteId) |> List.head of
+                (case findNote model noteId of
                     Just note ->
                         case NoteTags.addTag key note.tags of
                             Ok tags ->
@@ -144,7 +160,7 @@ updateNotes msg model =
                                             )
                                             model.notes
                                 in
-                                ( refreshTodo { model | notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
+                                ( refreshTodo { model | hiveSpecialNotesStatus = mapSpecialNotes hiveId (\n -> if n.id == noteId then { n | tags = tags } else n) model, notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
                                 , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = note.text, tags = tags }
                                 )
 
@@ -157,7 +173,7 @@ updateNotes msg model =
 
         RemoveTagFromNote apiaryId hiveId noteId tag ->
             Just
-                (case model.notes |> List.filter (\n -> n.id == noteId) |> List.head of
+                (case findNote model noteId of
                     Just note ->
                         let
                             tags =
@@ -179,7 +195,7 @@ updateNotes msg model =
                                         )
                                         model.notes
                             in
-                            ( refreshTodo { model | notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
+                            ( refreshTodo { model | hiveSpecialNotesStatus = mapSpecialNotes hiveId (\n -> if n.id == noteId then { n | tags = tags } else n) model, notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
                             , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = note.text, tags = tags }
                             )
 
@@ -358,27 +374,73 @@ updateNotes msg model =
                             )
                             model.hives
                  in
-                 ( refreshTodo
-                    { model
-                        | hives = updatedHives
-                        , apiaries = syncApiaryContents { model | hives = updatedHives }
-                        , performanceCacheKey = ""
-                        , workFrameCutDate = ""
-                        , workFrameSelectedSection = 0
-                        , workFrameError = Nothing
-                        , workFrameSaving = False
-                        , successMessage =
-                            Just
-                                (if english then
-                                    "Saved cut of work frame section " ++ String.fromInt section ++ "."
+                 refreshSpecialNotesForHive apiaryId
+                    hiveId
+                    (Just WorkFrameTab)
+                    (refreshTodo
+                        { model
+                            | hives = updatedHives
+                            , apiaries = syncApiaryContents { model | hives = updatedHives }
+                            , performanceCacheKey = ""
+                            , workFrameCutDate = ""
+                            , workFrameSelectedSection = 0
+                            , workFrameError = Nothing
+                            , workFrameSaving = False
+                            , successMessage =
+                                Just
+                                    (if english then
+                                        "Saved cut of work frame section " ++ String.fromInt section ++ "."
 
-                                 else
-                                    "Zapisano wycięcie sekcji " ++ String.fromInt section ++ " ramki pracy."
-                                )
-                    }
-                 , Cmd.none
-                 )
+                                     else
+                                        "Zapisano wycięcie sekcji " ++ String.fromInt section ++ " ramki pracy."
+                                    )
+                        }
+                    )
                 )
 
         _ ->
             Nothing
+
+
+mapSpecialNotes : String -> (Note -> Note) -> Model -> HiveSpecialNotesStatus
+mapSpecialNotes hiveId fn model =
+    if model.hiveSpecialNotesHiveId /= hiveId then
+        model.hiveSpecialNotesStatus
+
+    else
+        case model.hiveSpecialNotesStatus of
+            SpecialNotesLoaded notes ->
+                SpecialNotesLoaded (List.map fn notes)
+
+            _ ->
+                SpecialNotesNotLoaded
+
+
+filterSpecialNotes : String -> (Note -> Bool) -> Model -> HiveSpecialNotesStatus
+filterSpecialNotes hiveId pred model =
+    if model.hiveSpecialNotesHiveId /= hiveId then
+        model.hiveSpecialNotesStatus
+
+    else
+        case model.hiveSpecialNotesStatus of
+            SpecialNotesLoaded notes ->
+                SpecialNotesLoaded (List.filter pred notes)
+
+            _ ->
+                SpecialNotesNotLoaded
+
+
+findNote : Model -> String -> Maybe Note
+findNote model noteId =
+    let
+        slotNotes =
+            case model.hiveSpecialNotesStatus of
+                SpecialNotesLoaded notes ->
+                    notes
+
+                _ ->
+                    []
+    in
+    (model.notes ++ slotNotes)
+        |> List.filter (\note -> note.id == noteId)
+        |> List.head

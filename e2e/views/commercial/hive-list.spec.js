@@ -57,21 +57,22 @@ test.describe('HiveListView', { annotation: [{ type: 'openspec', description: 'o
       // Edytuj Ul 1 (kliknij w kafelek ula, aby wejść w kartę ula)
       await page.click('text=Ul 1');
       await expect(page.locator('text=Karta Ula: Ul 1')).toBeVisible();
-      const dataToggle = page.getByTestId('hive-section-toggle-settings');
-      const dataContent = page.getByTestId('hive-section-content-settings');
-      await expect(page.locator('[data-testid^="hive-section-toggle-"]')).toHaveCount(1);
-      await expect(dataToggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(dataToggle).toHaveAttribute('aria-controls', 'hive-section-content-settings');
-      await expect(dataContent).toBeHidden();
-      expect(await dataToggle.evaluate(button => button.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
-      await dataToggle.click();
-      await expect(dataToggle).toHaveAttribute('aria-expanded', 'true');
-      await expect(dataContent).toBeVisible();
-      await dataToggle.focus();
-      await dataToggle.press('Space');
-      await expect(dataToggle).toHaveAttribute('aria-expanded', 'false');
-      await dataToggle.press('Enter');
-      await expect(dataToggle).toHaveAttribute('aria-expanded', 'true');
+      const stateTab = page.getByTestId('hive-detail-tab-state');
+      const settingsTab = page.getByTestId('hive-detail-tab-settings');
+      await expect(page.locator('[data-testid^="hive-section-toggle-"]')).toHaveCount(0);
+      await expect(stateTab).toHaveAttribute('aria-selected', 'true');
+      await expect(settingsTab).toHaveAttribute('aria-selected', 'false');
+      await expect(page.locator('div:has-text("Dane Techniczne") input[type="text"]')).toHaveCount(0);
+      expect(await settingsTab.evaluate(button => button.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      await settingsTab.click();
+      await expect(settingsTab).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('div:has-text("Dane Techniczne") input[type="text"]').first()).toBeVisible();
+      await stateTab.focus();
+      await stateTab.press('Space');
+      await expect(stateTab).toHaveAttribute('aria-selected', 'true');
+      await settingsTab.focus();
+      await settingsTab.press('Enter');
+      await expect(settingsTab).toHaveAttribute('aria-selected', 'true');
       await page.evaluate(() => {
         window.__hiveUpdates = [];
         window.app.ports.jsUpdateHive.subscribe(value => window.__hiveUpdates.push(value));
@@ -79,15 +80,15 @@ test.describe('HiveListView', { annotation: [{ type: 'openspec', description: 'o
       await page.fill('div:has-text("Dane Techniczne") input[type="text"]', 'Ul 1 Edytowany');
       await expect.poll(() => page.evaluate(() => window.__hiveUpdates.length)).toBeGreaterThan(0);
       const updateCount = await page.evaluate(() => window.__hiveUpdates.length);
-      await dataToggle.click();
-      await dataToggle.click();
-      await expect(dataContent.locator('input[type="text"]').first()).toHaveValue('Ul 1 Edytowany');
+      await stateTab.click();
+      await settingsTab.click();
+      await expect(page.locator('div:has-text("Dane Techniczne") input[type="text"]').first()).toHaveValue('Ul 1 Edytowany');
       expect(await page.evaluate(() => window.__hiveUpdates.length)).toBe(updateCount);
       await page.click('text=← Powrót');
       await expect(page.locator('text=Ul 1 Edytowany')).toBeVisible();
       await page.click('text=Ul 2');
       await expect(page.locator('text=Karta Ula: Ul 2')).toBeVisible();
-      await expect(page.getByTestId('hive-section-toggle-settings')).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.getByTestId('hive-detail-tab-state')).toHaveAttribute('aria-selected', 'true');
       await page.click('text=← Powrót');
 
       // Usuń Ul 3

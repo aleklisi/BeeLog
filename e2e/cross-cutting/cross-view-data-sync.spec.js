@@ -60,7 +60,7 @@ test.describe('CrossViewDataSync', { annotation: [{ type: 'openspec', descriptio
     await page.getByText('Pasieka matki').click();
     await expect(page.getByRole('heading', { name: 'Pasieka: Pasieka matki' })).toBeVisible();
     await page.getByText('Ul do edycji').click();
-    await page.getByTestId('hive-section-toggle-settings').click();
+    await page.getByTestId('hive-detail-tab-queen').click();
     await page.getByTestId('hive-queen-has-opalit').selectOption('true');
     await page.getByTestId('hive-queen-color').selectOption('Żółty');
     await page.getByTestId('hive-queen-number').fill('17');

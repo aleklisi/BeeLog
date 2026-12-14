@@ -6,6 +6,7 @@ import Ports exposing (..)
 import Types.Core exposing (..)
 import Types.Language exposing (..)
 import Types.User exposing (..)
+import Update.Hive exposing (refreshSpecialNotesForHive)
 
 
 updateBreedingEvaluation : Msg -> Model -> Maybe ( Model, Cmd Msg )
@@ -126,33 +127,25 @@ updateBreedingEvaluation msg model =
                         ( { model | breedingEvaluationForm = effectiveForm, breedingEvaluationErrors = errors }, Cmd.none )
                 )
 
-        BreedingEvaluationSaved _ ->
+        BreedingEvaluationSaved { apiaryId, hiveId } ->
             Just
-                (let
-                    expanded =
-                        if List.member "evaluation" model.expandedHiveSections then
-                            model.expandedHiveSections
+                (refreshSpecialNotesForHive apiaryId
+                    hiveId
+                    (Just EvaluationTab)
+                    { model
+                        | breedingEvaluationForm = Dict.empty
+                        , breedingEvaluationHoneyFlows = []
+                        , breedingEvaluationErrors = Dict.empty
+                        , breedingEvaluationSaving = False
+                        , successMessage =
+                            Just
+                                (if model.language == EN then
+                                    "Review saved."
 
-                        else
-                            "evaluation" :: model.expandedHiveSections
-                 in
-                 ( { model
-                    | breedingEvaluationForm = Dict.empty
-                    , breedingEvaluationHoneyFlows = []
-                    , breedingEvaluationErrors = Dict.empty
-                    , breedingEvaluationSaving = False
-                    , expandedHiveSections = expanded
-                    , successMessage =
-                        Just
-                            (if model.language == EN then
-                                "Review saved."
-
-                             else
-                                "Przegląd zapisany."
-                            )
-                   }
-                 , Cmd.none
-                 )
+                                 else
+                                    "Przegląd zapisany."
+                                )
+                    }
                 )
 
         OpenBreedingExport scope apiaryId hiveId hiveName returnFocusTestId ->

@@ -190,6 +190,8 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await expect(chartInfo).toBeVisible();
     await expect(chartInfo).toHaveText('i');
     await expect(chartInfo).toHaveAttribute('title', /Wykres zbiera pomiary warrozy ze wszystkich uli tej pasieki/);
+    await expect(chartInfo).toHaveAttribute('title', /Wszystkie serie widoczne\. Oczekiwane podwojenie populacji to 3–4 tygodnie\. Kliknij nazwę ula w legendzie, aby filtrować\./);
+    await expect(chartInfo).toHaveAttribute('title', /Zielone i czerwone linie oraz strefy pokazują bezpieczny i alarmowy próg porażenia z Ustawień \(wspólne dla wszystkich pasieczysk\), interpolowane między miesiącami\./);
     await expect(page.locator('text=Wykres zbiera pomiary warrozy ze wszystkich uli')).toHaveCount(0);
 
     await expect(page.getByTestId('varroa-line-legend')).toBeVisible();
@@ -223,17 +225,17 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await openApiary(page);
     await openHive(page, 'Ul Historyczny');
 
-    await expect(page.getByTestId('hive-section-toggle-varroa')).toHaveCount(0);
+    await expect(page.getByTestId('hive-detail-tab-varroa')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Powrót/ }).click();
     await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Warrozy/ })).toBeVisible();
     await openHive(page, 'Ul Warrozy');
 
-    const sectionToggle = page.getByTestId('hive-section-toggle-varroa');
-    await expect(sectionToggle).toBeVisible();
-    await expect(sectionToggle).toHaveAttribute('aria-expanded', 'false');
-    await sectionToggle.click();
-    await expect(sectionToggle).toHaveAttribute('aria-expanded', 'true');
+    const varroaTab = page.getByTestId('hive-detail-tab-varroa');
+    await expect(varroaTab).toBeVisible();
+    await expect(varroaTab).toHaveAttribute('aria-selected', 'false');
+    await varroaTab.click();
+    await expect(varroaTab).toHaveAttribute('aria-selected', 'true');
 
     await expect(page.getByTestId('varroa-monitoring-section')).toBeVisible();
     await expect(page.getByTestId('hive-varroa-method')).toBeVisible();
@@ -261,7 +263,7 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await init(page, [baseHive], {});
     await openApiary(page);
     await openHive(page, 'Ul Warrozy');
-    await page.getByTestId('hive-section-toggle-varroa').click();
+    await page.getByTestId('hive-detail-tab-varroa').click();
 
     await expect(page.getByTestId('varroa-treatment-section')).toBeVisible();
     await expect(page.getByTestId('varroa-treatment-before-summary')).toContainText('Brak pomiaru przed zabiegiem.');
@@ -327,7 +329,7 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await page.getByTestId('apiary-card').filter({ hasText: 'Pasieka Warrozy' }).locator('h3').click();
     await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Warrozy/ })).toBeVisible();
     await openHive(page, 'Ul Warrozy');
-    await page.getByTestId('hive-section-toggle-varroa').click();
+    await page.getByTestId('hive-detail-tab-varroa').click();
 
     await expect(page.getByTestId('hive-varroa-method')).toHaveValue('na100pszczol');
     await expect(page.getByTestId('varroa-bee-count')).toBeVisible();
@@ -348,13 +350,13 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await openApiary(page);
     await openHive(page, 'Ul Warrozy');
 
-    await expect(page.getByTestId('hive-section-toggle-varroa')).toHaveCount(0);
-    await page.getByTestId('hive-section-toggle-settings').click();
+    await expect(page.getByTestId('hive-detail-tab-varroa')).toHaveCount(0);
+    await page.getByTestId('hive-detail-tab-settings').click();
     const toggle = page.getByTestId('hive-varroa-monitoring-toggle');
     await expect(toggle).not.toBeChecked();
     await toggle.check();
 
-    await expect(page.getByTestId('hive-section-toggle-varroa')).toBeVisible();
+    await expect(page.getByTestId('hive-detail-tab-varroa')).toBeVisible();
     const savedFlag = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).hives['apiary-varroa'].find(h => h.id === 'hive-varroa').varroaMonitoringEnabled);
     expect(savedFlag).toBe(true);
 
@@ -362,9 +364,9 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Warrozy/ })).toBeVisible();
     await openHive(page, 'Ul Warrozy');
 
-    await page.getByTestId('hive-section-toggle-settings').click();
+    await page.getByTestId('hive-detail-tab-settings').click();
     await expect(page.getByTestId('hive-varroa-monitoring-toggle')).toBeChecked();
-    await expect(page.getByTestId('hive-section-toggle-varroa')).toBeVisible();
+    await expect(page.getByTestId('hive-detail-tab-varroa')).toBeVisible();
 
     // Fresh load (as after a restart / new snapshot): the flag must come back
     // from stored state with no measurement note ever created for this hive.
@@ -382,9 +384,9 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await openApiary(page);
     await openHive(page, 'Ul Warrozy');
 
-    await page.getByTestId('hive-section-toggle-settings').click();
+    await page.getByTestId('hive-detail-tab-settings').click();
     await expect(page.getByTestId('hive-varroa-monitoring-toggle')).toBeChecked();
-    await expect(page.getByTestId('hive-section-toggle-varroa')).toBeVisible();
+    await expect(page.getByTestId('hive-detail-tab-varroa')).toBeVisible();
     const measurementNotes = await page.evaluate(() => (JSON.parse(localStorage.getItem('__E2E_STATE__')).notes['hive-varroa'] || []).filter(n => n.varroaMeasurement === true));
     expect(measurementNotes).toHaveLength(0);
   });
@@ -393,7 +395,7 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await init(page, [baseHive], {});
     await openApiary(page);
     await openHive(page, 'Ul Warrozy');
-    await page.getByTestId('hive-section-toggle-varroa').click();
+    await page.getByTestId('hive-detail-tab-varroa').click();
 
     const methodSelect = page.getByTestId('hive-varroa-method');
     await expect(methodSelect).toBeVisible();
@@ -470,12 +472,10 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await page.getByTestId('commercial-hive-view-varroa').click();
 
     await expect(page.getByTestId('varroa-chart-view')).toBeVisible();
-    // Z danymi obu metod domyślnie aktywny jest widok obu metod naraz,
-    // więc starsze pomiary osyp nie znikają po dodaniu pomiarów pudrowych.
-    await expect(page.getByTestId('varroa-method-option-wszystkie')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByTestId('varroa-method-option-osyp')).toHaveAttribute('aria-pressed', 'false');
+    // Domyślny widok to metoda pasieki (osyp) – bez opcji „Obie metody”.
+    await expect(page.getByTestId('varroa-method-option-osyp')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('varroa-method-option-na100pszczol')).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByTestId('varroa-threshold-safe-line')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-method-option-wszystkie')).toHaveCount(0);
 
     const selectorBeforeHiveLegend = await page.evaluate(() => {
       const selector = document.querySelector('[data-testid="varroa-method-selector"]');
@@ -486,21 +486,23 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
 
     const dataTable = page.getByTestId('varroa-data-table');
     await expect(dataTable).toContainText('2 szt./dzień');
-    await expect(dataTable).toContainText('4 %');
+    await expect(dataTable).not.toContainText('4 %');
     await expect(page.getByTestId('varroa-ignored-count')).toHaveCount(0);
     await expect(page.getByTestId('varroa-point-osyp')).toHaveCount(2);
-    await expect(page.getByTestId('varroa-point-na100pszczol')).toHaveCount(2);
-    await expect(page.getByTestId('varroa-trend-line')).toHaveCount(2);
+    await expect(page.getByTestId('varroa-point-na100pszczol')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-trend-line')).toHaveCount(1);
 
     await page.getByTestId('varroa-method-option-na100pszczol').click();
 
     await expect(page.getByTestId('varroa-method-option-na100pszczol')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('varroa-method-option-osyp')).toHaveAttribute('aria-pressed', 'false');
-    await expect(page.getByTestId('varroa-method-option-wszystkie')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('varroa-legend-threshold-safe')).toContainText('(%)');
     await expect(dataTable).toContainText('4 %');
     await expect(dataTable).not.toContainText('szt./dzień');
-    await expect(page.getByTestId('varroa-ignored-count')).toContainText('Pominięto 2 pomiarów');
+    await expect(page.getByTestId('varroa-ignored-count')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-point-osyp')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-point-na100pszczol')).toHaveCount(2);
+    await expect(page.getByTestId('varroa-trend-line')).toHaveCount(1);
 
     await page.getByTestId('varroa-method-option-osyp').click();
 
@@ -508,14 +510,10 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await expect(page.getByTestId('varroa-legend-threshold-safe')).toContainText('(szt./dzień)');
     await expect(dataTable).toContainText('2 szt./dzień');
     await expect(dataTable).not.toContainText('4 %');
-    await expect(page.getByTestId('varroa-ignored-count')).toContainText('Pominięto 2 pomiarów');
-
-    await page.getByTestId('varroa-method-option-wszystkie').click();
-
-    await expect(page.getByTestId('varroa-method-option-wszystkie')).toHaveAttribute('aria-pressed', 'true');
-    await expect(dataTable).toContainText('2 szt./dzień');
-    await expect(dataTable).toContainText('4 %');
     await expect(page.getByTestId('varroa-ignored-count')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-point-osyp')).toHaveCount(2);
+    await expect(page.getByTestId('varroa-point-na100pszczol')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-trend-line')).toHaveCount(1);
 
     const savedMethod = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).apiaries.find(a => a.id === 'apiary-varroa').varroaMonitoringMethod);
     expect(savedMethod).toBe('osyp');

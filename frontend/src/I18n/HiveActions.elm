@@ -28,6 +28,7 @@ localizeHiveActions language value =
         EN ->
             case value of
                 "Akcje" -> "Hive actions"
+                "Szybka notatka" -> "Quick note"
                 "Akcja ula" -> "Hive action"
                 "Liczba ramek:" -> "Number of frames:"
                 "np. 5" -> "e.g. 5"

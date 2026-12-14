@@ -128,6 +128,22 @@ localizeHiveDetail language value =
                 "Nie można wyliczyć skuteczności, ponieważ pomiar przed zabiegiem wynosi 0." -> "Efficacy cannot be calculated because the before-treatment measurement is 0."
                 "Zapisano pomiar przed zabiegiem." -> "Measurement before treatment saved."
                 "Zapisano pomiar po zabiegu." -> "Measurement after treatment saved."
+                "Stan ula i notatki" -> "Hive status and notes"
+                "Ramka pracy" -> "Work frame"
+                "Monitorowanie warrozy" -> "Varroa monitoring"
+                "Ocena" -> "Evaluation"
+                "Poławianie pyłku" -> "Pollen trap"
+                "Ustawienia" -> "Settings"
+                "Poławianie pyłku będzie dostępne wkrótce." -> "Pollen trapping will be available soon."
+                "Wycięcia ramki pracy" -> "Work-frame cuts"
+                "Pomiary warrozy" -> "Varroa measurements"
+                "Przeglądy oceny" -> "Evaluation reviews"
+                "Brak zapisanych wycięć ramki pracy." -> "No saved work-frame cuts."
+                "Brak zapisanych pomiarów warrozy." -> "No saved varroa measurements."
+                "Brak zapisanych przeglądów oceny." -> "No saved evaluation reviews."
+                "Ładowanie listy notatek…" -> "Loading notes…"
+                "Nie udało się wczytać listy notatek." -> "Could not load the notes list."
+                "Ponów" -> "Retry"
                 _ ->
                     value
 

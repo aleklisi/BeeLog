@@ -10,7 +10,7 @@ const ports = {
   'BeeLog': 3000,
 };
 const port = process.env.VITE_PORT || process.env.PLAYWRIGHT_PORT || ports[worktree] || 3000;
-const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://localhost:${port}`;
+const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${port}`;
 
 module.exports = defineConfig({
   testDir: './e2e',
