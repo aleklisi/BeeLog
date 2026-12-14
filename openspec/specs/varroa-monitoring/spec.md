@@ -43,8 +43,8 @@ Pasieka towarowa SHALL przechowywać metodę pomiaru warrozy wspólną dla wszys
 - **GIVEN** pasieka ma zapisane pomiary metody `osyp`
 - **WHEN** użytkownik zmieni metodę na `na100pszczol`
 - **THEN** nowe pomiary są zapisywane z metodą `na100pszczol`
-- **AND** wykres używa jednostki „%”
-- **AND** wcześniejsze pomiary `osyp` nie są rysowane, a ich liczba jest pokazana jako pominięta
+- **AND** wcześniejsze pomiary `osyp` nadal są widoczne na wykresie (nie znikają po dodaniu pomiarów nowej metody)
+- **AND** gdy pasieka ma pomiary obu metod, domyślny widok wykresu pokazuje obie metody naraz, a wykres z pomiarami wyłącznie poprzedniej metody pokazuje tę metodę
 
 #### Scenario: Method is unavailable for mating apiaries
 - **WHEN** użytkownik edytuje pasiekę weselną
@@ -186,7 +186,7 @@ Widok uli pasieki towarowej SHALL udostępniać przełącznik podwidoków „Ule
 - **THEN** nie widzi przełącznika „Monitorowanie warrozy”
 
 ### Requirement: Multi-hive chart with dates and results
-Podwidok „Monitorowanie warrozy” SHALL rysować wykres z osią X dnia pomiaru i osią Y liczby roztoczy z jednostką metody pasieki, zbierający dane ze wszystkich jej uli niezależnie od flagi ula. Każdy ul z pomiarami SHALL mieć stały kolor, punkty i wykładniczą linię trendu, a wykres SHALL pokazywać wszystkie serie do wyboru jednego ula w legendzie. Uwaga o wszystkich ulach SHALL być tylko w dymku ikony „i”.
+Podwidok „Monitorowanie warrozy” SHALL rysować wykres z osią X dnia pomiaru i osią Y liczby roztoczy z jednostką metody z selektora podglądu (w widoku obu metod obie jednostki), zbierający dane ze wszystkich jej uli niezależnie od flagi ula. Każdy ul z pomiarami SHALL mieć stały kolor, punkty i osobną linię trendu dla każdej metody, a wykres SHALL pokazywać wszystkie serie do wyboru jednego ula w legendzie.
 
 #### Scenario: Multiple hives have measurements
 - **GIVEN** dwa ule w pasiece mają pomiary w bieżącej metodzie
@@ -338,17 +338,23 @@ Legenda pod wykresem SHALL zawierać nazwę każdego ula z próbką jego linii w
 - **THEN** wpisy pasma znikają z legendy linii
 
 ### Requirement: Skipped measurements are reported
-Pomiary zapisane metodą inną niż bieżąca metoda pasieki SHALL NOT być rysowane. Podwidok SHALL pokazywać liczbę pominiętych pomiarów i wyjaśnienie, że wracają po przywróceniu poprzedniej metody. Aplikacja SHALL NOT konwertować jednostek automatycznie.
+Pomiary zapisane metodą inną niż wybrana w selektorze podglądu metody SHALL NOT być rysowane w widoku jednej metody. Podwidok SHALL pokazywać liczbę pominiętych pomiarów. W domyślnym widoku automatycznym oraz w widoku obu metod pomiary obu metod SHALL być rysowane, w tym starsze pomiary zapisane poprzednią metodą, i SHALL NOT zwiększać licznika pominiętych. Aplikacja SHALL NOT konwertować jednostek automatycznie.
 
 #### Scenario: Old method after a change
-- **GIVEN** pasieka ma pięć pomiarów `osyp` i została przełączona na `na100pszczol`
+- **GIVEN** pasieka ma pięć pomiarów `osyp`, została przełączona na `na100pszczol`, a użytkownik ręcznie wybrał w selektorze podglądu metodę `na100pszczol`
 - **WHEN** użytkownik otworzy podwidok monitorowania
 - **THEN** wykres nie zawiera punktów `osyp`
 - **AND** widok informuje o pięciu pominiętych pomiarach
 
+#### Scenario: Both methods in the default view
+- **GIVEN** pasieka ma pomiary zapisane obiema metodami, a użytkownik nie wybrał ręcznie metody w selektorze podglądu
+- **WHEN** użytkownik otworzy podwidok monitorowania
+- **THEN** wykres zawiera punkty obu metod naraz, w tym starsze pomiary zapisane poprzednią metodą
+- **AND** widok nie informuje o pomiarach pominiętych z powodu metody
+
 #### Scenario: Restore the previous method
-- **GIVEN** pasieka ma pominięte pomiary `osyp`
-- **WHEN** użytkownik przywróci metodę `osyp`
+- **GIVEN** pasieka ma pominięte pomiary `osyp` w widoku jednej metody `na100pszczol`
+- **WHEN** użytkownik wybierze w selektorze metodę `osyp` albo widok obu metod
 - **THEN** te pomiary ponownie pojawiają się na wykresie
 - **AND** liczba pominiętych pomiarów spada do zera
 
@@ -369,3 +375,181 @@ Podwidok monitorowania SHALL być dostępny z klawiatury, SHALL mieć czytelny o
 - **GIVEN** włączony jest tryb ciemny
 - **WHEN** użytkownik otworzy podwidok monitorowania
 - **THEN** osie, siatka, punkty, trendy, legenda i panel pomiaru mają czytelny kontrast
+
+### Requirement: Monthly thresholds per measurement method
+Ustawienia użytkownika SHALL przechowywać progi porażenia warrozy w `users/{uid}.varroaThresholds` jako cztery listy po dziewięć wartości (`osyp.safe`, `osyp.alarm`, `na100pszczol.safe`, `na100pszczol.alarm`) w kolejności marzec–listopad. Progi SHALL być globalne dla wszystkich pasieczysk i wyrażone w jednostce swojej metody. Brak pola albo nieprawidłowa wartość SHALL oznaczać wartość domyślną, a odczyt SHALL NOT wymagać migracji.
+
+#### Scenario: Default thresholds for a new user
+- **WHEN** użytkownik nie ma zapisanego pola `varroaThresholds`
+- **THEN** aplikacja używa domyślnych progów z tabeli poniżej
+- **AND** nie wykonuje zapisu do Firestore
+
+| Miesiąc | Osyp bezpieczny | Osyp alarmowy | Test pudrowy bezpieczny | Test pudrowy alarmowy |
+|---------|-----------------|---------------|-------------------------|-----------------------|
+| Marzec  | 0,5 | 1 | 1 | 1 |
+| Kwiecień| 0,5 | 1 | 1 | 1 |
+| Maj     | 0,5 | 1 | 1 | 1 |
+| Czerwiec| 2   | 3 | 2 | 3 |
+| Lipiec  | 2   | 3 | 2 | 3 |
+| Sierpień| 2   | 3 | 2 | 3 |
+| Wrzesień| 0,5 | 1 | 1 | 2 |
+| Październik | 0,5 | 1 | 1 | 2 |
+| Listopad| 0,5 | 1 | 1 | 2 |
+
+#### Scenario: Legacy or damaged threshold data
+- **GIVEN** zapisane progi mają brakujący miesiąc, brakujący poziom, wartość ujemną albo tekst zamiast liczby
+- **WHEN** aplikacja wczytuje ustawienia użytkownika
+- **THEN** brakujące i nieprawidłowe wartości są zastępowane domyślnymi dla tego miesiąca i poziomu
+- **AND** pozostałe, poprawne wartości są zachowane
+
+#### Scenario: Thresholds are independent per method
+- **GIVEN** użytkownik zmienił progi `osyp` i pozostawił progi `na100pszczol` bez zmian
+- **WHEN** pasieka używa metody `na100pszczol`
+- **THEN** wykres używa progów `na100pszczol` w jednostce `%`
+- **AND** zmiany progów `osyp` nie zmieniają wartości progów `na100pszczol`
+
+#### Scenario: Thresholds are not converted between methods
+- **WHEN** użytkownik zmieni metodę pasieki z `osyp` na `na100pszczol`
+- **THEN** aplikacja używa progów `na100pszczol` bez przeliczania wartości `osyp`
+- **AND** nie modyfikuje zapisanych progów żadnej metody
+
+### Requirement: Threshold curve and risk zones on the chart
+Wykres SHALL rysować linie progu bezpieczeństwa i alarmowego oraz trzy strefy ryzyka (poniżej, między i powyżej progów) wyłącznie w widoku jednej metody, dla progów tej metody; w widoku obu metod SHALL NOT ich rysować. Linie SHALL być interpolowane liniowo między miesiącami i powtarzać się co roku.
+
+#### Scenario: Threshold lines for the apiary method
+- **GIVEN** pasieka używa metody `osyp`, ma zapisane progi `osyp` i w selektorze podglądu wybrano widok jednej metody `osyp` (albo pasieka ma wyłącznie pomiary `osyp`)
+- **WHEN** użytkownik otworzy podwidok „Monitorowanie warrozy”
+- **THEN** wykres pokazuje zieloną linię progu bezpieczeństwa i czerwoną linię progu alarmowego
+- **AND** progi `na100pszczol` nie są rysowane
+
+#### Scenario: No threshold lines in the both-methods view
+- **GIVEN** pasieka ma pomiary zapisane obiema metodami i aktywny jest widok obu metod
+- **WHEN** użytkownik otworzy podwidok „Monitorowanie warrozy”
+- **THEN** wykres nie pokazuje linii ani stref progów żadnej metody
+- **AND** legenda nie pokazuje wpisów progów ani stref
+
+#### Scenario: Linear interpolation between month values
+- **GIVEN** próg bezpieczeństwa dla czerwca wynosi `2`, a dla lipca `1`
+- **WHEN** wykres rysuje próg w tym zakresie
+- **THEN** 1 czerwca linia ma wartość `2`, a 1 lipca `1`
+- **AND** w połowie czerwca linia ma wartość około `1,5` (odcinek łączy obie wartości)
+
+#### Scenario: Value extended before March and after November
+- **GIVEN** próg marcowy wynosi `1`, a listopadowy `0,5`
+- **WHEN** wykres rysuje progi w styczniu, lutym i grudniu
+- **THEN** od 1 stycznia do 1 marca linia ma stałą wartość `1`
+- **AND** od 1 listopada do 31 grudnia linia ma stałą wartość `0,5`
+
+#### Scenario: Risk zones colors
+- **GIVEN** próg bezpieczeństwa wynosi `1`, a alarmowy `3`
+- **WHEN** wykres rysuje strefy
+- **THEN** obszar poniżej linii progu bezpieczeństwa ma jasnozielone, lekko zacieniowane tło
+- **AND** obszar między linią progu bezpieczeństwa i alarmowego ma żółte tło
+- **AND** obszar powyżej linii progu alarmowego ma czerwone tło
+
+#### Scenario: Equal safe and alarm thresholds
+- **GIVEN** próg bezpieczeństwa i alarmowy mają tę samą wartość dla danego miesiąca
+- **WHEN** wykres rysuje progi
+- **THEN** strefa żółta nie jest rysowana
+- **AND** strefa czerwona zaczyna się od tej wartości
+
+#### Scenario: Year boundary
+- **GIVEN** zakres osi X przechodzi z grudnia jednego roku w styczeń następnego
+- **WHEN** wykres rysuje progi
+- **THEN** do 31 grudnia obowiązuje wartość listopadowa starego roku
+- **AND** od 1 stycznia obowiązuje wartość marcowa nowego roku
+
+#### Scenario: Thresholds repeat for each year in range
+- **GIVEN** zakres osi X obejmuje dwa kolejne lata
+- **WHEN** wykres rysuje progi
+- **THEN** linie i strefy powtarzają się w obu latach z tymi samymi wartościami miesięcznymi
+
+### Requirement: Thresholds scale with the chart axis
+Oś Y wykresu SHALL obejmować zarówno najwyższy widoczny pomiar, jak i najwyższy widoczny próg alarmowy, aby linie progowe nie były przycinane poza obszarem rysowania. Progi SHALL NOT być traktowane jak pomiary: SHALL NOT wpływać na trendy, czas podwojenia, tabelę danych, licznik pominiętych pomiarów ani wpisy legendy uli.
+
+#### Scenario: Threshold above all measurements
+- **GIVEN** najwyższy pomiar w zakresie wynosi `1`, a najwyższy próg alarmowy `3`
+- **WHEN** wykres jest rysowany
+- **THEN** oś Y sięga co najmniej `3`
+- **AND** linia progu alarmowego jest w całości widoczna
+
+#### Scenario: Thresholds do not affect trends
+- **GIVEN** ul ma dwa pomiary i widoczne progi
+- **WHEN** aplikacja liczy trend i czas podwojenia
+- **THEN** wynik zależy wyłącznie od pomiarów ula
+- **AND** tabela danych i legenda uli nie zawierają wierszy progów
+- **AND** licznik pominiętych pomiarów nie zmienia się
+
+### Requirement: Threshold legend and description
+Legenda wykresu SHALL wyjaśniać progi: SHALL zawierać próbki linii „Bezpieczny próg porażenia” i „Próg alarmowy” oraz próbki kolorów stref „Strefa bezpieczna”, „Strefa ostrzegawcza” i „Strefa ryzyka”. Opis wykresu SHALL informować, że progi pochodzą z Ustawień i są wspólne dla wszystkich pasieczysk. Wpisy SHALL być widoczne tylko, gdy wykres ma dane.
+
+#### Scenario: Threshold entries in the legend
+- **GIVEN** wykres rysuje progi dla metody pasieki
+- **WHEN** użytkownik otworzy podwidok monitorowania
+- **THEN** legenda linii zawiera zieloną próbkę „Bezpieczny próg porażenia” i czerwoną próbkę „Próg alarmowy”
+- **AND** legenda zawiera jasnozieloną, żółtą i czerwoną próbkę stref z podpisami „Strefa bezpieczna”, „Strefa ostrzegawcza” i „Strefa ryzyka”
+- **AND** opis wykresu mówi, że progi są wspólne dla wszystkich pasieczysk i zmieniane w Ustawieniach
+
+#### Scenario: Threshold entries hidden in the empty state
+- **GIVEN** żaden ul nie ma pomiarów w bieżącej metodzie
+- **WHEN** użytkownik otworzy podwidok monitorowania
+- **THEN** widzi stan pusty
+- **AND** legenda oraz wpisy progów nie są wyświetlane
+
+#### Scenario: Legend follows the apiary method
+- **WHEN** pasieka używa metody `na100pszczol`
+- **THEN** legenda opisuje progi w jednostce `%`
+- **AND** po zmianie metody na `osyp` jednostka w opisie zmienia się na „szt./dzień”
+
+### Requirement: Threshold visibility in light and dark mode
+Linie progowe i strefy tła SHALL być czytelne w trybie jasnym i ciemnym, SHALL mieć `aria-hidden` (są dekoracją) albo równoważny opis w tekście wykresu, a ich etykiety SHALL być przetłumaczone na polski i angielski.
+
+#### Scenario: Dark mode contrast
+- **GIVEN** włączony jest tryb ciemny
+- **WHEN** wykres rysuje progi i strefy
+- **THEN** linie i strefy mają czytelny kontrast względem tła i siatki
+- **AND** tekst legendy i opisu jest czytelny
+
+#### Scenario: English interface
+- **GIVEN** aktywny jest język angielski
+- **WHEN** użytkownik otworzy wykres monitorowania
+- **THEN** podpisy progów i opis wykresu są po angielsku
+
+### Requirement: Chart method preview selector
+Wykres SHALL udostępniać selektor podglądu (pod legendą linii, nad selektorem uli) z opcjami „Naturalny osyp”, „Test pudrowy” i „Obie metody”, przełączający tylko podgląd, bez zmiany metody pasieki. Bez ręcznego wyboru działa widok automatyczny: obie metody, gdy są pomiary obu, inaczej jedyna obecna metoda, inaczej metoda pasieki. W widoku jednej metody druga zwiększa licznik pominiętych; w widoku obu punkty to kółka/kwadraty, trendy per ul i metoda, progi ukryte.
+
+#### Scenario: Switch the preview method
+- **GIVEN** pasieka używa metody `osyp`, a ul ma pomiary obu metod
+- **WHEN** użytkownik kliknie opcję „Test pudrowy” w selektorze podglądu
+- **THEN** wykres pokazuje wyłącznie pomiary testu pudrowego, oś Y w jednostce `%`, oraz progi `na100pszczol`
+- **AND** pomiary `osyp` nie są rysowane, a licznik pominiętych pomiarów je uwzględnia
+
+#### Scenario: Both methods by default
+- **GIVEN** pasieka ma pomiary zapisane obiema metodami, w tym starsze pomiary `osyp`, i użytkownik nie wybrał ręcznie metody w selektorze
+- **WHEN** użytkownik otworzy podwidok monitorowania
+- **THEN** aktywna jest opcja „Obie metody”
+- **AND** wykres rysuje pomiary obu metod naraz (kółka osyp i kwadraty testu pudrowego), bez linii ani stref progów
+- **AND** dla ula z co najmniej dwoma dodatnimi pomiarami każdej metody rysowane są dwie osobne linie trendu, po jednej dla każdej metody
+
+#### Scenario: Apiary method unchanged
+- **WHEN** użytkownik przełączy podgląd metody na wykresie
+- **THEN** zapisana metoda monitorowania pasieki pozostaje bez zmian
+- **AND** formularz pomiaru w karcie ula nadal używa metody pasieki
+
+#### Scenario: Preview resets on re-entry
+- **GIVEN** użytkownik przełączył podgląd na drugą metodę
+- **WHEN** wyjdzie z podwidoku monitorowania i wejdzie do niego ponownie
+- **THEN** wraca widok automatyczny (obie metody przy pomiarach obu metod, inaczej jedyna obecna metoda albo metoda pasieki)
+- **AND** zapisana metoda pasieki pozostaje bez zmian
+
+
+## Grill me — przegląd 2026-12-14: widok obu metod na wykresie warrozy
+
+- **Decyzja użytkownika (zgłoszenie błędu):** dodanie danych jedną metodą monitorowania nie powinno powodować pomijania drugiego rodzaju pomiarów; starsze pomiary mają nadal działać, a nie znikać po dodaniu nowszych danych drugą metodą. Interpretacja: dotyczy wykresu w podwidoku „Monitorowanie warrozy” (`Views/PasieczyskoTowarowe.elm`, `Varroa/Chart.elm`), gdzie dotąd rysowano wyłącznie jedną metodę (bieżącą pasieki albo ręcznie wybraną w selektorze), a pomiary drugiej metody trafiały do licznika pominiętych.
+- **Zachowanie/UX:** selektor podglądu dostaje trzecią opcję „Obie metody”; bez ręcznego wyboru aktywny jest widok automatyczny (obie metody naraz, gdy pasieka ma dane obu rodzajów; inaczej jedyna obecna metoda; bez danych — metoda pasieki). Dzięki temu zmiana metody pasieki w karcie ula nie ukrywa starszych pomiarów. Ręczny wybór jednej metody zachowuje dotychczasowe zachowanie (tylko ta metoda, jej jednostka i progi, licznik pominiętych dla drugiej).
+- **Jednostki i progi:** w widoku obu metod oś Y pokazuje obie jednostki („szt./dzień · %”), tabela danych podaje jednostkę per punkt, a linie i strefy progów nie są rysowane, bo progi obu metod mają różne jednostki (rekomendacja zastępcza agenta: nie mieszać progów; do weryfikacji przez użytkownika przy odbiorze). W widoku jednej metody progi wybranej metody działają jak dotąd.
+- **Model danych/Firestore/uprawnienia:** bez zmian — pomiary nadal są notatkami `[BeeLog warroza v1]` z `[METODA]` (format niezmieniony), metoda jest nadal per pasieka dla formularzy dodawania; brak nowej kolekcji, indeksów i reguł. Skuteczność leczenia nadal liczona wyłącznie z par tej samej metody.
+- **Przypadki brzegowe:** pasieka tylko z pomiarami poprzedniej metody pokazuje tę metodę zamiast pustego wykresu; pomiary bez metody (`""`) traktowane jak `osyp` jak dotąd; zakres dat nadal filtruje po staremu poza trybem metody.
+- **Offline/PWA/mobile/dark:** brak zmian poza dodatkowym przyciskiem selektora i kształtami punktów (kółko = osyp, kwadrat = test pudrowy, z wpisami w legendzie); te same style jasny/ciemny.
+- **Testy/akceptacja:** testy Elm (`VarroaTest`: wybór „wszystkie”, punkty i trendy obu metod bez progów w trybie obu metod) i E2E (`varroa.spec.js`: domyślny widok obu metod, ręczne przełączanie osyp/pudrowy/ obie, licznik pominiętych tylko w widoku jednej metody); `make elm_test`, `make e2e_test`, `make test_openspec`.
+- **Otwarte pytania:** brak blokujących. Ryzyko: użytkownik może chcieć widzieć progi także w widoku obu metod — świadomie pominięte z powodu różnych jednostek; selektor pozwala wrócić do widoku jednej metody z progami.

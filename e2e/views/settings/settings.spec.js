@@ -22,7 +22,9 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
       const lightBg = await generalToggle.evaluate(el => getComputedStyle(el).backgroundColor);
       expect(lightBg).not.toBe('rgba(0, 0, 0, 0)');
       expect(lightBg).not.toBe('transparent');
-      // The public-profile form precedes the collapsible sections in tab order.
+      // The public-profile form precedes the collapsible sections in tab order (expand it first; collapsed by default).
+      await page.getByTestId('settings-section-toggle-public-profile').click();
+      await expect(page.getByTestId('settings-section-public-profile')).toBeVisible();
       await page.getByRole('button', { name: 'Kopiuj link publiczny' }).focus();
       await page.keyboard.press('Tab');
       await expect(generalToggle).toBeFocused();
@@ -141,17 +143,23 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
       // Przejdź do ustawień
       await page.getByTestId('main-menu-toggle').click();
       await page.click('text=⚙️ Ustawienia');
-      // Wszystkie 4 sekcje powinny być domyślnie zwinięte
+      // Wszystkie sekcje powinny być domyślnie zwinięte
+      await expect(page.locator('[data-testid="settings-section-public-profile"]')).not.toBeVisible();
       await expect(page.locator('[data-testid="settings-section-ogolne"]')).not.toBeVisible();
       await expect(page.locator('[data-testid="settings-section-pasieczyska"]')).not.toBeVisible();
+      await expect(page.locator('[data-testid="settings-section-warroza"]')).not.toBeVisible();
       await expect(page.locator('[data-testid="settings-section-trutowiska"]')).not.toBeVisible();
       await expect(page.locator('[data-testid="settings-section-queen-rearing"]')).not.toBeVisible();
+      await expect(page.locator('[data-testid="settings-section-prywatnosc"]')).not.toBeVisible();
 
       // Przyciski nagłówków mają aria-expanded="false"
+      await expect(page.locator('[data-testid="settings-section-toggle-public-profile"]')).toHaveAttribute('aria-expanded', 'false');
       await expect(page.locator('[data-testid="settings-section-toggle-ogolne"]')).toHaveAttribute('aria-expanded', 'false');
       await expect(page.locator('[data-testid="settings-section-toggle-pasieczyska"]')).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.locator('[data-testid="settings-section-toggle-warroza"]')).toHaveAttribute('aria-expanded', 'false');
       await expect(page.locator('[data-testid="settings-section-toggle-trutowiska"]')).toHaveAttribute('aria-expanded', 'false');
       await expect(page.locator('[data-testid="settings-section-toggle-queen-rearing"]')).toHaveAttribute('aria-expanded', 'false');
+      await expect(page.locator('[data-testid="settings-section-toggle-prywatnosc"]')).toHaveAttribute('aria-expanded', 'false');
     });
 
   test('Collapsible Settings — zwijanie i rozwijanie sekcji', async ({ page }) => {
@@ -232,6 +240,122 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
     await page.getByText('+ Dodaj Nowy Ul').click();
     const frameSelect = page.locator('div[style*="position: fixed"] select').nth(1);
     await expect(frameSelect.locator('option', { hasText: 'Ramka NEW09' })).toHaveCount(1);
+  });
+
+  test('varroa monitoring is a separate settings section', async ({ page }) => {
+    await page.evaluate(() => localStorage.setItem('__E2E_STATE__', JSON.stringify({
+      apiaries: [], hives: {}, uliki: {}, notes: {},
+      userSettings: { frameTypes: ['Wielkopolska'], ulikTypes: ['Mini plus'], breedLines: [], darkMode: false, language: 'pl', hatchingToMatingDays: 12, maxUlikHistoryLimit: 40, enableTrutowiska: true, enablePasieczyskaTowarowe: true, enableQueenRearing: false, enableVarroaMonitoring: false }
+    })));
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'varroa-section-user', email: 'varroa-section@beelog.test' }));
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
+
+    const varroaToggleHeader = page.getByTestId('settings-section-toggle-warroza');
+    await expect(varroaToggleHeader).toContainText('Monitorowanie warrozy');
+    await expect(varroaToggleHeader).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('settings-section-warroza')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-monitoring-toggle')).toHaveCount(0);
+
+    // Rozwinięcie sekcji pasieczysk towarowych nie pokazuje przełącznika warrozy.
+    await page.getByTestId('settings-section-toggle-pasieczyska').click();
+    await expect(page.getByTestId('settings-section-pasieczyska')).toBeVisible();
+    await expect(page.getByTestId('varroa-monitoring-toggle')).toHaveCount(0);
+
+    // Dopiero własna sekcja zawiera przełącznik.
+    await varroaToggleHeader.click();
+    await expect(page.getByTestId('settings-section-warroza')).toBeVisible();
+    await expect(varroaToggleHeader).toHaveAttribute('aria-expanded', 'true');
+    const toggle = page.getByTestId('varroa-monitoring-toggle');
+    await expect(toggle).not.toBeChecked();
+    await expect(toggle).toBeEnabled();
+    await toggle.check();
+    await expect(toggle).toBeChecked();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__'))?.userSettings?.enableVarroaMonitoring)).toBe(true);
+  });
+
+  const defaultThresholds = {
+    version: 1,
+    osyp: { safe: [0.5, 0.5, 0.5, 2.5, 2, 2, 0.5, 0.5, 0.5], alarm: [1, 1, 1, 3, 3, 3, 1, 1, 1] },
+    na100pszczol: { safe: [1, 1, 1, 2, 2, 2, 1, 1, 1], alarm: [1, 1, 1, 3, 3, 3, 2, 2, 2] }
+  };
+
+  async function openThresholdSettings(page, { enableVarroaMonitoring = true, language = 'pl' } = {}) {
+    await page.evaluate(({ thresholds, enableVarroaMonitoring, language }) => {
+      if (language === 'en') {
+        sessionStorage.setItem('__PRESERVE_LANGUAGE__', 'true');
+        localStorage.setItem('beelog_language', 'en');
+      }
+      localStorage.setItem('__E2E_STATE__', JSON.stringify({
+        apiaries: [], hives: {}, uliki: {}, notes: {},
+        userSettings: { frameTypes: ['Wielkopolska'], ulikTypes: ['Mini plus'], breedLines: [], darkMode: false, language, hatchingToMatingDays: 12, maxUlikHistoryLimit: 40, enableTrutowiska: true, enablePasieczyskaTowarowe: true, enableQueenRearing: false, enableVarroaMonitoring, varroaThresholds: thresholds }
+      }));
+    }, { thresholds: defaultThresholds, enableVarroaMonitoring, language });
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'thresholds-user', email: 'thresholds@beelog.test' }));
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('button', { name: language === 'en' ? '⚙️ Settings' : '⚙️ Ustawienia' }).click();
+    await page.getByTestId('settings-section-toggle-warroza').click();
+    await expect(page.getByTestId('varroa-thresholds-editor')).toBeVisible();
+  }
+
+  test('varroa thresholds editor saves a valid draft once and persists after reload', async ({ page }) => {
+    await openThresholdSettings(page);
+
+    await page.getByTestId('varroa-thresholds-toggle-osyp').click();
+    const juneSafe = page.getByTestId('varroa-threshold-input-osyp-safe-6');
+    await expect(juneSafe).toHaveValue('2,5');
+    await expect(juneSafe).toHaveAttribute('aria-label', /Naturalny osyp.*Czerwiec.*Poziom bezpieczny/);
+
+    await juneSafe.fill('2,7');
+    // Szkic nie zapisuje nic do czasu kliknięcia „Zapisz progi”.
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).userSettings.varroaThresholds.osyp.safe[3])).toBe(2.5);
+
+    await page.getByTestId('varroa-thresholds-save').click();
+    await expect(page.getByTestId('varroa-thresholds-saved')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).userSettings.varroaThresholds.osyp.safe[3])).toBe(2.7);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).userSettings.varroaThresholds.na100pszczol.alarm[3])).toBe(3);
+
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'thresholds-user', email: 'thresholds@beelog.test' }));
+    await openApiariesList(page);
+    await page.getByTestId('main-menu-toggle').click();
+    await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
+    await page.getByTestId('settings-section-toggle-warroza').click();
+    await page.getByTestId('varroa-thresholds-toggle-osyp').click();
+    await expect(page.getByTestId('varroa-threshold-input-osyp-safe-6')).toHaveValue('2,7');
+  });
+
+  test('varroa thresholds validation rejects safe above alarm and reset restores draft defaults only', async ({ page }) => {
+    await openThresholdSettings(page);
+
+    await page.getByTestId('varroa-thresholds-toggle-osyp').click();
+    const juneSafe = page.getByTestId('varroa-threshold-input-osyp-safe-6');
+    await juneSafe.fill('9');
+    await page.getByTestId('varroa-thresholds-save').click();
+
+    await expect(page.getByTestId('varroa-thresholds-error')).toBeVisible();
+    await expect(juneSafe).toHaveAttribute('aria-invalid', 'true');
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).userSettings.varroaThresholds.osyp.safe[3])).toBe(2.5);
+
+    await page.getByTestId('varroa-thresholds-reset').click();
+    await expect(juneSafe).toHaveValue('2');
+    await expect(page.getByTestId('varroa-thresholds-error')).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).userSettings.varroaThresholds.osyp.safe[3])).toBe(2.5);
+  });
+
+  test('varroa thresholds are disabled with help when monitoring is off and labelled in English', async ({ page }) => {
+    await openThresholdSettings(page, { enableVarroaMonitoring: false });
+
+    await expect(page.getByTestId('varroa-thresholds-disabled-help')).toContainText('Włącz monitorowanie warrozy');
+    await page.getByTestId('varroa-thresholds-toggle-pudrowy').click();
+    await expect(page.getByTestId('varroa-threshold-input-pudrowy-safe-3')).toBeDisabled();
+    await expect(page.getByTestId('varroa-thresholds-save')).toBeDisabled();
+
+    await openThresholdSettings(page, { enableVarroaMonitoring: true, language: 'en' });
+    await expect(page.getByTestId('varroa-thresholds-save')).toContainText('Save thresholds');
+    await expect(page.getByTestId('varroa-thresholds-toggle-osyp')).toContainText('Natural mite drop');
   });
 
 });

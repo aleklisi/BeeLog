@@ -576,4 +576,136 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     await expect(page.getByTestId('todo-view').or(page.getByText('Twoje Pasieczyska'))).toBeVisible();
   });
 
+  test.describe('Sekcja Akcje w ulu towarowym', () => {
+    const today = localDateString();
+
+    test('Sekcja Akcje widoczna z pięcioma przyciskami dla ula towarowego', async ({ page }) => {
+      await init(page, [baseHive], {});
+      await openHive(page);
+
+      await expect(page.locator('text=Akcje')).toBeVisible();
+      await expect(page.getByTestId('hive-action-odklad-bez-matki')).toBeVisible();
+      await expect(page.getByTestId('hive-action-odklad-z-matka')).toBeVisible();
+      await expect(page.getByTestId('hive-action-zsyaniec')).toBeVisible();
+      await expect(page.getByTestId('hive-action-scinanie-matecznikow')).toBeVisible();
+      await expect(page.getByTestId('hive-action-miodobranie')).toBeVisible();
+    });
+
+    test('Popup z liczbą ramek otwiera się dla odkładu bez matki, odkładu z matką i miodobrania', async ({ page }) => {
+      await init(page, [baseHive], {});
+      await openHive(page);
+
+      await page.getByTestId('hive-action-odklad-bez-matki').click();
+      await expect(page.getByTestId('hive-action-popup')).toBeVisible();
+      await expect(page.getByTestId('hive-action-frame-count')).toBeVisible();
+      await page.getByTestId('hive-action-cancel').click();
+      await expect(page.getByTestId('hive-action-popup')).toBeHidden();
+
+      await page.getByTestId('hive-action-odklad-z-matka').click();
+      await expect(page.getByTestId('hive-action-popup')).toBeVisible();
+      await page.getByTestId('hive-action-cancel').click();
+
+      await page.getByTestId('hive-action-miodobranie').click();
+      await expect(page.getByTestId('hive-action-popup')).toBeVisible();
+      await page.getByTestId('hive-action-cancel').click();
+    });
+
+    test('Brak popupu dla zsyńca i ścinania mateczników – notatka tworzona bezpośrednio', async ({ page }) => {
+      await init(page, [baseHive], {});
+      await openHive(page);
+
+      await page.getByTestId('hive-action-zsyaniec').click();
+      await expect(page.getByTestId('hive-action-popup')).toBeHidden();
+      await expect(page.locator('body')).toContainText('[BeeLog akcja ula]');
+      await expect(page.locator('body')).toContainText('[AKCJA] Zsyaniec');
+
+      let state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+      expect(state.notes['hive-breeding']).toHaveLength(1);
+      expect(state.notes['hive-breeding'][0].text).toContain('[AKCJA] Zsyaniec');
+      expect(state.notes['hive-breeding'][0].text).not.toContain('[RAMEK]');
+
+      await page.getByTestId('hive-action-scinanie-matecznikow').click();
+      await expect(page.getByTestId('hive-action-popup')).toBeHidden();
+      await expect(page.locator('body')).toContainText('[AKCJA] Ścinanie mateczników');
+
+      state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+      expect(state.notes['hive-breeding']).toHaveLength(2);
+    });
+
+    test('Zapis z liczbą ramek tworzy notatkę z polem RAMEK i metadanymi', async ({ page }) => {
+      await init(page, [baseHive], {});
+      await openHive(page);
+
+      await page.getByTestId('hive-action-odklad-bez-matki').click();
+      await page.getByTestId('hive-action-frame-count').fill('5');
+      await page.getByTestId('hive-action-save').click();
+
+      await expect(page.getByTestId('hive-action-popup')).toBeHidden();
+      await expect(page.locator('body')).toContainText('[AKCJA] Odkład bez matki');
+      await expect(page.locator('body')).toContainText('[RAMEK] 5');
+      await expect(page.locator('body')).toContainText('[DATA] ' + today);
+      await expect(page.locator('body')).toContainText('[AUTOR] breeding@beelog.test');
+
+      const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+      expect(state.notes['hive-breeding']).toHaveLength(1);
+      expect(state.notes['hive-breeding'][0].text).toContain('[BeeLog akcja ula]');
+      expect(state.notes['hive-breeding'][0].text).toContain('[RAMEK] 5');
+      expect(state.notes['hive-breeding'][0].text).toContain('[DATA] ' + today);
+      expect(state.notes['hive-breeding'][0].authorEmail).toBe('breeding@beelog.test');
+    });
+
+    test('Walidacja blokuje zapis przy nieprawidłowej liczbie ramek i popup pozostaje otwarty', async ({ page }) => {
+      await init(page, [baseHive], {});
+      await openHive(page);
+
+      await page.getByTestId('hive-action-odklad-bez-matki').click();
+      await page.getByTestId('hive-action-frame-count').fill('0');
+      await page.getByTestId('hive-action-save').click();
+
+      await expect(page.getByTestId('hive-action-popup')).toBeVisible();
+      await expect(page.getByTestId('hive-action-frame-error')).toBeVisible();
+
+      const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+      expect(state.notes['hive-breeding'] || []).toHaveLength(0);
+    });
+
+    test('Anulowanie i Escape zamykają popup bez tworzenia notatki', async ({ page }) => {
+      await init(page, [baseHive], {});
+      await openHive(page);
+
+      await page.getByTestId('hive-action-odklad-bez-matki').click();
+      await page.getByTestId('hive-action-frame-count').fill('3');
+      await page.getByTestId('hive-action-cancel').click();
+      await expect(page.getByTestId('hive-action-popup')).toBeHidden();
+
+      let state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+      expect(state.notes['hive-breeding'] || []).toHaveLength(0);
+
+      await page.getByTestId('hive-action-odklad-bez-matki').click();
+      await expect(page.getByTestId('hive-action-popup')).toBeVisible();
+      await page.getByTestId('hive-action-frame-count').press('Escape');
+      await expect(page.getByTestId('hive-action-popup')).toBeHidden();
+
+      state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+      expect(state.notes['hive-breeding'] || []).toHaveLength(0);
+    });
+
+    test('Ciemny motyw nie zepsuwa sekcji Akcje ani popupu', async ({ page }) => {
+      await page.addInitScript(() => {
+        localStorage.setItem('beelog_darkMode', 'true');
+      });
+      await init(page, [baseHive], {});
+      await openHive(page);
+
+      await page.getByTestId('hive-action-odklad-bez-matki').click();
+      await expect(page.getByTestId('hive-action-popup')).toBeVisible();
+      await page.getByTestId('hive-action-frame-count').fill('4');
+      await page.getByTestId('hive-action-save').click();
+      await expect(page.getByTestId('hive-action-popup')).toBeHidden();
+
+      const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+      expect(state.notes['hive-breeding']).toHaveLength(1);
+    });
+  });
+
 });

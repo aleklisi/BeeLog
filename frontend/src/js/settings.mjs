@@ -4,6 +4,12 @@ import { getE2EState, saveE2EState } from './e2eState.mjs';
 
 let app;
 
+const defaultVarroaThresholds = {
+    version: 1,
+    osyp: { safe: [0.5, 0.5, 0.5, 2, 2, 2, 0.5, 0.5, 0.5], alarm: [1, 1, 1, 3, 3, 3, 1, 1, 1] },
+    na100pszczol: { safe: [1, 1, 1, 2, 2, 2, 1, 1, 1], alarm: [1, 1, 1, 3, 3, 3, 2, 2, 2] }
+};
+
 export function register(ctx) {
     app = ctx.app;
 app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
@@ -38,6 +44,7 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
             , enableQueenRearing: defaultEnableQueenRearing
             , enableBreedingEvaluation: false
             , enableVarroaMonitoring: false
+            , varroaThresholds: defaultVarroaThresholds
             , defaultGraftCount, starterDurationDays: defaultStarterDurationDays
             , isolationDay: defaultIsolationDay, emergenceDay: defaultEmergenceDay
             , trelloApiKey: ''
@@ -50,6 +57,7 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
             , trelloListIncubatorId: ''
             , trelloListCompletedId: ''
         };
+        if (!settings.varroaThresholds) settings.varroaThresholds = defaultVarroaThresholds;
         localStorage.setItem('beelog_darkMode', settings.darkMode ? 'true' : 'false');
         applyDarkMode(settings.darkMode);
         localStorage.setItem('beelog_language', settings.language === 'en' ? 'en' : 'pl');
@@ -69,6 +77,7 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
         let enableQueenRearingVal = defaultEnableQueenRearing;
         let enableBreedingEvaluationVal = false;
         let enableVarroaMonitoringVal = false;
+        let varroaThresholdsVal = defaultVarroaThresholds;
         let defaultGraftCountVal = defaultGraftCount;
         let starterDurationDaysVal = defaultStarterDurationDays;
         let isolationDayVal = defaultIsolationDay;
@@ -96,6 +105,7 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
             if (data.enableQueenRearing !== undefined) enableQueenRearingVal = data.enableQueenRearing;
             if (data.enableBreedingEvaluation !== undefined) enableBreedingEvaluationVal = data.enableBreedingEvaluation;
             if (data.enableVarroaMonitoring !== undefined) enableVarroaMonitoringVal = data.enableVarroaMonitoring === true || data.enableVarroaMonitoring === 'true';
+            if (data.varroaThresholds !== undefined) varroaThresholdsVal = data.varroaThresholds;
             if (data.defaultGraftCount !== undefined) defaultGraftCountVal = data.defaultGraftCount;
             if (data.starterDurationDays !== undefined) starterDurationDaysVal = data.starterDurationDays;
             if (data.isolationDay !== undefined) isolationDayVal = data.isolationDay;
@@ -132,13 +142,13 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
         localStorage.setItem('beelog_darkMode', currentDarkMode ? 'true' : 'false');
         applyDarkMode(currentDarkMode);
         localStorage.setItem('beelog_language', languageVal);
-        app.ports.userSettingsReceived.send({ frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal, enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enableQueenRearing: enableQueenRearingVal, enableBreedingEvaluation: enableBreedingEvaluationVal, enableVarroaMonitoring: enableVarroaMonitoringVal, defaultGraftCount: defaultGraftCountVal, starterDurationDays: starterDurationDaysVal, isolationDay: isolationDayVal, emergenceDay: emergenceDayVal, trelloApiKey: trelloApiKeyVal, trelloToken: trelloTokenVal, trelloBoardUrl: trelloBoardUrlVal, trelloBoardId: trelloBoardIdVal, trelloListId: trelloListIdVal, trelloListStarterId: trelloListStarterIdVal, trelloListFinisherId: trelloListFinisherIdVal, trelloListIncubatorId: trelloListIncubatorIdVal, trelloListCompletedId: trelloListCompletedIdVal });
+        app.ports.userSettingsReceived.send({ frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal, enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enableQueenRearing: enableQueenRearingVal, enableBreedingEvaluation: enableBreedingEvaluationVal, enableVarroaMonitoring: enableVarroaMonitoringVal, varroaThresholds: varroaThresholdsVal, defaultGraftCount: defaultGraftCountVal, starterDurationDays: starterDurationDaysVal, isolationDay: isolationDayVal, emergenceDay: emergenceDayVal, trelloApiKey: trelloApiKeyVal, trelloToken: trelloTokenVal, trelloBoardUrl: trelloBoardUrlVal, trelloBoardId: trelloBoardIdVal, trelloListId: trelloListIdVal, trelloListStarterId: trelloListStarterIdVal, trelloListFinisherId: trelloListFinisherIdVal, trelloListIncubatorId: trelloListIncubatorIdVal, trelloListCompletedId: trelloListCompletedIdVal });
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
 });
 
-app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikTypes, breedLines, darkMode, language, hatchingToMatingDays, maxUlikHistoryLimit, enableTrutowiska, enablePasieczyskaTowarowe, enableQueenRearing, enableBreedingEvaluation, enableVarroaMonitoring, defaultGraftCount, starterDurationDays, isolationDay, emergenceDay, trelloApiKey, trelloToken, trelloBoardUrl, trelloBoardId, trelloListId, trelloListStarterId, trelloListFinisherId, trelloListIncubatorId, trelloListCompletedId }) => {
+app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikTypes, breedLines, darkMode, language, hatchingToMatingDays, maxUlikHistoryLimit, enableTrutowiska, enablePasieczyskaTowarowe, enableQueenRearing, enableBreedingEvaluation, enableVarroaMonitoring, varroaThresholds, defaultGraftCount, starterDurationDays, isolationDay, emergenceDay, trelloApiKey, trelloToken, trelloBoardUrl, trelloBoardId, trelloListId, trelloListStarterId, trelloListFinisherId, trelloListIncubatorId, trelloListCompletedId }) => {
     if (darkMode !== undefined) {
         localStorage.setItem('beelog_darkMode', darkMode ? 'true' : 'false');
         applyDarkMode(darkMode);
@@ -166,6 +176,7 @@ app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikType
             , enableQueenRearing: enableQueenRearing !== undefined ? enableQueenRearing : (state.userSettings ? state.userSettings.enableQueenRearing : false)
             , enableBreedingEvaluation: enableBreedingEvaluation !== undefined ? enableBreedingEvaluation : (state.userSettings ? state.userSettings.enableBreedingEvaluation : false)
             , enableVarroaMonitoring: enableVarroaMonitoring !== undefined ? enableVarroaMonitoring : (state.userSettings ? state.userSettings.enableVarroaMonitoring : false)
+            , varroaThresholds: varroaThresholds !== undefined ? varroaThresholds : (state.userSettings?.varroaThresholds ?? defaultVarroaThresholds)
             , defaultGraftCount: defaultGraftCount ?? (state.userSettings?.defaultGraftCount ?? 24)
             , starterDurationDays: starterDurationDays ?? (state.userSettings?.starterDurationDays ?? 1)
             , isolationDay: isolationDay ?? (state.userSettings?.isolationDay ?? 10)
@@ -200,6 +211,7 @@ app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikType
         if (enableQueenRearing !== undefined) dataToSave.enableQueenRearing = enableQueenRearing;
         if (enableBreedingEvaluation !== undefined) dataToSave.enableBreedingEvaluation = enableBreedingEvaluation;
         if (enableVarroaMonitoring !== undefined) dataToSave.enableVarroaMonitoring = enableVarroaMonitoring;
+        if (varroaThresholds !== undefined) dataToSave.varroaThresholds = varroaThresholds;
         if (defaultGraftCount !== undefined) dataToSave.defaultGraftCount = defaultGraftCount;
         if (starterDurationDays !== undefined) dataToSave.starterDurationDays = starterDurationDays;
         if (isolationDay !== undefined) dataToSave.isolationDay = isolationDay;

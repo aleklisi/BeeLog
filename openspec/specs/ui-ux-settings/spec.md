@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Ustawienia i konto (`Settings`) — zwijane sekcje: profil publiczny, ogólne (konto, wygląd, język), pasieczyska towarowe (typy ramek), trutowiska (typy ulików, rasy, dni wygryzienia/unasiennienia, limit historii), hodowla matek (harmonogram serii, Trello), prywatność i zgody oraz usuwanie konta (modal).
+Ustawienia i konto (`Settings`) — zwijane sekcje: profil publiczny, ogólne (konto, wygląd, język), pasieczyska towarowe (typy ramek), monitorowanie warrozy (globalny przełącznik), trutowiska (typy ulików, rasy, dni wygryzienia/unasiennienia, limit historii), hodowla matek (harmonogram serii, Trello), prywatność i zgody oraz usuwanie konta (modal).
 
 ## Stan obecny (analiza)
 
@@ -35,7 +35,8 @@ Każda sekcja ustawień MUST na telefonie układać się w jednej kolumnie na pe
 
 #### Scenario: Ustawienia na telefonie
 - **WHEN** użytkownik otwiera ustawienia na ekranie 375px
-- **THEN** sekcje (profil publiczny, ogólne, pasieczyska, trutowiska, hodowla, prywatność) są po sobie na pełnej szerokości
+- **THEN** sekcje (profil publiczny, ogólne, pasieczyska, monitorowanie warrozy, trutowiska, hodowla, prywatność) są po sobie na pełnej szerokości 
+- **AND** wszystkie sekcje są domyślnie zwinięte (widoczne tylko nagłówki)
 - **AND** poziomy pasek przewijania nie pojawia się
 
 #### Scenario: Ustawienia na laptopie

@@ -9,12 +9,13 @@ import Svg.Attributes as SvgAttr
 import Types.Core
 import Types.Hive exposing (Hive)
 import Types.Helpers exposing (dateToDays, daysToDate, parseDate)
+import Varroa.Thresholds as VarroaThresholds
 
 
 type alias ChartModel msg =
     { apiaryId : String
     , hives : List Hive
-    , measurements : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float } }
+    , measurements : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float, method : String } }
     , selectedHiveId : Maybe String
     , loading : Bool
     , error : Maybe String
@@ -25,10 +26,14 @@ type alias ChartModel msg =
     , dateFrom : String
     , dateTo : String
     , onSelectHive : Maybe String -> msg
+    , onSelectMethod : String -> msg
     , onRefresh : msg
     , onDateFromChange : String -> msg
     , onDateToChange : String -> msg
     , onClearDateRange : msg
+    , onWholeSeason : msg
+    , method : String
+    , thresholds : VarroaThresholds.Thresholds
     }
 
 
@@ -38,6 +43,7 @@ type alias Pt =
     , date : String
     , result : Float
     , hiveId : String
+    , method : String
     }
 
 
@@ -46,8 +52,22 @@ type alias HiveSeries =
     , hiveName : String
     , color : String
     , points : List Pt
-    , trend : Maybe (List Pt, Maybe Float)
+    , trends : List { method : String, curve : List Pt, doublingWeeks : Maybe Float }
     }
+
+
+pointMethod : String -> String
+pointMethod method =
+    if method == "na100pszczol" then
+        "na100pszczol"
+
+    else
+        "osyp"
+
+
+isSingleMethodView : ChartModel msg -> Bool
+isSingleMethodView model =
+    model.method == "osyp" || model.method == "na100pszczol"
 
 
 parseDay : String -> Maybe Float
@@ -205,13 +225,49 @@ chartView model =
                     xRange =
                         xAxisRange model.dateFrom model.dateTo (List.map .x validPoints)
 
+                    thresholdAlarmMax =
+                        if not (isSingleMethodView model) then
+                            0
+
+                        else
+                            case xRange of
+                                Just ( mn, mx ) ->
+                                    VarroaThresholds.maxAlarmInRange model.method model.thresholds (round mn) (round mx)
+
+                                Nothing ->
+                                    0
+
+                    safeCurve =
+                        if not (isSingleMethodView model) then
+                            []
+
+                        else
+                            case xRange of
+                                Just ( mn, mx ) ->
+                                    VarroaThresholds.curvePoints model.method "safe" model.thresholds (round mn) (round mx)
+
+                                Nothing ->
+                                    []
+
+                    alarmCurve =
+                        if not (isSingleMethodView model) then
+                            []
+
+                        else
+                            case xRange of
+                                Just ( mn, mx ) ->
+                                    VarroaThresholds.curvePoints model.method "alarm" model.thresholds (round mn) (round mx)
+
+                                Nothing ->
+                                    []
+
                     yMax =
                         case validPoints of
                             [] ->
                                 1
 
                             pts ->
-                                niceCeil (Maybe.withDefault 0 (List.maximum (List.map .result pts)))
+                                niceCeil (Basics.max (Maybe.withDefault 0 (List.maximum (List.map .result pts))) thresholdAlarmMax)
 
                     xPos dateDays =
                         case xRange of
@@ -264,15 +320,16 @@ chartView model =
                                 , g []
                                     [ axesEl model margin plotWidth plotHeight xTicks yTicks xPos yPos
                                     , g [ attribute "clip-path" "url(#varroa-clip)" ]
-                                        (List.concatMap
+                                    (thresholdZonesEl model margin plotWidth plotHeight xPos yPos safeCurve alarmCurve
+                                        ++ thresholdLinesEl model xPos yPos safeCurve alarmCurve
+                                        ++ List.concatMap
                                             (\s ->
-                                                [ trendPath s xPos yPos
-                                                , pointsEl s xPos yPos model
-                                                ]
+                                                List.map (\trend -> trendPath s trend xPos yPos) s.trends
+                                                    ++ [ pointsEl s xPos yPos model ]
                                             )
                                             series
                                             ++ [ referenceBandEl series xPos yPos model ]
-                                        )
+                                    )
                                     ]
                                 ]
                             , hiddenDataTable model series
@@ -281,6 +338,7 @@ chartView model =
                       else
                         emptyStateView model
                     , lineLegendEl series model
+                    , methodSelectorEl model
                     , legendEl series model
                     , doublingSummary series model
                     , div
@@ -290,12 +348,19 @@ chartView model =
                         , attribute "data-testid" "varroa-chart-description"
                         ]
                         [ text
-                            (case model.selectedHiveId of
+                            ((case model.selectedHiveId of
                                 Just _ ->
                                     model.localize "Wybrano jeden ul – pasmo odniesienia 3–4 tygodnie widoczne. Oczekiwane podwojenie populacji to 3–4 tygodnie."
 
                                 Nothing ->
                                     model.localize "Wszystkie serie widoczne. Oczekiwane podwojenie populacji to 3–4 tygodnie. Kliknij nazwę ula w legendzie, aby filtrować."
+                             )
+                                ++ (if hasData && isSingleMethodView model then
+                                        " " ++ model.localize "Zielone i czerwone linie oraz strefy pokazują bezpieczny i alarmowy próg porażenia z Ustawień (wspólne dla wszystkich pasieczysk), interpolowane między miesiącami."
+
+                                    else
+                                        ""
+                                   )
                             )
                         ]
                     ]
@@ -358,6 +423,18 @@ dateFilterEl model =
 
           else
             text ""
+
+        , button
+            [ type_ "button"
+            , class "ui-btn ui-btn-neutral ui-btn-sm"
+            , style "padding" "4px 10px"
+            , style "font-size" "13px"
+            , style "color" (axisColor model)
+            , onClick model.onWholeSeason
+            , attribute "data-testid" "varroa-chart-whole-season"
+            ]
+            [ text (model.localize "Cały sezon") ]
+
         , if invalidRange then
             div
                 [ style "color" "#dc2626"
@@ -541,42 +618,192 @@ axesEl model margin plotWidth plotHeight xTicks yTicks xPos yPos =
         )
 
 
-trendPath : HiveSeries -> (Float -> Float) -> (Float -> Float) -> Svg msg
-trendPath series xPos yPos =
-    case series.trend of
-        Just ( trendPts, _ ) ->
+thresholdSafeLineColor : ChartModel msg -> String
+thresholdSafeLineColor model =
+    if model.darkMode then
+        "#4ade80"
+
+    else
+        "#16a34a"
+
+
+thresholdAlarmLineColor : ChartModel msg -> String
+thresholdAlarmLineColor model =
+    if model.darkMode then
+        "#f87171"
+
+    else
+        "#dc2626"
+
+
+thresholdZoneColor : ChartModel msg -> String -> String
+thresholdZoneColor model zone =
+    case ( model.darkMode, zone ) of
+        ( False, "safe" ) ->
+            "#bbf7d0"
+
+        ( False, "warning" ) ->
+            "#fde68a"
+
+        ( False, _ ) ->
+            "#fecaca"
+
+        ( True, "safe" ) ->
+            "#14532d"
+
+        ( True, "warning" ) ->
+            "#78350f"
+
+        ( True, _ ) ->
+            "#7f1d1d"
+
+
+curveToPixels : (Float -> Float) -> (Float -> Float) -> List ( Int, Float ) -> List { x : Float, y : Float }
+curveToPixels xPos yPos curve =
+    List.map (\( day, value ) -> { x = xPos (toFloat day), y = yPos value }) curve
+
+
+thresholdZonesEl : ChartModel msg -> { top : Int, right : Int, bottom : Int, left : Int } -> Float -> Float -> (Float -> Float) -> (Float -> Float) -> List ( Int, Float ) -> List ( Int, Float ) -> List (Svg msg)
+thresholdZonesEl model margin plotWidth plotHeight xPos yPos safeCurve alarmCurve =
+    if List.isEmpty safeCurve || List.isEmpty alarmCurve then
+        []
+
+    else
+        let
+            safePx =
+                curveToPixels xPos yPos safeCurve
+
+            alarmPx =
+                curveToPixels xPos yPos alarmCurve
+
+            top =
+                toFloat margin.top
+
+            bottom =
+                top + plotHeight
+
+            left =
+                toFloat margin.left
+
+            right =
+                left + plotWidth
+
+            firstX =
+                Maybe.withDefault left (List.head (List.map .x safePx))
+
+            lastX =
+                Maybe.withDefault right (List.head (List.reverse (List.map .x safePx)))
+
+            sameCurve =
+                List.all identity (List.map2 (\s a -> s == a) safeCurve alarmCurve)
+
+            zoneEl testId zone points =
+                path
+                    [ attribute "d" (pathData identity points ++ " Z")
+                    , SvgAttr.fill (thresholdZoneColor model zone)
+                    , attribute "fill-opacity" "0.35"
+                    , SvgAttr.stroke "none"
+                    , attribute "data-testid" testId
+                    , attribute "aria-hidden" "true"
+                    ]
+                    []
+
+            safeZone =
+                zoneEl "varroa-threshold-zone-safe" "safe" (safePx ++ [ { x = lastX, y = bottom }, { x = firstX, y = bottom } ])
+
+            dangerZone =
+                zoneEl "varroa-threshold-zone-danger" "danger" (alarmPx ++ [ { x = lastX, y = top }, { x = firstX, y = top } ])
+
+            warningZone =
+                if sameCurve then
+                    g [] []
+
+                else
+                    zoneEl "varroa-threshold-zone-warning" "warning" (safePx ++ List.reverse alarmPx)
+        in
+        [ safeZone, warningZone, dangerZone ]
+
+
+thresholdLinesEl : ChartModel msg -> (Float -> Float) -> (Float -> Float) -> List ( Int, Float ) -> List ( Int, Float ) -> List (Svg msg)
+thresholdLinesEl model xPos yPos safeCurve alarmCurve =
+    let
+        lineEl testId color curve =
             path
-                [ attribute "d" (pathData (\pt -> { x = xPos pt.x, y = yPos pt.result }) trendPts)
-                , SvgAttr.stroke series.color
-                , attribute "stroke-width" "2.5"
+                [ attribute "d" (pathData identity (curveToPixels xPos yPos curve))
+                , SvgAttr.stroke color
                 , SvgAttr.fill "none"
-                , attribute "stroke-dasharray" "6,4"
-                , attribute "data-testid" "varroa-trend-line"
-                , attribute "data-hive-id" series.hiveId
+                , attribute "stroke-width" "2"
+                , attribute "data-testid" testId
+                , attribute "aria-hidden" "true"
                 ]
                 []
+    in
+    if List.isEmpty safeCurve then
+        []
 
-        Nothing ->
-            g [] []
+    else
+        [ lineEl "varroa-threshold-safe-line" (thresholdSafeLineColor model) safeCurve
+        , lineEl "varroa-threshold-alarm-line" (thresholdAlarmLineColor model) alarmCurve
+        ]
+
+
+trendPath : HiveSeries -> { method : String, curve : List Pt, doublingWeeks : Maybe Float } -> (Float -> Float) -> (Float -> Float) -> Svg msg
+trendPath series trend xPos yPos =
+    path
+        [ attribute "d" (pathData (\pt -> { x = xPos pt.x, y = yPos pt.result }) trend.curve)
+        , SvgAttr.stroke series.color
+        , attribute "stroke-width" "2.5"
+        , SvgAttr.fill "none"
+        , attribute "stroke-dasharray" "6,4"
+        , attribute "data-testid" "varroa-trend-line"
+        , attribute "data-hive-id" series.hiveId
+        , attribute "data-method" trend.method
+        ]
+        []
 
 
 pointsEl : HiveSeries -> (Float -> Float) -> (Float -> Float) -> ChartModel msg -> Svg msg
 pointsEl series xPos yPos model =
-    g []
-        (List.map
-            (\pt ->
+    let
+        pointEl pt =
+            let
+                cx =
+                    xPos pt.x
+
+                cy =
+                    yPos pt.result
+
+                testId =
+                    "varroa-point-" ++ pt.method
+            in
+            if model.method == "wszystkie" && pt.method == "na100pszczol" then
+                rect
+                    [ SvgAttr.x (floatToStr (cx - 4.0))
+                    , SvgAttr.y (floatToStr (cy - 4.0))
+                    , SvgAttr.width "8"
+                    , SvgAttr.height "8"
+                    , SvgAttr.fill series.color
+                    , SvgAttr.stroke (strokeColor model)
+                    , attribute "stroke-width" "1.5"
+                    , attribute "data-testid" testId
+                    , attribute "data-method" pt.method
+                    ]
+                    []
+
+            else
                 circle
-                    [ SvgAttr.cx (floatToStr (xPos pt.x))
-                    , SvgAttr.cy (floatToStr (yPos pt.result))
+                    [ SvgAttr.cx (floatToStr cx)
+                    , SvgAttr.cy (floatToStr cy)
                     , SvgAttr.r "4"
                     , SvgAttr.fill series.color
                     , SvgAttr.stroke (strokeColor model)
                     , attribute "stroke-width" "1.5"
+                    , attribute "data-testid" testId
+                    , attribute "data-method" pt.method
                     ]
                     []
-            )
-            series.points
-        )
+    in
+    g [] (List.map pointEl series.points)
 
 
 lineLegendEl : List HiveSeries -> ChartModel msg -> Html msg
@@ -586,7 +813,13 @@ lineLegendEl series model =
             List.any (\s -> not (List.isEmpty s.points)) series
 
         hasTrend =
-            List.any (\s -> s.trend /= Nothing) series
+            List.any (\s -> not (List.isEmpty s.trends)) series
+
+        showThresholdLegend =
+            hasPoints && isSingleMethodView model
+
+        showBothMethodsLegend =
+            hasPoints && model.method == "wszystkie"
 
         showReference =
             List.any
@@ -630,6 +863,16 @@ lineLegendEl series model =
                         (legendPointSample "#6b7280")
                         (model.localize "Pojedynczy pomiar warrozy (kolor = ul)")
                     )
+                ++ whenItem showBothMethodsLegend
+                    (item "varroa-legend-method-osyp"
+                        (legendPointSample "#6b7280")
+                        (model.localize "Pomiar – naturalny osyp (szt./dzień): kółko")
+                    )
+                ++ whenItem showBothMethodsLegend
+                    (item "varroa-legend-method-na100pszczol"
+                        (legendSquareSample "#6b7280")
+                        (model.localize "Pomiar – test pudrowy (roztocze na 100 pszczół): kwadrat")
+                    )
                 ++ whenItem hasTrend
                     (item "varroa-legend-trend"
                         (legendLineSample "#6b7280" "6,4")
@@ -645,14 +888,47 @@ lineLegendEl series model =
                         (legendLineSample "#f59e0b" "4,4")
                         (model.localize "Oczekiwane podwojenie populacji co 4 tygodnie")
                     )
+                ++ whenItem showThresholdLegend
+                    (item "varroa-legend-threshold-safe"
+                        (legendLineSample (thresholdSafeLineColor model) "")
+                        (model.localize "Bezpieczny próg porażenia" ++ " (" ++ model.unit ++ ")")
+                    )
+                ++ whenItem showThresholdLegend
+                    (item "varroa-legend-threshold-alarm"
+                        (legendLineSample (thresholdAlarmLineColor model) "")
+                        (model.localize "Próg alarmowy" ++ " (" ++ model.unit ++ ")")
+                    )
+                ++ whenItem showThresholdLegend
+                    (item "varroa-legend-zone-safe"
+                        (legendZoneSample (thresholdZoneColor model "safe"))
+                        (model.localize "Strefa bezpieczna")
+                    )
+                ++ whenItem showThresholdLegend
+                    (item "varroa-legend-zone-warning"
+                        (legendZoneSample (thresholdZoneColor model "warning"))
+                        (model.localize "Strefa ostrzegawcza")
+                    )
+                ++ whenItem showThresholdLegend
+                    (item "varroa-legend-zone-danger"
+                        (legendZoneSample (thresholdZoneColor model "danger"))
+                        (model.localize "Strefa ryzyka")
+                    )
             )
 
-    else
-        text ""
+          else
+            text ""
 
 
 legendLineSample : String -> String -> Html msg
 legendLineSample color dashArray =
+    let
+        dashAttrs =
+            if dashArray == "" then
+                []
+
+            else
+                [ attribute "stroke-dasharray" dashArray ]
+    in
     Svg.svg
         [ SvgAttr.viewBox "0 0 36 12"
         , SvgAttr.width "36"
@@ -661,16 +937,32 @@ legendLineSample color dashArray =
         , attribute "data-testid" "varroa-legend-line-sample"
         ]
         [ Svg.line
-            [ SvgAttr.x1 "2"
-            , SvgAttr.y1 "6"
-            , SvgAttr.x2 "34"
-            , SvgAttr.y2 "6"
-            , SvgAttr.stroke color
-            , attribute "stroke-width" "2.5"
-            , attribute "stroke-dasharray" dashArray
-            ]
+            ([ SvgAttr.x1 "2"
+             , SvgAttr.y1 "6"
+             , SvgAttr.x2 "34"
+             , SvgAttr.y2 "6"
+             , SvgAttr.stroke color
+             , attribute "stroke-width" "2.5"
+             ]
+                ++ dashAttrs
+            )
             []
         ]
+
+
+legendZoneSample : String -> Html msg
+legendZoneSample color =
+    div
+        [ attribute "aria-hidden" "true"
+        , attribute "data-testid" "varroa-legend-zone-sample"
+        , style "width" "36px"
+        , style "height" "12px"
+        , style "background" color
+        , style "border" "1px solid #9ca3af"
+        , style "box-sizing" "border-box"
+        , style "flex-shrink" "0"
+        ]
+        []
 
 
 legendPointSample : String -> Html msg
@@ -698,6 +990,63 @@ legendPointSample color =
             , SvgAttr.fill color
             ]
             []
+        ]
+
+
+legendSquareSample : String -> Html msg
+legendSquareSample color =
+    Svg.svg
+        [ SvgAttr.viewBox "0 0 36 12"
+        , SvgAttr.width "36"
+        , SvgAttr.height "12"
+        , attribute "aria-hidden" "true"
+        , attribute "data-testid" "varroa-legend-square-sample"
+        ]
+        [ Svg.line
+            [ SvgAttr.x1 "2"
+            , SvgAttr.y1 "6"
+            , SvgAttr.x2 "34"
+            , SvgAttr.y2 "6"
+            , SvgAttr.stroke color
+            , attribute "stroke-width" "2.5"
+            ]
+            []
+        , Svg.rect
+            [ SvgAttr.x "14"
+            , SvgAttr.y "2"
+            , SvgAttr.width "8"
+            , SvgAttr.height "8"
+            , SvgAttr.fill color
+            ]
+            []
+        ]
+
+
+methodSelectorEl : ChartModel msg -> Html msg
+methodSelectorEl model =
+    let
+        optionButton methodValue testId label =
+            let
+                active =
+                    model.method == methodValue
+            in
+            button
+                [ type_ "button"
+                , attribute "data-testid" testId
+                , attribute "aria-pressed" (if active then "true" else "false")
+                , onClick (model.onSelectMethod methodValue)
+                , class (if active then "settings-primary-action" else "ui-btn ui-btn-neutral ui-btn-sm")
+                , style "padding" "4px 10px"
+                , style "font-size" "13px"
+                , style "color" (if active then "#ffffff" else axisColor model)
+                , style "border-color" (if active then "#2563eb" else "transparent")
+                ]
+                [ text label ]
+    in
+    div [ attribute "data-testid" "varroa-method-selector", style "display" "flex", style "flex-wrap" "wrap", style "gap" "10px", style "margin-top" "12px" ]
+        [ optionButton "osyp" "varroa-method-option-osyp" (model.localize "Naturalny osyp (szt./dzień)")
+        , optionButton "na100pszczol" "varroa-method-option-na100pszczol" (model.localize "Test pudrowy (roztocze na 100 pszczół)")
+        , optionButton "wszystkie" "varroa-method-option-wszystkie" (model.localize "Obie metody")
         ]
 
 
@@ -757,31 +1106,54 @@ doublingSummary series model =
         withData =
             List.filter (\s -> not (List.isEmpty s.points)) series
 
+        methodLabel method =
+            if method == "na100pszczol" then
+                model.localize "Test pudrowy (roztocze na 100 pszczół)"
+
+            else
+                model.localize "Naturalny osyp (szt./dzień)"
+
+        entryForTrend s trend =
+            let
+                prefix =
+                    if model.method == "wszystkie" then
+                        s.hiveName ++ " (" ++ methodLabel trend.method ++ "): "
+
+                    else
+                        s.hiveName ++ ": "
+            in
+            case trend.doublingWeeks of
+                Just weeks ->
+                    prefix ++ model.localize "podwojenie co " ++ formatNumber model.isEnglish weeks ++ model.localize " tyg."
+
+                Nothing ->
+                    prefix ++ model.localize "trend nie rośnie – brak czasu podwojenia"
+
         entry s =
             let
                 positiveCount =
                     List.length (List.filter (\p -> p.result > 0) s.points)
             in
-            case s.trend of
-                Just ( _, Just weeks ) ->
-                    s.hiveName ++ ": " ++ model.localize "podwojenie co " ++ formatNumber model.isEnglish weeks ++ model.localize " tyg."
+            if positiveCount >= 2 then
+                s.hiveName ++ ": " ++ model.localize "brak dopasowanego trendu"
 
-                Just ( _, Nothing ) ->
-                    s.hiveName ++ ": " ++ model.localize "trend nie rośnie – brak czasu podwojenia"
+            else
+                s.hiveName ++ ": " ++ model.localize "za mało dodatnich pomiarów do trendu"
 
-                Nothing ->
-                    if positiveCount >= 2 then
-                        s.hiveName ++ ": " ++ model.localize "brak dopasowanego trendu"
+        entriesForSeries s =
+            case s.trends of
+                [] ->
+                    [ entry s ]
 
-                    else
-                        s.hiveName ++ ": " ++ model.localize "za mało dodatnich pomiarów do trendu"
+                trends ->
+                    List.map (entryForTrend s) trends
 
         content =
             if List.isEmpty withData then
                 [ text (model.localize "Brak pomiarów do wyliczenia trendu.") ]
 
             else
-                List.map (\s -> div [] [ text (entry s) ]) withData
+                List.concatMap (\s -> List.map (\line -> div [] [ text line ]) (entriesForSeries s)) withData
     in
     div
         [ style "margin-top" "8px"
@@ -801,39 +1173,42 @@ referenceBandEl series xPos yPos model =
         Just selectedId ->
             case List.filter (\s -> s.hiveId == selectedId) series of
                 s :: _ ->
-                    case List.filter (\p -> p.result > 0) s.points of
-                        firstPositive :: _ ->
-                            let
-                                bandPoints weeks =
-                                    List.map
-                                        (\d ->
-                                            { x = xPos (firstPositive.x + toFloat d)
-                                            , y = yPos (firstPositive.result * (Basics.e ^ (Basics.logBase Basics.e 2 * toFloat d / weeks)))
-                                            }
-                                        )
-                                        [ 0, 7, 14, 21, 28, 35, 42 ]
-                            in
-                            g []
-                                [ path
-                                    [ attribute "d" (pathData identity (bandPoints 21.0))
-                                    , SvgAttr.stroke "#10b981"
-                                    , attribute "stroke-width" "1.5"
-                                    , SvgAttr.fill "none"
-                                    , attribute "stroke-dasharray" "4,4"
+                    let
+                        bandForGroup groupPoints =
+                            case List.filter (\p -> p.result > 0) groupPoints of
+                                firstPositive :: _ ->
+                                    let
+                                        bandPoints weeks =
+                                            List.map
+                                                (\d ->
+                                                    { x = xPos (firstPositive.x + toFloat d)
+                                                    , y = yPos (firstPositive.result * (Basics.e ^ (Basics.logBase Basics.e 2 * toFloat d / weeks)))
+                                                    }
+                                                )
+                                                [ 0, 7, 14, 21, 28, 35, 42 ]
+                                    in
+                                    [ path
+                                        [ attribute "d" (pathData identity (bandPoints 21.0))
+                                        , SvgAttr.stroke "#10b981"
+                                        , attribute "stroke-width" "1.5"
+                                        , SvgAttr.fill "none"
+                                        , attribute "stroke-dasharray" "4,4"
+                                        ]
+                                        []
+                                    , path
+                                        [ attribute "d" (pathData identity (bandPoints 28.0))
+                                        , SvgAttr.stroke "#f59e0b"
+                                        , attribute "stroke-width" "1.5"
+                                        , SvgAttr.fill "none"
+                                        , attribute "stroke-dasharray" "4,4"
+                                        ]
+                                        []
                                     ]
-                                    []
-                                , path
-                                    [ attribute "d" (pathData identity (bandPoints 28.0))
-                                    , SvgAttr.stroke "#f59e0b"
-                                    , attribute "stroke-width" "1.5"
-                                    , SvgAttr.fill "none"
-                                    , attribute "stroke-dasharray" "4,4"
-                                    ]
-                                    []
-                                ]
 
-                        _ ->
-                            g [] []
+                                _ ->
+                                    []
+                    in
+                    g [] (List.concatMap (\(_, groupPoints) -> bandForGroup groupPoints) (groupPointsByMethod s.points))
 
                 _ ->
                     g [] []
@@ -877,6 +1252,17 @@ hiddenDataTable model series =
             , style "border" "0"
             ]
 
+        pointUnit p =
+            if model.method == "wszystkie" then
+                if p.method == "na100pszczol" then
+                    "%"
+
+                else
+                    model.localize "szt./dzień"
+
+            else
+                model.unit
+
         rows =
             List.concatMap
                 (\s ->
@@ -885,23 +1271,25 @@ hiddenDataTable model series =
                             Html.tr []
                                 [ Html.td [] [ text s.hiveName ]
                                 , Html.td [] [ text p.date ]
-                                , Html.td [] [ text (formatNumber model.isEnglish p.result ++ " " ++ model.unit) ]
+                                , Html.td [] [ text (formatNumber model.isEnglish p.result ++ " " ++ pointUnit p) ]
                                 ]
                         )
                         s.points
                 )
                 series
     in
-    Html.table [ attribute "data-testid" "varroa-data-table" ]
-        [ Html.caption [] [ text (model.localize "Dane wykresu warrozy") ]
-        , Html.thead []
-            [ Html.tr []
-                [ Html.th [] [ text (model.localize "Ul") ]
-                , Html.th [] [ text (model.localize "Data") ]
-                , Html.th [] [ text (model.localize "Liczba roztoczy") ]
+    Html.div (attribute "data-testid" "varroa-data-table-wrapper" :: hiddenStyle)
+        [ Html.table [ attribute "data-testid" "varroa-data-table" ]
+            [ Html.caption [] [ text (model.localize "Dane wykresu warrozy") ]
+            , Html.thead []
+                [ Html.tr []
+                    [ Html.th [] [ text (model.localize "Ul") ]
+                    , Html.th [] [ text (model.localize "Data") ]
+                    , Html.th [] [ text (model.localize "Liczba roztoczy") ]
+                    ]
                 ]
+            , Html.tbody [] rows
             ]
-        , Html.tbody hiddenStyle rows
         ]
 
 
@@ -946,7 +1334,7 @@ buildSeries model =
                         (\me ->
                             case parseDate me.date of
                                 Just ( yr, mo, dy ) ->
-                                    Just { x = toFloat (dateToDays yr mo dy), y = 0, date = me.date, result = me.result, hiveId = entry.hiveId }
+                                    Just { x = toFloat (dateToDays yr mo dy), y = 0, date = me.date, result = me.result, hiveId = entry.hiveId, method = pointMethod me.method }
 
                                 Nothing ->
                                     Nothing
@@ -957,24 +1345,54 @@ buildSeries model =
                     List.filterMap identity pts
                         |> List.filter (\p -> dateInRange model.dateFrom model.dateTo p.date)
 
-                positivePts =
-                    List.filter (\p -> p.result > 0) validPts
+                trends =
+                    groupPointsByMethod validPts
+                        |> List.filterMap
+                            (\( method, groupPoints ) ->
+                                let
+                                    positivePts =
+                                        List.filter (\p -> p.result > 0) groupPoints
+                                in
+                                if List.length positivePts >= 2 then
+                                    Just { method = method, curve = calcTrendCurve positivePts, doublingWeeks = calcDoublingWeeks positivePts }
 
-                trend =
-                    if List.length positivePts >= 2 then
-                        Just ( calcTrendCurve positivePts, calcDoublingWeeks positivePts )
-
-                    else
-                        Nothing
+                                else
+                                    Nothing
+                            )
             in
             { hiveId = entry.hiveId
             , hiveName = entry.hiveName
             , color = colorFor entry.hiveId
             , points = validPts
-            , trend = trend
+            , trends = trends
             }
         )
         filteredMeasurements
+
+
+groupPointsByMethod : List Pt -> List ( String, List Pt )
+groupPointsByMethod points =
+    List.foldl
+        (\pt acc ->
+            let
+                insertInto ( method, groupPoints ) =
+                    if method == pt.method then
+                        ( method, groupPoints ++ [ pt ] )
+
+                    else
+                        ( method, groupPoints )
+
+                updated =
+                    List.map insertInto acc
+            in
+            if List.any (\entry -> Tuple.first entry == pt.method) updated then
+                updated
+
+            else
+                acc ++ [ ( pt.method, [ pt ] ) ]
+        )
+        []
+        points
 
 
 calcTrendCurve : List Pt -> List Pt
@@ -1027,7 +1445,7 @@ calcTrendCurve pts =
                     y =
                         Basics.e ^ (a + b * x)
                 in
-                { x = x, y = y, date = "", result = y, hiveId = "" }
+                { x = x, y = y, date = "", result = y, hiveId = "", method = "osyp" }
             )
             (List.range 0 10)
 

@@ -50,7 +50,7 @@ function parseVarroaNoteText(text) {
         }
     }
     if (method && date && result !== null && !isNaN(result)) {
-        return { date: date, result: result };
+        return { date: date, result: result, method: method === 'na100pszczol' ? 'na100pszczol' : 'osyp' };
     }
     return null;
 }
@@ -479,7 +479,7 @@ app.ports.jsLoadVarroaMeasurements.subscribe(async ({ apiaryId }) => {
                 const parsed = parseVarroaNoteText(note.text);
                 if (parsed) {
                     // In E2E, we don't have the apiary method context here, so we accept all
-                    measurements.push({ date: parsed.date, result: parsed.result });
+                    measurements.push({ date: parsed.date, result: parsed.result, method: parsed.method || 'osyp' });
                 } else {
                     ignoredCount++;
                 }
@@ -505,7 +505,7 @@ app.ports.jsLoadVarroaMeasurements.subscribe(async ({ apiaryId }) => {
                 const data = noteSnap.data();
                 const parsed = parseVarroaNoteText(data.text || "");
                 if (parsed) {
-                    measurements.push({ date: parsed.date, result: parsed.result });
+                    measurements.push({ date: parsed.date, result: parsed.result, method: parsed.method || 'osyp' });
                 } else {
                     ignoredCount++;
                 }

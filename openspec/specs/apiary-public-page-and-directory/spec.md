@@ -218,7 +218,7 @@ Publiczny dokument SHALL NOT zawierać `ownerUid`. Prywatny wskaźnik `users/{ui
 ---
 
 ### Requirement: Zwijana sekcja profilu publicznego w Ustawieniach
-Ustawienia SHALL zawierać piątą sekcję „Publiczny profil pszczelarza”, dostępną wyłącznie dla zalogowanego użytkownika i pozwalającą zarządzać wyłącznie jego własnym profilem. Sekcja SHALL być niezależnie zwijana i domyślnie rozwinięta, SHALL być renderowana przed sekcją Ogólne i SHALL NIE zawierać pól adresu e-mail, szerokości geograficznej ani długości geograficznej. Sekcja SHALL walidować pola inline i SHALL zawierać krótkie wyjaśnienie sluga.
+Ustawienia SHALL zawierać piątą sekcję „Publiczny profil pszczelarza”, dostępną wyłącznie dla zalogowanego użytkownika i pozwalającą zarządzać wyłącznie jego własnym profilem. Sekcja SHALL być niezależnie zwijana i domyślnie zwinięta (jak wszystkie sekcje Ustawień), SHALL być renderowana przed sekcją Ogólne i SHALL NIE zawierać pól adresu e-mail, szerokości geograficznej ani długości geograficznej. Sekcja SHALL walidować pola inline i SHALL zawierać krótkie wyjaśnienie sluga.
 
 #### Scenario: Pola formularza profilu
 - **WHEN** właściciel otwiera sekcję profilu publicznego
@@ -231,10 +231,10 @@ Ustawienia SHALL zawierać piątą sekcję „Publiczny profil pszczelarza”, d
 - **THEN** treść sekcji ukrywa się lub pokazuje niezależnie od pozostałych sekcji Ustawień
 - **AND** nagłówek ma `aria-expanded="true"` przy rozwiniętej sekcji i `"false"` przy zwiniętej
 
-#### Scenario: Domyślnie rozwinięta sekcja
+#### Scenario: Domyślnie zwinięta sekcja
 - **WHEN** właściciel otwiera Ustawienia
-- **THEN** sekcja profilu publicznego jest rozwinięta i widoczna przed sekcją Ogólne
-- **AND** pozostałe sekcje zachowują swój dotychczasowy stan
+- **THEN** sekcja profilu publicznego jest zwinięta (nagłówek z `aria-expanded="false"`, treść ukryta) przed sekcją Ogólne
+- **AND** pozostałe sekcje Ustawień również są domyślnie zwinięte
 
 #### Scenario: Wyjaśnienie sluga
 - **WHEN** właściciel widzi pole slug

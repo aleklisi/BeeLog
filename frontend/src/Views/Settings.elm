@@ -13,6 +13,7 @@ import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import I18n.Settings exposing (SettingsTranslations)
 import Ui.Components as Ui
+import Varroa.Thresholds as VarroaThresholds
 
 settingsView : SettingsTranslations -> User -> Model -> Html Msg
 settingsView t user model =
@@ -122,6 +123,247 @@ settingsView t user model =
             label [ style "display" "flex", style "flex-direction" "column", style "gap" "5px", style "font-size" "14px" ]
                 [ text title
                 , input [ class Ui.inputClass, type_ inputType, value valueText, onInput (PublicProfileInput field), attribute "data-testid" ("public-profile-" ++ field), attribute "aria-label" title ] []
+                ]
+
+        thresholdEditorDisabled =
+            not model.enableVarroaMonitoring || not model.enablePasieczyskaTowarowe
+
+        thresholdDisabledHelp =
+            if not model.enablePasieczyskaTowarowe then
+                t.varroaMonitoringDisabledHelp
+
+            else if not model.enableVarroaMonitoring then
+                t.varroaThresholdEnableMonitoringHelp
+
+            else
+                ""
+
+        thresholdMonthName month =
+            case month of
+                3 ->
+                    "Marzec"
+
+                4 ->
+                    "Kwiecień"
+
+                5 ->
+                    "Maj"
+
+                6 ->
+                    "Czerwiec"
+
+                7 ->
+                    "Lipiec"
+
+                8 ->
+                    "Sierpień"
+
+                9 ->
+                    "Wrzesień"
+
+                10 ->
+                    "Październik"
+
+                _ ->
+                    "Listopad"
+
+        thresholdRoman month =
+            case month of
+                3 ->
+                    "III"
+
+                4 ->
+                    "IV"
+
+                5 ->
+                    "V"
+
+                6 ->
+                    "VI"
+
+                7 ->
+                    "VII"
+
+                8 ->
+                    "VIII"
+
+                9 ->
+                    "IX"
+
+                10 ->
+                    "X"
+
+                _ ->
+                    "XI"
+
+        thresholdFieldInvalid row method_ level fieldValue =
+            let
+                maxValue =
+                    if method_ == "na100pszczol" then
+                        100
+
+                    else
+                        1000
+
+                counterpart =
+                    case ( method_, level ) of
+                        ( "osyp", "safe" ) ->
+                            row.osypAlarm
+
+                        ( "osyp", "alarm" ) ->
+                            row.osypSafe
+
+                        ( "na100pszczol", "safe" ) ->
+                            row.powderAlarm
+
+                        _ ->
+                            row.powderSafe
+            in
+            case VarroaThresholds.parseDraft fieldValue of
+                Err _ ->
+                    True
+
+                Ok parsed ->
+                    if parsed > maxValue then
+                        True
+
+                    else
+                        case ( VarroaThresholds.parseDraft counterpart, level ) of
+                            ( Ok other, "safe" ) ->
+                                parsed > other
+
+                            ( Ok other, _ ) ->
+                                other > parsed
+
+                            _ ->
+                                False
+
+        thresholdInput row method_ testPrefix methodLabel level fieldValue =
+            let
+                levelLabel =
+                    if level == "safe" then
+                        t.varroaThresholdSafe
+
+                    else
+                        t.varroaThresholdAlarm
+
+                invalid =
+                    thresholdFieldInvalid row method_ level fieldValue
+
+                testId =
+                    "varroa-threshold-input-" ++ testPrefix ++ "-" ++ level ++ "-" ++ String.fromInt row.month
+            in
+            input
+                ([ class Ui.inputClass
+                 , type_ "text"
+                 , attribute "inputmode" "decimal"
+                 , value fieldValue
+                 , onInput (UpdateVarroaThresholdDraft row.month method_ level)
+                 , disabled thresholdEditorDisabled
+                 , attribute "data-testid" testId
+                 , attribute "aria-label" (methodLabel ++ " – " ++ t.localize (thresholdMonthName row.month) ++ " – " ++ levelLabel)
+                 , style "width" "100%"
+                 , style "min-width" "64px"
+                 , style "box-sizing" "border-box"
+                 , style "border-color" (if invalid then "#dc2626" else "")
+                 ]
+                    ++ (if invalid then
+                            [ attribute "aria-invalid" "true" ]
+
+                        else
+                            []
+                        )
+                )
+                []
+
+        thresholdTable method_ testPrefix title =
+            let
+                expanded =
+                    List.member method_ model.varroaThresholdTablesExpanded
+
+                methodLabel =
+                    title
+
+                headerCell labelText =
+                    th [ scope "col", style "text-align" "left", style "padding" "8px", style "color" headingColor, style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border" ("1px solid " ++ sectionBorderColor) ] [ text labelText ]
+
+                rowEl row =
+                    let
+                        ( safeValue, alarmValue ) =
+                            if method_ == "na100pszczol" then
+                                ( row.powderSafe, row.powderAlarm )
+
+                            else
+                                ( row.osypSafe, row.osypAlarm )
+                    in
+                    tr []
+                        [ th [ scope "row", style "text-align" "left", style "padding" "8px", style "color" headingColor, style "border" ("1px solid " ++ sectionBorderColor), style "white-space" "nowrap" ] [ text (thresholdRoman row.month ++ " – " ++ t.localize (thresholdMonthName row.month)) ]
+                        , td [ style "padding" "6px", style "border" ("1px solid " ++ sectionBorderColor) ] [ thresholdInput row method_ testPrefix methodLabel "safe" safeValue ]
+                        , td [ style "padding" "6px", style "border" ("1px solid " ++ sectionBorderColor) ] [ thresholdInput row method_ testPrefix methodLabel "alarm" alarmValue ]
+                        ]
+            in
+            div [ style "border" ("1px solid " ++ sectionBorderColor), style "border-radius" "8px", style "overflow" "hidden" ]
+                [ button
+                    [ type_ "button"
+                    , class "settings-secondary-action"
+                    , onClick (ToggleVarroaThresholdTable method_)
+                    , attribute "data-testid" ("varroa-thresholds-toggle-" ++ testPrefix)
+                    , attribute "aria-expanded" (if expanded then "true" else "false")
+                    , style "display" "flex"
+                    , style "align-items" "center"
+                    , style "justify-content" "space-between"
+                    , style "width" "100%"
+                    , style "text-align" "left"
+                    , style "cursor" "pointer"
+                    ]
+                    [ span [] [ text title ]
+                    , span [ attribute "aria-hidden" "true" ] [ text (if expanded then "∧" else "∨") ]
+                    ]
+                , if expanded then
+                    div [ style "overflow-x" "auto" ]
+                        [ table [ style "width" "100%", style "min-width" "320px", style "border-collapse" "collapse" ]
+                            [ thead []
+                                [ tr []
+                                    [ headerCell t.varroaThresholdMonth
+                                    , headerCell t.varroaThresholdSafe
+                                    , headerCell t.varroaThresholdAlarm
+                                    ]
+                                ]
+                            , tbody [] (List.map rowEl model.varroaThresholdDraft)
+                            ]
+                        ]
+
+                  else
+                    text ""
+                ]
+
+        varroaThresholdsEditor =
+            div [ attribute "data-testid" "varroa-thresholds-editor", style "display" "flex", style "flex-direction" "column", style "gap" "12px" ]
+                [ h3 [ style "color" headingColor, style "margin" "0" ] [ text t.varroaThresholdsTitle ]
+                , p [ style "margin" "0", style "font-size" "13px", style "color" (if model.darkMode then "#b0b0b0" else "#666") ] [ text t.varroaThresholdsHelp ]
+                , if thresholdEditorDisabled && thresholdDisabledHelp /= "" then
+                    p [ class "text-sm", style "margin" "0", attribute "data-testid" "varroa-thresholds-disabled-help" ] [ text thresholdDisabledHelp ]
+
+                  else
+                    text ""
+                , thresholdTable "osyp" "osyp" t.varroaThresholdOsyp
+                , thresholdTable "na100pszczol" "pudrowy" t.varroaThresholdPowder
+                , div [ class "ui-action-group" ]
+                    [ button [ type_ "button", class "settings-primary-action", onClick SaveVarroaThresholds, disabled thresholdEditorDisabled, attribute "data-testid" "varroa-thresholds-save" ] [ text t.varroaThresholdSave ]
+                    , button [ type_ "button", class "settings-secondary-action", onClick RestoreDefaultVarroaThresholds, disabled thresholdEditorDisabled, attribute "data-testid" "varroa-thresholds-reset" ] [ text t.varroaThresholdReset ]
+                    ]
+                , case model.varroaThresholdError of
+                    Just err ->
+                        p [ style "color" "#dc2626", style "margin" "0", attribute "data-testid" "varroa-thresholds-error", attribute "role" "alert" ] [ text (t.localize err) ]
+
+                    Nothing ->
+                        text ""
+                , case model.varroaThresholdNotice of
+                    Just notice ->
+                        p [ style "color" (if model.darkMode then "#86efac" else "#15803d"), style "margin" "0", attribute "data-testid" "varroa-thresholds-saved", attribute "role" "status" ] [ text (t.localize notice) ]
+
+                    Nothing ->
+                        text ""
                 ]
 
         publicProfileSettings =
@@ -258,16 +500,6 @@ settingsView t user model =
                             ]
                         ]
                         , div []
-                            [ div [ class (moduleToggleWithHelpClass ++ (if model.enablePasieczyskaTowarowe then "" else " opacity-60")) ]
-                                [ label [ class moduleToggleLabelClass ]
-                                    [ input [ type_ "checkbox", checked model.enableVarroaMonitoring, disabled (not model.enablePasieczyskaTowarowe), onCheck (\_ -> ToggleEnableVarroaMonitoring), attribute "data-testid" "varroa-monitoring-toggle", class moduleToggleClass ] []
-                                    , text (t.localize "Włącz monitorowanie warrozy")
-                                    ]
-                                , infoIcon (if model.enablePasieczyskaTowarowe then t.localize "Włącza podwidok monitorowania warrozy z wykresem i trendami dla pasieczysk towarowych. Metodę oceny porażenia warrozą (naturalny osyp albo test pudrowy) wybiera się dla każdej pasieki w sekcji „Monitorowanie warrozy” w karcie ula albo w oknie jej edycji (przycisk ✏️ na liście pasieczysk)." else t.localize "Najpierw włącz Pasieczyska Towarowe.")
-                                ]
-                            , if model.enablePasieczyskaTowarowe then text "" else p [ class "text-sm", attribute "data-testid" "varroa-monitoring-disabled-help" ] [ text (t.localize "Najpierw włącz Pasieczyska Towarowe.") ]
-                            ]
-                        , div []
                             [ settingHeader t.frameTypes t.frameTypesHelp
                             , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
                                 [ input [ class Ui.inputClass, type_ "text", placeholder t.newFrameType, value model.newFrameTypeInput, onInput UpdateNewFrameTypeInput, style "flex" "1", style "min-width" "140px" ] []
@@ -284,6 +516,27 @@ settingsView t user model =
                                     model.frameTypes
                                 )
                             ]
+                        ]
+                  else
+                    text ""
+                ]
+
+            , -- Sekcja: Monitorowanie warrozy
+              div [ style "display" "flex", style "flex-direction" "column" ]
+                [ sectionHeader SectionMonitorowanieWarrozy "🔬" t.sectionVarroaMonitoring "settings-section-toggle-warroza"
+                , if isExpanded SectionMonitorowanieWarrozy then
+                    div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", attribute "data-testid" "settings-section-warroza" ]
+                        [ div []
+                            [ div [ class (moduleToggleWithHelpClass ++ (if model.enablePasieczyskaTowarowe then "" else " opacity-60")) ]
+                                [ label [ class moduleToggleLabelClass ]
+                                    [ input [ type_ "checkbox", checked model.enableVarroaMonitoring, disabled (not model.enablePasieczyskaTowarowe), onCheck (\_ -> ToggleEnableVarroaMonitoring), attribute "data-testid" "varroa-monitoring-toggle", class moduleToggleClass ] []
+                                    , text (t.localize "Włącz monitorowanie warrozy")
+                                    ]
+                                , infoIcon (if model.enablePasieczyskaTowarowe then t.localize "Włącza podwidok monitorowania warrozy z wykresem i trendami dla pasieczysk towarowych. Metodę oceny porażenia warrozą (naturalny osyp albo test pudrowy) wybiera się dla każdej pasieki w sekcji „Monitorowanie warrozy” w karcie ula albo w oknie jej edycji (przycisk ✏️ na liście pasieczysk)." else t.localize "Najpierw włącz Pasieczyska Towarowe.")
+                                ]
+                            , if model.enablePasieczyskaTowarowe then text "" else p [ class "text-sm", attribute "data-testid" "varroa-monitoring-disabled-help" ] [ text (t.localize "Najpierw włącz Pasieczyska Towarowe.") ]
+                            ]
+                        , varroaThresholdsEditor
                         ]
                   else
                     text ""

@@ -11,6 +11,7 @@ import Types.Language exposing (..)
 import Types.Note exposing (..)
 import Types.Ulik exposing (..)
 import Types.User exposing (..)
+import Varroa.Thresholds as VarroaThresholds
 
 andMap : Decode.Decoder a -> Decode.Decoder (a -> b) -> Decode.Decoder b
 andMap decoder functionDecoder =
@@ -232,13 +233,14 @@ decodeNotesEnvelope =
         (Decode.field "notes" decodeNotes)
 
 
-decodeVarroaMeasurementsPayload : Decode.Decoder { apiaryId : String, hives : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float } }, ignoredCount : Int }
+decodeVarroaMeasurementsPayload : Decode.Decoder { apiaryId : String, hives : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float, method : String } }, ignoredCount : Int }
 decodeVarroaMeasurementsPayload =
     let
         measurementDecoder =
-            Decode.map2 (\date result -> { date = date, result = result })
+            Decode.map3 (\date result method -> { date = date, result = result, method = method })
                 (Decode.field "date" Decode.string)
                 (Decode.field "result" Decode.float)
+                (Decode.oneOf [ Decode.field "method" (Decode.string |> Decode.nullable |> Decode.map (Maybe.withDefault "")), Decode.succeed "" ])
 
         hiveDecoder =
             Decode.map3 (\hiveId hiveName measurements -> { hiveId = hiveId, hiveName = hiveName, measurements = measurements })
@@ -279,6 +281,7 @@ decodeUserSettings =
         |> andMap (optionalSetting "trelloListIncubatorId" Decode.string "")
         |> andMap (optionalSetting "trelloListCompletedId" Decode.string "")
         |> andMap (optionalSetting "enableVarroaMonitoring" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
+        |> andMap (optionalSetting "varroaThresholds" (Decode.map VarroaThresholds.decode Decode.value) VarroaThresholds.defaults)
 
 optionalSetting : String -> Decode.Decoder a -> a -> Decode.Decoder a
 optionalSetting name decoder fallback =

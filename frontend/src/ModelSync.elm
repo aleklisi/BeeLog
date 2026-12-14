@@ -14,6 +14,7 @@ import Types.User exposing (..)
 import PublicProfile exposing (validSlug)
 import Types.Helpers exposing (evaluateUlikDateTransitions)
 import Hive.Snapshot exposing (encodeUlikFields)
+import Varroa.Thresholds as VarroaThresholds
 
 isPublicView : ViewState -> Bool
 isPublicView viewState =
@@ -48,6 +49,7 @@ saveSettings user model =
         , enableQueenRearing = model.enableQueenRearing
         , enableBreedingEvaluation = model.enableBreedingEvaluation
         , enableVarroaMonitoring = model.enableVarroaMonitoring
+        , varroaThresholds = VarroaThresholds.encode model.varroaThresholds
         , defaultGraftCount = model.defaultGraftCount
         , starterDurationDays = model.starterDurationDays
         , isolationDay = model.isolationDay

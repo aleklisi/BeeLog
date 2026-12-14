@@ -57,20 +57,41 @@ function dropNote(id, removalDate, result) {
   };
 }
 
-function apiaryWith(hives) {
+function powderNote(id, date, result) {
+  return {
+    id,
+    text: [
+      '[BeeLog warroza v1]',
+      '[METODA] na100pszczol',
+      `[DATA] ${date}`,
+      '[PSZCZOLY] 300',
+      '[ROZTOCZE] 5',
+      `[WYNIK] ${result}`
+    ].join('\n'),
+    authorId: 'varroa-user',
+    authorEmail: 'varroa@beelog.test',
+    timestamp: '1.06.2026, 10:00:00',
+    timestampEpoch: 1767264000000,
+    timestampDate: date,
+    tags: ['varroa'],
+    varroaMeasurement: true
+  };
+}
+
+function apiaryWith(hives, method = 'osyp') {
   return {
     id: 'apiary-varroa',
     name: 'Pasieka Warrozy',
     apiaryType: 'towarowe',
     adminId: 'varroa-user',
     order: 0,
-    varroaMonitoringMethod: 'osyp',
+    varroaMonitoringMethod: method,
     hives,
     uliki: []
   };
 }
 
-async function init(page, hives, notes) {
+async function init(page, hives, notes, method = 'osyp') {
   await page.addInitScript(() => {
     window.__E2E__ = true;
     localStorage.setItem('beelog_language', 'pl');
@@ -84,7 +105,7 @@ async function init(page, hives, notes) {
   const consent = page.getByRole('button', { name: 'Tylko niezbędne' });
   if (await consent.isVisible()) await consent.click();
 
-  const apiaries = [apiaryWith(hives)];
+  const apiaries = [apiaryWith(hives, method)];
   const userSettings = {
     frameTypes: ['Wielkopolska', 'Wielkopolska 18', 'Wielkopolska 1/2', 'Warszawska zwykła', 'MiniPlus', 'Dadant'],
     ulikTypes: ['Mini plus', 'Odkład wielkopolski', 'Apidea'],
@@ -157,6 +178,14 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await expect(page.getByTestId('varroa-hive-select')).toHaveCount(0);
     await expect(page.getByTestId('varroa-refresh')).toHaveCount(0);
 
+    await expect(page.getByTestId('varroa-data-table')).toHaveCount(1);
+    const hiddenTableWrapper = page.getByTestId('varroa-data-table-wrapper');
+    await expect(hiddenTableWrapper).toHaveCSS('position', 'absolute');
+    await expect(hiddenTableWrapper).toHaveCSS('width', '1px');
+    await expect(hiddenTableWrapper).toHaveCSS('height', '1px');
+    await expect(hiddenTableWrapper).toHaveCSS('overflow', 'hidden');
+    await expect(hiddenTableWrapper).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
+
     const chartInfo = page.getByTestId('varroa-chart-info');
     await expect(chartInfo).toBeVisible();
     await expect(chartInfo).toHaveText('i');
@@ -166,7 +195,8 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await expect(page.getByTestId('varroa-line-legend')).toBeVisible();
     await expect(page.getByTestId('varroa-legend-measurement')).toContainText('Pojedynczy pomiar warrozy');
     await expect(page.getByTestId('varroa-legend-trend')).toContainText('Trend wykładniczy ula');
-    await expect(page.getByTestId('varroa-legend-line-sample')).toHaveCount(1);
+    const lineSampleCount = await page.getByTestId('varroa-legend-line-sample').count();
+    expect(lineSampleCount).toBeGreaterThan(1);
     await expect(page.getByTestId('varroa-legend-point-sample').first()).toBeVisible();
     await expect(page.getByTestId('varroa-legend-reference-3w')).toHaveCount(0);
     await expect(page.getByTestId('varroa-legend-reference-4w')).toHaveCount(0);
@@ -224,6 +254,40 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await page.getByTestId('commercial-hive-view-varroa').click();
     await expect(page.getByTestId('varroa-chart-view')).toBeVisible();
     await expect(page.getByTestId('varroa-legend-hive').filter({ hasText: 'Ul Warrozy' })).toBeVisible();
+  });
+
+  test('treatment efficacy is calculated from before and after measurements in the hive card', async ({ page }) => {
+    test.info().annotations.push({ type: 'openspec', description: 'openspec/changes/skutecznosc-leczenia-warrozy/specs/skutecznosc-leczenia-warrozy/spec.md — Dwa pomiary warrozy / Ocena skuteczności leczenia / Zabieg pomiędzy pomiarami' });
+    await init(page, [baseHive], {});
+    await openApiary(page);
+    await openHive(page, 'Ul Warrozy');
+    await page.getByTestId('hive-section-toggle-varroa').click();
+
+    await expect(page.getByTestId('varroa-treatment-section')).toBeVisible();
+    await expect(page.getByTestId('varroa-treatment-before-summary')).toContainText('Brak pomiaru przed zabiegiem.');
+    await expect(page.getByTestId('varroa-treatment-after-save')).toBeDisabled();
+    await expect(page.getByTestId('varroa-treatment-after-hint')).toBeVisible();
+
+    await page.getByTestId('varroa-treatment-przed-insertion-date').fill('2026-06-01');
+    await page.getByTestId('varroa-treatment-przed-removal-date').fill('2026-06-08');
+    await page.getByTestId('varroa-treatment-przed-mite-count').fill('84');
+    await page.getByTestId('varroa-treatment-before-save').click();
+
+    await expect(page.getByTestId('varroa-treatment-notice')).toContainText('Zapisano pomiar przed zabiegiem.');
+    await expect(page.locator('text=[LECZENIE] przed')).toBeVisible();
+    await expect(page.getByTestId('varroa-treatment-before-summary')).toContainText('2026-06-08');
+    await expect(page.getByTestId('varroa-treatment-after-summary')).toContainText('Brak pomiaru po zabiegu.');
+    await expect(page.getByTestId('varroa-treatment-after-save')).toBeEnabled();
+
+    await page.getByTestId('varroa-treatment-po-insertion-date').fill('2026-06-10');
+    await page.getByTestId('varroa-treatment-po-removal-date').fill('2026-06-17');
+    await page.getByTestId('varroa-treatment-po-mite-count').fill('21');
+    await page.getByTestId('varroa-treatment-after-save').click();
+
+    await expect(page.getByTestId('varroa-treatment-notice')).toContainText('Zapisano pomiar po zabiegu.');
+    await expect(page.locator('text=[LECZENIE] po')).toBeVisible();
+    await expect(page.getByTestId('varroa-treatment-after-summary')).toContainText('2026-06-17');
+    await expect(page.getByTestId('varroa-treatment-efficacy-result')).toContainText('Skuteczność leczenia: 75%');
   });
 
   test('powder method can be selected in the apiary edit window and switches the hive form', async ({ page }) => {
@@ -350,6 +414,121 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
 
     await expect(page.getByTestId('varroa-form-error')).toHaveCount(0);
     await expect(page.locator('text=[WYNIK] 2')).toBeVisible();
+  });
+
+  test('chart draws configured threshold lines and zones for the apiary method', async ({ page }) => {
+    await init(page, [baseHive], {
+      [baseHive.id]: [dropNote('t1', '2026-06-01', 1), dropNote('t2', '2026-06-15', 2)]
+    });
+    await openApiary(page);
+    await page.getByTestId('commercial-hive-view-varroa').click();
+
+    await expect(page.getByTestId('varroa-chart-view')).toBeVisible();
+    await expect(page.getByTestId('varroa-threshold-safe-line')).toBeVisible();
+    await expect(page.getByTestId('varroa-threshold-alarm-line')).toBeVisible();
+    await expect(page.getByTestId('varroa-threshold-zone-safe')).toHaveCount(1);
+    await expect(page.getByTestId('varroa-threshold-zone-warning')).toHaveCount(1);
+    await expect(page.getByTestId('varroa-threshold-zone-danger')).toHaveCount(1);
+
+    await expect(page.getByTestId('varroa-legend-threshold-safe')).toContainText('Bezpieczny próg porażenia (szt./dzień)');
+    await expect(page.getByTestId('varroa-legend-threshold-alarm')).toContainText('Próg alarmowy (szt./dzień)');
+    await expect(page.getByTestId('varroa-legend-zone-safe')).toContainText('Strefa bezpieczna');
+    await expect(page.getByTestId('varroa-legend-zone-warning')).toContainText('Strefa ostrzegawcza');
+    await expect(page.getByTestId('varroa-legend-zone-danger')).toContainText('Strefa ryzyka');
+    await expect(page.getByTestId('varroa-chart-description')).toContainText('wspólne dla wszystkich pasieczysk');
+
+    const yTicks = await page.getByTestId('varroa-axis-y-tick').allTextContents();
+    expect(yTicks).toContain('5');
+  });
+
+  test('chart threshold legend follows the powder test unit of the apiary', async ({ page }) => {
+    await init(page, [baseHive], {
+      [baseHive.id]: [powderNote('p1', '2026-06-01', 2), powderNote('p2', '2026-06-15', 2)]
+    }, 'na100pszczol');
+    await openApiary(page);
+    await page.getByTestId('commercial-hive-view-varroa').click();
+
+    await expect(page.getByTestId('varroa-chart-view')).toBeVisible();
+    await expect(page.getByTestId('varroa-legend-threshold-safe')).toContainText('Bezpieczny próg porażenia (%)');
+    await expect(page.getByTestId('varroa-legend-threshold-alarm')).toContainText('Próg alarmowy (%)');
+    await expect(page.getByTestId('varroa-threshold-alarm-line')).toBeVisible();
+
+    const yTicks = await page.getByTestId('varroa-axis-y-tick').allTextContents();
+    expect(yTicks).toContain('5');
+  });
+
+  test('chart method preview selector switches method without changing the apiary method', async ({ page }) => {
+    await init(page, [baseHive], {
+      [baseHive.id]: [
+        dropNote('t1', '2026-06-01', 1),
+        dropNote('t2', '2026-06-15', 2),
+        powderNote('p1', '2026-06-01', 2),
+        powderNote('p2', '2026-06-15', 4)
+      ]
+    });
+    await openApiary(page);
+    await page.getByTestId('commercial-hive-view-varroa').click();
+
+    await expect(page.getByTestId('varroa-chart-view')).toBeVisible();
+    // Z danymi obu metod domyślnie aktywny jest widok obu metod naraz,
+    // więc starsze pomiary osyp nie znikają po dodaniu pomiarów pudrowych.
+    await expect(page.getByTestId('varroa-method-option-wszystkie')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('varroa-method-option-osyp')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('varroa-method-option-na100pszczol')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('varroa-threshold-safe-line')).toHaveCount(0);
+
+    const selectorBeforeHiveLegend = await page.evaluate(() => {
+      const selector = document.querySelector('[data-testid="varroa-method-selector"]');
+      const allHives = document.querySelector('[data-testid="varroa-legend-all"]');
+      return !!selector && !!allHives && (selector.compareDocumentPosition(allHives) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    });
+    expect(selectorBeforeHiveLegend).toBe(true);
+
+    const dataTable = page.getByTestId('varroa-data-table');
+    await expect(dataTable).toContainText('2 szt./dzień');
+    await expect(dataTable).toContainText('4 %');
+    await expect(page.getByTestId('varroa-ignored-count')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-point-osyp')).toHaveCount(2);
+    await expect(page.getByTestId('varroa-point-na100pszczol')).toHaveCount(2);
+    await expect(page.getByTestId('varroa-trend-line')).toHaveCount(2);
+
+    await page.getByTestId('varroa-method-option-na100pszczol').click();
+
+    await expect(page.getByTestId('varroa-method-option-na100pszczol')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('varroa-method-option-osyp')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('varroa-method-option-wszystkie')).toHaveAttribute('aria-pressed', 'false');
+    await expect(page.getByTestId('varroa-legend-threshold-safe')).toContainText('(%)');
+    await expect(dataTable).toContainText('4 %');
+    await expect(dataTable).not.toContainText('szt./dzień');
+    await expect(page.getByTestId('varroa-ignored-count')).toContainText('Pominięto 2 pomiarów');
+
+    await page.getByTestId('varroa-method-option-osyp').click();
+
+    await expect(page.getByTestId('varroa-method-option-osyp')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('varroa-legend-threshold-safe')).toContainText('(szt./dzień)');
+    await expect(dataTable).toContainText('2 szt./dzień');
+    await expect(dataTable).not.toContainText('4 %');
+    await expect(page.getByTestId('varroa-ignored-count')).toContainText('Pominięto 2 pomiarów');
+
+    await page.getByTestId('varroa-method-option-wszystkie').click();
+
+    await expect(page.getByTestId('varroa-method-option-wszystkie')).toHaveAttribute('aria-pressed', 'true');
+    await expect(dataTable).toContainText('2 szt./dzień');
+    await expect(dataTable).toContainText('4 %');
+    await expect(page.getByTestId('varroa-ignored-count')).toHaveCount(0);
+
+    const savedMethod = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).apiaries.find(a => a.id === 'apiary-varroa').varroaMonitoringMethod);
+    expect(savedMethod).toBe('osyp');
+  });
+
+  test('threshold entries are hidden when the chart has no data', async ({ page }) => {
+    await init(page, [baseHive], {});
+    await openApiary(page);
+    await page.getByTestId('commercial-hive-view-varroa').click();
+
+    await expect(page.getByTestId('varroa-chart-view')).toBeVisible();
+    await expect(page.getByTestId('varroa-legend-threshold-safe')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-threshold-safe-line')).toHaveCount(0);
   });
 
 });

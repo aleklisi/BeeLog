@@ -41,6 +41,7 @@ import Update.Apiary as UpdateApiary
 import Update.Auth as UpdateAuth
 import Update.Data as UpdateData
 import Update.Hive as UpdateHive
+import Update.HiveActions as UpdateHiveActions
 import Update.Korpus as UpdateKorpus
 import Update.Notes as UpdateNotes
 import Update.QueenRearing as UpdateQueenRearing
@@ -53,6 +54,7 @@ import Update.Public as UpdatePublic
 import Update.QueenRearingFilters as UpdateQueenRearingFilters
 import Update.Varroa as UpdateVarroa
 import Url
+import Varroa.Thresholds as VarroaThresholds
 
 
 
@@ -272,7 +274,7 @@ initWithKey flags url navKey =
       , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "breedingFrameId", "" ), ( "incubatorBar", "" ) ]
       , combinePopup = Nothing
       , editingQueenResource = Nothing
-      , expandedSettingsSections = [ SectionPublicProfile ]
+      , expandedSettingsSections = []
       , expandedHiveSections = []
       , breedingEvaluationForm = Dict.empty
       , breedingEvaluationHoneyFlows = []
@@ -357,8 +359,28 @@ initWithKey flags url navKey =
       , varroaFormBeeCount = 0
       , varroaFormResultPreview = ""
       , varroaFormError = Nothing
+      , varroaTreatmentBeforeInsertionDate = ""
+      , varroaTreatmentBeforeRemovalDate = ""
+      , varroaTreatmentBeforeMiteCount = ""
+      , varroaTreatmentBeforeBeeCount = 0
+      , varroaTreatmentAfterInsertionDate = ""
+      , varroaTreatmentAfterRemovalDate = ""
+      , varroaTreatmentAfterMiteCount = ""
+      , varroaTreatmentAfterBeeCount = 0
+      , varroaTreatmentError = Nothing
+      , varroaTreatmentNotice = Nothing
+      , varroaTreatmentPendingStage = Nothing
       , varroaIgnoredCount = 0
       , varroaLoadedApiaryId = Nothing
+      , varroaChartMethod = Nothing
+      , varroaThresholds = VarroaThresholds.defaults
+      , varroaThresholdDraft = VarroaThresholds.draftFromThresholds False VarroaThresholds.defaults
+      , varroaThresholdError = Nothing
+      , varroaThresholdNotice = Nothing
+      , varroaThresholdTablesExpanded = []
+      , actionPopup = Nothing
+      , actionError = Nothing
+      , actionReturnFocusTestId = Nothing
       }
     , Cmd.batch
         [ cmd
@@ -446,6 +468,7 @@ updateModel msg model =
             , UpdateQueenRearingFilters.updateQueenRearingFilters
             , UpdateApiary.updateApiary
             , UpdateHive.updateHive
+            , UpdateHiveActions.updateHiveActions
             , UpdateKorpus.updateKorpus
             , UpdateUlik.updateUlik
             , UpdateNotes.updateNotes
@@ -820,7 +843,7 @@ view model =
                     Views.PasieczyskoTowarowe.hiveListView t.commercialHives user info model
 
                 HiveDetailPage info ->
-                    Views.HiveDetail.hiveDetailView t.hiveDetail user info model
+                    Views.HiveDetail.hiveDetailView t.hiveDetail t.hiveActions user info model
 
                 UlikListPage info ->
                     Views.Trutowisko.ulikListView t.matingApiary user info model

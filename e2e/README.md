@@ -409,6 +409,9 @@ Klasyfikacja per specyfikacja: `E2E` wskazuje plik(i) widoku ze scenariuszami po
 | varroa-monitoring — Legend selects a single hive | E2E + Elm | views/commercial/varroa.spec.js, views/commercial/hive-detail.spec.js | frontend/tests/VarroaTest.elm |  |
 | varroa-monitoring — Skipped measurements are reported | E2E + Elm | views/commercial/varroa.spec.js, views/commercial/hive-detail.spec.js | frontend/tests/VarroaTest.elm |  |
 | varroa-monitoring — Accessible and localized monitoring view | E2E + Elm | views/commercial/varroa.spec.js, views/commercial/hive-detail.spec.js | frontend/tests/VarroaTest.elm |  |
+| skutecznosc-leczenia-warrozy — Dwa pomiary warrozy (przed i po zabiegu) | E2E + Elm | views/commercial/varroa.spec.js | frontend/tests/VarroaTest.elm |  |
+| skutecznosc-leczenia-warrozy — Ocena skuteczności leczenia | E2E + Elm | views/commercial/varroa.spec.js | frontend/tests/VarroaTest.elm |  |
+| skutecznosc-leczenia-warrozy — Zabieg pomiędzy pomiarami | E2E + Elm | views/commercial/varroa.spec.js | frontend/tests/VarroaTest.elm |  |
 
 ## Znane luki
 

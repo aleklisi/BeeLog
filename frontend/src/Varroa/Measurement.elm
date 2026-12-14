@@ -1,4 +1,4 @@
-module Varroa.Measurement exposing (Measurement, parseNote, formatNoteOsyp, formatNotePowder, calcOsypResult, calcPowderResult, marker)
+module Varroa.Measurement exposing (Measurement, parseNote, formatNoteOsyp, formatNotePowder, calcOsypResult, calcPowderResult, dateDifference, marker)
 
 import Types.Core
 import Types.Note exposing (Note)

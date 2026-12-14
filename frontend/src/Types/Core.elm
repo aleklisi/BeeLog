@@ -12,6 +12,7 @@ import Types.Todo exposing (TodoItem)
 import Types.Ulik exposing (..)
 import Types.User exposing (..)
 import Url
+import Varroa.Thresholds as VarroaThresholds
 
 
 type alias Apiary =
@@ -61,6 +62,7 @@ type alias UserSettings =
     , trelloListIncubatorId : String
     , trelloListCompletedId : String
     , enableVarroaMonitoring : Bool
+    , varroaThresholds : VarroaThresholds.Thresholds
     }
 
 type alias CombinePopupState =
@@ -115,6 +117,7 @@ type SettingsSection
     = SectionPublicProfile
     | SectionOgolne
     | SectionPasieczyskaTowarowe
+    | SectionMonitorowanieWarrozy
     | SectionTrutowiska
     | SectionQueenRearing
     | SectionBreederQueens
@@ -306,7 +309,7 @@ type alias Model =
     , varroaSelectedHiveId : Maybe String
     , varroaChartDateFrom : String
     , varroaChartDateTo : String
-    , varroaMeasurements : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float } }
+    , varroaMeasurements : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float, method : String } }
     , varroaLoading : Bool
     , varroaError : Maybe String
     , varroaFormInsertionDate : String
@@ -315,8 +318,28 @@ type alias Model =
     , varroaFormBeeCount : Int
     , varroaFormResultPreview : String
     , varroaFormError : Maybe String
+    , varroaTreatmentBeforeInsertionDate : String
+    , varroaTreatmentBeforeRemovalDate : String
+    , varroaTreatmentBeforeMiteCount : String
+    , varroaTreatmentBeforeBeeCount : Int
+    , varroaTreatmentAfterInsertionDate : String
+    , varroaTreatmentAfterRemovalDate : String
+    , varroaTreatmentAfterMiteCount : String
+    , varroaTreatmentAfterBeeCount : Int
+    , varroaTreatmentError : Maybe String
+    , varroaTreatmentNotice : Maybe String
+    , varroaTreatmentPendingStage : Maybe String
     , varroaIgnoredCount : Int
     , varroaLoadedApiaryId : Maybe String
+    , varroaChartMethod : Maybe String
+    , varroaThresholds : VarroaThresholds.Thresholds
+    , varroaThresholdDraft : List VarroaThresholds.DraftRow
+    , varroaThresholdError : Maybe String
+    , varroaThresholdNotice : Maybe String
+    , varroaThresholdTablesExpanded : List String
+    , actionPopup : Maybe ( HiveAction, String )
+    , actionError : Maybe String
+    , actionReturnFocusTestId : Maybe String
     }
 
 type alias BreedingHoneyFlow =
@@ -355,6 +378,65 @@ type alias ZapotrzebowanieEntry =
     , reason : String
     , breedLine : String
     }
+
+
+type HiveAction
+    = OdkladBezMatki
+    | OdkladZMatka
+    | Zsyaniec
+    | ScinanieMatecznikow
+    | Miodobranie
+
+
+hiveActionLabel : Language -> HiveAction -> String
+hiveActionLabel language action =
+    case ( language, action ) of
+        ( PL, OdkladBezMatki ) ->
+            "Odkład bez matki"
+
+        ( EN, OdkladBezMatki ) ->
+            "Split without queen"
+
+        ( PL, OdkladZMatka ) ->
+            "Odkład z matką"
+
+        ( EN, OdkladZMatka ) ->
+            "Split with queen"
+
+        ( PL, Zsyaniec ) ->
+            "Zsyaniec"
+
+        ( EN, Zsyaniec ) ->
+            "Package bees"
+
+        ( PL, ScinanieMatecznikow ) ->
+            "Ścinanie mateczników"
+
+        ( EN, ScinanieMatecznikow ) ->
+            "Queen cell cutting"
+
+        ( PL, Miodobranie ) ->
+            "Miodobranie"
+
+        ( EN, Miodobranie ) ->
+            "Honey harvest"
+
+
+isFrameAction : HiveAction -> Bool
+isFrameAction action =
+    case action of
+        OdkladBezMatki ->
+            True
+
+        OdkladZMatka ->
+            True
+
+        Miodobranie ->
+            True
+
+        _ ->
+            False
+
 
 type Msg
     = LinkClicked Browser.UrlRequest
@@ -605,7 +687,7 @@ type Msg
     | ToggleZapotrzebowanieSection
     | ToggleEnableVarroaMonitoring
     | ToggleVarroaSubView String CommercialHiveSubView
-    | VarroaMeasurementsReceived (Result String { apiaryId : String, hives : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float } }, ignoredCount : Int })
+    | VarroaMeasurementsReceived (Result String { apiaryId : String, hives : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float, method : String } }, ignoredCount : Int })
     | VarroaLoadMeasurements
     | VarroaLoadMeasurementsFinished
     | VarroaMeasurementError String
@@ -616,10 +698,22 @@ type Msg
     | UpdateVarroaFormResultPreview String
     | SetApiaryVarroaMethod String String
     | SelectVarroaHive String
+    | SelectVarroaChartMethod String
     | ClearVarroaSelection
     | UpdateVarroaChartDateFrom String
     | UpdateVarroaChartDateTo String
     | ClearVarroaChartDateRange
+    | VarroaWholeSeason
+    | UpdateVarroaThresholdDraft Int String String String
+    | SaveVarroaThresholds
+    | RestoreDefaultVarroaThresholds
+    | ToggleVarroaThresholdTable String
     | SaveVarroaMeasurement String String
+    | UpdateVarroaTreatmentField String String String
+    | SaveVarroaTreatmentMeasurement String String String
     | VarroaMeasurementSaved { apiaryId : String, hiveId : String }
     | RefreshVarroaMeasurements
+    | OpenActionPopup HiveAction (Maybe String)
+    | CloseActionPopup
+    | UpdateFrameCount String
+    | SaveAction String String HiveAction String

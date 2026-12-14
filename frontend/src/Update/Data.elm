@@ -8,6 +8,7 @@ import QueenRearing.Batches as Batches
 import Types.Core exposing (..)
 import Types.Language exposing (..)
 import Types.User exposing (..)
+import Varroa.Thresholds as VarroaThresholds
 
 
 updateData : Msg -> Model -> Maybe ( Model, Cmd Msg )
@@ -143,6 +144,11 @@ updateData msg model =
                                     , enableQueenRearing = settings.enableQueenRearing
                                     , enableBreedingEvaluation = settings.enableBreedingEvaluation
                                     , enableVarroaMonitoring = settings.enableVarroaMonitoring
+                                    , varroaThresholds = settings.varroaThresholds
+                                    , varroaThresholdDraft = VarroaThresholds.draftFromThresholds (settings.language == EN) settings.varroaThresholds
+                                    , varroaThresholdError = Nothing
+                                    , varroaThresholdNotice = Nothing
+                                    , varroaThresholdTablesExpanded = []
                                     , defaultGraftCount = settings.defaultGraftCount
                                     , starterDurationDays = settings.starterDurationDays
                                     , isolationDay = settings.isolationDay

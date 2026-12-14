@@ -1,5 +1,39 @@
 # Changelog
 
+## [2026-12-14] Wykres warrozy pokazuje pomiary obu metod naraz
+
+- Naprawiono pomijanie pomiarów drugiego rodzaju na wykresie warrozy: bez ręcznego wyboru wykres domyślnie pokazuje pomiary obu metod naraz, gdy pasieka ma dane obu rodzajów (a wyłącznie jednej metody — pomiary tej metody), więc dodanie pomiarów jedną metodą nie ukrywa starszych pomiarów drugą metodą (`Views/PasieczyskoTowarowe.elm`); selektor podglądu ma trzecią opcję „Obie metody” (`varroa-method-option-wszystkie`), a ręczny wybór jednej metody zachowuje dotychczasowe filtrowanie, jednostkę, progi i licznik pominiętych (`Update/Varroa.elm`, `Varroa/Chart.elm`).
+- W widoku obu metod punkty osyp rysowane są jako kółka, a testu pudrowego jako kwadraty (z wpisami w legendzie), trendy i pasmo odniesienia liczone są osobno per ul i metoda, tabela danych podaje jednostkę per punkt, a linie i strefy progów nie są rysowane (progi obu metod mają różne jednostki); zaktualizowano podpowiedź o zmianie metody pasieki, specyfikację `varroa-monitoring` (zapisane Grill me), README oraz testy Elm i E2E.
+
+## [2026-12-14] Selektor podglądu metody na wykresie warrozy
+
+- Dodano selektor podglądu metody (naturalny osyp / test pudrowy) pod legendą linii typów, a nad selektorem uli („Wszystkie”), stylizowany jak przyciski wyboru ula (`varroa-method-selector`, `Varroa/Chart.elm`); przełącza tylko podgląd wykresu — pomiary, jednostkę i progi wybranej metody — bez zmiany zapisanej metody pasieki (reset przy wejściu do podwidoku i zmianie metody pasieki).
+- Pomiary niosą teraz metodę z notatek przez payload JS→Elm (`notes.mjs`, dekoder payloadu), więc wykres filtruje serie po metodzie podglądu, a pomiary drugiej metody zwiększają licznik pominiętych (`Views/PasieczyskoTowarowe.elm`); dodano testy Elm i E2E oraz wymaganie w specyfikacji `varroa-monitoring`.
+
+## [2026-12-14] Skuteczność leczenia warrozy (OpenSpec `skutecznosc-leczenia-warrozy`)
+
+- Dodano sekcję „Skuteczność leczenia” w sekcji „Monitorowanie warrozy” karty ula towarowego (`Views/VarroaPanel.elm`, renderowanej z `Views/HiveDetail.elm`): osobne formularze pomiaru przed zabiegiem i po zabiegu dla bieżącej metody pasieki (osyp: daty wkładki i liczba roztoczy; test pudrowy: data, liczba pszczół i liczba roztoczy) oraz wyliczaną procentową redukcję roztoczy z najnowszej pary pomiarów tej samej metody, zaokrągloną do liczby całkowitej (`Varroa/Treatment.elm`, `Update/Varroa.elm`, `Types/Core.elm`).
+- Każdy pomiar zapisuje się przez `jsSaveVarroaMeasurement` jako zwykła notatka ula w formacie `[BeeLog warroza v1]` z dodatkową linią `[LECZENIE] przed|po` — bez nowej kolekcji — widoczna w notatkach ula i na wykresie warrozy; pomiar po zabiegu jest zablokowany (przycisk nieaktywny i strażnik w update) do czasu zarejestrowania pomiaru przed, a pomiar przed równy 0 pokazuje, że skuteczności nie da się wyliczyć.
+- Dodano tłumaczenia PL/EN nowych etykiet w `I18n/HiveDetail.elm` (oraz brakujące etykiety panelu warrozy w tym plastrze), testy Elm (`VarroaTest` — czysta logika, update i widok; `LanguageTest` — korpus i18n) i scenariusz E2E przepływu przed → po z wynikiem 75% (`e2e/views/commercial/varroa.spec.js`); zaktualizowano README, macierz E2E i kolejkę specyfikacji (`skutecznosc-leczenia-warrozy` oznaczone jako zrobione i usunięte z kolejki).
+
+## [2026-12-14] Progi porażenia warrozą (OpenSpec `progi-warrozy`)
+
+- Dodano globalne progi bezpieczeństwa i alarmowe w `users/{uid}.varroaThresholds` (9 miesięcy III–XI × 2 metody × 2 poziomy, wartości domyślne z wytycznych, tolerancyjny dekoder bez migracji) oraz edytor w sekcji „Monitorowanie warrozy” w Ustawieniach: dwie zwijane tabele, szkic z walidacją (`safe <= alarm`, zakresy, przecinek dziesiętny), jeden zapis „Zapisz progi” i „Przywróć domyślne” tylko dla szkicu (`Varroa/Thresholds.elm`, `Views/Settings.elm`, `Types/{Core,Decoders}.elm`, `settings.mjs`).
+- Wykres monitorowania rysuje dla metody bieżącej pasieki interpolowane linie progowe i strefy bezpieczna/ostrzegawcza/ryzyka (przedłużone poza sezon i przez granicę roku), uwzględnia próg alarmowy na osi Y oraz wyjaśnia progi w legendzie i opisie — bez wpływu na serie, trendy, tabelę danych i `ignoredCount` (`Varroa/Chart.elm`).
+- Dodano testy Elm (`Varroa/ThresholdsTest`, edytor i wykres w `VarroaTest`, korpusy I18n w `LanguageTest`) i scenariusze E2E edytora progów oraz linii/stref na wykresie; zsynchronizowano delty do specyfikacji głównych `varroa-monitoring` i `settings-and-user`. Zaktualizowano kolejkę specyfikacji (`progi-warrozy` oznaczone jako zrobione i usunięte z kolejki).
+
+## [2026-12-14] Akcje w ulu towarowym (OpenSpec `akcje-ule-towarowe`)
+
+- Dodano sekcję „Akcje” w karcie ula towarowego z pięcioma działaniami: odkład bez matki, odkład z matką, zsyaniec, ścinanie mateczników i miodobranie; etykiety i klucze notatki tłumaczone PL/EN (`Types.Core.elm`, `I18n/HiveActions.elm`, `Views/HiveDetail.elm`).
+- Odkład bez matki, odkład z matką i miodobranie otwierają popup z walidacją liczby ramek (≥ 1); zsyaniec i ścinanie mateczników zapisują notatkę bezpośrednio bez popupu; każda akcja tworzy jedną notatkę ze znacznikiem `[BeeLog akcja ula]` i kluczami `[AKCJA]`, `[DATA]`, `[RAMEK]` (gdy dotyczy), `[AUTOR]` przez `jsSaveNote` (`Update/HiveActions.elm`, `Ports.elm`).
+- Popup wspiera Escape (zamknięcie bez zapisu), powrót fokusu do przycisku otwierającego oraz anulowanie; dodano testy jednostkowe Elm (`HiveActionsTest`) i 7 scenariuszy E2E (`e2e/views/commercial/hive-detail.spec.js`).
+- Zaktualizowano kolejkę specyfikacji (`akcje-ule-towarowe` oznaczone jako zrobione i usunięte z kolejki).
+
+## [2026-12-14] Ustawienia — osobna sekcja „Monitorowanie warrozy”, wszystkie sekcje domyślnie zwinięte
+
+- Wyciągnięto globalny przełącznik „Włącz monitorowanie warrozy” z sekcji „Pasieczyska towarowe” do własnej, niezależnie zwijanej sekcji „Monitorowanie warrozy” w Ustawieniach (bezpośrednio po pasieczyskach; ta sama zależność od modułu towarowego, zapis i `data-testid` przełącznika bez zmian) oraz dodano tytuł sekcji PL/EN w `I18n.Settings`.
+- Wszystkie sekcje Ustawień są teraz domyślnie zwinięte (też profil publiczny; `expandedSettingsSections = []` w `Main.elm`). Zaktualizowano specyfikacje `settings-and-user` (zapisane Grill me), `ui-ux-settings` i `apiary-public-page-and-directory`, README, kolejkę specyfikacji (korekta 2026-12-14 (6) warrozy) oraz testy E2E Ustawień i profilu publicznego.
+
 ## [2026-12-14] Naprawa niestabilnego testu kalendarza hodowli matek (sesja E2E po przeładowaniu)
 
 - Wstrzyknięta w testach sesja E2E (`__E2E_AUTH__`) jest zapisywana przy ładowaniu ustawień i odtwarzana przy starcie aplikacji w trybie `__E2E__` (`frontend/src/js/settings.mjs`, `frontend/src/js/auth.mjs`; czyszczona przy wylogowaniu), dzięki czemu pełne przeładowanie strony (np. HMR Vite) nie wylogowuje użytkownika w trakcie testu — naprawa timeoutu `main-menu-toggle` w `e2e/views/queen-rearing/calendar.spec.js`; setup testu dodatkowo czeka na gotowość portów Elm i widoczność przycisku menu.
@@ -1571,3 +1605,22 @@
 
 - Zaktualizowano specyfikacje E2E (`apiary-lists`, `commercial-apiaries`, `commercial-hive-breeding-evaluation`, `commercial-hive-work-frame`, `component-standards`, `cross-view-data-sync`, `firebase-usage-analytics`, `hive-note-todo-tag`, `login-and-settings`, `mating-apiaries`, `note-tagging`, `performance`, `privacy-and-consent`, `responsive-layout`, `varroa-monitoring`), które po zalogowaniu oczekiwały listy pasieczysk: przechodzą teraz z widoku To-Do do połączonej listy pasieczysk przyciskiem wstecz (helper `openApiariesList` lub równoważny krok w helperze inicjalizacji/boot).
 - Pełny zestaw `make e2e_test` przechodzi (120 testów); README przejrzane — zmiana wyłącznie w testach, bez wpływu na opisane tam funkcje, cele ani konfigurację.
+
+## [2026-12-14] Varroa chart hidden table header
+
+- Made the hidden data table header row ("Ul", "Data", "Liczba roztoczy") invisible in the varroa chart.
+
+## [2026-12-14] Varroa chart whole season button
+
+- Added "Cały sezon" button in varroa chart date filter setting range to Mar 1–Nov 30 of current year.
+
+## [2026-12-14] Nowy OpenSpec: progi bezpieczeństwa i alarmowe warrozy
+
+- Dodano zmianę OpenSpec `progi-warrozy` (proposal, design, tasks, notes z sesją Grill me i dwie delta-specyfikacje) opisującą edytor progów w sekcji „Monitorowanie warrozy” w Ustawieniach: dwie zwijane tabele (naturalny osyp, test pudrowy) z kolumnami miesiąca, poziomu bezpiecznego i alarmowego dla marca–listopada.
+- Wykres warrozy ma rysować progi metody bieżącej pasieki jako linie łamane interpolowane między miesiącami (styczeń–luty = wartość marcowa, grudzień = listopadowa) oraz trzy zacieniowane strefy (jasnozielona, żółta, czerwona) i legendę wyjaśniającą progi oraz strefy; wartości zapisywane globalnie w `users/{uid}.varroaThresholds` z domyślnymi wartościami orientacyjnymi.
+- Zaktualizowano kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (nowa pozycja 9a, zależności i ścieżka krytyczna); README przejrzane — funkcja jest dopiero propozycją, więc opis pozostał bez zmian.
+
+## [2026-12-14] Wykres warrozy — ukryta tabela danych
+
+- Cała tabela „Dane wykresu warrozy” (podpis, nagłówki „Ul”, „Data”, „Liczba roztoczy” i wiersze pomiarów) jest teraz wizualnie ukryta przez opakowanie `varroa-data-table-wrapper`; pozostaje w DOM jako tekstowy opis wykresu dla czytników ekranu.
+- Dodano asercję E2E sprawdzającą, że tabela danych wykresu warrozy istnieje, ale jest ukryta wizualnie.

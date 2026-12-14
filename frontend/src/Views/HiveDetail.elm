@@ -4,7 +4,9 @@ import Html exposing (..)
 import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Html.Keyed as Keyed
+import Json.Decode as Decode
 import I18n.HiveDetail exposing (HiveDetailTranslations)
+import I18n.HiveActions exposing (HiveActionsTranslations)
 import Notes.Tags as NoteTags
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
@@ -17,8 +19,8 @@ import Views.VarroaPanel as VarroaPanel
 import Views.WorkFramePanel exposing (workFramePanel)
 
 
-hiveDetailView : HiveDetailTranslations -> User -> { apiaryId : String, hiveId : String, hiveName : String } -> Model -> Html Msg
-hiveDetailView t user info model =
+hiveDetailView : HiveDetailTranslations -> HiveActionsTranslations -> User -> { apiaryId : String, hiveId : String, hiveName : String } -> Model -> Html Msg
+hiveDetailView t a user info model =
     let
         maybeHive =
             List.head (List.filter (\h -> h.id == info.hiveId) model.hives)
@@ -36,12 +38,12 @@ hiveDetailView t user info model =
                     info.apiaryId
 
         maybeApiary =
-            List.head (List.filter (\a -> a.id == actualApiaryId) model.apiaries)
+            List.head (List.filter (\apiary -> apiary.id == actualApiaryId) model.apiaries)
 
         apiaryName =
             case maybeApiary of
-                Just a ->
-                    a.name
+                Just apiary ->
+                    apiary.name
 
                 Nothing ->
                     "Pasieka"
@@ -520,6 +522,8 @@ hiveDetailView t user info model =
                                 ]
                             ]
                         ]
+                , hiveActionsSection t a hive actualApiaryId user model
+                , actionPopupView t a hive actualApiaryId user model
                 , hr [] []
                 , h3 [ style "color" headingColor ] [ text (t.localize "Notatki") ]
                 , div [ style "margin-bottom" "15px" ]
@@ -569,3 +573,123 @@ hiveDetailView t user info model =
                         "Ładowanie ula..."
                     )
                 ]
+
+
+hiveActionsSection : HiveDetailTranslations -> HiveActionsTranslations -> Hive -> String -> User -> Model -> Html Msg
+hiveActionsSection t a hive apiaryId user model =
+    let
+        headingColor =
+            if model.darkMode then
+                "#ffffff"
+
+            else
+                "#2c3e50"
+
+        actions =
+            [ ( OdkladBezMatki, "hive-action-odklad-bez-matki" )
+            , ( OdkladZMatka, "hive-action-odklad-z-matka" )
+            , ( Zsyaniec, "hive-action-zsyaniec" )
+            , ( ScinanieMatecznikow, "hive-action-scinanie-matecznikow" )
+            , ( Miodobranie, "hive-action-miodobranie" )
+            ]
+    in
+    div [ style "margin-top" "20px", style "margin-bottom" "20px" ]
+        [ h3 [ style "color" headingColor ] [ text (a.localize "Akcje") ]
+        , div [ class "ui-action-group", style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px" ]
+            (List.map
+                (\( action, testId ) ->
+                    let
+                        label =
+                            hiveActionLabel model.language action
+                    in
+                    if isFrameAction action then
+                        Ui.actionButton Ui.Primary
+                            [ onClick (OpenActionPopup action (Just testId))
+                            , attribute "data-testid" testId
+                            , style "min-width" "140px"
+                            , style "padding" "10px 16px"
+                            , style "font-size" "15px"
+                            ]
+                            [ text label ]
+                    else
+                        Ui.actionButton Ui.Primary
+                            [ onClick (SaveAction apiaryId hive.id action "")
+                            , attribute "data-testid" testId
+                            , style "min-width" "140px"
+                            , style "padding" "10px 16px"
+                            , style "font-size" "15px"
+                            ]
+                            [ text label ]
+                )
+                actions
+            )
+        ]
+
+
+actionPopupView : HiveDetailTranslations -> HiveActionsTranslations -> Hive -> String -> User -> Model -> Html Msg
+actionPopupView t a hive apiaryId user model =
+    case model.actionPopup of
+        Nothing ->
+            text ""
+
+        Just ( action, frameCount ) ->
+            let
+                title =
+                    hiveActionLabel model.language action ++ " – " ++ a.localize "Liczba ramek"
+
+                errorHtml =
+                    case model.actionError of
+                        Just msg ->
+                            [ div [ class "ui-field-error", attribute "data-testid" "hive-action-frame-error", style "color" "#dc2626", style "font-size" "14px", style "margin-top" "6px" ]
+                                [ text msg ]
+                            ]
+
+                        Nothing ->
+                            []
+            in
+            Ui.modalView
+                [ attribute "data-testid" "hive-action-popup"
+                , attribute "aria-label" title
+                , on "keydown"
+                    (Decode.field "key" Decode.string
+                        |> Decode.andThen
+                            (\key ->
+                                if key == "Escape" then
+                                    Decode.succeed CloseActionPopup
+
+                                else
+                                    Decode.fail "Not Escape"
+                            )
+                    )
+                ]
+                ( [ div [ style "padding" "20px", style "min-width" "300px", style "max-width" "90vw" ]
+                    [ h3 [ style "margin-top" "0" ] [ text title ]
+                    , label [ class "ui-label" ] [ text (a.localize "Liczba ramek:") ]
+                    , input
+                        [ type_ "text"
+                        , value frameCount
+                        , onInput UpdateFrameCount
+                        , placeholder (a.localize "np. 5")
+                        , class Ui.inputClass
+                        , attribute "data-testid" "hive-action-frame-count"
+                        , style "width" "100%"
+                        , style "padding" "8px"
+                        , style "font-size" "15px"
+                        ]
+                        []
+                    , div [ class "ui-form-actions", style "margin-top" "14px", style "display" "flex", style "gap" "10px", style "justify-content" "flex-end" ]
+                        [ Ui.actionButton Ui.Secondary
+                            [ onClick CloseActionPopup
+                            , attribute "data-testid" "hive-action-cancel"
+                            ]
+                            [ text (a.localize "Anuluj") ]
+                        , Ui.actionButton Ui.Primary
+                            [ onClick (SaveAction apiaryId hive.id action frameCount)
+                            , attribute "data-testid" "hive-action-save"
+                            ]
+                            [ text (a.localize "Zapisz") ]
+                        ]
+                    ]
+                    ]
+                    ++ errorHtml
+                )

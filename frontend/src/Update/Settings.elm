@@ -2,8 +2,10 @@ module Update.Settings exposing (updateSettings)
 
 import ModelSync exposing (..)
 import Types.Core exposing (..)
+import Types.Language exposing (Language(..))
 import Types.User exposing (..)
 import Types.Helpers exposing (..)
+import Varroa.Thresholds as VarroaThresholds
 
 
 updateSettings : Msg -> Model -> Maybe ( Model, Cmd Msg )
@@ -276,8 +278,21 @@ updateSettings msg model =
 
                         else
                             section :: model.expandedSettingsSections
-                 in
-                 ( { model | expandedSettingsSections = newExpanded }, Cmd.none )
+
+                    collapsingVarroa =
+                        section == SectionMonitorowanieWarrozy && List.member section model.expandedSettingsSections
+                in
+                ( { model
+                    | expandedSettingsSections = newExpanded
+                    , varroaThresholdTablesExpanded =
+                        if collapsingVarroa then
+                            []
+
+                        else
+                            model.varroaThresholdTablesExpanded
+                  }
+                , Cmd.none
+                )
                 )
 
         ToggleHiveSection section ->
@@ -329,6 +344,115 @@ updateSettings msg model =
                                     Cmd.none
                         in
                         ( newModel, cmd )
+                )
+
+        UpdateVarroaThresholdDraft month method_ level text ->
+            Just
+                (if model.enableVarroaMonitoring && model.enablePasieczyskaTowarowe then
+                    let
+                        updatedDraft =
+                            List.map
+                                (\row ->
+                                    if row.month /= month then
+                                        row
+
+                                    else
+                                        case ( method_, level ) of
+                                            ( "osyp", "safe" ) ->
+                                                { row | osypSafe = text }
+
+                                            ( "osyp", "alarm" ) ->
+                                                { row | osypAlarm = text }
+
+                                            ( "na100pszczol", "safe" ) ->
+                                                { row | powderSafe = text }
+
+                                            ( "na100pszczol", "alarm" ) ->
+                                                { row | powderAlarm = text }
+
+                                            _ ->
+                                                row
+                                )
+                                model.varroaThresholdDraft
+                    in
+                    ( { model | varroaThresholdDraft = updatedDraft, varroaThresholdError = Nothing, varroaThresholdNotice = Nothing }, Cmd.none )
+
+                 else
+                    ( model, Cmd.none )
+                )
+
+        ToggleVarroaThresholdTable method_ ->
+            Just
+                (let
+                    newExpanded =
+                        if List.member method_ model.varroaThresholdTablesExpanded then
+                            List.filter (\m -> m /= method_) model.varroaThresholdTablesExpanded
+
+                        else
+                            method_ :: model.varroaThresholdTablesExpanded
+                 in
+                 ( { model | varroaThresholdTablesExpanded = newExpanded }, Cmd.none )
+                )
+
+        RestoreDefaultVarroaThresholds ->
+            Just
+                (if model.enableVarroaMonitoring && model.enablePasieczyskaTowarowe then
+                    ( { model
+                        | varroaThresholdDraft = VarroaThresholds.draftFromThresholds (model.language == EN) VarroaThresholds.defaults
+                        , varroaThresholdError = Nothing
+                        , varroaThresholdNotice = Nothing
+                      }
+                    , Cmd.none
+                    )
+
+                 else
+                    ( model, Cmd.none )
+                )
+
+        SaveVarroaThresholds ->
+            Just
+                (if not (model.enableVarroaMonitoring && model.enablePasieczyskaTowarowe) then
+                    ( model, Cmd.none )
+
+                 else
+                    case VarroaThresholds.thresholdsFromDraft model.varroaThresholdDraft of
+                        Err _ ->
+                            ( { model
+                                | varroaThresholdError = Just "Nieprawidłowe wartości progów. Popraw pola oznaczone na czerwono i zapisz ponownie."
+                                , varroaThresholdNotice = Nothing
+                              }
+                            , Cmd.none
+                            )
+
+                        Ok parsed ->
+                            case VarroaThresholds.validate parsed of
+                                Err _ ->
+                                    ( { model
+                                        | varroaThresholdError = Just "Nieprawidłowe wartości progów. Popraw pola oznaczone na czerwono i zapisz ponownie."
+                                        , varroaThresholdNotice = Nothing
+                                      }
+                                    , Cmd.none
+                                    )
+
+                                Ok valid ->
+                                    let
+                                        newModel =
+                                            { model
+                                                | varroaThresholds = valid
+                                                , varroaThresholdDraft = VarroaThresholds.draftFromThresholds (model.language == EN) valid
+                                                , varroaThresholdError = Nothing
+                                                , varroaThresholdNotice = Just "Zapisano progi."
+                                            }
+
+                                        cmd =
+                                            case model.authState of
+                                                LoggedIn user ->
+                                                    saveSettings user newModel
+
+                                                _ ->
+                                                    Cmd.none
+                                    in
+                                    ( newModel, cmd )
                 )
 
         ToggleEnableVarroaMonitoring ->

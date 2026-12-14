@@ -2,17 +2,27 @@ module VarroaTest exposing (suite)
 
 import Dict
 import Expect
+import Html exposing (Html)
+import Html.Attributes as Attr
+import I18n exposing (translationsFor)
 import Json.Decode as Decode
 import Main exposing (Flags, init, update)
 import Test exposing (..)
+import Test.Html.Query as Query
+import Test.Html.Selector as Selector
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
+import Types.Language exposing (..)
+import Types.Note exposing (Note)
 import Types.User exposing (..)
 import Types.Decoders exposing (decodeHives, decodeVarroaMeasurementsPayload)
 import Types.Helpers exposing (dateToDays)
 import Url
 import Varroa.Chart as VarroaChart
 import Varroa.Measurement as VarroaMeasurement
+import Varroa.Thresholds as VarroaThresholds
+import Varroa.Treatment as VarroaTreatment
+import Views.VarroaPanel as VarroaPanel
 
 
 rootUrl : Url.Url
@@ -109,6 +119,74 @@ dayNumber year month day =
     toFloat (dateToDays year month day)
 
 
+thresholdChartHtml : VarroaThresholds.Thresholds -> List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float } } -> Html Msg
+thresholdChartHtml thresholds measurements =
+    VarroaChart.chartView
+        { apiaryId = "apiary-1"
+        , hives = [ baseHive ]
+        , measurements =
+            List.map
+                (\entry ->
+                    { hiveId = entry.hiveId
+                    , hiveName = entry.hiveName
+                    , measurements =
+                        List.map (\m -> { date = m.date, result = m.result, method = "osyp" }) entry.measurements
+                    }
+                )
+                measurements
+        , selectedHiveId = Nothing
+        , loading = False
+        , error = Nothing
+        , darkMode = False
+        , localize = identity
+        , isEnglish = False
+        , unit = "szt./dzień"
+        , dateFrom = "2026-06-01"
+        , dateTo = "2026-06-30"
+        , onSelectHive = \_ -> NoOp
+        , onSelectMethod = \_ -> NoOp
+        , onRefresh = NoOp
+        , onDateFromChange = \_ -> NoOp
+        , onDateToChange = \_ -> NoOp
+        , onClearDateRange = NoOp
+        , onWholeSeason = NoOp
+        , method = "osyp"
+        , thresholds = thresholds
+        }
+
+
+bothMethodsChartHtml : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float, method : String } } -> Html Msg
+bothMethodsChartHtml measurements =
+    VarroaChart.chartView
+        { apiaryId = "apiary-1"
+        , hives = [ baseHive ]
+        , measurements = measurements
+        , selectedHiveId = Nothing
+        , loading = False
+        , error = Nothing
+        , darkMode = False
+        , localize = identity
+        , isEnglish = False
+        , unit = "szt./dzień · %"
+        , dateFrom = "2026-06-01"
+        , dateTo = "2026-06-30"
+        , onSelectHive = \_ -> NoOp
+        , onSelectMethod = \_ -> NoOp
+        , onRefresh = NoOp
+        , onDateFromChange = \_ -> NoOp
+        , onDateToChange = \_ -> NoOp
+        , onClearDateRange = NoOp
+        , onWholeSeason = NoOp
+        , method = "wszystkie"
+        , thresholds = VarroaThresholds.defaults
+        }
+
+
+byTestId : String -> Selector.Selector
+byTestId testId =
+    Selector.attribute (Attr.attribute "data-testid" testId)
+
+
 suite : Test
 suite =
     describe "varroa monitoring"
@@ -164,7 +242,7 @@ suite =
                             , hives =
                                 [ { hiveId = "h-1"
                                   , hiveName = "Ul 1"
-                                  , measurements = [ { date = "2026-06-01", result = 2.5 } ]
+                                  , measurements = [ { date = "2026-06-01", result = 2.5, method = "osyp" } ]
                                   }
                                 ]
                             , ignoredCount = 1
@@ -543,7 +621,7 @@ suite =
                 \_ ->
                     let
                         json =
-                            """{"apiaryId":"apiary-1","hives":[{"hiveId":"h-1","hiveName":"Ul 1","measurements":[{"date":"2026-06-01","result":2.5},{"date":"2026-06-08","result":3}]}],"ignoredCount":2}"""
+                            """{"apiaryId":"apiary-1","hives":[{"hiveId":"h-1","hiveName":"Ul 1","measurements":[{"date":"2026-06-01","result":2.5,"method":"osyp"},{"date":"2026-06-08","result":3}]}],"ignoredCount":2}"""
 
                         decoded =
                             Decode.decodeString decodeVarroaMeasurementsPayload json
@@ -555,8 +633,8 @@ suite =
                                 [ { hiveId = "h-1"
                                   , hiveName = "Ul 1"
                                   , measurements =
-                                        [ { date = "2026-06-01", result = 2.5 }
-                                        , { date = "2026-06-08", result = 3 }
+                                        [ { date = "2026-06-01", result = 2.5, method = "osyp" }
+                                        , { date = "2026-06-08", result = 3, method = "" }
                                         ]
                                   }
                                 ]
@@ -564,5 +642,595 @@ suite =
                             }
                         )
                         decoded
+            ]
+        , describe "threshold editor in settings"
+            [ test "editing the draft does not change saved thresholds" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs [ UpdateVarroaThresholdDraft 6 "osyp" "safe" "2,5" ] (baseModel "osyp")
+
+                        june =
+                            List.filter (\row -> row.month == 6) model.varroaThresholdDraft
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal VarroaThresholds.defaults m.varroaThresholds
+                        , \_ -> Expect.equal (Just "2,5") (List.head june |> Maybe.map .osypSafe)
+                        , \m -> Expect.equal Nothing m.varroaThresholdError
+                        ]
+                        model
+            , test "saving valid thresholds updates saved values, draft and notice" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaThresholdDraft 6 "osyp" "safe" "2,5"
+                                , SaveVarroaThresholds
+                                ]
+                                (baseModel "osyp")
+
+                        june =
+                            List.filter (\row -> row.month == 6) model.varroaThresholdDraft
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal 5 (round (VarroaThresholds.monthValue "osyp" "safe" 6 m.varroaThresholds * 2))
+                        , \m -> Expect.equal Nothing m.varroaThresholdError
+                        , \m -> Expect.equal (Just "Zapisano progi.") m.varroaThresholdNotice
+                        , \_ -> Expect.equal (Just "2,5") (List.head june |> Maybe.map .osypSafe)
+                        ]
+                        model
+            , test "saving with safe above alarm keeps saved thresholds and shows an error" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaThresholdDraft 6 "osyp" "safe" "5"
+                                , UpdateVarroaThresholdDraft 6 "osyp" "alarm" "3"
+                                , SaveVarroaThresholds
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal VarroaThresholds.defaults m.varroaThresholds
+                        , \m -> Expect.equal True (m.varroaThresholdError /= Nothing)
+                        , \m -> Expect.equal Nothing m.varroaThresholdNotice
+                        ]
+                        model
+            , test "saving with a non-numeric draft value shows an error" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaThresholdDraft 6 "na100pszczol" "safe" "abc"
+                                , SaveVarroaThresholds
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.equal True (model.varroaThresholdError /= Nothing && model.varroaThresholds == VarroaThresholds.defaults)
+            , test "restoring defaults refills only the draft" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaThresholdDraft 6 "osyp" "safe" "9"
+                                , RestoreDefaultVarroaThresholds
+                                ]
+                                (baseModel "osyp")
+
+                        june =
+                            List.filter (\row -> row.month == 6) model.varroaThresholdDraft
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal VarroaThresholds.defaults m.varroaThresholds
+                        , \_ -> Expect.equal (Just "2") (List.head june |> Maybe.map .osypSafe)
+                        ]
+                        model
+            , test "threshold tables are collapsed again after collapsing the settings section" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ ToggleSettingsSection SectionMonitorowanieWarrozy
+                                , ToggleVarroaThresholdTable "osyp"
+                                , ToggleSettingsSection SectionMonitorowanieWarrozy
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.equal [] model.varroaThresholdTablesExpanded
+            , test "draft cannot be edited while varroa monitoring is disabled" <|
+                \_ ->
+                    let
+                        base =
+                            baseModel "osyp"
+
+                        model =
+                            applyMsgs [ UpdateVarroaThresholdDraft 6 "osyp" "safe" "9" ]
+                                { base | enableVarroaMonitoring = False }
+
+                        june =
+                            List.filter (\row -> row.month == 6) model.varroaThresholdDraft
+                    in
+                    Expect.equal (Just "2") (List.head june |> Maybe.map .osypSafe)
+            ]
+        , describe "thresholds on the chart"
+            [ test "y axis includes the alarm threshold above all measurements" <|
+                \_ ->
+                    let
+                        measurements =
+                            [ { hiveId = "h-1"
+                              , hiveName = "Ul 1"
+                              , measurements = [ { date = "2026-06-01", result = 1 }, { date = "2026-06-15", result = 1 } ]
+                              }
+                            ]
+                    in
+                    thresholdChartHtml VarroaThresholds.defaults measurements
+                        |> Query.fromHtml
+                        |> Query.has [ byTestId "varroa-axis-y-tick", Selector.text "5" ]
+            , test "chart shows threshold lines, zones, legend entries and description" <|
+                \_ ->
+                    let
+                        measurements =
+                            [ { hiveId = "h-1"
+                              , hiveName = "Ul 1"
+                              , measurements = [ { date = "2026-06-01", result = 2 }, { date = "2026-06-15", result = 2.5 } ]
+                              }
+                            ]
+
+                        query =
+                            Query.fromHtml (thresholdChartHtml VarroaThresholds.defaults measurements)
+                    in
+                    Expect.all
+                        [ \_ ->
+                            query
+                                |> Query.has [ byTestId "varroa-threshold-safe-line" ]
+                        , \_ ->
+                            query
+                                |> Query.has [ byTestId "varroa-threshold-alarm-line" ]
+                        , \_ ->
+                            query
+                                |> Query.has [ byTestId "varroa-threshold-zone-safe" ]
+                        , \_ ->
+                            query
+                                |> Query.has [ byTestId "varroa-threshold-zone-warning" ]
+                        , \_ ->
+                            query
+                                |> Query.has [ byTestId "varroa-threshold-zone-danger" ]
+                        , \_ ->
+                            query
+                                |> Query.has [ byTestId "varroa-legend-threshold-safe", Selector.text "Bezpieczny próg porażenia (szt./dzień)" ]
+                        , \_ ->
+                            query
+                                |> Query.has [ byTestId "varroa-legend-zone-danger", Selector.text "Strefa ryzyka" ]
+                        , \_ ->
+                            query
+                                |> Query.has [ byTestId "varroa-chart-description", Selector.text "wspólne dla wszystkich pasieczysk" ]
+                        ]
+                        ()
+            , test "threshold legend entries are hidden for empty chart data" <|
+                \_ ->
+                    thresholdChartHtml VarroaThresholds.defaults []
+                        |> Query.fromHtml
+                        |> Query.hasNot [ byTestId "varroa-legend-threshold-safe" ]
+            , test "thresholds do not change the hidden data table" <|
+                \_ ->
+                    let
+                        measurements =
+                            [ { hiveId = "h-1"
+                              , hiveName = "Ul 1"
+                              , measurements = [ { date = "2026-06-01", result = 2 }, { date = "2026-06-15", result = 2.5 } ]
+                              }
+                            ]
+
+                        highThresholds =
+                            { osyp = { safe = [ 50, 50, 50, 50, 50, 50, 50, 50, 50 ], alarm = [ 60, 60, 60, 60, 60, 60, 60, 60, 60 ] }
+                            , na100pszczol = VarroaThresholds.defaults.na100pszczol
+                            }
+
+                        tableHas thresholds =
+                            (thresholdChartHtml thresholds measurements
+                                |> Query.fromHtml
+                                |> Query.has [ byTestId "varroa-data-table", Selector.text "2026-06-15" ]
+                            )
+                    in
+                    Expect.all
+                        [ \_ -> tableHas VarroaThresholds.defaults
+                        , \_ -> tableHas highThresholds
+                        ]
+                        ()
+            ]
+        , describe "treatment efficacy"
+            (let
+                noteWith txt =
+                    { id = "note-t1"
+                    , text = txt
+                    , authorId = "user-1"
+                    , authorEmail = "user@example.test"
+                    , timestamp = ""
+                    , timestampEpoch = 0
+                    , timestampDate = ""
+                    , tags = [ "varroa" ]
+                    }
+
+                dropTreatmentNote stage insertion removal mites result =
+                    noteWith (VarroaMeasurement.formatNoteOsyp insertion removal mites result ++ "\n[LECZENIE] " ++ stage)
+
+                powderTreatmentNote stage date mites result =
+                    noteWith (VarroaMeasurement.formatNotePowder date 300 mites result ++ "\n[LECZENIE] " ++ stage)
+
+                beforeNote =
+                    dropTreatmentNote "przed" "2026-06-01" "2026-06-08" 84 12
+
+                afterNote =
+                    dropTreatmentNote "po" "2026-06-10" "2026-06-17" 21 3
+
+                panelHtml notes method =
+                    let
+                        base =
+                            baseModel method
+                    in
+                    VarroaPanel.varroaMonitoringPanel (translationsFor PL).hiveDetail
+                        { base | notes = notes, expandedHiveSections = [ "varroa" ] }
+                        baseHive
+                        "apiary-1"
+                        method
+             in
+             [ test "efficacy percent reduces, stays and can go negative" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> VarroaTreatment.efficacyPercent 12 3 |> Expect.equal (Just 75)
+                        , \_ -> VarroaTreatment.efficacyPercent 12 12 |> Expect.equal (Just 0)
+                        , \_ -> VarroaTreatment.efficacyPercent 12 15 |> Expect.equal (Just (-25))
+                        , \_ -> VarroaTreatment.efficacyPercent 3 1 |> Expect.equal (Just 67)
+                        , \_ -> VarroaTreatment.efficacyPercent 0 0 |> Expect.equal Nothing
+                        , \_ -> VarroaTreatment.efficacyPercent 0 5 |> Expect.equal Nothing
+                        ]
+                        ()
+             , test "treatment notes round-trip with stage, method, date and result" <|
+                \_ ->
+                    Expect.all
+                        [ \_ ->
+                            VarroaTreatment.parseNote beforeNote
+                                |> Expect.equal (Just { stage = VarroaTreatment.BeforeTreatment, method = "osyp", date = "2026-06-08", result = 12 })
+                        , \_ ->
+                            VarroaTreatment.parseNote afterNote
+                                |> Expect.equal (Just { stage = VarroaTreatment.AfterTreatment, method = "osyp", date = "2026-06-17", result = 3 })
+                        , \_ ->
+                            VarroaTreatment.parseNote (powderTreatmentNote "przed" "2026-06-08" 15 5)
+                                |> Expect.equal (Just { stage = VarroaTreatment.BeforeTreatment, method = "na100pszczol", date = "2026-06-08", result = 5 })
+                        , \_ ->
+                            VarroaTreatment.parseNote (noteWith (VarroaMeasurement.formatNoteOsyp "2026-06-01" "2026-06-08" 84 12))
+                                |> Expect.equal Nothing
+                        ]
+                        ()
+             , test "plain varroa notes without a treatment stage stay on the chart but are not treatment measurements" <|
+                \_ ->
+                    let
+                        plain =
+                            noteWith (VarroaMeasurement.formatNoteOsyp "2026-06-01" "2026-06-08" 84 12)
+                    in
+                    Expect.all
+                        [ \_ -> VarroaMeasurement.parseNote plain |> Expect.equal (Just { date = "2026-06-08", result = 12 })
+                        , \_ -> VarroaTreatment.measurementsFromNotes [ plain ] |> Expect.equal []
+                        ]
+                        ()
+             , test "latest pair pairs the newest after measurement with the preceding before measurement" <|
+                \_ ->
+                    let
+                        measurements =
+                            VarroaTreatment.measurementsFromNotes [ beforeNote, afterNote ]
+
+                        pair =
+                            VarroaTreatment.latestPair measurements
+                    in
+                    Expect.all
+                        [ \_ -> pair |> Maybe.map .before |> Maybe.map .date |> Expect.equal (Just "2026-06-08")
+                        , \_ -> pair |> Maybe.map .after |> Maybe.map .date |> Expect.equal (Just "2026-06-17")
+                        , \_ -> pair |> Maybe.andThen VarroaTreatment.efficacyForPair |> Expect.equal (Just 75)
+                        ]
+                        ()
+             , test "latest pair picks the most recent treatment cycle" <|
+                \_ ->
+                    let
+                        before2 =
+                            dropTreatmentNote "przed" "2026-07-01" "2026-07-08" 70 10
+
+                        after2 =
+                            dropTreatmentNote "po" "2026-07-10" "2026-07-17" 14 2
+
+                        pair =
+                            VarroaTreatment.latestPair (VarroaTreatment.measurementsFromNotes [ beforeNote, afterNote, before2, after2 ])
+                    in
+                    Expect.all
+                        [ \_ -> pair |> Maybe.map .before |> Maybe.map .date |> Expect.equal (Just "2026-07-08")
+                        , \_ -> pair |> Maybe.map .after |> Maybe.map .date |> Expect.equal (Just "2026-07-17")
+                        , \_ -> pair |> Maybe.andThen VarroaTreatment.efficacyForPair |> Expect.equal (Just 80)
+                        ]
+                        ()
+             , test "no pair without a before measurement or across different methods" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> VarroaTreatment.latestPair (VarroaTreatment.measurementsFromNotes [ afterNote ]) |> Expect.equal Nothing
+                        , \_ ->
+                            VarroaTreatment.latestPair (VarroaTreatment.measurementsFromNotes [ beforeNote, powderTreatmentNote "po" "2026-06-17" 9 3 ])
+                                |> Expect.equal Nothing
+                        , \_ ->
+                            VarroaTreatment.latestPair (VarroaTreatment.measurementsFromNotes [ dropTreatmentNote "przed" "2026-06-10" "2026-06-17" 84 12, dropTreatmentNote "po" "2026-06-01" "2026-06-08" 21 3 ])
+                                |> Expect.equal Nothing
+                        ]
+                        ()
+             , test "buildMeasurement writes a standard varroa note with the treatment stage" <|
+                \_ ->
+                    case VarroaTreatment.buildMeasurement VarroaTreatment.BeforeTreatment "osyp" "2026-06-01" "2026-06-08" "84" 0 "2026-06-20" of
+                        Ok built ->
+                            Expect.all
+                                [ \_ -> Expect.equal 12 built.result
+                                , \_ -> Expect.equal "2026-06-08" built.date
+                                , \_ -> Expect.equal True (String.contains "[BeeLog warroza v1]" built.text)
+                                , \_ -> Expect.equal True (String.contains "[WYNIK] 12" built.text)
+                                , \_ -> Expect.equal True (String.contains "[LECZENIE] przed" built.text)
+                                , \_ -> VarroaTreatment.parseNote (noteWith built.text) |> Expect.equal (Just { stage = VarroaTreatment.BeforeTreatment, method = "osyp", date = "2026-06-08", result = 12 })
+                                ]
+                                ()
+
+                        Err error ->
+                            Expect.fail ("unexpected error: " ++ Debug.toString error)
+             , test "buildMeasurement rejects invalid treatment measurements" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> VarroaTreatment.buildMeasurement VarroaTreatment.BeforeTreatment "osyp" "2026-06-01" "2026-06-08" "-1" 0 "2026-06-20" |> Expect.equal (Err VarroaTreatment.NegativeMites)
+                        , \_ -> VarroaTreatment.buildMeasurement VarroaTreatment.BeforeTreatment "osyp" "2026-06-01" "2026-06-01" "10" 0 "2026-06-20" |> Expect.equal (Err VarroaTreatment.ZeroDayPeriod)
+                        , \_ -> VarroaTreatment.buildMeasurement VarroaTreatment.BeforeTreatment "osyp" "2026-06-01" "2026-06-08" "10" 0 "2026-06-05" |> Expect.equal (Err VarroaTreatment.FutureDates)
+                        , \_ -> VarroaTreatment.buildMeasurement VarroaTreatment.AfterTreatment "na100pszczol" "2026-06-10" "" "5" 0 "2026-06-20" |> Expect.equal (Err VarroaTreatment.MissingBeeCount)
+                        , \_ -> VarroaTreatment.buildMeasurement VarroaTreatment.BeforeTreatment "osyp" "2026-06-01" "2026-06-08" "abc" 0 "2026-06-20" |> Expect.equal (Err VarroaTreatment.InvalidMiteCount)
+                        ]
+                        ()
+             , test "saving the after measurement without a before measurement is blocked" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaTreatmentField "po" "insertionDate" "2026-06-10"
+                                , UpdateVarroaTreatmentField "po" "removalDate" "2026-06-17"
+                                , UpdateVarroaTreatmentField "po" "miteCount" "21"
+                                , SaveVarroaTreatmentMeasurement "apiary-1" "h-1" "po"
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal (Just "Najpierw zarejestruj pomiar przed zabiegiem.") m.varroaTreatmentError
+                        , \m -> Expect.equal Nothing m.varroaTreatmentPendingStage
+                        ]
+                        model
+             , test "saving the before measurement marks it pending without an error" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaTreatmentField "przed" "insertionDate" "2026-06-01"
+                                , UpdateVarroaTreatmentField "przed" "removalDate" "2026-06-08"
+                                , UpdateVarroaTreatmentField "przed" "miteCount" "84"
+                                , SaveVarroaTreatmentMeasurement "apiary-1" "h-1" "przed"
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal Nothing m.varroaTreatmentError
+                        , \m -> Expect.equal (Just "przed") m.varroaTreatmentPendingStage
+                        ]
+                        model
+             , test "saving the after measurement works once a before note exists" <|
+                \_ ->
+                    let
+                        base =
+                            baseModel "osyp"
+
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaTreatmentField "po" "insertionDate" "2026-06-10"
+                                , UpdateVarroaTreatmentField "po" "removalDate" "2026-06-17"
+                                , UpdateVarroaTreatmentField "po" "miteCount" "21"
+                                , SaveVarroaTreatmentMeasurement "apiary-1" "h-1" "po"
+                                ]
+                                { base | notes = [ beforeNote ], currentDate = "2026-06-20" }
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal Nothing m.varroaTreatmentError
+                        , \m -> Expect.equal (Just "po") m.varroaTreatmentPendingStage
+                        ]
+                        model
+             , test "after measurement dated before the before measurement is blocked" <|
+                \_ ->
+                    let
+                        base =
+                            baseModel "osyp"
+
+                        model =
+                            applyMsgs
+                                [ UpdateVarroaTreatmentField "po" "insertionDate" "2026-06-01"
+                                , UpdateVarroaTreatmentField "po" "removalDate" "2026-06-03"
+                                , UpdateVarroaTreatmentField "po" "miteCount" "21"
+                                , SaveVarroaTreatmentMeasurement "apiary-1" "h-1" "po"
+                                ]
+                                { base | notes = [ beforeNote ], currentDate = "2026-06-20" }
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal True (m.varroaTreatmentError /= Nothing)
+                        , \m -> Expect.equal Nothing m.varroaTreatmentPendingStage
+                        ]
+                        model
+             , test "saved callback clears the pending stage form and shows a notice" <|
+                \_ ->
+                    let
+                        base =
+                            baseModel "osyp"
+
+                        model =
+                            applyMsgs [ VarroaMeasurementSaved { apiaryId = "apiary-1", hiveId = "h-1" } ]
+                                { base
+                                    | varroaTreatmentPendingStage = Just "po"
+                                    , varroaTreatmentAfterInsertionDate = "2026-06-10"
+                                    , varroaTreatmentAfterMiteCount = "21"
+                                }
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal "" m.varroaTreatmentAfterInsertionDate
+                        , \m -> Expect.equal "" m.varroaTreatmentAfterMiteCount
+                        , \m -> Expect.equal Nothing m.varroaTreatmentPendingStage
+                        , \m -> Expect.equal (Just "Zapisano pomiar po zabiegu.") m.varroaTreatmentNotice
+                        ]
+                        model
+             , test "panel shows the computed efficacy for a complete pair" <|
+                \_ ->
+                    panelHtml [ beforeNote, afterNote ] "osyp"
+                        |> Query.fromHtml
+                        |> Query.has [ byTestId "varroa-treatment-efficacy-result", Selector.text "Skuteczność leczenia: 75%" ]
+             , test "panel requires the before measurement before the after form is usable" <|
+                \_ ->
+                    let
+                        query =
+                            Query.fromHtml (panelHtml [] "osyp")
+                    in
+                    Expect.all
+                        [ \_ -> Query.has [ byTestId "varroa-treatment-after-hint", Selector.text "Najpierw zarejestruj pomiar przed zabiegiem." ] query
+                        , \_ -> Query.hasNot [ byTestId "varroa-treatment-efficacy-result" ] query
+                        , \_ -> Query.has [ byTestId "varroa-treatment-after-save", Selector.text "Zapisz pomiar po zabiegu" ] query
+                        ]
+                        ()
+             , test "panel shows the before measurement and asks for the after measurement" <|
+                \_ ->
+                    let
+                        query =
+                            Query.fromHtml (panelHtml [ beforeNote ] "osyp")
+                    in
+                    Expect.all
+                        [ \_ -> Query.has [ byTestId "varroa-treatment-before-summary", Selector.text "2026-06-08" ] query
+                        , \_ -> Query.has [ byTestId "varroa-treatment-after-summary", Selector.text "Brak pomiaru po zabiegu." ] query
+                        , \_ -> Query.hasNot [ byTestId "varroa-treatment-efficacy-result" ] query
+                        ]
+                        ()
+             , test "panel explains that efficacy cannot be computed from a zero before measurement" <|
+                \_ ->
+                    let
+                        zeroBefore =
+                            dropTreatmentNote "przed" "2026-06-01" "2026-06-08" 0 0
+
+                        zeroAfter =
+                            dropTreatmentNote "po" "2026-06-10" "2026-06-17" 0 0
+                    in
+                    panelHtml [ zeroBefore, zeroAfter ] "osyp"
+                        |> Query.fromHtml
+                        |> Query.has [ byTestId "varroa-treatment-efficacy-result", Selector.text "Nie można wyliczyć skuteczności, ponieważ pomiar przed zabiegiem wynosi 0." ]
+             ]
+            )
+        , describe "chart method preview selector"
+            [ test "selecting a chart method sets only the preview override" <|
+                \_ ->
+                    let
+                        base =
+                            baseModel "osyp"
+
+                        model =
+                            applyMsgs [ SelectVarroaChartMethod "na100pszczol" ] base
+
+                        apiaryMethod =
+                            List.head model.apiaries |> Maybe.map .varroaMonitoringMethod
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal (Just "na100pszczol") m.varroaChartMethod
+                        , \_ -> Expect.equal (Just "osyp") apiaryMethod
+                        ]
+                        model
+            , test "invalid preview method falls back to osyp" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs [ SelectVarroaChartMethod "bogus" ] (baseModel "na100pszczol")
+                    in
+                    Expect.equal (Just "osyp") model.varroaChartMethod
+            , test "entering the varroa subview resets the preview override" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ SelectVarroaChartMethod "na100pszczol"
+                                , ToggleVarroaSubView "apiary-1" CHSubViewVarroa
+                                ]
+                                (baseModel "osyp")
+                    in
+                    Expect.equal Nothing model.varroaChartMethod
+            , test "changing the apiary method clears the preview override" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs
+                                [ SelectVarroaChartMethod "osyp"
+                                , SetApiaryVarroaMethod "apiary-1" "na100pszczol"
+                                ]
+                                (applyMsgs [ VarroaWholeSeason ] (baseModel "na100pszczol"))
+
+                        model2 =
+                            applyMsgs [ SelectVarroaChartMethod "osyp", SetApiaryVarroaMethod "apiary-1" "na100pszczol" ] (baseModel "osyp")
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal Nothing m.varroaChartMethod
+                        , \_ -> Expect.equal (Just "na100pszczol") (List.head model2.apiaries |> Maybe.map .varroaMonitoringMethod)
+                        ]
+                        model
+            , test "chart renders method options with the current method pressed" <|
+                \_ ->
+                    let
+                        measurements =
+                            [ { hiveId = "h-1"
+                              , hiveName = "Ul 1"
+                              , measurements = [ { date = "2026-06-01", result = 2 } ]
+                              }
+                            ]
+
+                        query =
+                            Query.fromHtml (thresholdChartHtml VarroaThresholds.defaults measurements)
+                    in
+                    Expect.all
+                        [ \_ -> Query.has [ byTestId "varroa-method-option-osyp", Selector.text "Naturalny osyp (szt./dzień)" ] query
+                        , \_ -> Query.has [ byTestId "varroa-method-option-na100pszczol", Selector.text "Test pudrowy (roztocze na 100 pszczół)" ] query
+                        , \_ -> Query.has [ byTestId "varroa-method-option-wszystkie", Selector.text "Obie metody" ] query
+                        ]
+                        ()
+            , test "selecting both methods sets the wszystkie preview override" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsgs [ SelectVarroaChartMethod "wszystkie" ] (baseModel "osyp")
+                    in
+                    Expect.equal (Just "wszystkie") model.varroaChartMethod
+            , test "both methods chart draws points and trends of both methods without threshold lines" <|
+                \_ ->
+                    let
+                        measurements =
+                            [ { hiveId = "h-1"
+                              , hiveName = "Ul 1"
+                              , measurements =
+                                    [ { date = "2026-06-01", result = 1, method = "osyp" }
+                                    , { date = "2026-06-15", result = 2, method = "osyp" }
+                                    , { date = "2026-06-01", result = 2, method = "na100pszczol" }
+                                    , { date = "2026-06-15", result = 4, method = "na100pszczol" }
+                                    ]
+                              }
+                            ]
+
+                        query =
+                            Query.fromHtml (bothMethodsChartHtml measurements)
+                    in
+                    Expect.all
+                        [ \_ -> Query.has [ byTestId "varroa-point-osyp" ] query
+                        , \_ -> Query.has [ byTestId "varroa-point-na100pszczol" ] query
+                        , \_ -> Query.hasNot [ byTestId "varroa-threshold-safe-line" ] query
+                        , \_ -> Query.hasNot [ byTestId "varroa-legend-threshold-safe" ] query
+                        , \_ -> Query.has [ byTestId "varroa-legend-method-osyp", Selector.text "kółko" ] query
+                        , \_ -> Query.has [ byTestId "varroa-legend-method-na100pszczol", Selector.text "kwadrat" ] query
+                        , \_ -> Query.has [ byTestId "varroa-data-table", Selector.text "1 szt./dzień" ] query
+                        , \_ -> Query.has [ byTestId "varroa-data-table", Selector.text "4 %" ] query
+                        , \_ -> Query.has [ byTestId "varroa-trend-line" ] query
+                        ]
+                        ()
             ]
         ]

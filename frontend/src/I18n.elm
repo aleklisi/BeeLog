@@ -5,6 +5,7 @@ import I18n.CommercialHives exposing (CommercialHivesTranslations)
 import I18n.Common exposing (CommonTranslations)
 import I18n.Errors
 import I18n.HiveDetail exposing (HiveDetailTranslations)
+import I18n.HiveActions exposing (HiveActionsTranslations)
 import I18n.MatingApiary exposing (MatingApiaryTranslations)
 import I18n.Modals exposing (ModalsTranslations)
 import I18n.Settings exposing (SettingsTranslations)
@@ -16,6 +17,7 @@ type alias Translations =
     { common : CommonTranslations
     , apiaryList : ApiaryListTranslations
     , hiveDetail : HiveDetailTranslations
+    , hiveActions : HiveActionsTranslations
     , modals : ModalsTranslations
     , ulikDetail : UlikDetailTranslations
     , matingApiary : MatingApiaryTranslations
@@ -45,6 +47,8 @@ translationsFor language =
             { raw | localize = chainLocalize language raw.localize commonRaw.localize, commercialApiaries = commonRaw.commercialApiaries, matingApiaries = commonRaw.matingApiaries, delete = commonRaw.delete, edit = commonRaw.edit }
         wrapHiveDetail raw =
             { raw | localize = chainLocalize language raw.localize commonRaw.localize, back = commonRaw.back }
+        wrapHiveActions raw =
+            { raw | localize = chainLocalize language raw.localize commonRaw.localize }
         wrapModals raw =
             { raw | localize = chainLocalize language raw.localize commonRaw.localize }
         wrapUlikDetail raw =
@@ -61,6 +65,9 @@ translationsFor language =
 
         hiveDetailRaw =
             pick I18n.HiveDetail.polish I18n.HiveDetail.english
+
+        hiveActionsRaw =
+            pick I18n.HiveActions.polish I18n.HiveActions.english
 
         modalsRaw =
             pick I18n.Modals.polish I18n.Modals.english
@@ -80,6 +87,7 @@ translationsFor language =
     { common = common
     , apiaryList = wrapApiaryList apiaryListRaw
     , hiveDetail = wrapHiveDetail hiveDetailRaw
+    , hiveActions = wrapHiveActions hiveActionsRaw
     , modals = wrapModals modalsRaw
     , ulikDetail = wrapUlikDetail ulikDetailRaw
     , matingApiary = wrapMatingApiary matingApiaryRaw
@@ -114,6 +122,7 @@ allTranslationValues t =
     I18n.Common.translationValues t.common
         ++ I18n.ApiaryList.translationValues t.apiaryList
         ++ I18n.HiveDetail.translationValues t.hiveDetail
+        ++ I18n.HiveActions.translationValues t.hiveActions
         ++ I18n.Modals.translationValues t.modals
         ++ I18n.UlikDetail.translationValues t.ulikDetail
         ++ I18n.MatingApiary.translationValues t.matingApiary

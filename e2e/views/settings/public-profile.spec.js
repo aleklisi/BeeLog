@@ -13,8 +13,12 @@ test.describe('SettingsView (profil publiczny)', { annotation: [{ type: 'openspe
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: /Ustawienia/ }).click();
 
-    await expect(page.getByTestId('settings-section-toggle-public-profile')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('settings-section-toggle-public-profile')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByTestId('settings-section-public-profile')).toHaveCount(0);
+
+    await page.getByTestId('settings-section-toggle-public-profile').click();
     await expect(page.getByTestId('settings-section-public-profile')).toBeVisible();
+    await expect(page.getByTestId('settings-section-toggle-public-profile')).toHaveAttribute('aria-expanded', 'true');
     await expect(page.getByTestId('public-profile-slug-help')).toContainText('pasieka-lisiecka');
     await expect(page.getByTestId('public-profile-latitude')).toHaveCount(0);
     await expect(page.getByTestId('public-profile-longitude')).toHaveCount(0);
