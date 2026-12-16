@@ -56,6 +56,8 @@ export function mapHiveDoc(docSnap, apiaryId, baseUrl) {
         nfcLink: data.nfcLink || data.nfcTagId || (baseUrl + '#hive/' + apiaryId + '/' + docSnap.id),
         queen: data.queen || { hasOpalit: false, color: "biały", number: "" },
         pollenTrap: data.pollenTrap || "brak",
+        pollenTrapSince: data.pollenTrapSince || "",
+        lastPollenCollectionDate: data.lastPollenCollectionDate || "",
         order: data.order !== undefined ? data.order : 0,
         korpusy: data.korpusy || [{ id: "1", hasQueen: false, hasExcluderAbove: false, hasFoilAbove: false, hasOpenEntrance: false }],
         usesWorkFrame: data.usesWorkFrame === true || data.usesWorkFrame === 'true',
@@ -129,7 +131,11 @@ function apiarySummaryPayload(apiaryId, data, summary, uliki, hives, baseUrl) {
         ulikStateCounts: summary.ulikStateCounts,
         frameTypeCounts: summary.frameTypeCounts,
         uliki: uliki || [],
-        hives: hives || []
+        hives: hives || [],
+        varroaMonitoringMethod: data.varroaMonitoringMethod === "na100pszczol" ? "na100pszczol" : "osyp",
+        pollenBottomTrapIntervalDays: data.pollenBottomTrapIntervalDays !== undefined ? data.pollenBottomTrapIntervalDays : 2,
+        pollenTopTrapIntervalDays: data.pollenTopTrapIntervalDays !== undefined ? data.pollenTopTrapIntervalDays : 7,
+        pollenTrappingEnabled: data.pollenTrappingEnabled === true
     };
 }
 
@@ -303,7 +309,10 @@ app.ports.jsCreateApiary.subscribe(async ({ name, apiaryType, uid }) => {
             apiaryType: apiaryType || "towarowe",
             adminId: uid,
             order: state.apiaries.length,
-            varroaMonitoringMethod: "osyp"
+            varroaMonitoringMethod: "osyp",
+            pollenBottomTrapIntervalDays: 2,
+            pollenTopTrapIntervalDays: 7,
+            pollenTrappingEnabled: false
         });
         saveE2EState(state);
         app.ports.apiariesReceived.send(state.apiaries);
@@ -319,7 +328,10 @@ app.ports.jsCreateApiary.subscribe(async ({ name, apiaryType, uid }) => {
             apiaryType: apiaryType || "towarowe",
             adminId: uid,
             order: beforeSnap.size,
-            varroaMonitoringMethod: "osyp"
+            varroaMonitoringMethod: "osyp",
+            pollenBottomTrapIntervalDays: 2,
+            pollenTopTrapIntervalDays: 7,
+            pollenTrappingEnabled: false
         });
         const afterSnap = await getDocs(apiariesQuery);
         trackReads(afterSnap.size);
@@ -329,18 +341,29 @@ app.ports.jsCreateApiary.subscribe(async ({ name, apiaryType, uid }) => {
     }
 });
 
-app.ports.jsUpdateApiary.subscribe(async ({ apiaryId, name, varroaMonitoringMethod }) => {
+app.ports.jsUpdateApiary.subscribe(async ({ apiaryId, name, varroaMonitoringMethod, pollenBottomTrapIntervalDays, pollenTopTrapIntervalDays, pollenTrappingEnabled }) => {
     const normalizedVarroaMethod = varroaMonitoringMethod === "na100pszczol" ? "na100pszczol" : "osyp";
+    const bottomInput = Number(pollenBottomTrapIntervalDays);
+    const topInput = Number(pollenTopTrapIntervalDays);
+    const normalizedBottom = Number.isFinite(bottomInput) && bottomInput >= 1 ? Math.floor(bottomInput) : 2;
+    const normalizedTop = Number.isFinite(topInput) && topInput >= 1 ? Math.floor(topInput) : 7;
+    const payload = {
+        name: name,
+        varroaMonitoringMethod: normalizedVarroaMethod,
+        pollenBottomTrapIntervalDays: normalizedBottom,
+        pollenTopTrapIntervalDays: normalizedTop,
+        pollenTrappingEnabled: pollenTrappingEnabled === true
+    };
     if (window.__E2E__) {
         const state = getE2EState();
-        state.apiaries = state.apiaries.map(a => a.id === apiaryId ? { ...a, name, varroaMonitoringMethod: normalizedVarroaMethod } : a);
+        state.apiaries = state.apiaries.map(a => a.id === apiaryId ? { ...a, ...payload } : a);
         saveE2EState(state);
         app.ports.apiariesReceived.send(state.apiaries);
         return;
     }
     try {
         const docRef = doc(db, "pasieczyska", apiaryId);
-        await updateDoc(docRef, { name: name, varroaMonitoringMethod: normalizedVarroaMethod });
+        await updateDoc(docRef, payload);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }

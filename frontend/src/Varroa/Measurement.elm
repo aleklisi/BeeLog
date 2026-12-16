@@ -13,6 +13,7 @@ marker =
 type alias Measurement =
     { date : String
     , result : Float
+    , method : String
     }
 
 
@@ -57,6 +58,13 @@ parseNote note =
         result =
             String.replace "," "." (field "WYNIK")
                 |> String.toFloat
+
+        toMeasurement d r =
+            if isValidWorkFrameDate d && r >= 0 then
+                Just { date = d, result = r, method = method }
+
+            else
+                Nothing
     in
     if not (List.member marker lines) then
         Nothing
@@ -64,18 +72,10 @@ parseNote note =
     else
         case ( method, date, result ) of
             ( "osyp", d, Just r ) ->
-                if isValidWorkFrameDate d && r >= 0 then
-                    Just { date = d, result = r }
-
-                else
-                    Nothing
+                toMeasurement d r
 
             ( "na100pszczol", d, Just r ) ->
-                if isValidWorkFrameDate d && r >= 0 then
-                    Just { date = d, result = r }
-
-                else
-                    Nothing
+                toMeasurement d r
 
             _ ->
                 Nothing

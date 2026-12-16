@@ -49,6 +49,7 @@ saveSettings user model =
         , enableQueenRearing = model.enableQueenRearing
         , enableBreedingEvaluation = model.enableBreedingEvaluation
         , enableVarroaMonitoring = model.enableVarroaMonitoring
+        , enablePollenTrapping = model.enablePollenTrapping
         , varroaThresholds = VarroaThresholds.encode model.varroaThresholds
         , defaultGraftCount = model.defaultGraftCount
         , starterDurationDays = model.starterDurationDays

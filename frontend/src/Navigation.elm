@@ -1,4 +1,4 @@
-module Navigation exposing (maxNavigationHistory, NavigationHistoryMode(..), isRecordableView, recordHistory, applyNavigation, pushPathCmd, navigateToView)
+module Navigation exposing (maxNavigationHistory, NavigationHistoryMode(..), isRecordableView, recordHistory, applyNavigation, pushPathCmd, navigateToView, loadVarroaTreatmentsCmds)
 
 import Browser.Navigation as Nav
 import Dict
@@ -13,6 +13,15 @@ import ModelSync exposing (syncApiaryContents, refreshTodo)
 maxNavigationHistory : Int
 maxNavigationHistory =
     20
+
+
+loadVarroaTreatmentsCmds : Model -> Cmd Msg
+loadVarroaTreatmentsCmds model =
+    Cmd.batch
+        (model.apiaries
+            |> List.filter (\apiary -> apiary.apiaryType /= "trutowisko")
+            |> List.map (\apiary -> jsLoadVarroaTreatments { apiaryId = apiary.id })
+        )
 
 
 pushPathCmd : Model -> String -> Cmd Msg
@@ -133,6 +142,7 @@ applyNavigation historyMode state model =
                                   else
                                     Cmd.none
                                 , jsLoadApiariesDetails ()
+                                , loadVarroaTreatmentsCmds model
                                 , if not model.queenRearingLoaded then
                                     jsLoadQueenRearing user.uid
 
@@ -147,6 +157,7 @@ applyNavigation historyMode state model =
                     Cmd.batch
                         [ jsSetActiveView [ "hives:" ++ apiaryId ]
                         , jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
+                        , jsLoadVarroaTreatments { apiaryId = apiaryId }
                         ]
 
                 UlikListView { apiaryId } ->

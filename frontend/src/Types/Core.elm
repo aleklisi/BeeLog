@@ -13,6 +13,7 @@ import Types.Ulik exposing (..)
 import Types.User exposing (..)
 import Url
 import Varroa.Thresholds as VarroaThresholds
+import Varroa.TreatmentForm as VarroaTreatmentForm
 
 
 type alias Apiary =
@@ -26,10 +27,13 @@ type alias Apiary =
     , ulikCount : Int
     , ulikStateCounts : Dict String Int
     , frameTypeCounts : Dict String Int
-    , uliki : List UlikWeselny
-    , hives : List Hive
-    , varroaMonitoringMethod : String
-    }
+     , uliki : List UlikWeselny
+     , hives : List Hive
+     , varroaMonitoringMethod : String
+     , pollenBottomTrapIntervalDays : Int
+     , pollenTopTrapIntervalDays : Int
+     , pollenTrappingEnabled : Bool
+     }
 
 type OrderCollection
     = Apiaries
@@ -62,6 +66,7 @@ type alias UserSettings =
     , trelloListIncubatorId : String
     , trelloListCompletedId : String
     , enableVarroaMonitoring : Bool
+    , enablePollenTrapping : Bool
     , varroaThresholds : VarroaThresholds.Thresholds
     }
 
@@ -101,12 +106,14 @@ type QueenRearingSubView
 type CommercialHiveSubView
     = CHSubViewHives
     | CHSubViewVarroa
+    | CHSubViewPollen
 
 type HiveDetailTab
     = StateTab
     | QueenTab
     | WorkFrameTab
     | VarroaTab
+    | VarroaTreatmentTab
     | EvaluationTab
     | PollenTab
     | SettingsTab
@@ -195,7 +202,11 @@ type alias Model =
     , showEditApiaryModal : Maybe Apiary
     , editApiaryNameInput : String
     , editApiaryVarroaMethodInput : String
-    , webNfcSupported : Bool
+     , editApiaryPollenBottomInput : String
+     , editApiaryPollenTopInput : String
+     , editApiaryPollenTrappingEnabled : Bool
+     , editApiaryPollenError : Maybe String
+     , webNfcSupported : Bool
     , baseUrl : String
     , nfcOperation : String
     , showDeleteApiaryModal : Maybe Apiary
@@ -324,6 +335,7 @@ type alias Model =
     , zapotrzebowanieSearched : Bool
     , zapotrzebowanieBlad : Maybe String
     , enableVarroaMonitoring : Bool
+    , enablePollenTrapping : Bool
     , commercialHiveSubView : CommercialHiveSubView
     , varroaSelectedHiveId : Maybe String
     , varroaChartDateFrom : String
@@ -337,20 +349,26 @@ type alias Model =
     , varroaFormBeeCount : Int
     , varroaFormResultPreview : String
     , varroaFormError : Maybe String
-    , varroaTreatmentBeforeInsertionDate : String
-    , varroaTreatmentBeforeRemovalDate : String
-    , varroaTreatmentBeforeMiteCount : String
-    , varroaTreatmentBeforeBeeCount : Int
-    , varroaTreatmentAfterInsertionDate : String
-    , varroaTreatmentAfterRemovalDate : String
-    , varroaTreatmentAfterMiteCount : String
-    , varroaTreatmentAfterBeeCount : Int
-    , varroaTreatmentError : Maybe String
-    , varroaTreatmentNotice : Maybe String
-    , varroaTreatmentPendingStage : Maybe String
+    , varroaTreatmentType : VarroaTreatmentForm.TreatmentType
+    , varroaTreatmentDateFrom : String
+    , varroaTreatmentDateTo : String
+    , varroaTreatmentAmount : String
+    , varroaTreatmentErrors : VarroaTreatmentForm.FormErrors
+    , varroaTreatmentSaving : Bool
     , varroaIgnoredCount : Int
     , varroaLoadedApiaryId : Maybe String
     , varroaChartMethod : Maybe String
+    , pollenFormDate : String
+    , pollenFormGrams : String
+    , pollenFormError : Maybe String
+    , pollenSaving : Bool
+    , pollenSelectedHiveId : Maybe String
+    , pollenChartDateFrom : String
+    , pollenChartDateTo : String
+    , pollenCollections : List { hiveId : String, hiveName : String, entries : List { date : String, grams : Float } }
+    , pollenLoading : Bool
+    , pollenError : Maybe String
+    , pollenLoadedApiaryId : Maybe String
     , varroaThresholds : VarroaThresholds.Thresholds
     , varroaThresholdDraft : List VarroaThresholds.DraftRow
     , varroaThresholdError : Maybe String
@@ -573,7 +591,10 @@ type Msg
     | CloseEditApiaryModal
     | UpdateEditApiaryNameInput String
     | UpdateEditApiaryVarroaMethodInput String
-    | CopyApiaryNfcLink
+     | UpdateEditApiaryPollenBottomInput String
+     | UpdateEditApiaryPollenTopInput String
+     | UpdateEditApiaryPollenTrappingEnabled Bool
+     | CopyApiaryNfcLink
     | WriteApiaryNfcLink
     | WebNfcSupportChanged Bool
     | NfcOperationChanged String
@@ -708,8 +729,10 @@ type Msg
     | ZapotrzebowanieSearch
     | ToggleZapotrzebowanieSection
     | ToggleEnableVarroaMonitoring
+    | ToggleEnablePollenTrapping
     | ToggleVarroaSubView String CommercialHiveSubView
     | VarroaMeasurementsReceived (Result String { apiaryId : String, hives : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float, method : String } }, ignoredCount : Int })
+    | VarroaTreatmentsReceived (Result String { apiaryId : String, hives : List { hiveId : String, notes : List Note } })
     | VarroaLoadMeasurements
     | VarroaLoadMeasurementsFinished
     | VarroaMeasurementError String
@@ -731,10 +754,27 @@ type Msg
     | RestoreDefaultVarroaThresholds
     | ToggleVarroaThresholdTable String
     | SaveVarroaMeasurement String String
-    | UpdateVarroaTreatmentField String String String
-    | SaveVarroaTreatmentMeasurement String String String
-    | VarroaMeasurementSaved { apiaryId : String, hiveId : String }
     | RefreshVarroaMeasurements
+    | SetVarroaTreatmentType VarroaTreatmentForm.TreatmentType
+    | UpdateVarroaTreatmentDateFrom String
+    | UpdateVarroaTreatmentDateTo String
+    | UpdateVarroaTreatmentAmount String
+    | SubmitVarroaTreatment String String
+    | VarroaTreatmentSaved { apiaryId : String, hiveId : String }
+    | MarkStripsRemoved String String Note
+    | StripsRemovedSaved { apiaryId : String, hiveId : String, noteId : String, text : String, stripsRemovedDate : String }
+    | UpdatePollenFormDate String
+    | UpdatePollenFormGrams String
+    | SubmitPollenCollection String String
+    | QuickPollenCollection String String
+    | PollenCollectionSaved { apiaryId : String, hiveId : String, date : String }
+    | PollenCollectionsReceived (Result String { apiaryId : String, hives : List { hiveId : String, hiveName : String, entries : List { date : String, grams : Float } }, ignoredCount : Int })
+    | PollenLoadCollections
+    | SelectPollenHive (Maybe String)
+    | UpdatePollenChartDateFrom String
+    | UpdatePollenChartDateTo String
+    | ClearPollenChartDateRange
+    | PollenWholeSeason
     | OpenActionPopup HiveAction (Maybe String)
     | CloseActionPopup
     | UpdateFrameCount String

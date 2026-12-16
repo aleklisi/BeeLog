@@ -1,5 +1,6 @@
 module HiveSectionsTest exposing (suite)
 
+import Dict
 import Expect
 import Hive.DetailTabs as DetailTabs
 import Html.Attributes as Attr
@@ -62,6 +63,8 @@ baseHive =
     , nfcLink = ""
     , queen = { hasOpalit = True, color = "blue", number = "12" }
     , pollenTrap = "brak"
+    , pollenTrapSince = ""
+    , lastPollenCollectionDate = ""
     , order = 0
     , korpusy = []
     , usesWorkFrame = False
@@ -70,6 +73,27 @@ baseHive =
     , lastWorkFrameCutDate = ""
     , breedingEvaluationEnabled = False
     , varroaMonitoringEnabled = False
+    }
+
+
+baseApiary : Apiary
+baseApiary =
+    { id = "a1"
+    , name = "Pasieka 1"
+    , apiaryType = "towarowe"
+    , adminId = "user-1"
+    , nfcLink = ""
+    , order = 0
+    , hiveCount = 1
+    , ulikCount = 0
+    , ulikStateCounts = Dict.empty
+    , frameTypeCounts = Dict.empty
+    , uliki = []
+    , hives = []
+    , varroaMonitoringMethod = "osyp"
+    , pollenBottomTrapIntervalDays = 2
+    , pollenTopTrapIntervalDays = 7
+    , pollenTrappingEnabled = True
     }
 
 
@@ -109,6 +133,7 @@ baseModel =
         , authState = LoggedIn baseUser
         , language = PL
         , hives = [ baseHive ]
+        , apiaries = [ baseApiary ]
         , viewState = HiveDetailView hiveInfo
     }
 
@@ -123,6 +148,8 @@ sampleNote id text epoch tags =
     , timestampEpoch = epoch
     , timestampDate = "2026-06-10"
     , tags = tags
+    , stripsRemoved = False
+    , stripsRemovedDate = ""
     }
 
 
@@ -141,7 +168,7 @@ suite =
             [ test "shows only always-present tabs when all conditional features are disabled" <|
                 \_ ->
                     Expect.equal
-                        [ StateTab, QueenTab, SettingsTab ]
+                        [ StateTab, QueenTab, VarroaTreatmentTab, SettingsTab ]
                         (DetailTabs.availableHiveDetailTabs baseModel baseHive)
             , test "orders all conditional tabs correctly when global and per-hive flags are enabled" <|
                 \_ ->
@@ -161,7 +188,7 @@ suite =
                             }
                     in
                     Expect.equal
-                        [ StateTab, QueenTab, WorkFrameTab, VarroaTab, EvaluationTab, PollenTab, SettingsTab ]
+                        [ StateTab, QueenTab, WorkFrameTab, VarroaTab, VarroaTreatmentTab, EvaluationTab, PollenTab, SettingsTab ]
                         (DetailTabs.availableHiveDetailTabs model hive)
             , test "hides varroa and evaluation tabs when global toggles are off even if hive flags are on" <|
                 \_ ->
@@ -174,8 +201,26 @@ suite =
                             }
                     in
                     Expect.equal
-                        [ StateTab, QueenTab, SettingsTab ]
+                        [ StateTab, QueenTab, VarroaTreatmentTab, SettingsTab ]
                         (DetailTabs.availableHiveDetailTabs baseModel hive)
+            , test "hides PollenTab and falls back to StateTab when apiary pollen trapping is disabled" <|
+                \_ ->
+                    let
+                        model =
+                            { baseModel | apiaries = [ { baseApiary | pollenTrappingEnabled = False } ] }
+
+                        hive =
+                            { baseHive | pollenTrap = "dennicowy" }
+                    in
+                    Expect.all
+                        [ \_ ->
+                            Expect.equal False
+                                (List.member PollenTab (DetailTabs.availableHiveDetailTabs model hive))
+                        , \_ ->
+                            Expect.equal StateTab
+                                (DetailTabs.effectiveHiveDetailTab { model | hiveDetailTab = PollenTab } hive)
+                        ]
+                        ()
             , test "falls back to StateTab when active conditional tab is no longer available" <|
                 \_ ->
                     Expect.equal StateTab
@@ -294,7 +339,7 @@ suite =
                                 |> Query.count (Expect.equal 0)
                         ]
                         ()
-            , test "PollenTab renders translated placeholder in PL and EN without forms" <|
+            , test "PollenTab renders the pollen collection form and history in PL and EN" <|
                 \_ ->
                     let
                         hive =
@@ -309,12 +354,28 @@ suite =
                     Expect.all
                         [ \_ ->
                             plQuery
-                                |> Query.find [ testId "hive-pollen-placeholder" ]
-                                |> Query.has [ Selector.text "Poławianie pyłku będzie dostępne wkrótce." ]
+                                |> Query.find [ testId "pollen-form-date" ]
+                                |> Query.has [ Selector.attribute (Attr.value "2026-06-10") ]
+                        , \_ ->
+                            plQuery
+                                |> Query.find [ testId "pollen-form-grams" ]
+                                |> Query.has [ Selector.attribute (Attr.value "") ]
+                        , \_ ->
+                            plQuery
+                                |> Query.find [ testId "pollen-form-save" ]
+                                |> Query.has [ Selector.text "Zapisz pobranie" ]
+                        , \_ ->
+                            plQuery
+                                |> Query.find [ testId "hive-special-notes" ]
+                                |> Query.has [ Selector.text "Historia pobrań pyłku" ]
                         , \_ ->
                             enQuery
-                                |> Query.find [ testId "hive-pollen-placeholder" ]
-                                |> Query.has [ Selector.text "Pollen trapping will be available soon." ]
+                                |> Query.find [ testId "pollen-form-save" ]
+                                |> Query.has [ Selector.text "Save collection" ]
+                        , \_ ->
+                            enQuery
+                                |> Query.find [ testId "hive-special-notes" ]
+                                |> Query.has [ Selector.text "Pollen collection history" ]
                         ]
                         ()
             , test "WorkFrameTab renders empty state, error with retry, and loaded special notes" <|
@@ -449,14 +510,10 @@ suite =
                                 , hiveSpecialNotesStatus = SpecialNotesLoaded []
                             }
 
-                        ( afterVarroa, _ ) =
-                            updateVarroa (VarroaMeasurementSaved { apiaryId = "a1", hiveId = "h1" }) varroaModel
-                                |> Maybe.withDefault ( varroaModel, Cmd.none )
                     in
                     Expect.all
                         [ \_ -> Expect.equal SpecialNotesLoading afterWf.hiveSpecialNotesStatus
                         , \_ -> Expect.equal SpecialNotesLoading afterEval.hiveSpecialNotesStatus
-                        , \_ -> Expect.equal SpecialNotesLoading afterVarroa.hiveSpecialNotesStatus
                         ]
                         ()
             , test "navigating to HiveDetailView resets hiveDetailTab to StateTab" <|

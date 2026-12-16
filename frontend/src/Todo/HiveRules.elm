@@ -2,12 +2,14 @@ module Todo.HiveRules exposing (hiveRules, noteDateString, todoNoteDescription)
 
 import Dict exposing (Dict)
 import Notes.Tags as NoteTags
+import Pollen.Alert as PollenAlert
 import Todo.QueenRearingRules exposing (batchRules, dateDiffDays, epochMsToDateString, queenRearingRules)
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
 import Types.Note exposing (..)
 import Types.Helpers exposing (addDaysToDateString, nextWorkFrameSection)
 import Types.Todo exposing (..)
+import Varroa.TreatmentForm as VarroaTreatmentForm
 
 
 hiveRules : Bool -> Dict String (List Note) -> Int -> String -> Dict String Apiary -> Hive -> List TodoItem
@@ -312,6 +314,113 @@ hiveRules english notesByHive currentEpoch currentDate apiaryDict hive =
                     Nothing ->
                         Nothing
 
+        pollenTrapItem =
+            case Dict.get apiaryId apiaryDict of
+                Just apiary ->
+                    if PollenAlert.isOverdue currentDate apiary hive then
+                        let
+                            reference =
+                                PollenAlert.referenceDate hive
+
+                            interval =
+                                PollenAlert.intervalDays apiary hive
+
+                            dueDate =
+                                addDaysToDateString interval reference
+
+                            elapsed =
+                                PollenAlert.daysSince reference currentDate
+                                    |> Maybe.withDefault interval
+
+                            trapLabel =
+                                if hive.pollenTrap == "dennicowy" then
+                                    if english then
+                                        "bottom-mounted"
+
+                                    else
+                                        "dennicowy"
+
+                                else if english then
+                                    "top-mounted"
+
+                                else
+                                    "powałkowy"
+                        in
+                        Just
+                            { id = todoItemId "hive" hive.id "pollen-trap-overdue"
+                            , severity = Warning
+                            , title =
+                                if english then
+                                    "Empty pollen trap: " ++ hive.name
+
+                                else
+                                    "Opróżnij poławiacz pyłku: " ++ hive.name
+                            , description =
+                                if english then
+                                    "The " ++ trapLabel ++ " pollen trap has not been emptied for " ++ String.fromInt elapsed ++ " days (interval: " ++ String.fromInt interval ++ ")."
+
+                                else
+                                    "Poławiacz " ++ trapLabel ++ " nie był opróżniany od " ++ String.fromInt elapsed ++ " dni (interwał: " ++ String.fromInt interval ++ ")."
+                            , target = target
+                            , dueDate =
+                                if dueDate /= "" then
+                                    Just dueDate
+
+                                else
+                                    Nothing
+                            , actionLabel =
+                                if english then
+                                    "Open Hive"
+
+                                else
+                                    "Otwórz ul"
+                            }
+
+                    else
+                        Nothing
+
+                Nothing ->
+                    Nothing
+
+        overdueStripsItems =
+            VarroaTreatmentForm.overdueStripsTreatments currentDate notes
+                |> List.head
+                |> Maybe.map
+                    (\parsed ->
+                        let
+                            dueDateStr =
+                                parsed.dateTo |> Maybe.withDefault ""
+                        in
+                        { id = todoItemId "hive" hive.id "varroa-strips-overdue"
+                        , severity = Critical
+                        , title =
+                            if english then
+                                "Remove varroa strips: " ++ hive.name
+
+                            else
+                                "Wyjmij paski na warrozę: " ++ hive.name
+                        , description =
+                            if english then
+                                "Varroa strips removal date passed (" ++ dueDateStr ++ "). Mark strips as removed in the Varroa Treatment tab."
+
+                            else
+                                "Termin wyjęcia pasków minął (" ++ dueDateStr ++ "). Odnotuj wyjęcie pasków w zakładce Zwalczanie Warrozy."
+                        , target = target
+                        , dueDate =
+                            if dueDateStr /= "" then
+                                Just dueDateStr
+
+                            else
+                                Nothing
+                        , actionLabel =
+                            if english then
+                                "Open Hive"
+
+                            else
+                                "Otwórz ul"
+                        }
+                    )
+
         todoNoteItems =
             notes
                 |> List.filter (\note -> NoteTags.containsTag NoteTags.todoTag note.tags)
@@ -337,7 +446,7 @@ hiveRules english notesByHive currentEpoch currentDate apiaryDict hive =
                         }
                     )
     in
-    List.filterMap identity [ noQueenItem, frameTypeItem, inspectionItem, workFrameItem ] ++ todoNoteItems
+    List.filterMap identity [ noQueenItem, frameTypeItem, inspectionItem, workFrameItem, pollenTrapItem, overdueStripsItems ] ++ todoNoteItems
 
 
 todoNoteDescription : Bool -> Note -> String

@@ -746,6 +746,12 @@ button.note-tag-chip.note-tag-leczenie {
     color: #ffffff;
 }
 
+button.note-tag-chip.note-tag-pylek {
+    background-color: #7c3aed;
+    border-color: #6d28d9;
+    color: #ffffff;
+}
+
 button.note-tag-chip.note-tag-todo {
     background-color: #ea580c;
     border-color: #c2410c;
@@ -858,6 +864,23 @@ button.note-tag-chip[data-testid="note-tag-filter-all"].is-selected {
     margin-left: 8px;
     border-radius: 9999px;
     background-color: #ea580c;
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1;
+    vertical-align: middle;
+    flex-shrink: 0;
+}
+
+.hive-pollen-alert {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-left: 8px;
+    border-radius: 9999px;
+    background-color: #7c3aed;
     color: #ffffff;
     font-size: 13px;
     font-weight: 800;

@@ -13,8 +13,11 @@ import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Views.HiveDetail exposing (hiveDetailView)
 import I18n.CommercialHives exposing (CommercialHivesTranslations)
+import Pollen.Alert as PollenAlert
+import Pollen.Chart as PollenChart
 import Ui.Components as Ui
 import Varroa.Chart as Chart
+import Varroa.TreatmentForm as VarroaTreatmentForm
 
 keyboardReorder : String -> String -> Attribute Msg
 keyboardReorder apiaryId hiveId =
@@ -36,6 +39,10 @@ keyboardReorder apiaryId hiveId =
 
 hiveListView : CommercialHivesTranslations -> User -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
 hiveListView t user info model =
+    let
+        pollenEnabled =
+            PollenAlert.enabledForApiaryId model.apiaries info.apiaryId
+    in
     div []
         [ Ui.pageHeader
             [ Ui.backButton [] (NavigateBack ApiariesView) t.back
@@ -47,6 +54,11 @@ hiveListView t user info model =
                 [ subviewTab t model info.apiaryId "commercial-hive-view-hives" CHSubViewHives (t.localize "Ule")
                 , if model.enableVarroaMonitoring then
                     subviewTab t model info.apiaryId "commercial-hive-view-varroa" CHSubViewVarroa (t.localize "Monitorowanie warrozy")
+
+                  else
+                    text ""
+                , if pollenEnabled then
+                    subviewTab t model info.apiaryId "commercial-hive-view-pollen" CHSubViewPollen (t.localize "Poławianie pyłku")
 
                   else
                     text ""
@@ -65,6 +77,14 @@ hiveListView t user info model =
 
                 CHSubViewVarroa ->
                     varroaView t info model
+
+                CHSubViewPollen ->
+                    if pollenEnabled then
+                        pollenView t info model
+
+                    else
+                        div []
+                            (List.map (hiveCardView t info.apiaryId model) (List.filter (\hive -> hive.apiaryId == info.apiaryId) model.hives))
             ]
         ]
 
@@ -250,6 +270,57 @@ varroaView t info model =
         ]
 
 
+pollenView : CommercialHivesTranslations -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
+pollenView t info model =
+    let
+        apiaryId =
+            info.apiaryId
+
+        hives =
+            List.filter (\hive -> hive.apiaryId == apiaryId) model.hives
+
+        hiveOptions =
+            List.map (\hive -> { id = hive.id, name = hive.name }) hives
+
+        collections =
+            if model.pollenLoadedApiaryId == Just apiaryId then
+                case model.pollenCollections of
+                    [] ->
+                        List.map (\hive -> { hiveId = hive.id, hiveName = hive.name, entries = [] }) hives
+
+                    entries ->
+                        entries
+
+            else
+                List.map (\hive -> { hiveId = hive.id, hiveName = hive.name, entries = [] }) hives
+
+        chartContent =
+            PollenChart.chartView
+                { apiaryId = apiaryId
+                , hives = hiveOptions
+                , collections = collections
+                , selectedHiveId = model.pollenSelectedHiveId
+                , loading = model.pollenLoading
+                , error = model.pollenError
+                , darkMode = model.darkMode
+                , localize = t.localize
+                , dateFrom = model.pollenChartDateFrom
+                , dateTo = model.pollenChartDateTo
+                , onSelectHive = SelectPollenHive
+                , onRefresh = PollenLoadCollections
+                , onDateFromChange = UpdatePollenChartDateFrom
+                , onDateToChange = UpdatePollenChartDateTo
+                , onClearDateRange = ClearPollenChartDateRange
+                , onWholeSeason = PollenWholeSeason
+                }
+    in
+    div [ attribute "data-testid" "pollen-chart-view" ]
+        [ chartContent
+        , div [ style "margin-top" "12px", style "font-size" "13px", style "color" (if model.darkMode then "#9ca3af" else "#4b5563"), attribute "data-testid" "pollen-chart-description" ]
+            [ text (t.localize "Wykres zbiera pobrania pyłku ze wszystkich uli tej pasieki. Nowe pobranie zapiszesz w karcie ula, w zakładce „Poławianie pyłku”, albo szybką akcją „Pobrano pyłek”.") ]
+        ]
+
+
 hiveCardView : CommercialHivesTranslations -> String -> Model -> Hive -> Html Msg
 hiveCardView t apiaryId model hive =
     let
@@ -261,6 +332,12 @@ hiveCardView t apiaryId model hive =
         isDragging = model.draggedOrderItem == Just { collection = CommercialHives, apiaryId = apiaryId, id = hive.id }
         hiveNotes = Dict.get hive.id model.notesByHive |> Maybe.withDefault []
         hasTodoNote = NoteTags.hasTodoTag hiveNotes
+        pollenOverdue =
+            List.head (List.filter (\apiary -> apiary.id == apiaryId) model.apiaries)
+                |> Maybe.map (\apiary -> PollenAlert.isOverdue model.currentDate apiary hive)
+                |> Maybe.withDefault False
+        stripsOverdue =
+            not (List.isEmpty (VarroaTreatmentForm.overdueStripsTreatments model.currentDate hiveNotes))
     in
     div [ class ("ui-card ui-card-interactive" ++ (if isDragging then " ui-card-dragging" else ""))
         , draggable "true"
@@ -285,6 +362,30 @@ hiveCardView t apiaryId model hive =
                         , attribute "role" "img"
                         , attribute "aria-label" (t.localize "Zadanie do zrobienia")
                         , title (t.localize "Zadanie do zrobienia")
+                        ]
+                        [ text "!" ]
+
+                  else
+                    text ""
+                , if pollenOverdue then
+                    span
+                        [ class "hive-pollen-alert"
+                        , attribute "data-testid" "commercial-hive-pollen-alert"
+                        , attribute "role" "img"
+                        , attribute "aria-label" (t.localize "Opróżnij poławiacz pyłku")
+                        , title (t.localize "Opróżnij poławiacz pyłku")
+                        ]
+                        [ text "!" ]
+
+                  else
+                    text ""
+                , if stripsOverdue then
+                    span
+                        [ class "hive-todo-indicator"
+                        , attribute "data-testid" "commercial-hive-strips-alert"
+                        , attribute "role" "img"
+                        , attribute "aria-label" (t.localize "Wyjmij paski na warrozę")
+                        , title (t.localize "Wyjmij paski na warrozę")
                         ]
                         [ text "!" ]
 

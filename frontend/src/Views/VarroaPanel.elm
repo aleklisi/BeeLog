@@ -7,7 +7,9 @@ import I18n.HiveDetail exposing (HiveDetailTranslations)
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
 import Ui.Components as Ui
+import Varroa.Measurement as VarroaMeasurement
 import Varroa.Treatment as VarroaTreatment
+import Varroa.TreatmentForm as VarroaTreatmentForm
 
 
 varroaMonitoringPanel : HiveDetailTranslations -> Model -> Hive -> String -> String -> Html Msg
@@ -69,18 +71,6 @@ varroaMonitoringPanel t model hive apiaryId method =
                 , miteCountField
                 ]
 
-        treatmentMeasurements =
-            VarroaTreatment.measurementsFromNotes model.notes
-
-        hasBeforeMeasurement =
-            List.any (\m -> VarroaTreatment.stageKey m.stage == "przed") treatmentMeasurements
-
-        treatmentPair =
-            VarroaTreatment.latestPair treatmentMeasurements
-
-        latestBefore =
-            VarroaTreatment.latestBefore treatmentMeasurements
-
         unitSuffix =
             if normalizedMethod == "na100pszczol" then
                 " %"
@@ -88,137 +78,90 @@ varroaMonitoringPanel t model hive apiaryId method =
             else
                 t.localize " szt./dzień"
 
-        summaryLine testId labelKey measurement =
-            p [ style "margin" "0", attribute "data-testid" testId ]
-                [ text (t.localize labelKey ++ measurement.date ++ " — " ++ String.fromFloat measurement.result ++ unitSuffix) ]
+        measurements =
+            List.filterMap VarroaMeasurement.parseNote model.notes
 
-        efficacySummary =
-            case treatmentPair of
-                Just pair ->
-                    div [ class "flex flex-col gap-1" ]
-                        [ summaryLine "varroa-treatment-before-summary" "Pomiar przed zabiegiem: " pair.before
-                        , summaryLine "varroa-treatment-after-summary" "Pomiar po zabiegu: " pair.after
-                        , case VarroaTreatment.efficacyForPair pair of
-                            Just percent ->
-                                p [ style "margin" "0", style "font-weight" "700", attribute "role" "status", attribute "data-testid" "varroa-treatment-efficacy-result" ]
-                                    [ text (t.localize "Skuteczność leczenia: " ++ String.fromInt percent ++ "%") ]
+        treatments =
+            List.filterMap VarroaTreatmentForm.parseNote model.notes
 
-                            Nothing ->
-                                p [ style "margin" "0", style "font-weight" "700", attribute "role" "status", attribute "data-testid" "varroa-treatment-efficacy-result" ]
-                                    [ text (t.localize "Nie można wyliczyć skuteczności, ponieważ pomiar przed zabiegiem wynosi 0.") ]
-                        ]
+        summaryLine measurement =
+            p [ style "margin" "0" ]
+                [ text (measurement.date ++ " — " ++ String.fromFloat measurement.result ++ unitSuffix) ]
 
-                Nothing ->
-                    case latestBefore of
-                        Just before ->
-                            div [ class "flex flex-col gap-1" ]
-                                [ summaryLine "varroa-treatment-before-summary" "Pomiar przed zabiegiem: " before
-                                , p [ style "margin" "0", attribute "data-testid" "varroa-treatment-after-summary" ]
-                                    [ text (t.localize "Brak pomiaru po zabiegu.") ]
-                                ]
+        treatmentRow treatment =
+            let
+                effectiveness =
+                    VarroaTreatment.efficacyForTreatment { dateFrom = treatment.dateFrom, dateTo = treatment.dateTo } measurements
+
+                dates =
+                    case treatment.dateTo of
+                        Just endDate ->
+                            treatment.dateFrom ++ " – " ++ endDate
 
                         Nothing ->
-                            p [ style "margin" "0", attribute "role" "status", attribute "data-testid" "varroa-treatment-before-summary" ]
-                                [ text (t.localize "Brak pomiaru przed zabiegiem.") ]
+                            treatment.dateFrom
 
-        stageMiteField stage miteCount =
-            label [ class "flex flex-col gap-1 text-sm" ]
-                [ text (t.localize "Liczba roztoczy")
-                , input [ class Ui.inputClass, type_ "number", Html.Attributes.min "0", Html.Attributes.step "any", value miteCount, onInput (\value -> UpdateVarroaTreatmentField stage "miteCount" value), attribute "data-testid" ("varroa-treatment-" ++ stage ++ "-mite-count") ] []
-                ]
+                typeLabel =
+                    VarroaTreatmentForm.treatmentTypeLabel t.isEnglish treatment.treatmentType
 
-        stageFields stage insertionDate removalDate miteCount beeCount =
-            let
-                prefix =
-                    "varroa-treatment-" ++ stage
+                missingBefore =
+                    p [ style "margin" "0" ] [ text (t.localize "Brak pomiaru przed zabiegiem.") ]
+
+                missingAfter =
+                    p [ style "margin" "0" ] [ text (t.localize "Brak pomiaru po zabiegu.") ]
+
+                beforeAfter =
+                    case ( effectiveness.before, effectiveness.after ) of
+                        ( Just before, Just after ) ->
+                            [ summaryLine before
+                            , summaryLine after
+                            ]
+
+                        ( Just before, Nothing ) ->
+                            [ summaryLine before
+                            , missingAfter
+                            ]
+
+                        ( Nothing, Just after ) ->
+                            [ missingBefore
+                            , summaryLine after
+                            ]
+
+                        _ ->
+                            [ missingBefore
+                            , missingAfter
+                            ]
+
+                efficacyLine =
+                    case effectiveness.percent of
+                        Just percent ->
+                            p [ style "margin" "0", style "font-weight" "700", attribute "role" "status" ]
+                                [ text (t.localize "Skuteczność: " ++ String.fromInt percent ++ "%") ]
+
+                        Nothing ->
+                            case ( effectiveness.before, effectiveness.after ) of
+                                ( Just before, Just after ) ->
+                                    if before.method /= after.method then
+                                        p [ style "margin" "0", style "font-weight" "700", attribute "role" "status" ]
+                                            [ text (t.localize "Brak pary pomiarów tej samej metody przed i po zabiegu.") ]
+
+                                    else
+                                        p [ style "margin" "0", style "font-weight" "700", attribute "role" "status" ]
+                                            [ text (t.localize "Nie można wyliczyć redukcji, ponieważ pomiar przed zabiegiem wynosi 0.") ]
+
+                                _ ->
+                                    text ""
             in
-            if normalizedMethod == "na100pszczol" then
-                let
-                    stagePowderDate =
-                        if String.trim insertionDate == "" then
-                            model.currentDate
-
-                        else
-                            insertionDate
-                in
-                [ label [ class "flex flex-col gap-1 text-sm" ]
-                    [ text (t.localize "Data pomiaru")
-                    , input [ class Ui.inputClass, type_ "date", value stagePowderDate, onInput (\value -> UpdateVarroaTreatmentField stage "insertionDate" value), attribute "data-testid" (prefix ++ "-date") ] []
-                    ]
-                , label [ class "flex flex-col gap-1 text-sm" ]
-                    [ text (t.localize "Liczba pszczół")
-                    , input [ class Ui.inputClass, type_ "number", Html.Attributes.min "1", Html.Attributes.step "1", value (String.fromInt beeCount), onInput (\value -> UpdateVarroaTreatmentField stage "beeCount" value), attribute "data-testid" (prefix ++ "-bee-count") ] []
-                    , span [ style "font-size" "12px", style "opacity" "0.85" ] [ text (t.localize "np. 300 (85 ml) albo 400 (100 ml)") ]
-                    ]
-                , stageMiteField stage miteCount
-                ]
-
-            else
-                [ label [ class "flex flex-col gap-1 text-sm" ]
-                    [ text (t.localize "Data włożenia wkładki")
-                    , input [ class Ui.inputClass, type_ "date", value insertionDate, onInput (\value -> UpdateVarroaTreatmentField stage "insertionDate" value), attribute "data-testid" (prefix ++ "-insertion-date") ] []
-                    ]
-                , label [ class "flex flex-col gap-1 text-sm" ]
-                    [ text (t.localize "Data wyjęcia wkładki")
-                    , input [ class Ui.inputClass, type_ "date", value removalDate, onInput (\value -> UpdateVarroaTreatmentField stage "removalDate" value), attribute "data-testid" (prefix ++ "-removal-date") ] []
-                    ]
-                , stageMiteField stage miteCount
-                ]
-
-        beforeForm =
-            div [ class "flex flex-col gap-2" ]
-                ([ h4 [ style "margin" "0" ] [ text (t.localize "Pomiar przed zabiegiem") ] ]
-                    ++ stageFields "przed" model.varroaTreatmentBeforeInsertionDate model.varroaTreatmentBeforeRemovalDate model.varroaTreatmentBeforeMiteCount model.varroaTreatmentBeforeBeeCount
-                    ++ [ Ui.actionButton Ui.Primary
-                            [ onClick (SaveVarroaTreatmentMeasurement apiaryId hive.id "przed")
-                            , attribute "data-testid" "varroa-treatment-before-save"
-                            ]
-                            [ text (t.localize "Zapisz pomiar przed zabiegiem") ]
-                       ]
+            div [ class "flex flex-col gap-1", style "padding-top" "12px", style "border-top" "1px solid #e5e7eb" ]
+                ( [ h4 [ style "margin" "0" ] [ text typeLabel ]
+                  , p [ style "margin" "0", style "font-size" "13px", style "opacity" "0.85" ] [ text dates ]
+                  ]
+                  ++ beforeAfter
+                  ++ [ efficacyLine ]
                 )
 
-        afterForm =
-            div [ class "flex flex-col gap-2" ]
-                ([ h4 [ style "margin" "0" ] [ text (t.localize "Pomiar po zabiegu") ] ]
-                    ++ stageFields "po" model.varroaTreatmentAfterInsertionDate model.varroaTreatmentAfterRemovalDate model.varroaTreatmentAfterMiteCount model.varroaTreatmentAfterBeeCount
-                    ++ (if hasBeforeMeasurement then
-                            []
-
-                        else
-                            [ p [ style "margin" "0", style "font-size" "13px", attribute "data-testid" "varroa-treatment-after-hint" ]
-                                [ text (t.localize "Najpierw zarejestruj pomiar przed zabiegiem.") ]
-                            ]
-                       )
-                    ++ [ Ui.actionButton Ui.Primary
-                            [ onClick (SaveVarroaTreatmentMeasurement apiaryId hive.id "po")
-                            , attribute "data-testid" "varroa-treatment-after-save"
-                            , disabled (not hasBeforeMeasurement)
-                            ]
-                            [ text (t.localize "Zapisz pomiar po zabiegu") ]
-                       ]
-                )
-
-        treatmentSection =
-            div [ class "flex flex-col gap-3", style "padding-top" "12px", attribute "data-testid" "varroa-treatment-section" ]
-                [ h3 [ style "margin" "0" ] [ text (t.localize "Skuteczność leczenia") ]
-                , p [ style "margin" "0", style "font-size" "13px", style "opacity" "0.85" ]
-                    [ text (t.localize "Zarejestruj pomiar przed zabiegiem, przeprowadź zabieg, a następnie zarejestruj pomiar po zabiegu. Aplikacja wyliczy procentową redukcję liczby roztoczy.") ]
-                , case model.varroaTreatmentError of
-                    Just message ->
-                        p [ style "color" "#dc2626", style "margin" "0", style "font-size" "13px", attribute "role" "alert", attribute "data-testid" "varroa-treatment-error" ] [ text message ]
-
-                    Nothing ->
-                        text ""
-                , case model.varroaTreatmentNotice of
-                    Just message ->
-                        p [ style "color" "#15803d", style "margin" "0", style "font-size" "13px", attribute "role" "status", attribute "data-testid" "varroa-treatment-notice" ] [ text message ]
-
-                    Nothing ->
-                        text ""
-                , efficacySummary
-                , beforeForm
-                , afterForm
-                ]
+        treatmentRows =
+            List.map treatmentRow treatments
     in
     div [ class "flex flex-col gap-3", attribute "data-testid" "varroa-monitoring-section" ]
         ([ methodSelector
@@ -242,6 +185,6 @@ varroaMonitoringPanel t model hive apiaryId method =
                         [ text (t.localize "Zapisz pomiar") ]
                    , p [ style "margin" "0", style "font-size" "12px", style "opacity" "0.85" ]
                         [ text (t.localize "Pomiar zapisuje się jako notatka tego ula i pojawi się na wykresie warrozy na pasieczysku.") ]
-                   , treatmentSection
                    ]
-            )
+            ++ treatmentRows
+        )

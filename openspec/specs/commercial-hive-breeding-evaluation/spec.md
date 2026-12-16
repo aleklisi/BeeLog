@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Ocena hodowlana pozwala pszczelarzowi towarowemu zapisywać ustrukturyzowane przeglądy hodowlane wybranych uli (23 pytania, zapis jako zwykła notatka bez tagów) i eksportować je do CSV per ul oraz zbiorczo dla wszystkich oznaczonych uli towarowych.
+Ocena hodowlana pozwala pszczelarzowi towarowemu zapisywać ustrukturyzowane przeglądy hodowlane wybranych uli w zakładce „Ocena” (23 pytania, zapis jako zwykła notatka bez tagów z polem `breedingEvaluation: true` oraz odfiltrowaną listą przeglądów pod formularzem) i eksportować je do CSV per ul oraz zbiorczo dla wszystkich oznaczonych uli towarowych.
 
 ## Requirements
 
@@ -31,69 +31,39 @@ Ustawienia użytkownika SHALL przechowywać flagę `enableBreedingEvaluation` (b
 
 #### Scenario: Wyłączenie oceny nie usuwa danych
 - **WHEN** użytkownik wyłączy globalny przełącznik oceny, mimo że istnieją ule z flagą „Ul w ocenie” i notatki z przeglądami
-- **THEN** checkbox „Ul w ocenie” oraz sekcja „Przegląd do oceny” są ukryte
+- **THEN** checkbox „Ul w ocenie” oraz zakładka „Ocena” są ukryte
 - **AND** flagi uli i notatki pozostają w Firestore
 - **AND** ponowne włączenie oceny przywraca widoczność dla uli z zapisaną flagą
 
----
-
 ### Requirement: Flaga „Ul w ocenie”
-Ul towarowy SHALL przechowywać `breedingEvaluationEnabled` (boolean, domyślnie `false`). Przy włączonej ocenie globalnej sekcja **„Ustawienia”** SHALL zawierać checkbox **„Ul w ocenie”**, który zapisuje zmianę natychmiast. Zaznaczenie SHALL pokazywać drugą zwijaną sekcję **„Przegląd do oceny”** pod ustawieniami; odznaczenie SHALL ją ukrywać. Uliki weselne SHALL NOT mieć tej flagi ani sekcji.
+Ul towarowy SHALL przechowywać `breedingEvaluationEnabled` (boolean, domyślnie `false`). Przy włączonej ocenie globalnej zakładka **„Ustawienia”** karty ula SHALL zawierać — w grupie przełączników funkcji na górze — checkbox **„Ul w ocenie”**, który zapisuje zmianę natychmiast. Zaznaczenie SHALL pokazywać zakładkę **„Ocena”**; odznaczenie SHALL ją ukrywać. Uliki weselne SHALL NOT mieć tej flagi ani zakładki.
 
 #### Scenario: Domyślnie ul nie jest w ocenie
 - **WHEN** użytkownik otworzy szczegóły ula towarowego po raz pierwszy
 - **THEN** checkbox „Ul w ocenie” jest odznaczony
 - **AND** pole `breedingEvaluationEnabled` ma wartość `false`
-- **AND** sekcja „Przegląd do oceny” nie jest widoczna
+- **AND** zakładka „Ocena” nie jest widoczna na pasku
 
 #### Scenario: Zaznaczenie ula do oceny
 - **WHEN** użytkownik zaznaczy „Ul w ocenie”
 - **THEN** pole `breedingEvaluationEnabled` zostaje zapisane jako `true`
-- **AND** pod sekcją „Ustawienia” pojawia się zwijana sekcja „Przegląd do oceny”
-- **AND** sekcja jest domyślnie zwinięta
+- **AND** na pasku karty pojawia się zakładka „Ocena”
+- **AND** aktywna pozostaje bieżąca zakładka, dopóki użytkownik jej nie zmieni
 
 #### Scenario: Sekcja oceny przy zwiniętych ustawieniach
-- **WHEN** ul ma zaznaczone „Ul w ocenie”, a użytkownik zwinie sekcję „Ustawienia”
-- **THEN** sekcja „Przegląd do oceny” nadal jest widoczna pod sekcją „Ustawienia”
-- **AND** nie jest duplikowana wewnątrz zwijanej treści ustawień
+- **WHEN** ul ma zaznaczone „Ul w ocenie”, a użytkownik pracuje w zakładce „Stan ula i notatki”
+- **THEN** zakładka „Ocena” pozostaje widoczna na pasku
+- **AND** formularz oceny nie jest duplikowany wewnątrz zakładki „Ustawienia”
 
 #### Scenario: Odznaczenie ula
 - **WHEN** użytkownik odznaczy „Ul w ocenie”
 - **THEN** pole `breedingEvaluationEnabled` zostaje zapisane jako `false`
-- **AND** sekcja „Przegląd do oceny” znika
+- **AND** zakładka „Ocena” znika z paska
 - **AND** istniejące notatki z przeglądami pozostają w sekcji „Notatki”
 
 #### Scenario: Uliki weselne bez oceny
 - **WHEN** użytkownik otworzy szczegóły ulika weselnego
-- **THEN** widok nie zawiera checkboxa „Ul w ocenie” ani sekcji „Przegląd do oceny”
-
----
-
-### Requirement: Zwijana sekcja „Przegląd do oceny”
-Sekcja **„Przegląd do oceny”** SHALL być niezależnym zwijanym komponentem pod sekcją „Ustawienia”. Nagłówek SHALL być przyciskiem z `aria-expanded` i `aria-controls`, SHALL obsługiwać Enter i Space, SHALL mieć obszar aktywacji co najmniej 44 px i SHALL używać stylistyki Ustawień w trybie jasnym i ciemnym. Stan rozwinięcia SHALL być sesyjny i SHALL resetować się przy zmianie ula.
-
-#### Scenario: Domyślnie zwinięta
-- **WHEN** użytkownik po raz pierwszy otworzy sekcję oceny dla ula z zaznaczoną flagą
-- **THEN** sekcja jest zwinięta, a jej nagłówek ma `aria-expanded="false"`
-
-#### Scenario: Rozwijanie i zwijanie
-- **WHEN** użytkownik aktywuje nagłówek „Przegląd do oceny”
-- **THEN** formularz oceny staje się widoczny, a nagłówek ma `aria-expanded="true"`
-- **AND** ponowna aktywacja ukrywa formularz, nie wywołując zapisu do Firestore
-
-#### Scenario: Brak trwałego zapisu stanu
-- **WHEN** użytkownik zmieni stan rozwinięcia sekcji oceny
-- **THEN** aplikacja nie zapisuje tego stanu w ustawieniach użytkownika ani w pamięci trwałej przeglądarki
-
-#### Scenario: Reset przy zmianie ula
-- **WHEN** użytkownik przejdzie do szczegółów innego ula towarowego
-- **THEN** sekcja „Przegląd do oceny” jest zwinięta
-
-#### Scenario: Obsługa klawiatury i trybu ciemnego
-- **WHEN** użytkownik użyje klawiatury lub trybu ciemnego
-- **THEN** nagłówek, chevron i formularz mają czytelny kontrast oraz widoczny stan fokusu
-
----
+- **THEN** widok nie zawiera checkboxa „Ul w ocenie” ani zakładki „Ocena”
 
 ### Requirement: Katalog pytań formularza
 Formularz SHALL zawierać 5 sekcji i 23 pytania w kolejności określonej w katalogu pytań poniżej oraz metadane: datę przeglądu, ocenę ogólną 1–10, rekomendację i dodatkowe uwagi. Wszystkie etykiety i opcje SHALL być dostępne w języku polskim i angielskim. Odpowiedzi poza datą SHALL być opcjonalne, z opcją braku odpowiedzi „—”; pytania ze skalą SHALL ofreować wyłącznie wartości od 1 do 10.
@@ -179,13 +149,13 @@ Opisy krańców skal 1–10: Q3 (1 = rozstrzelony, 10 = zwarty), Q6 (1 = znaczni
 ---
 
 ### Requirement: Zapis przeglądu jako normalnej notatki
-Formularz SHALL NOT zapisywać odpowiedzi automatycznie. Przycisk **„Zapisz przegląd”** SHALL tworzyć dokładnie jedną nową notatkę w `hives/{hiveId}/notes` przez istniejący mechanizm notatek, z autorem bieżącym użytkownikiem i znacznikiem czasu. Data przeglądu SHALL być wymagana, domyślnie dzisiejsza i SHALL NOT być przyszła. Zapis SHALL NOT tworzyć nowej kolekcji, dokumentu oceny ani ukrytych pól. Po sukcesie formularz SHALL się wyczyścić; po błędzie SHALL zachować dane.
+Formularz SHALL NOT zapisywać automatycznie. Przycisk **„Zapisz przegląd”** SHALL tworzyć jedną notatkę w `hives/{hiveId}/notes` (z autorem, znacznikiem czasu i `breedingEvaluation == true`), bez tworzenia nowej kolekcji ani dokumentu oceny. Data przeglądu SHALL być wymagana, domyślnie dzisiejsza i SHALL NOT być przyszła. Po sukcesie formularz SHALL się wyczyścić; po błędzie SHALL zachować dane.
 
 #### Scenario: Zapis tworzy notatkę
 - **WHEN** użytkownik wypełni formularz i kliknie „Zapisz przegląd”
 - **THEN** w `hives/{hiveId}/notes` powstaje jedna nowa notatka
-- **AND** notatka ma autora bieżącego użytkownika i znacznik czasu
-- **AND** notatka pojawia się w istniejącej sekcji „Notatki”
+- **AND** notatka ma autora bieżącego użytkownika, znacznik czasu i `breedingEvaluation == true`
+- **AND** notatka pojawia się w istniejącej sekcji „Notatki” oraz na liście zakładki „Ocena”
 
 #### Scenario: Zapis bez kompletu odpowiedzi
 - **WHEN** użytkownik poda tylko datę przeglądu i kliknie „Zapisz przegląd”
@@ -202,9 +172,9 @@ Formularz SHALL NOT zapisywać odpowiedzi automatycznie. Przycisk **„Zapisz pr
 - **THEN** żadna notatka ani dokument Firestore nie zostają zapisane z powodu samej zmiany odpowiedzi
 
 #### Scenario: Sukces czyści formularz
-- **WHEN** zapis notatki zakończy się sukcesem
+- **WHEN** zapis notatki zakończy się powodzeniem
 - **THEN** odpowiedzi formularza są wyczyszczone, a data wraca do dzisiejszej
-- **AND** sekcja pozostaje otwarta i pokazuje potwierdzenie
+- **AND** zakładka „Ocena” pozostaje aktywna i pokazuje potwierdzenie
 
 #### Scenario: Błąd zachowuje dane
 - **WHEN** zapis notatki zakończy się błędem
@@ -212,7 +182,7 @@ Formularz SHALL NOT zapisywać odpowiedzi automatycznie. Przycisk **„Zapisz pr
 - **AND** użytkownik widzi komunikat błędu
 
 #### Scenario: Zwijanie nie czyści szkicu
-- **WHEN** użytkownik wypełni część formularza, zwinie sekcję i ponownie ją rozwinie
+- **WHEN** użytkownik wypełni część formularza, przełączy na inną zakładkę karty i wróci do zakładki „Ocena”
 - **THEN** wcześniejsze odpowiedzi nadal są widoczne
 - **AND** nie nastąpił zapis do Firestore ani `localStorage`
 
@@ -225,8 +195,6 @@ Formularz SHALL NOT zapisywać odpowiedzi automatycznie. Przycisk **„Zapisz pr
 - **WHEN** użytkownik edytuje lub usuwa notatkę z przeglądem
 - **THEN** używa istniejących akcji notatek
 - **AND** aplikacja nie próbuje synchronizować zmian z osobnym dokumentem oceny
-
----
 
 ### Requirement: Stały format notatki
 Notatka z przeglądem SHALL zaczynać się od znacznika `[BeeLog ocena hodowlana v1]` i SHALL używać stabilnych kluczy w formacie `[KLUCZ] etykieta: wartość`, zgodnie z regułami formatu notatki poniżej. Etykiety SHALL być tłumaczone, a klucze SHALL pozostawać stałe. Wszystkie klucze SHALL być obecne w każdej notatce, a brak odpowiedzi SHALL być zapisany jako „—”.
@@ -282,10 +250,10 @@ CSV jest szeroki: jedna notatka z przeglądem = jeden wiersz. Kolumny: data prze
 ---
 
 ### Requirement: Eksport bieżącego ula
-W rozwiniętej sekcji **„Przegląd do oceny”** SHALL być widoczny przycisk **„Eksportuj dane z oceny”**, który otwiera okno **„Od”/„Do”**. Eksport SHALL obejmować wyłącznie bieżący ul, SHALL filtrować włącznie po dacie przeglądu z fallbackiem na datę zapisu i SHALL generować CSV przez istniejący mechanizm pobierania. Brak danych SHALL pokazywać komunikat bez pustego pliku. Kolumny SHALL odpowiadać wymaganiu **„Format pliku CSV”**.
+W zakładce **„Ocena”**, przy formularzu przeglądu, SHALL być widoczny przycisk **„Eksportuj dane z oceny”**, który otwiera okno **„Od”/„Do”**. Eksport SHALL obejmować wyłącznie bieżący ul, SHALL filtrować włącznie po dacie przeglądu z fallbackiem na datę zapisu i SHALL generować CSV przez istniejący mechanizm pobierania. Brak danych SHALL pokazywać komunikat bez pustego pliku. Kolumny SHALL odpowiadać wymaganiu **„Format pliku CSV”**.
 
 #### Scenario: Otwarcie okna eksportu ula
-- **WHEN** użytkownik kliknie „Eksportuj dane z oceny” w sekcji oceny
+- **WHEN** użytkownik kliknie „Eksportuj dane z oceny” w zakładce „Ocena”
 - **THEN** otwiera się okno z polami „Od” i „Do”
 - **AND** domyślny zakres obejmuje od 1 stycznia bieżącego roku do dzisiaj
 
@@ -317,8 +285,6 @@ W rozwiniętej sekcji **„Przegląd do oceny”** SHALL być widoczny przycisk 
 - **WHEN** eksport bieżącego ula zostanie wygenerowany
 - **THEN** nazwa pliku zawiera identyfikator ula oraz zakres dat
 - **AND** nazwa nie zawiera znaków niebezpiecznych dla systemu plików
-
----
 
 ### Requirement: Eksport wszystkich uli w ocenie z Ustawień
 W Ustawieniach, w sekcji **Pasieczyska towarowe** pod przełącznikiem oceny, SHALL być widoczny przycisk **„Eksportuj dane z oceny”** dla wszystkich uli w ocenie. Przycisk SHALL być aktywny tylko przy włączonej ocenie globalnej. Eksport SHALL obejmować wszystkie ule towarowe użytkownika ze wszystkich pasieczysk, ale wyłącznie te z `breedingEvaluationEnabled == true`; ule bez flagi SHALL być pomijane. Kolumny SHALL odpowiadać wymaganiu **„Format pliku CSV”**.
@@ -382,7 +348,7 @@ Wszystkie nowe etykiety, opcje, komunikaty, nagłówki CSV i opisy SHALL być do
 - **AND** stabilne klucze notatki pozostają niezmienione
 
 #### Scenario: Obsługa klawiatury
-- **WHEN** użytkownik porusza się klawiaturą po checkboxach, nagłówku sekcji, formularzu i oknie eksportu
+- **WHEN** użytkownik porusza się klawiaturą po checkboxach, zakładkach karty, formularzu i oknie eksportu
 - **THEN** wszystkie akcje są osiągalne, fokus jest widoczny, a Enter lub Space aktywują kontrolki
 
 #### Scenario: Zamknięcie okna eksportu
@@ -394,3 +360,16 @@ Wszystkie nowe etykiety, opcje, komunikaty, nagłówki CSV i opisy SHALL być do
 - **WHEN** użytkownik otworzy formularz lub okno eksportu w trybie ciemnym na wąskim ekranie
 - **THEN** tekst, pola, przyciski i komunikaty mają czytelny kontrast
 - **AND** formularz nie wychodzi poza ekran i pozostaje przewijalny
+
+### Requirement: Zakładka „Ocena” z formularzem przeglądu
+Formularz przeglądu hodowlanego SHALL być renderowany jako treść zakładki „Ocena”, osiągalnej po wybraniu jej na pasku zakładek, bez rozwijania żadnej zwijanej sekcji. Zakładka SHALL być dostępna wyłącznie przy włączonej globalnie ocenie i fladze „Ul w ocenie” ula.
+
+#### Scenario: Formularz dostępny w zakładce Ocena
+- **WHEN** użytkownik wybierze zakładkę „Ocena” w karcie ula z zaznaczoną flagą „Ul w ocenie”
+- **THEN** widzi formularz przeglądu hodowlanego
+- **AND** nie widzi go w żadnej innej zakładce
+
+#### Scenario: Brak zakładki bez flag ula
+- **WHEN** użytkownik otworzy kartę ula bez zaznaczonego „Ul w ocenie”
+- **THEN** pasek zakładek nie zawiera zakładki „Ocena”
+- **AND** formularz przeglądu nie jest renderowany

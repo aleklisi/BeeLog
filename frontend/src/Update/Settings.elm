@@ -265,6 +265,41 @@ updateSettings msg model =
                             ( updated, Cmd.none )
                 )
 
+        ToggleEnablePollenTrapping ->
+            Just
+                (if not model.enablePasieczyskaTowarowe then
+                    ( model, Cmd.none )
+
+                 else
+                    let
+                        newEnable =
+                            not model.enablePollenTrapping
+
+                        updated =
+                            { model
+                                | enablePollenTrapping = newEnable
+                                , pollenSelectedHiveId =
+                                    if newEnable then
+                                        model.pollenSelectedHiveId
+
+                                    else
+                                        Nothing
+                                , commercialHiveSubView =
+                                    if not newEnable && model.commercialHiveSubView == CHSubViewPollen then
+                                        CHSubViewHives
+
+                                    else
+                                        model.commercialHiveSubView
+                            }
+                    in
+                    case model.authState of
+                        LoggedIn user ->
+                            ( refreshTodo updated, saveSettings user updated )
+
+                        LoggedOut ->
+                            ( refreshTodo updated, Cmd.none )
+                )
+
         ToggleMainMenu ->
             Just
                 ( { model | menuExpanded = not model.menuExpanded }, Cmd.none )

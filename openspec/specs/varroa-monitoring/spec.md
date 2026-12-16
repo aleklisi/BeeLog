@@ -6,33 +6,33 @@ Zbiera pomiary warrozy z notatek uli towarowych i pokazuje je w pasiece jako wyk
 ## Requirements
 
 ### Requirement: Per-hive monitoring opt-in
-Każdy ul towarowy SHALL mieć flagę `varroaMonitoringEnabled`, domyślnie `false`. Checkbox „Monitorowanie warrozy” SHALL być widoczny w sekcji „Ustawienia” szczegółów ula tylko przy włączonym globalnym monitorowaniu i SHALL zapisywać zmianę natychmiast. Flaga decyduje o sekcji pomiaru w karcie ula; wyłączenie flagi SHALL NOT usuwać notatek pomiarowych ani ukrywać dotychczasowych pomiarów na wykresie pasieki.
+Każdy ul towarowy SHALL mieć flagę `varroaMonitoringEnabled`, domyślnie `false`. Checkbox „Monitorowanie warrozy” SHALL być widoczny w zakładce „Ustawienia” szczegółów ula — w grupie przełączników funkcji na górze — tylko przy włączonym globalnym monitorowaniu i SHALL zapisywać zmianę natychmiast. Flaga decyduje o zakładce pomiaru w karcie ula; wyłączenie flagi SHALL NOT usuwać notatek pomiarowych ani ukrywać dotychczasowych pomiarów na wykresie pasieki.
 
 #### Scenario: Default off for a new and existing hive
 - **WHEN** użytkownik otworzy ustawienia ula towarowego, który nie ma zapisanej flagi
 - **THEN** checkbox „Monitorowanie warrozy” jest odznaczony
-- **AND** sekcja pomiaru „Monitorowanie warrozy” nie jest widoczna w karcie tego ula
+- **AND** zakładka „Monitorowanie warrozy” nie jest widoczna na pasku karty tego ula
 
 #### Scenario: Enable monitoring for one hive
 - **GIVEN** globalne monitorowanie warrozy jest włączone
 - **WHEN** użytkownik zaznaczy „Monitorowanie warrozy” w ustawieniach ula
 - **THEN** flaga ula zostaje zapisana jako włączona
-- **AND** w karcie ula pojawia się zwijana sekcja „Monitorowanie warrozy” z formularzem nowego pomiaru dla tego ula
+- **AND** w karcie ula pojawia się zakładka „Monitorowanie warrozy” z formularzem nowego pomiaru dla tego ula
 
 #### Scenario: Disable monitoring without deleting notes
 - **GIVEN** ul ma włączone monitorowanie i zapisane notatki pomiarowe
 - **WHEN** użytkownik odznaczy „Monitorowanie warrozy”
-- **THEN** sekcja pomiaru znika z karty ula
+- **THEN** zakładka pomiaru znika z karty ula
 - **AND** jego notatki pozostają w widoku notatek ula
 - **AND** jego dotychczasowe pomiary nadal są rysowane na wykresie pasieki
 
 #### Scenario: Global setting hides the checkbox
 - **GIVEN** globalne monitorowanie warrozy jest wyłączone
-- **WHEN** użytkownik otworzy ustawienia ula towarowego
+- **WHEN** użytkownik otworzy zakładkę „Ustawienia” ula towarowego
 - **THEN** checkbox „Monitorowanie warrozy” nie jest widoczny
 
 ### Requirement: One measurement method per commercial apiary
-Pasieka towarowa SHALL przechowywać metodę pomiaru warrozy wspólną dla wszystkich jej uli. Dozwolone metody to `osyp` („Naturalny osyp”, jednostka „szt./dzień”) oraz `na100pszczol` („Test pudrowy”, jednostka „%”). Domyślna metoda SHALL być `osyp`. Metoda SHALL być edytowalna w oknie edycji pasieki oraz w sekcji „Monitorowanie warrozy” karty ula, przy czym wybór w karcie ula SHALL zapisywać tę samą metodę pasieki natychmiast.
+Pasieka towarowa SHALL przechowywać metodę pomiaru warrozy wspólną dla wszystkich jej uli. Dozwolone metody to `osyp` („Naturalny osyp”, jednostka „szt./dzień”) oraz `na100pszczol` („Test pudrowy”, jednostka „%”). Domyślna metoda SHALL być `osyp`. Metoda SHALL być edytowalna w oknie edycji pasieki oraz w zakładce „Monitorowanie warrozy” karty ula, przy czym wybór w karcie ula SHALL zapisywać tę samą metodę pasieki natychmiast.
 
 #### Scenario: Default method
 - **WHEN** użytkownik otworzy edycję pasieki towarowej bez zapisanej metody
@@ -51,7 +51,7 @@ Pasieka towarowa SHALL przechowywać metodę pomiaru warrozy wspólną dla wszys
 - **THEN** nie widzi ustawienia metody pomiaru warrozy
 
 #### Scenario: Change the method in the hive (family) card
-- **GIVEN** pasieka używa metody `osyp`, a użytkownik otworzył sekcję „Monitorowanie warrozy” w karcie ula z włączonym monitorowaniem
+- **GIVEN** pasieka używa metody `osyp`, a użytkownik otworzył zakładkę „Monitorowanie warrozy” w karcie ula z włączonym monitorowaniem
 - **WHEN** użytkownik wybiera w selektorze „Metoda oceny porażenia warrozą rodziny” opcję „Test pudrowy”
 - **THEN** zapisana metoda pasieki zmienia się na `na100pszczol` bez potrzeby otwierania edycji pasieki
 - **AND** formularz pomiaru tego ula od razu pokazuje pola testu pudrowego
@@ -110,8 +110,8 @@ Pomiar warrozy SHALL być zapisywany wyłącznie jako notatka w istniejącej pod
 
 #### Scenario: Save a measurement from the hive card
 - **GIVEN** pasieka ma włączone monitorowanie, a ul w jej karcie ma włączoną flagę monitorowania
-- **WHEN** użytkownik otworzy sekcję „Monitorowanie warrozy” w karcie tego ula, wypełni pola wymagane przez metodę i zapisze pomiar
-- **THEN** sekcja nie zawiera wyboru ula, ponieważ pomiar zawsze dotyczy otwartego ula
+- **WHEN** użytkownik wybierze zakładkę „Monitorowanie warrozy” w karcie tego ula, wypełni pola wymagane przez metodę i zapisze pomiar
+- **THEN** zakładka nie zawiera wyboru ula, ponieważ pomiar zawsze dotyczy otwartego ula
 - **THEN** powstaje jedna notatka w notatkach tego ula
 - **AND** jej tekst zawiera marker, metodę, surowe dane i obliczony wynik
 - **AND** notatka jest widoczna w szczegółach tego ula
@@ -173,7 +173,7 @@ Widok uli pasieki towarowej SHALL udostępniać przełącznik podwidoków „Ule
 - **GIVEN** użytkownik jest w podwidoku „Monitorowanie warrozy”
 - **WHEN** przegląda widok
 - **THEN** nie widzi formularza nowego pomiaru ani przycisku zapisu pomiaru
-- **AND** widok informuje, że nowy pomiar dodaje się w karcie ula, w sekcji „Monitorowanie warrozy”
+- **AND** widok informuje, że nowy pomiar dodaje się w karcie ula, w zakładce „Monitorowanie warrozy”
 
 #### Scenario: Fall back when the condition stops being met
 - **GIVEN** użytkownik jest w podwidoku „Monitorowanie warrozy”
@@ -541,7 +541,6 @@ Wykres SHALL udostępniać selektor podglądu (pod legendą linii, nad selektore
 - **WHEN** wyjdzie z podwidoku monitorowania i wejdzie do niego ponownie
 - **THEN** wraca widok metody pasieki
 - **AND** zapisana metoda pasieki pozostaje bez zmian
-
 
 ## Grill me — przegląd 2026-12-14: domyślny widok = metoda pasieki, bez opcji „Obie metody”
 

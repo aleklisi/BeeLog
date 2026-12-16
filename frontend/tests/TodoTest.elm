@@ -38,6 +38,8 @@ baseNote id text tags =
     , timestampEpoch = 1781481600000
     , timestampDate = "2026-06-15"
     , tags = tags
+    , stripsRemoved = False
+    , stripsRemovedDate = ""
     }
 
 
@@ -58,6 +60,8 @@ baseHive id name =    { id = id
     , nfcLink = ""
     , queen = { hasOpalit = False, color = "biały", number = "" }
     , pollenTrap = "brak"
+    , pollenTrapSince = ""
+    , lastPollenCollectionDate = ""
     , order = 0
     , korpusy = [ { id = "k1", hasQueen = True, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
     , usesWorkFrame = False
@@ -195,6 +199,8 @@ suite =
                             , timestampEpoch = oldEpoch
                             , timestampDate = "2026-05-11"
                             , tags = []
+                            , stripsRemoved = False
+                            , stripsRemovedDate = ""
                             }
                         items =
                             Rules.todoItems

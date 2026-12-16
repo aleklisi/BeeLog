@@ -2,7 +2,7 @@ module Update.Data exposing (updateData)
 
 import Dict
 import ModelSync exposing (..)
-import Navigation exposing (NavigationHistoryMode(..), applyNavigation)
+import Navigation exposing (NavigationHistoryMode(..), applyNavigation, loadVarroaTreatmentsCmds)
 import Ports exposing (..)
 import QueenRearing.Batches as Batches
 import Types.Core exposing (..)
@@ -144,6 +144,7 @@ updateData msg model =
                                     , enableQueenRearing = settings.enableQueenRearing
                                     , enableBreedingEvaluation = settings.enableBreedingEvaluation
                                     , enableVarroaMonitoring = settings.enableVarroaMonitoring
+                                    , enablePollenTrapping = settings.enablePollenTrapping
                                     , varroaThresholds = settings.varroaThresholds
                                     , varroaThresholdDraft = VarroaThresholds.draftFromThresholds (settings.language == EN) settings.varroaThresholds
                                     , varroaThresholdError = Nothing
@@ -331,7 +332,11 @@ updateData msg model =
                                 openApiaryDeepLink apiaryId loadedModel
 
                             _ ->
-                                ( loadedModel, Cmd.none )
+                                if model.viewState == TodoView then
+                                    ( loadedModel, loadVarroaTreatmentsCmds loadedModel )
+
+                                else
+                                    ( loadedModel, Cmd.none )
 
                     Err err ->
                         ( { model | apiariesLoaded = True, errorMessage = Just ("Błąd dekodowania pasieczysk: " ++ err) }, Cmd.none )

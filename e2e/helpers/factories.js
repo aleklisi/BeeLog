@@ -7,6 +7,9 @@ function apiary(overrides = {}) {
     apiaryType: 'towarowe',
     adminId: 'e2e-user',
     order: 0,
+    pollenBottomTrapIntervalDays: 2,
+    pollenTopTrapIntervalDays: 7,
+    pollenTrappingEnabled: false,
     hives: [],
     uliki: [],
     ...overrides

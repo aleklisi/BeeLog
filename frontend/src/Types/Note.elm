@@ -10,4 +10,6 @@ type alias Note =
     , timestampEpoch : Int
     , timestampDate : String
     , tags : List String
+    , stripsRemoved : Bool
+    , stripsRemovedDate : String
     }

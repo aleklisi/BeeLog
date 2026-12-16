@@ -125,6 +125,8 @@ decodeHives =
             |> andMap (Decode.oneOf [ Decode.field "nfcLink" Decode.string, Decode.field "nfcTagId" Decode.string ] |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             |> andMap (Decode.field "queen" decodeQueen |> Decode.maybe |> Decode.map (Maybe.withDefault { hasOpalit = False, color = "", number = "" }))
             |> andMap (Decode.field "pollenTrap" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault "brak"))
+            |> andMap (Decode.field "pollenTrapSince" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+            |> andMap (Decode.field "lastPollenCollectionDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             |> andMap (decodeIntField "order" 0)
             |> andMap (Decode.field "korpusy" (Decode.list decodeKorpus) |> Decode.maybe |> Decode.map (Maybe.withDefault [ { id = "1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]))
             |> andMap (decodeBoolField "usesWorkFrame" False)
@@ -201,6 +203,9 @@ decodeApiaries =
             |> andMap (Decode.field "uliki" decodeUliki |> Decode.maybe |> Decode.map (Maybe.withDefault []))
             |> andMap (Decode.field "hives" decodeHives |> Decode.maybe |> Decode.map (Maybe.withDefault []))
             |> andMap (Decode.field "varroaMonitoringMethod" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault "osyp") |> Decode.map (\method -> if method == "na100pszczol" then "na100pszczol" else "osyp"))
+            |> andMap (decodeIntField "pollenBottomTrapIntervalDays" 2 |> Decode.map (\days -> if days >= 1 then days else 2))
+            |> andMap (decodeIntField "pollenTopTrapIntervalDays" 7 |> Decode.map (\days -> if days >= 1 then days else 7))
+            |> andMap (Decode.field "pollenTrappingEnabled" Decode.bool |> Decode.maybe |> Decode.map (Maybe.withDefault False))
         )
 
 
@@ -213,7 +218,21 @@ decodeIntMap fieldName =
 decodeNotes : Decode.Decoder (List Note)
 decodeNotes =
     Decode.list
-        (Decode.map8 Note
+        (Decode.map8
+            (\id text authorId authorEmail timestamp timestampEpoch timestampDate tags ->
+                \stripsRemoved stripsRemovedDate ->
+                    { id = id
+                    , text = text
+                    , authorId = authorId
+                    , authorEmail = authorEmail
+                    , timestamp = timestamp
+                    , timestampEpoch = timestampEpoch
+                    , timestampDate = timestampDate
+                    , tags = tags
+                    , stripsRemoved = stripsRemoved
+                    , stripsRemovedDate = stripsRemovedDate
+                    }
+            )
             (Decode.field "id" Decode.string)
             (Decode.field "text" Decode.string)
             (Decode.field "authorId" Decode.string)
@@ -222,6 +241,12 @@ decodeNotes =
             (Decode.oneOf [ Decode.field "timestampEpoch" Decode.int, Decode.field "rawTimestamp" Decode.int, Decode.succeed 0 ])
             (Decode.field "timestampDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             (Decode.field "tags" (Decode.list Decode.string) |> Decode.maybe |> Decode.map (Maybe.withDefault []))
+            |> Decode.andThen
+                (\makeNote ->
+                    Decode.map2 makeNote
+                        (Decode.field "stripsRemoved" Decode.bool |> Decode.maybe |> Decode.map (Maybe.withDefault False))
+                        (Decode.field "stripsRemovedDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+                )
         )
 
 
@@ -266,6 +291,39 @@ decodeVarroaMeasurementsPayload =
         (Decode.field "hives" (Decode.list hiveDecoder))
         (Decode.field "ignoredCount" (Decode.int |> Decode.nullable |> Decode.map (Maybe.withDefault 0)))
 
+decodeVarroaTreatmentsPayload : Decode.Decoder { apiaryId : String, hives : List { hiveId : String, notes : List Note } }
+decodeVarroaTreatmentsPayload =
+    let
+        hiveDecoder =
+            Decode.map2 (\hiveId notes -> { hiveId = hiveId, notes = notes })
+                (Decode.field "hiveId" Decode.string)
+                (Decode.field "notes" decodeNotes)
+    in
+    Decode.map2 (\apiaryId hives -> { apiaryId = apiaryId, hives = hives })
+        (Decode.field "apiaryId" Decode.string)
+        (Decode.field "hives" (Decode.list hiveDecoder))
+
+
+decodePollenCollectionsPayload : Decode.Decoder { apiaryId : String, hives : List { hiveId : String, hiveName : String, entries : List { date : String, grams : Float } }, ignoredCount : Int }
+decodePollenCollectionsPayload =
+    let
+        entryDecoder =
+            Decode.map2 (\date grams -> { date = date, grams = grams })
+                (Decode.field "date" Decode.string)
+                (Decode.field "grams" Decode.float)
+
+        hiveDecoder =
+            Decode.map3 (\hiveId hiveName entries -> { hiveId = hiveId, hiveName = hiveName, entries = entries })
+                (Decode.field "hiveId" Decode.string)
+                (Decode.field "hiveName" (Decode.string |> Decode.nullable |> Decode.map (Maybe.withDefault "")))
+                (Decode.field "entries" (Decode.list entryDecoder))
+    in
+    Decode.map3 (\apiaryId hives ignoredCount -> { apiaryId = apiaryId, hives = hives, ignoredCount = ignoredCount })
+        (Decode.field "apiaryId" Decode.string)
+        (Decode.field "hives" (Decode.list hiveDecoder))
+        (Decode.field "ignoredCount" (Decode.int |> Decode.nullable |> Decode.map (Maybe.withDefault 0)))
+
+
 decodeUserSettings : Decode.Decoder UserSettings
 decodeUserSettings =
     Decode.succeed UserSettings
@@ -294,6 +352,7 @@ decodeUserSettings =
         |> andMap (optionalSetting "trelloListIncubatorId" Decode.string "")
         |> andMap (optionalSetting "trelloListCompletedId" Decode.string "")
         |> andMap (optionalSetting "enableVarroaMonitoring" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
+        |> andMap (optionalSetting "enablePollenTrapping" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
         |> andMap (optionalSetting "varroaThresholds" (Decode.map VarroaThresholds.decode Decode.value) VarroaThresholds.defaults)
 
 optionalSetting : String -> Decode.Decoder a -> a -> Decode.Decoder a

@@ -267,7 +267,7 @@ chartView model =
                                 1
 
                             pts ->
-                                niceCeil (Basics.max (Maybe.withDefault 0 (List.maximum (List.map .result pts))) thresholdAlarmMax)
+                                Basics.max (Maybe.withDefault 0 (List.maximum (List.map .result pts))) thresholdAlarmMax + 1
 
                     xPos dateDays =
                         case xRange of
@@ -1410,38 +1410,6 @@ dedupeFloats xs =
 
         x :: rest ->
             x :: dedupeFloats (List.filter ((/=) x) rest)
-
-
-niceCeil : Float -> Float
-niceCeil value =
-    if value <= 0 then
-        1
-
-    else
-        let
-            exponent =
-                floor (Basics.logBase 10 value)
-
-            base =
-                Basics.e ^ (toFloat exponent * Basics.logBase Basics.e 10)
-
-            scaled =
-                value / base
-
-            multiplier =
-                if scaled <= 1 then
-                    1
-
-                else if scaled <= 2 then
-                    2
-
-                else if scaled <= 5 then
-                    5
-
-                else
-                    10
-        in
-        toFloat multiplier * base
 
 
 formatNumber : Bool -> Float -> String

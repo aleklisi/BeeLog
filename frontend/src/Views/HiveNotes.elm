@@ -28,6 +28,9 @@ noteTagLabel t tag =
         Just "leczenie" ->
             t.localize "Leczenie"
 
+        Just "pylek" ->
+            t.localize "Pyłek"
+
         Just "todo" ->
             t.localize "Do zrobienia"
 

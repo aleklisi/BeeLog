@@ -1,30 +1,30 @@
 # commercial-hive-work-frame Specification
 
 ## Purpose
-Wsparcie cyklu ramki pracy wyłącznie w uliach towarowych: oznacza, które ule jej używają, podpowiada kolejną sekcję (1, 2, 3) do wycięcia i zapisuje każde wycięcie w historii ula jako notatkę z tagiem „Ramka pracy”.
+Wsparcie cyklu ramki pracy wyłącznie w ulach towarowych: oznacza w zakładce „Ustawienia”, które ule jej używają, w zakładce „Ramka pracy” podpowiada kolejną sekcję (1, 2, 3) do wycięcia, zapisuje każde wycięcie jako notatkę z tagiem „Ramka pracy” oraz polem `workFrameCut: true` i wyświetla odfiltrowaną listę notatek ramki pracy.
 
 ## Requirements
 
 ### Requirement: Flaga „Używa ramki pracy” w ustawieniach ula towarowego
-Aplikacja SHALL w sekcji „Ustawienia” karty ula towarowego udostępniać checkbox „Używa ramki pracy” zapisywany per ul. Funkcja SHALL dotyczyć wyłącznie uli towarowych i domyślnie być wyłączona.
+Aplikacja SHALL w zakładce „Ustawienia” karty ula towarowego udostępniać checkbox „Używa ramki pracy” zapisywany per ul, jako pierwszą kontrolkę od góry. Funkcja SHALL dotyczyć wyłącznie uli towarowych i domyślnie być wyłączona.
 
 #### Scenario: Checkbox w ustawieniach ula towarowego
-- **WHEN** użytkownik rozwinie sekcję „Ustawienia” w karcie ula towarowego
+- **WHEN** użytkownik otworzy zakładkę „Ustawienia” w karcie ula towarowego
 - **THEN** widzi checkbox „Używa ramki pracy” odpowiadający temu ulowi
 - **AND** zaznaczenie lub odznaczenie zapisuje wartość wyłącznie dla tego ula
 
 #### Scenario: Domyślnie wyłączona dla istniejących uli
 - **WHEN** ul towarowy nie ma zapisanego pola ramki pracy (dane sprzed funkcji)
-- **THEN** checkbox jest odznaczony i panel ramki pracy jest ukryty
+- **THEN** checkbox jest odznaczony i zakładka „Ramka pracy” jest ukryta
 
 #### Scenario: Brak funkcji w ulikach weselnych
 - **WHEN** użytkownik otwiera szczegóły ulika weselnego
-- **THEN** nie widzi checkboxa „Używa ramki pracy” ani panelu ramki pracy
+- **THEN** nie widzi checkboxa „Używa ramki pracy” ani zakładki ramki pracy
 
 #### Scenario: Wyłączenie zachowuje dane
 - **WHEN** użytkownik odznaczy „Używa ramki pracy” po wcześniejszych wycięciach
-- **THEN** panel znika, ale zapisane wycięcia i notatki z tagiem pozostają w historii ula
-- **AND** ponowne zaznaczenie przywraca panel z kolejną sekcją wynikającą z ostatniego wycięcia
+- **THEN** zakładka „Ramka pracy” znika, ale zapisane wycięcia i notatki z tagiem pozostają w historii ula
+- **AND** ponowne zaznaczenie przywraca zakładkę z kolejną sekcją wynikającą z ostatniego wycięcia
 
 ### Requirement: Podpowiedź kolejnej sekcji w cyklu 1, 2, 3
 Gdy ramka pracy jest włączona, aplikacja SHALL podpowiadać kolejną sekcję do wycięcia w stałym cyklu 1, 2, 3, 1, … wynikającym z ostatnio wyciętej sekcji.
@@ -47,16 +47,16 @@ Gdy ramka pracy jest włączona, aplikacja SHALL podpowiadać kolejną sekcję d
 - **AND** kolejna podpowiedź wynika z faktycznie wyciętej sekcji
 
 ### Requirement: Panel wycięcia sekcji ramki pracy
-Dla ula z włączoną ramką pracy aplikacja SHALL pokazywać panel z podpowiedzią sekcji, datą wycięcia i przyciskiem wycięcia. Panel SHALL być dostępny bez rozwijania sekcji „Ustawienia”.
+Dla ula z włączoną ramką pracy aplikacja SHALL pokazywać panel z podpowiedzią sekcji, datą wycięcia i przyciskiem wycięcia jako treść zakładki „Ramka pracy”, dostępną bez otwierania zakładki „Ustawienia”.
 
 #### Scenario: Panel widoczny tylko przy włączonej ramce
 - **WHEN** ul ma zaznaczone „Używa ramki pracy”
-- **THEN** karta ula pokazuje panel „Ramka pracy” z kolejną sekcją, polem daty i przyciskiem wycięcia
+- **THEN** karta ula pokazuje zakładkę „Ramka pracy” z panelem wycięcia: kolejną sekcją, polem daty i przyciskiem wycięcia
 - **WHEN** ul nie ma zaznaczonej ramki pracy
-- **THEN** panel „Ramka pracy” nie jest wyświetlany
+- **THEN** zakładka „Ramka pracy” ani jej panel nie są wyświetlane
 
 #### Scenario: Domyślna data wycięcia
-- **WHEN** użytkownik otwiera panel ramki pracy
+- **WHEN** użytkownik otworzy zakładkę „Ramka pracy”
 - **THEN** pole daty jest wypełnione dzisiejszą datą
 
 #### Scenario: Walidacja daty wycięcia
@@ -65,12 +65,12 @@ Dla ula z włączoną ramką pracy aplikacja SHALL pokazywać panel z podpowiedz
 - **AND** nie powstaje żadna notatka ani zmiana stanu ula
 
 ### Requirement: Wycięcie zapisywane jako notatka z tagiem „Ramka pracy”
-Każde wycięcie SHALL dodawać do historii ula zwykłą notatkę zawierającą numer wyciętej sekcji i datę wycięcia oraz tag „Ramka pracy” widoczny na liście notatek.
+Każde wycięcie SHALL dodawać do historii ula zwykłą notatkę zawierającą numer wyciętej sekcji i datę wycięcia, tag „Ramka pracy” widoczny na liście notatek oraz pole pomocnicze `workFrameCut == true`.
 
 #### Scenario: Notatka po wycięciu sekcji
 - **WHEN** użytkownik zapisuje wycięcie sekcji 2 z datą 2026-06-15
 - **THEN** w historii ula pojawia się notatka informująca o wycięciu sekcji 2 z datą 2026-06-15
-- **AND** notatka ma tag „Ramka pracy”
+- **AND** notatka ma tag „Ramka pracy” i pole `workFrameCut == true`
 
 #### Scenario: Stabilny format danych w notatce
 - **WHEN** aplikacja tworzy notatkę z wycięcia

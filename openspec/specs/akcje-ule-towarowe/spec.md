@@ -1,27 +1,29 @@
 # akcje-ule-towarowe Specification
 
 ## Purpose
-Szybkie rejestrowanie typowych działań pasiecznych w ulu towarowym: odkład bez matki, odkład z matką, zsyaniec, ścinanie mateczników i miodobranie. Każda akcja tworzy jedną notatkę w `hives/{hiveId}/notes` ze znacznikiem `[BeeLog akcja ula]` i kluczami `[AKCJA]`, `[DATA]`, `[RAMEK]` (gdy dotyczy), `[AUTOR]`. Dla odkładów i miodobrania otwiera się popup z pytaniem o liczbę ramek (walidacja ≥ 1), zsyaniec i ścinanie mateczników zapisują notatkę bezpośrednio bez popupu. Sekcja „Akcje” widoczna wyłącznie w karcie ula towarowego, nie w ulikach weselnych, dla zalogowanego właściciela pasieki.
+Szybkie rejestrowanie typowych działań pasiecznych w ulu towarowym: odkład bez matki, odkład z matką, zsyaniec, ścinanie mateczników i miodobranie. Każda akcja tworzy jedną notatkę w `hives/{hiveId}/notes` ze znacznikiem `[BeeLog akcja ula]` i kluczami `[AKCJA]`, `[DATA]`, `[RAMEK]` (gdy dotyczy), `[AUTOR]`. Dla odkładów i miodobrania otwiera się popup z pytaniem o liczbę ramek (walidacja ≥ 1), zsyaniec i ścinanie mateczników zapisują notatkę bezpośrednio bez popupu. Sekcja „Szybka notatka” (dawniej „Akcje”) jest widoczna wyłącznie w domyślnej zakładce „Stan ula i notatki” karty ula towarowego, nie w ulikach weselnych, dla zalogowanego właściciela pasieki.
 
 ## Requirements
 
 ### Requirement: Sekcja Akcje w karcie ula towarowego
-Karta ula towarowego SHALL zawierać nową sekcję **„Akcje”** z pięcioma przyciskami: **Odkład bez matki**, **Odkład z matką**, **Zsyaniec**, **Ścinanie mateczników** i **Miodobranie**. Sekcja SHALL być renderowana obok sekcji „Ustawienia”, a nie wewnątrz niej, i SHALL być widoczna wyłącznie dla uli towarowych.
+Karta ula towarowego SHALL zawierać sekcję **„Szybka notatka”** (dawniej „Akcje”) z pięcioma przyciskami: **Odkład bez matki**, **Odkład z matką**, **Zsyaniec**, **Ścinanie mateczników** i **Miodobranie**. Sekcja SHALL być renderowana w zakładce „Stan ula i notatki”, a nie jako osobna zakładka, i SHALL być widoczna wyłącznie dla uli towarowych.
 
 #### Scenario: Sekcja Akcje widoczna dla ula towarowego
-- **WHEN** użytkownik otworzy szczegóły ula towarowego
-- **THEN** sekcja „Akcje” jest widoczna w karcie ula
+- **WHEN** użytkownik otworzy szczegóły ula towarowego (domyślnie aktywna zakładka „Stan ula i notatki”)
+- **THEN** sekcja „Szybka notatka” jest widoczna w karcie ula
 - **AND** zawiera pięć przycisków: Odkład bez matki, Odkład z matką, Zsyaniec, Ścinanie mateczników, Miodobranie
 
 #### Scenario: Sekcja Akcje niewidoczna dla ulika weselnego
 - **WHEN** użytkownik otworzy szczegóły ulika weselnego
-- **THEN** sekcja „Akcje” nie jest widoczna w karcie ulika
+- **THEN** sekcja „Szybka notatka” nie jest widoczna w karcie ulika
 
 #### Scenario: Przyciski mają etykiety i test id
-- **WHEN** użytkownik wyświetla sekcję Akcje
+- **WHEN** użytkownik wyświetla sekcję „Szybka notatka”
 - **THEN** każdy przycisk ma etykietę w aktualnym języku (PL/EN) oraz atrybut `data-testid`
 
----
+#### Scenario: Brak sekcji w pozostałych zakładkach
+- **WHEN** użytkownik przełączy kartę ula towarowego na zakładkę „Matka” albo „Ustawienia”
+- **THEN** sekcja „Szybka notatka” nie jest widoczna
 
 ### Requirement: Popup z pytaniem o liczbę ramek
 Dla akcji **Odkład bez matki**, **Odkład z matką** i **Miodobranie** kliknięcie przycisku SHALL otwierać popup z pytaniem o liczbę ramek (pole liczba całkowita ≥ 1) oraz przyciskami **Zapisz** i **Anuluj**.
@@ -111,13 +113,13 @@ Wszystkie nowe etykiety, przyciski, komunikaty, popupy i nagłówki SHALL być d
 
 #### Scenario: Przełączanie języka
 - **WHEN** użytkownik zmieni język z polskiego na angielski
-- **THEN** wszystkie nowe etykiety, przyciski i komunikaty sekcji Akcje są w języku angielskim
+- **THEN** wszystkie nowe etykiety, przyciski i komunikaty sekcji „Szybka notatka” są w języku angielskim
 
 #### Scenario: Obsługa klawiatury i Escape w popupie
-- **WHEN** użytkownik porusza się klawiaturą po sekcji Akcje i popupie
+- **WHEN** użytkownik porusza się klawiaturą po sekcji „Szybka notatka” i popupie
 - **THEN** wszystkie akcje są osiągalne, fokus jest widoczny, a Escape zamyka popup bez zapisu z powrotem fokusu do przycisku
 
 #### Scenario: Tryb ciemny i wąski ekran
-- **WHEN** użytkownik otworzy sekcję Akcje lub popup w trybie ciemnym na wąskim ekranie
+- **WHEN** użytkownik otworzy sekcję „Szybka notatka” lub popup w trybie ciemnym na wąskim ekranie
 - **THEN** tekst, pola, przyciski i komunikaty mają czytelny kontrast
 - **AND** sekcja nie wychodzi poza ekran i pozostaje przewijalna

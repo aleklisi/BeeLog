@@ -2,37 +2,42 @@
 
 ## Purpose
 
-Zwijane sekcje ograniczają przewijanie w szczegółach uli i ulików weselnych, zachowując szybki dostęp do bieżącej pracy i danych konfiguracyjnych.
+Zwijana sekcja „Ustawienia” ogranicza przewijanie w szczegółach ulików weselnych (`UlikDetailView`), zachowując szybki dostęp do bieżącej pracy i danych konfiguracyjnych. Karta ula towarowego (`HiveDetailView`) zamiast zwijanych sekcji wykorzystuje pasek zakładek określony w specyfikacji `commercial-hive-detail-tabs`.
 
 ## Requirements
 
 ### Requirement: Niezależne zwijane sekcje w widoku ula i ulika
-Widok szczegółów ula towarowego (`HiveDetailView`) oraz ulika weselnego (`UlikDetailView`) SHALL udostępniać dokładnie jeden zwijany nagłówek **„Ustawienia”** obejmujący wszystkie pola konfiguracyjne. Wyłącznie w widoku ula towarowego, przy włączonej ocenie hodowlanej i fladze ula **„Ul w ocenie”**, widok SHALL dodatkowo udostępniać niezależny zwijany nagłówek **„Przegląd do oceny”** pod sekcją „Ustawienia”, poza jej treścią.
+Widok szczegółów ulika weselnego (`UlikDetailView`) SHALL udostępniać dokładnie jeden zwijany nagłówek **„Ustawienia”** obejmujący wszystkie pola konfiguracyjne ulika. Widok szczegółów ula towarowego (`HiveDetailView`) SHALL NOT używać zwijanych sekcji; jego treść SHALL być podzielona na zakładki określone w specyfikacji `commercial-hive-detail-tabs`.
 
 #### Scenario: Jeden nagłówek ustawień
-- **WHEN** użytkownik otworzy szczegóły ula lub ulika
+- **WHEN** użytkownik otworzy szczegóły ulika weselnego
 - **THEN** widzi jeden zwinięty nagłówek „Ustawienia”
 - **AND** w widoku nie ma osobnych nagłówków dla danych, matki, NFC ani ustawień zaawansowanych
 
 #### Scenario: Rozwinięcie wszystkich ustawień
-- **WHEN** użytkownik aktywuje nagłówek „Ustawienia”
-- **THEN** widzi wszystkie ustawienia dostępne w danym widoku
+- **WHEN** użytkownik aktywuje nagłówek „Ustawienia” w widoku ulika weselnego
+- **THEN** widzi wszystkie ustawienia dostępne w tym widoku
 - **AND** ponowna aktywacja ukrywa wszystkie te ustawienia
 
 #### Scenario: Praca operacyjna pozostaje widoczna
-- **WHEN** ustawienia są zwinięte
-- **THEN** edytor korpusów, notatki oraz bieżący stan i akcje ulika pozostają poza zwijaną treścią
+- **WHEN** ustawienia ulika są zwinięte
+- **THEN** bieżący stan i akcje ulika pozostają poza zwijaną treścią
 - **AND** historia stanów ulika pozostaje poza zwijaną treścią
+
+#### Scenario: Ul towarowy ma zakładki zamiast zwijanych sekcji
+- **WHEN** użytkownik otworzy szczegóły ula towarowego
+- **THEN** widzi pasek zakładek z aktywną zakładką „Stan ula i notatki”
+- **AND** nie widzi zwijanych nagłówków „Ustawienia”, „Przegląd do oceny”, „Ramka pracy” ani „Monitorowanie warrozy”
 
 #### Scenario: Drugi nagłówek tylko przy włączonej ocenie
 - **WHEN** użytkownik otworzy szczegóły ula towarowego z zaznaczoną flagą „Ul w ocenie” przy włączonej globalnej ocenie
-- **THEN** widzi nagłówek „Ustawienia” oraz drugi nagłówek „Przegląd do oceny”
-- **AND** nagłówek „Przegląd do oceny” znajduje się pod sekcją „Ustawienia” i nie jest jej częścią
+- **THEN** na pasku zakładek widzi zakładkę „Ocena”
+- **AND** nie widzi drugiego zwijanego nagłówka „Przegląd do oceny”
 
 #### Scenario: Ocena poza zwijaną treścią ustawień
-- **WHEN** użytkownik zwinie sekcję „Ustawienia” w ulu z włączoną oceną
-- **THEN** sekcja „Przegląd do oceny” pozostaje widoczna
-- **AND** formularz oceny nie jest duplikowany wewnątrz sekcji „Ustawienia”
+- **WHEN** użytkownik otworzy zakładkę „Ustawienia” ula z włączoną oceną
+- **THEN** formularz oceny nie jest częścią tej zakładki
+- **AND** formularz oceny jest osiągalny wyłącznie w zakładce „Ocena”
 
 #### Scenario: Brak oceny w uliku weselnym
 - **WHEN** użytkownik otworzy szczegóły ulika weselnego
@@ -40,15 +45,16 @@ Widok szczegółów ula towarowego (`HiveDetailView`) oraz ulika weselnego (`Uli
 - **AND** widok nadal ma dokładnie jeden nagłówek „Ustawienia”
 
 ### Requirement: Podział pól na sekcje
-Wszystkie pola konfiguracyjne ula i ulika SHALL należeć do jednej sekcji „Ustawienia”, bez osobnych nagłówków grup.
-
-#### Scenario: Pola konfiguracyjne ula
-- **WHEN** użytkownik rozwinie ustawienia ula
-- **THEN** widzi nazwę, typ, parametry ramek, dane matki, NFC i ustawienia zaawansowane dostępne dla tego ula
+Wszystkie pola konfiguracyjne ulika weselnego SHALL należeć do jednej zwijanej sekcji „Ustawienia”, bez osobnych nagłówków grup. Pola konfiguracyjne ula towarowego SHALL należeć do zakładek „Matka” i „Ustawienia” określonych w `commercial-hive-detail-tabs`.
 
 #### Scenario: Pola konfiguracyjne ulika
 - **WHEN** użytkownik rozwinie ustawienia ulika
 - **THEN** widzi nazwę, typ, terminy, dane matki i NFC dostępne dla tego ulika
+
+#### Scenario: Pola konfiguracyjne ula
+- **WHEN** użytkownik otworzy kartę ula towarowego
+- **THEN** dane matki znajdują się w zakładce „Matka”
+- **AND** pozostałe pola konfiguracyjne, w tym przełączniki funkcji na górze, znajdują się w zakładce „Ustawienia”
 
 ### Requirement: Zachowanie danych i brak niezamierzonego zapisu
 Zwijanie i rozwijanie wspólnej sekcji ustawień SHALL NOT modyfikować danych ula, SHALL NOT czyścić wartości pól i SHALL NOT wywoływać zapisu do Firestore.
@@ -77,19 +83,19 @@ Jeżeli widok udostępnia akcje zapisu lub anulowania, SHALL umieszczać je poza
 - **THEN** pasek akcji pozostaje dostępny, a treść ma dolny odstęp, który zapobiega zasłonięciu ostatnich pól
 
 ### Requirement: Spójność wizualna z sekcjami Ustawień
-Nagłówki zwijanych sekcji SHALL używać jasnozielonej stylistyki znanej z panelu Ustawień, z czytelnym tekstem, chevronem i spójnymi odstępami w trybie jasnym i ciemnym (`dark:`).
+Nagłówki zwijanej sekcji ulika weselnego SHALL używać jasnozielonej stylistyki znanej z panelu Ustawień, z czytelnym tekstem, chevronem i spójnymi odstępami w trybie jasnym i ciemnym (`dark:`). Pasek zakładek ula towarowego SHALL używać stylistyki przełącznika podwidoków hodowli matek określonej w `commercial-hive-detail-tabs`.
 
 #### Scenario: Wygląd nagłówka sekcji
-- **WHEN** użytkownik wyświetla nagłówek sekcji
+- **WHEN** użytkownik wyświetla nagłówek sekcji ulika
 - **THEN** ma on jasnozieloną powierzchnię, czytelny tekst, chevron oraz spójne odstępy z sekcjami Ustawień
 
 #### Scenario: Widok w trybie ciemnym
-- **WHEN** użytkownik korzysta z trybu ciemnego
+- **WHEN** użytkownik korzysta z trybu ciemnego w widoku ulika
 - **THEN** nagłówek, chevron i rozwinięta treść mają czytelny kontrast i widoczny stan fokusu
 
 #### Scenario: Spójność między ulem a ulikiem
-- **WHEN** użytkownik porówna zwijane sekcje ula i ulika
-- **THEN** nagłówki, chevrony i sposób przełączania wyglądają tak samo
+- **WHEN** użytkownik porówna widok ula towarowego z widokiem ulika
+- **THEN** ulik ma zwijany nagłówek z chevronem, a ul towarowy ma przyciski zakładek bez chevronów
 
 ### Requirement: Dostępność i obsługa dotykowa
 Nagłówek sekcji SHALL być przyciskiem dostępnym z klawiatury i czytników ekranu, SHALL mieć `aria-expanded` oraz SHALL zapewniać obszar aktywacji co najmniej 44 px.
@@ -113,23 +119,23 @@ Nagłówek sekcji SHALL być przyciskiem dostępnym z klawiatury i czytników ek
 - **THEN** każdy nagłówek sekcji ma obszar aktywacji co najmniej 44 px i nie nachodzi na sąsiednie sekcje
 
 ### Requirement: Stan sesyjny bez trwałej persystencji
-Stan rozwinięcia jedynej sekcji ustawień SHALL być sesyjny i SHALL NOT być zapisywany w Firestore ani `localStorage`.
+Stan rozwinięcia jedynej sekcji ustawień ulika weselnego SHALL być sesyjny i SHALL NOT być zapisywany w Firestore ani `localStorage`. Stan zakładki ula towarowego SHALL być sesyjny na zasadach określonych w `commercial-hive-detail-tabs`.
 
 #### Scenario: Brak trwałego zapisu
-- **WHEN** użytkownik zmieni stan rozwinięcia ustawień
+- **WHEN** użytkownik zmieni stan rozwinięcia ustawień ulika
 - **THEN** aplikacja nie zapisuje tego stanu w danych użytkownika ani w pamięci trwałej przeglądarki
 
 #### Scenario: Reset na innym szczególe
-- **WHEN** użytkownik przejdzie do szczegółów innego ula lub ulika
+- **WHEN** użytkownik przejdzie do szczegółów innego ulika weselnego
 - **THEN** sekcja „Ustawienia” jest zwinięta
 
 ### Requirement: Testy przełączania i zachowania danych
-Testy SHALL potwierdzać jeden przełącznik w każdym widoku, wspólne pokazywanie ustawień oraz zachowanie wartości i brak zapisu.
+Testy SHALL potwierdzać jeden przełącznik zwijanych ustawień w widoku ulika oraz pasek zakładek w widoku ula towarowego, a także zachowanie wartości pól i brak zapisu przy samym przełączaniu.
 
 #### Scenario: Jeden przełącznik i komplet ustawień
 - **WHEN** uruchomione są testy widoków ula i ulika
-- **THEN** testy potwierdzają jeden nagłówek ustawień i dostępność wszystkich pól po jego rozwinięciu
-- **AND** potwierdzają, że zwinięcie nie zapisuje ani nie czyści danych
+- **THEN** testy potwierdzają jeden nagłówek ustawień i dostępność wszystkich pól ulika po jego rozwinięciu
+- **AND** potwierdzają zakładki ula towarowego oraz że samo przełączenie nie zapisuje ani nie czyści danych
 
 ### Requirement: Stała oś czasu cyklu matki w widoku ulika weselnego
 W widoku szczegółów ulika weselnego (`UlikDetailView`) oś czasu cyklu matki SHALL być renderowana bezpośrednio nad przełącznikiem „Ustawienia”, poza zwijaną treścią, i SHALL pozostawać widoczna niezależnie od stanu rozwinięcia ustawień. Gdy brakuje daty wygryzienia, widok SHALL pokazywać dotychczasowy komunikat o braku daty.

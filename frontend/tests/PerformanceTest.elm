@@ -254,6 +254,9 @@ matingApiary uliki =
     , uliki = uliki
     , hives = []
     , varroaMonitoringMethod = ""
+    , pollenBottomTrapIntervalDays = 2
+    , pollenTopTrapIntervalDays = 7
+    , pollenTrappingEnabled = False
     }
 
 
@@ -272,7 +275,7 @@ ulikWithIntro id state introDate history =
 
 note : String -> String -> Int -> String -> Note
 note id localized epoch date =
-    { id = id, text = "", authorId = "", authorEmail = "", timestamp = localized, timestampEpoch = epoch, timestampDate = date, tags = [] }
+    { id = id, text = "", authorId = "", authorEmail = "", timestamp = localized, timestampEpoch = epoch, timestampDate = date, tags = [], stripsRemoved = False, stripsRemovedDate = "" }
 
 
 colony : String -> QR.Colony

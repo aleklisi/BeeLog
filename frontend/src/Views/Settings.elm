@@ -497,8 +497,18 @@ settingsView t user model =
                                     , attribute "data-testid" "breeding-evaluation-export"
                                     ]
                                     [ text (t.localize "Eksportuj dane z oceny") ]
+                                ]
                             ]
-                        ]
+                        , div []
+                            [ div [ class (moduleToggleWithHelpClass ++ (if model.enablePasieczyskaTowarowe then "" else " opacity-60")) ]
+                                [ label [ class moduleToggleLabelClass ]
+                                    [ input [ type_ "checkbox", checked model.enablePollenTrapping, disabled (not model.enablePasieczyskaTowarowe), onCheck (\_ -> ToggleEnablePollenTrapping), attribute "data-testid" "pollen-trapping-toggle", class moduleToggleClass ] []
+                                    , text (t.localize "Włącz poławianie pyłku")
+                                    ]
+                                , infoIcon (if model.enablePasieczyskaTowarowe then t.localize "Włącza poławianie pyłku dla uli towarowych: zakładkę „Poławianie pyłku” w karcie ula, szybką akcję „Pobrano pyłek”, podwidok pasieki z wykresem zbiorów oraz alerty o opróżnieniu poławiacza. Poławiacz wybiera się osobno dla każdego ula w zakładce „Ustawienia” karty ula, a interwały opróżniania ustawia się w edycji każdej pasieki." else t.localize "Najpierw włącz Pasieczyska Towarowe.")
+                                ]
+                            , if model.enablePasieczyskaTowarowe then text "" else p [ class "text-sm", attribute "data-testid" "pollen-trapping-disabled-help" ] [ text (t.localize "Najpierw włącz Pasieczyska Towarowe.") ]
+                            ]
                         , div []
                             [ settingHeader t.frameTypes t.frameTypesHelp
                             , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]

@@ -2,11 +2,14 @@ module Hive.DetailTabs exposing (availableHiveDetailTabs, effectiveHiveDetailTab
 
 import Hive.BreedingEvaluation as BreedingEvaluation
 import Notes.Tags as NoteTags
+import Pollen.Alert as PollenAlert
+import Pollen.Collection as PollenCollection
 import Types.Core exposing (..)
 import Types.Helpers exposing (workFrameTag)
 import Types.Hive exposing (Hive)
 import Types.Note exposing (Note)
 import Varroa.Measurement as VarroaMeasurement
+import Varroa.TreatmentForm as VarroaTreatmentForm
 
 
 availableHiveDetailTabs : Model -> Hive -> List HiveDetailTab
@@ -23,12 +26,13 @@ availableHiveDetailTabs model hive =
 
       else
         Nothing
+    , Just VarroaTreatmentTab
     , if model.enableBreedingEvaluation && hive.breedingEvaluationEnabled then
         Just EvaluationTab
 
       else
         Nothing
-    , if String.trim hive.pollenTrap /= "" && hive.pollenTrap /= "brak" then
+    , if PollenAlert.enabledForHive model.apiaries hive && String.trim hive.pollenTrap /= "" && hive.pollenTrap /= "brak" then
         Just PollenTab
 
       else
@@ -56,7 +60,13 @@ isSpecialHiveDetailTab tab =
         VarroaTab ->
             True
 
+        VarroaTreatmentTab ->
+            True
+
         EvaluationTab ->
+            True
+
+        PollenTab ->
             True
 
         _ ->
@@ -72,8 +82,14 @@ hiveDetailTabKind tab =
         VarroaTab ->
             "varroa"
 
+        VarroaTreatmentTab ->
+            "varroa-treatment"
+
         EvaluationTab ->
             "evaluation"
+
+        PollenTab ->
+            "pollen"
 
         _ ->
             ""
@@ -88,8 +104,14 @@ hiveDetailTabForKind kind =
         "varroa" ->
             Just VarroaTab
 
+        "varroa-treatment" ->
+            Just VarroaTreatmentTab
+
         "evaluation" ->
             Just EvaluationTab
+
+        "pollen" ->
+            Just PollenTab
 
         _ ->
             Nothing
@@ -120,8 +142,14 @@ isLegacySpecialNote tab note =
         VarroaTab ->
             isVarroaLegacyNote note
 
+        VarroaTreatmentTab ->
+            VarroaTreatmentForm.isTreatmentNote note
+
         EvaluationTab ->
             isEvaluationLegacyNote note
+
+        PollenTab ->
+            PollenCollection.hasMarker note.text
 
         _ ->
             False

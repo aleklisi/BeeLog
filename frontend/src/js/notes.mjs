@@ -1,4 +1,4 @@
-import { auth, db, collection, doc, addDoc, updateDoc, deleteDoc, query, where, limit, getDocs, getCountFromServer, onSnapshot } from '../../../src/firebase.js';
+import { auth, db, collection, doc, getDoc, addDoc, updateDoc, deleteDoc, query, where, limit, getDocs, getCountFromServer, onSnapshot } from '../../../src/firebase.js';
 import { savedLanguage } from './auth.mjs';
 import { getE2EState, saveE2EState } from './e2eState.mjs';
 import { activeSubscriptionSignatures, activeSubscriptions, advanceChildListPage, beginListLoad, currentChildListPage, e2ePageFor, finishListLoad, listPageSize, releaseSubscription, resetChildListPage, subscribe, trackReads, trackWrite } from './subscriptions.mjs';
@@ -24,9 +24,34 @@ function mapBreedingExportNote(docSnap) {
         timestamp: data.timestamp ? String(data.timestamp.toDate ? data.timestamp.toDate() : data.timestamp) : "",
         timestampEpoch: data.timestamp && typeof data.timestamp.toDate === 'function' ? data.timestamp.toDate().getTime() : (data.timestampEpoch || 0),
         timestampDate: timestampDate,
-        tags: Array.isArray(data.tags) ? data.tags : []
+        tags: Array.isArray(data.tags) ? data.tags : [],
+        stripsRemoved: data.stripsRemoved === true,
+        stripsRemovedDate: typeof data.stripsRemovedDate === 'string' ? data.stripsRemovedDate : ""
     };
 }
+
+function parsePollenNoteText(text) {
+    const lines = String(text || '').split('\n');
+    if (!lines.some(l => l.trim() === '[BeeLog pylek v1]')) return null;
+    let date = null;
+    let grams = null;
+    for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('[DATA]')) {
+            const match = trimmed.slice('[DATA]'.length).match(/(\d{4}-\d{2}-\d{2})/);
+            if (match) date = match[1];
+        }
+        if (trimmed.startsWith('[ILOSC]')) {
+            const match = trimmed.slice('[ILOSC]'.length).replace(',', '.').match(/(-?\d+(?:\.\d+)?)/);
+            if (match) grams = parseFloat(match[1]);
+        }
+    }
+    if (date && grams !== null && !isNaN(grams)) {
+        return { date: date, grams: grams };
+    }
+    return null;
+}
+
 
 function parseVarroaNoteText(text) {
     // Minimal parser for [BeeLog warroza v1] notes
@@ -244,7 +269,9 @@ function subscribeNotes(apiaryId, hiveId) {
                 rawTimestamp: rawTimestamp,
                 timestampEpoch: rawTimestamp,
                 timestampDate: dateObj && !isNaN(dateObj.getTime()) ? [dateObj.getFullYear(), String(dateObj.getMonth() + 1).padStart(2, '0'), String(dateObj.getDate()).padStart(2, '0')].join('-') : "",
-                tags: Array.isArray(data.tags) ? data.tags : []
+                tags: Array.isArray(data.tags) ? data.tags : [],
+                stripsRemoved: data.stripsRemoved === true,
+                stripsRemovedDate: typeof data.stripsRemovedDate === 'string' ? data.stripsRemovedDate : ""
             });
         });
         notes.sort((a, b) => b.rawTimestamp - a.rawTimestamp);
@@ -256,7 +283,9 @@ function subscribeNotes(apiaryId, hiveId) {
             timestamp: n.timestamp,
             timestampEpoch: n.timestampEpoch,
             timestampDate: n.timestampDate,
-            tags: n.tags
+            tags: n.tags,
+            stripsRemoved: n.stripsRemoved,
+            stripsRemovedDate: n.stripsRemovedDate
         }));
         app.ports.notesReceived.send({ apiaryId, hiveId, notes: cleanedNotes });
         finishListLoad(load, cleanedNotes.length);
@@ -520,11 +549,255 @@ app.ports.jsLoadVarroaMeasurements.subscribe(async ({ apiaryId }) => {
     }
 });
 
+app.ports.jsSavePollenCollection.subscribe(async ({ apiaryId, hiveId, date, grams, text, authorId, authorEmail, tags }) => {
+    const safeTags = Array.isArray(tags) ? tags : ["pylek"];
+    if (window.__E2E__) {
+        const state = getE2EState();
+        if (!state.notes[hiveId]) state.notes[hiveId] = [];
+        const now = new Date();
+        state.notes[hiveId].unshift({
+            id: 'note-' + Math.random().toString(36).substr(2, 9),
+            text: text,
+            authorId: authorId,
+            authorEmail: authorEmail,
+            timestamp: now.toLocaleString(),
+            timestampEpoch: now.getTime(),
+            timestampDate: [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'),
+            tags: safeTags,
+            pollenCollection: true
+        });
+        if (state.hives && state.hives[apiaryId]) {
+            state.hives[apiaryId] = state.hives[apiaryId].map(h => {
+                if (h.id !== hiveId) return h;
+                const existing = h.lastPollenCollectionDate || "";
+                const next = (!existing || String(date) >= existing) ? String(date) : existing;
+                return { ...h, lastPollenCollectionDate: next };
+            });
+        }
+        saveE2EState(state);
+        app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
+        app.ports.pollenCollectionSaved?.send({ apiaryId, hiveId, date: String(date) });
+        return;
+    }
+    try {
+        await addDoc(collection(db, "hives", hiveId, "notes"), {
+            text: text,
+            authorId: authorId,
+            authorEmail: authorEmail,
+            apiaryId: apiaryId,
+            adminId: authorId,
+            timestamp: new Date(),
+            tags: safeTags,
+            pollenCollection: true
+        });
+        trackWrite(1);
+        try {
+            const hiveRef = doc(db, "hives", hiveId);
+            const hiveSnap = await getDoc(hiveRef);
+            trackReads(1);
+            const existing = (hiveSnap.exists() && hiveSnap.data().lastPollenCollectionDate) || "";
+            if (!existing || String(date) >= existing) {
+                await updateDoc(hiveRef, { lastPollenCollectionDate: String(date) });
+                trackWrite(1);
+            }
+        } catch (innerError) {
+            console.error("Error updating last pollen collection date", innerError);
+        }
+        app.ports.pollenCollectionSaved?.send({ apiaryId, hiveId, date: String(date) });
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+app.ports.jsLoadPollenCollections.subscribe(async ({ apiaryId }) => {
+    if (window.__E2E__) {
+        const state = getE2EState();
+        const hives = state.hives && state.hives[apiaryId] ? state.hives[apiaryId] : [];
+        const resultHives = [];
+        let ignoredCount = 0;
+        for (const hive of hives) {
+            const hiveNotes = state.notes && state.notes[hive.id] ? state.notes[hive.id] : [];
+            const pollenNotes = hiveNotes.filter(n => n.pollenCollection === true || (typeof n.text === 'string' && n.text.includes('[BeeLog pylek v1]')));
+            const entries = [];
+            for (const note of pollenNotes) {
+                const parsed = parsePollenNoteText(note.text);
+                if (parsed) {
+                    entries.push({ date: parsed.date, grams: parsed.grams });
+                } else {
+                    ignoredCount++;
+                }
+            }
+            resultHives.push({ hiveId: hive.id, hiveName: hive.name, entries: entries });
+        }
+        app.ports.pollenCollectionsReceived.send({ apiaryId, hives: resultHives, ignoredCount: ignoredCount });
+        return;
+    }
+    try {
+        const hivesSnap = await getDocs(query(collection(db, "hives"), where("apiaryId", "==", apiaryId)));
+        trackReads(hivesSnap.size);
+        const apiaryHives = [];
+        hivesSnap.forEach((docSnap) => {
+            const data = docSnap.data();
+            apiaryHives.push({ id: docSnap.id, name: data.name || "" });
+        });
+        const resultHives = [];
+        let ignoredCount = 0;
+        for (const hive of apiaryHives) {
+            const notesSnap = await getDocs(query(collection(db, "hives", hive.id, "notes"), where("pollenCollection", "==", true)));
+            trackReads(notesSnap.size);
+            const entries = [];
+            notesSnap.forEach((noteSnap) => {
+                const data = noteSnap.data();
+                const parsed = parsePollenNoteText(data.text || "");
+                if (parsed) {
+                    entries.push({ date: parsed.date, grams: parsed.grams });
+                } else {
+                    ignoredCount++;
+                }
+            });
+            resultHives.push({ hiveId: hive.id, hiveName: hive.name, entries: entries });
+        }
+        app.ports.pollenCollectionsReceived.send({ apiaryId, hives: resultHives, ignoredCount: ignoredCount });
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+const loadedVarroaTreatmentsApiaries = new Set();
+
+if (app.ports?.jsLoadVarroaTreatments) {
+    app.ports.jsLoadVarroaTreatments.subscribe(async ({ apiaryId }) => {
+        if (loadedVarroaTreatmentsApiaries.has(apiaryId)) return;
+        loadedVarroaTreatmentsApiaries.add(apiaryId);
+        const normalizeNote = (note) => ({
+            id: note.id || "",
+            text: note.text || "",
+            authorId: note.authorId || "",
+            authorEmail: note.authorEmail || "",
+            timestamp: note.timestamp || "",
+            timestampEpoch: note.timestampEpoch || 0,
+            timestampDate: note.timestampDate || "",
+            tags: Array.isArray(note.tags) ? note.tags : [],
+            stripsRemoved: note.stripsRemoved === true,
+            stripsRemovedDate: typeof note.stripsRemovedDate === 'string' ? note.stripsRemovedDate : ""
+        });
+        if (window.__E2E__) {
+            const state = getE2EState();
+            const apiary = (state.apiaries || []).find(a => a.id === apiaryId);
+            const hives = (state.hives && state.hives[apiaryId]) || (apiary && apiary.hives) || [];
+            const resultHives = hives.map(hive => ({
+                hiveId: hive.id,
+                notes: ((state.notes && state.notes[hive.id]) || [])
+                    .filter(n => n.varroaTreatment === true || (typeof n.text === 'string' && n.text.includes('[BeeLog leczenie v1]')))
+                    .map(normalizeNote)
+            }));
+            app.ports.varroaTreatmentsReceived.send({ apiaryId, hives: resultHives });
+            return;
+        }
+        try {
+            const hivesSnap = await getDocs(query(collection(db, "hives"), where("apiaryId", "==", apiaryId)));
+            trackReads(hivesSnap.size);
+            const resultHives = [];
+            for (const hiveSnap of hivesSnap.docs) {
+                const notesSnap = await getDocs(query(collection(db, "hives", hiveSnap.id, "notes"), where("varroaTreatment", "==", true)));
+                trackReads(notesSnap.size);
+                resultHives.push({
+                    hiveId: hiveSnap.id,
+                    notes: notesSnap.docs.map(mapBreedingExportNote)
+                });
+            }
+            app.ports.varroaTreatmentsReceived.send({ apiaryId, hives: resultHives });
+        } catch (error) {
+            loadedVarroaTreatmentsApiaries.delete(apiaryId);
+            app.ports.operationError.send(error.message);
+        }
+    });
+}
+
 const specialNotesFieldByKind = {
     "work-frame": "workFrameCut",
     "varroa": "varroaMeasurement",
-    "evaluation": "breedingEvaluation"
+    "varroa-treatment": "varroaTreatment",
+    "evaluation": "breedingEvaluation",
+    "pollen": "pollenCollection"
 };
+
+if (app.ports?.jsSaveVarroaTreatment) {
+    app.ports.jsSaveVarroaTreatment.subscribe(async ({ apiaryId, hiveId, text, authorId, authorEmail, tags }) => {
+        const safeTags = Array.isArray(tags) ? tags : [];
+        if (window.__E2E__) {
+            const state = getE2EState();
+            if (!state.notes[hiveId]) state.notes[hiveId] = [];
+            const now = new Date();
+            state.notes[hiveId].unshift({
+                id: 'note-' + Math.random().toString(36).substr(2, 9),
+                text: text,
+                authorId: authorId,
+                authorEmail: authorEmail,
+                timestamp: now.toLocaleString(),
+                timestampEpoch: now.getTime(),
+                timestampDate: [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'),
+                tags: safeTags,
+                varroaTreatment: true,
+                stripsRemoved: false,
+                stripsRemovedDate: ""
+            });
+            saveE2EState(state);
+            app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
+            app.ports.varroaTreatmentSaved?.send({ apiaryId, hiveId });
+            return;
+        }
+        try {
+            await addDoc(collection(db, "hives", hiveId, "notes"), {
+                text: text,
+                authorId: authorId,
+                authorEmail: authorEmail,
+                apiaryId: apiaryId,
+                adminId: authorId,
+                timestamp: new Date(),
+                tags: safeTags,
+                varroaTreatment: true,
+                stripsRemoved: false,
+                stripsRemovedDate: ""
+            });
+            trackWrite(1);
+            app.ports.varroaTreatmentSaved?.send({ apiaryId, hiveId });
+        } catch (error) {
+            app.ports.operationError.send(error.message);
+        }
+    });
+}
+
+if (app.ports?.jsMarkStripsRemoved) {
+    app.ports.jsMarkStripsRemoved.subscribe(async ({ apiaryId, hiveId, noteId, text, stripsRemovedDate }) => {
+        if (window.__E2E__) {
+            const state = getE2EState();
+            if (state.notes[hiveId]) {
+                state.notes[hiveId] = state.notes[hiveId].map(n =>
+                    n.id === noteId
+                        ? { ...n, text: text, stripsRemoved: true, stripsRemovedDate: stripsRemovedDate }
+                        : n
+                );
+                saveE2EState(state);
+                app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
+            }
+            app.ports.stripsRemovedSaved?.send({ apiaryId, hiveId, noteId, text, stripsRemovedDate });
+            return;
+        }
+        try {
+            const docRef = doc(db, "hives", hiveId, "notes", noteId);
+            await updateDoc(docRef, {
+                text: text,
+                stripsRemoved: true,
+                stripsRemovedDate: stripsRemovedDate
+            });
+            trackWrite(1);
+            app.ports.stripsRemovedSaved?.send({ apiaryId, hiveId, noteId, text, stripsRemovedDate });
+        } catch (error) {
+            app.ports.operationError.send(error.message);
+        }
+    });
+}
 
 if (app.ports?.jsLoadHiveSpecialNotes) {
     app.ports.jsLoadHiveSpecialNotes.subscribe(async ({ apiaryId, hiveId, kind }) => {
@@ -537,7 +810,9 @@ if (app.ports?.jsLoadHiveSpecialNotes) {
             timestamp: note.timestamp || "",
             timestampEpoch: note.timestampEpoch || 0,
             timestampDate: note.timestampDate || "",
-            tags: Array.isArray(note.tags) ? note.tags : []
+            tags: Array.isArray(note.tags) ? note.tags : [],
+            stripsRemoved: note.stripsRemoved === true,
+            stripsRemovedDate: typeof note.stripsRemovedDate === 'string' ? note.stripsRemovedDate : ""
         });
         if (window.__E2E__) {
             const state = getE2EState();

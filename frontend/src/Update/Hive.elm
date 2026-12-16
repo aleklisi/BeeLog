@@ -3,6 +3,7 @@ module Update.Hive exposing (refreshSpecialNotesForHive, updateHive)
 import Analytics exposing (..)
 import Hive.DetailTabs as DetailTabs
 import Hive.Snapshot exposing (..)
+import Json.Encode as Encode
 import ModelSync exposing (..)
 import Ports exposing (..)
 import Types.Core exposing (..)
@@ -239,18 +240,47 @@ updateHive msg model =
         UpdatePollenTrap apiaryId hiveId trap ->
             Just
                 (let
+                    normalizedTrap =
+                        if trap == "dennicowy" || trap == "powałkowy" then
+                            trap
+
+                        else
+                            "brak"
+
+                    nextSince =
+                        if normalizedTrap == "brak" then
+                            ""
+
+                        else
+                            model.currentDate
+
                     updatedHives =
                         List.map
                             (\h ->
                                 if h.id == hiveId then
-                                    { h | pollenTrap = trap }
+                                    { h
+                                        | pollenTrap = normalizedTrap
+                                        , pollenTrapSince = nextSince
+                                        , lastPollenCollectionDate = ""
+                                    }
 
                                 else
                                     h
                             )
                             model.hives
                  in
-                 ( refreshTodo { model | hives = updatedHives, apiaries = syncApiaryContents { model | hives = updatedHives }, performanceCacheKey = "" }, jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = "pollenTrap", value = trap } )
+                 ( refreshTodo { model | hives = updatedHives, apiaries = syncApiaryContents { model | hives = updatedHives }, performanceCacheKey = "" }
+                 , jsUpdateHiveFull
+                    { apiaryId = apiaryId
+                    , hiveId = hiveId
+                    , fields =
+                        Encode.object
+                            [ ( "pollenTrap", Encode.string normalizedTrap )
+                            , ( "pollenTrapSince", Encode.string nextSince )
+                            , ( "lastPollenCollectionDate", Encode.string "" )
+                            ]
+                    }
+                 )
                 )
 
         SubmitHiveSnapshot apiaryId hiveId user ->
@@ -306,7 +336,11 @@ enterHiveDetailTab : HiveDetailTab -> Model -> Bool -> ( Model, Cmd Msg )
 enterHiveDetailTab tab model force =
     let
         baseModel =
-            { model | hiveDetailTab = tab }
+            if tab == VarroaTreatmentTab && String.trim model.varroaTreatmentDateFrom == "" && model.currentDate /= "" then
+                { model | hiveDetailTab = tab, varroaTreatmentDateFrom = model.currentDate }
+
+            else
+                { model | hiveDetailTab = tab }
     in
     if not (DetailTabs.isSpecialHiveDetailTab tab) then
         ( baseModel, Cmd.none )

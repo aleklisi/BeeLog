@@ -9,11 +9,13 @@ import Hive.DetailTabs as DetailTabs
 import I18n.HiveDetail exposing (HiveDetailTranslations)
 import I18n.HiveActions exposing (HiveActionsTranslations)
 import Notes.Tags as NoteTags
+import Pollen.Alert as PollenAlert
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
 import Types.Note exposing (Note)
 import Types.User exposing (..)
 import Ui.Components as Ui
+import Varroa.TreatmentForm as VarroaTreatmentForm
 import Views.BreedingEvaluationForm as BreedingEvaluationForm
 import Views.HiveNotes exposing (noteItemView, noteTagFilterBar)
 import Views.KorpusItem exposing (korpusItemView)
@@ -143,6 +145,9 @@ hiveDetailView t a user info model =
                                 , specialNotesView t model hive actualApiaryId VarroaTab
                                 ]
 
+                        VarroaTreatmentTab ->
+                            varroaTreatmentTabView t model hive actualApiaryId headingColor
+
                         EvaluationTab ->
                             div [ attribute "data-testid" "hive-evaluation-section" ]
                                 [ h3 [ style "color" headingColor ] [ text (t.localize "Przegląd do oceny") ]
@@ -151,7 +156,7 @@ hiveDetailView t a user info model =
                                 ]
 
                         PollenTab ->
-                            pollenPlaceholderView t
+                            pollenTabView t model hive actualApiaryId headingColor
 
                         SettingsTab ->
                             settingsView t model hive actualApiaryId headingColor inputBg inputColor inputBorder
@@ -192,6 +197,9 @@ hiveDetailTabButton t model activeTab tab =
 
                 VarroaTab ->
                     ( "hive-detail-tab-varroa", "Monitorowanie warrozy" )
+
+                VarroaTreatmentTab ->
+                    ( "hive-detail-tab-varroa-treatment", "Zwalczanie Warrozy" )
 
                 EvaluationTab ->
                     ( "hive-detail-tab-evaluation", "Ocena" )
@@ -413,20 +421,283 @@ settingsView t model hive actualApiaryId headingColor inputBg inputColor inputBo
             [ input [ class Ui.inputClass, type_ "text", value hive.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
             , Ui.actionButton Ui.Nfc [ onClick (CopyText hive.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
             ]
-         , label [] [ text (t.localize "Poławiacz pyłku:") ]
-         , select [ attribute "data-testid" "hive-pollen-trap-select", onInput (\val -> UpdatePollenTrap actualApiaryId hive.id val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-            [ option [ value "brak", selected (hive.pollenTrap == "brak") ] [ text (t.localize "Brak") ]
-            , option [ value "powałkowy", selected (hive.pollenTrap == "powałkowy") ] [ text (t.localize "Powałkowy") ]
-            , option [ value "dennicowy", selected (hive.pollenTrap == "dennicowy") ] [ text (t.localize "Dennicowy") ]
-            ]
+         , if PollenAlert.enabledForHive model.apiaries hive then
+            div []
+                [ label [] [ text (t.localize "Poławiacz pyłku:") ]
+                , select [ attribute "data-testid" "hive-pollen-trap-select", onInput (\val -> UpdatePollenTrap actualApiaryId hive.id val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                    [ option [ value "brak", selected (hive.pollenTrap == "brak") ] [ text (t.localize "Brak") ]
+                    , option [ value "powałkowy", selected (hive.pollenTrap == "powałkowy") ] [ text (t.localize "Powałkowy") ]
+                    , option [ value "dennicowy", selected (hive.pollenTrap == "dennicowy") ] [ text (t.localize "Dennicowy") ]
+                    ]
+                ]
+
+           else
+            text ""
          ]
         )
 
 
-pollenPlaceholderView : HiveDetailTranslations -> Html Msg
-pollenPlaceholderView t =
-    div [ attribute "data-testid" "hive-pollen-placeholder" ]
-        [ p [] [ text (t.localize "Poławianie pyłku będzie dostępne wkrótce.") ] ]
+pollenTabView : HiveDetailTranslations -> Model -> Hive -> String -> String -> Html Msg
+pollenTabView t model hive actualApiaryId headingColor =
+    let
+        effectiveDate =
+            if String.trim model.pollenFormDate == "" then
+                model.currentDate
+
+            else
+                model.pollenFormDate
+
+        errorView =
+            case model.pollenFormError of
+                Just err ->
+                    div
+                        [ style "color" "#dc2626"
+                        , style "font-size" "14px"
+                        , style "margin-top" "6px"
+                        , attribute "data-testid" "pollen-form-error"
+                        , attribute "role" "alert"
+                        ]
+                        [ text (t.localize err) ]
+
+                Nothing ->
+                    text ""
+    in
+    div [ attribute "data-testid" "hive-pollen-tab", style "display" "flex", style "flex-direction" "column", style "gap" "12px" ]
+        [ h3 [ style "color" headingColor, style "margin" "0" ] [ text (t.localize "Poławianie pyłku") ]
+        , p [ style "margin" "0", style "font-size" "14px" ] [ text (t.localize "Zapisuj pobrania pyłku. Każde pobranie pojawia się na liście poniżej, na wykresie pasieki oraz resetuje alert opróżnienia poławiacza.") ]
+        , div [ attribute "data-testid" "pollen-form" ]
+            [ label [ class "ui-label", style "display" "block", style "margin-bottom" "4px" ] [ text (t.localize "Data pobrania pyłku") ]
+            , input
+                [ class Ui.inputClass
+                , type_ "date"
+                , value effectiveDate
+                , attribute "max" model.currentDate
+                , onInput UpdatePollenFormDate
+                , attribute "data-testid" "pollen-form-date"
+                , attribute "aria-label" (t.localize "Data pobrania pyłku")
+                , style "margin-bottom" "10px"
+                ]
+                []
+            , label [ class "ui-label", style "display" "block", style "margin-bottom" "4px" ] [ text (t.localize "Szacowana ilość pyłku (g)") ]
+            , input
+                [ class Ui.inputClass
+                , type_ "text"
+                , attribute "inputmode" "decimal"
+                , value model.pollenFormGrams
+                , onInput UpdatePollenFormGrams
+                , attribute "data-testid" "pollen-form-grams"
+                , attribute "aria-label" (t.localize "Szacowana ilość pyłku (g)")
+                , placeholder (t.localize "np. 250")
+                , style "margin-bottom" "10px"
+                ]
+                []
+            , errorView
+            , Ui.actionButton Ui.Save
+                [ onClick (SubmitPollenCollection actualApiaryId hive.id)
+                , attribute "data-testid" "pollen-form-save"
+                , disabled model.pollenSaving
+                , style "margin-top" "10px"
+                ]
+                [ text (t.localize "Zapisz pobranie") ]
+            ]
+        , specialNotesView t model hive actualApiaryId PollenTab
+        ]
+
+
+varroaTreatmentTabView : HiveDetailTranslations -> Model -> Hive -> String -> String -> Html Msg
+varroaTreatmentTabView t model hive actualApiaryId headingColor =
+    let
+        inputBg =
+            if model.darkMode then
+                "#2d2d2d"
+
+            else
+                "#ffffff"
+
+        inputColor =
+            if model.darkMode then
+                "#e0e0e0"
+
+            else
+                "#333333"
+
+        inputBorder =
+            if model.darkMode then
+                "#555555"
+
+            else
+                "#cccccc"
+
+        panelBg =
+            if model.darkMode then
+                "#1e1e1e"
+
+            else
+                "#f8f9fa"
+
+        panelBorder =
+            if model.darkMode then
+                "#333333"
+
+            else
+                "#e5e7eb"
+
+        effectiveDateFrom =
+            if String.trim model.varroaTreatmentDateFrom == "" then
+                model.currentDate
+
+            else
+                model.varroaTreatmentDateFrom
+
+        isRange =
+            VarroaTreatmentForm.usesDateRange model.varroaTreatmentType
+
+        maybeUnit =
+            VarroaTreatmentForm.amountUnit model.varroaTreatmentType
+
+        typeButton treatmentType =
+            let
+                isSelected =
+                    model.varroaTreatmentType == treatmentType
+
+                key =
+                    VarroaTreatmentForm.treatmentTypeKey treatmentType
+
+                labelText =
+                    VarroaTreatmentForm.treatmentTypeLabel t.isEnglish treatmentType
+            in
+            button
+                [ type_ "button"
+                , onClick (SetVarroaTreatmentType treatmentType)
+                , attribute "data-testid" ("varroa-treatment-type-" ++ key)
+                , attribute "aria-pressed"
+                    (if isSelected then
+                        "true"
+
+                     else
+                        "false"
+                    )
+                , class
+                    ("px-3 py-2 rounded-lg text-sm font-medium border transition-colors cursor-pointer min-h-11 "
+                        ++ (if isSelected then
+                                "bg-blue-600 text-white border-blue-600 dark:bg-blue-500 dark:border-blue-500"
+
+                            else
+                                "bg-white text-gray-800 border-gray-300 hover:bg-gray-100 dark:bg-zinc-800 dark:text-gray-200 dark:border-zinc-600 dark:hover:bg-zinc-700"
+                           )
+                    )
+                ]
+                [ text labelText ]
+
+        fieldErrorView testId maybeErr =
+            case maybeErr of
+                Just err ->
+                    p
+                        [ attribute "data-testid" testId
+                        , attribute "role" "alert"
+                        , class "text-sm text-red-600 dark:text-red-400 mt-1 mb-2"
+                        ]
+                        [ text err ]
+
+                Nothing ->
+                    text ""
+    in
+    div [ attribute "data-testid" "hive-varroa-treatment-section" ]
+        [ div
+            [ attribute "data-testid" "varroa-treatment-form"
+            , class "rounded-xl p-4 border mb-4"
+            , style "background" panelBg
+            , style "border-color" panelBorder
+            ]
+            [ h3 [ style "color" headingColor, style "margin-top" "0", style "margin-bottom" "12px" ]
+                [ text (t.localize "Zabieg") ]
+            , div [ class "mb-4" ]
+                [ label [ class "block text-sm font-medium mb-2" ]
+                    [ text (t.localize "Rodzaj zabiegu:") ]
+                , div [ class "flex flex-wrap gap-2" ]
+                    (List.map typeButton VarroaTreatmentForm.allTreatmentTypes)
+                ]
+            , div [ class "grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3" ]
+                [ div []
+                    [ label [ for "varroa-treatment-date-from", class "block text-sm font-medium mb-1" ]
+                        [ text
+                            (if isRange then
+                                t.localize "Data od:"
+
+                             else
+                                t.localize "Data zabiegu:"
+                            )
+                        ]
+                    , input
+                        [ id "varroa-treatment-date-from"
+                        , type_ "date"
+                        , value effectiveDateFrom
+                        , onInput UpdateVarroaTreatmentDateFrom
+                        , attribute "data-testid" "varroa-treatment-date-from"
+                        , class "w-full p-2.5 rounded-lg border min-h-11"
+                        , style "background" inputBg
+                        , style "color" inputColor
+                        , style "border-color" inputBorder
+                        ]
+                        []
+                    , fieldErrorView "varroa-treatment-error-date-from" model.varroaTreatmentErrors.dateFrom
+                    ]
+                , if isRange then
+                    div []
+                        [ label [ for "varroa-treatment-date-to", class "block text-sm font-medium mb-1" ]
+                            [ text (t.localize "Data do:") ]
+                        , input
+                            [ id "varroa-treatment-date-to"
+                            , type_ "date"
+                            , value model.varroaTreatmentDateTo
+                            , onInput UpdateVarroaTreatmentDateTo
+                            , attribute "data-testid" "varroa-treatment-date-to"
+                            , class "w-full p-2.5 rounded-lg border min-h-11"
+                            , style "background" inputBg
+                            , style "color" inputColor
+                            , style "border-color" inputBorder
+                            ]
+                            []
+                        , fieldErrorView "varroa-treatment-error-date-to" model.varroaTreatmentErrors.dateTo
+                        ]
+
+                  else
+                    text ""
+                ]
+            , case maybeUnit of
+                Just unit ->
+                    div [ class "mb-3 max-w-xs" ]
+                        [ label [ for "varroa-treatment-amount", class "block text-sm font-medium mb-1" ]
+                            [ text (t.localize "Ilość użytego środka" ++ " (" ++ unit ++ "):") ]
+                        , input
+                            [ id "varroa-treatment-amount"
+                            , type_ "text"
+                            , attribute "inputmode" "decimal"
+                            , value model.varroaTreatmentAmount
+                            , onInput UpdateVarroaTreatmentAmount
+                            , placeholder (if unit == "g" then "np. 2,5" else "np. 150")
+                            , attribute "data-testid" "varroa-treatment-amount"
+                            , class "w-full p-2.5 rounded-lg border min-h-11"
+                            , style "background" inputBg
+                            , style "color" inputColor
+                            , style "border-color" inputBorder
+                            ]
+                            []
+                        , fieldErrorView "varroa-treatment-error-amount" model.varroaTreatmentErrors.amount
+                        ]
+
+                Nothing ->
+                    text ""
+            , Ui.actionButton Ui.Save
+                [ onClick (SubmitVarroaTreatment actualApiaryId hive.id)
+                , attribute "data-testid" "varroa-treatment-save"
+                , disabled model.varroaTreatmentSaving
+                , style "margin-top" "8px"
+                ]
+                [ text (t.localize "Zapisz zabieg") ]
+            ]
+        , specialNotesView t model hive actualApiaryId VarroaTreatmentTab
+        ]
 
 
 specialNotesView : HiveDetailTranslations -> Model -> Hive -> String -> HiveDetailTab -> Html Msg
@@ -458,8 +729,14 @@ specialNotesView t model hive apiaryId tab =
                 VarroaTab ->
                     "Pomiary warrozy"
 
+                VarroaTreatmentTab ->
+                    "Historia zabiegów"
+
                 EvaluationTab ->
                     "Przeglądy oceny"
+
+                PollenTab ->
+                    "Historia pobrań pyłku"
 
                 _ ->
                     ""
@@ -472,8 +749,14 @@ specialNotesView t model hive apiaryId tab =
                 VarroaTab ->
                     "Brak zapisanych pomiarów warrozy."
 
+                VarroaTreatmentTab ->
+                    "Brak zapisanych zabiegów leczenia warrozy."
+
                 EvaluationTab ->
                     "Brak zapisanych przeglądów oceny."
+
+                PollenTab ->
+                    "Brak zapisanych pobrań pyłku."
 
                 _ ->
                     ""
@@ -517,7 +800,15 @@ specialNotesView t model hive apiaryId tab =
                 [ p [ attribute "data-testid" "hive-special-notes-empty", attribute "role" "status" ] [ text (t.localize emptyKey) ] ]
 
             else
-                List.map (noteItemView t apiaryId hive.id model) mergedNotes
+                List.map
+                    (\note ->
+                        if tab == VarroaTreatmentTab then
+                            varroaTreatmentHistoryItemView t apiaryId hive.id model note
+
+                        else
+                            noteItemView t apiaryId hive.id model note
+                    )
+                    mergedNotes
     in
     div [ attribute "data-testid" "hive-special-notes", style "margin-top" "20px" ]
         ([ h3 [ style "margin-top" "0" ] [ text (t.localize headingKey) ]
@@ -525,6 +816,41 @@ specialNotesView t model hive apiaryId tab =
          ]
             ++ listView
         )
+
+
+varroaTreatmentHistoryItemView : HiveDetailTranslations -> String -> String -> Model -> Note -> Html Msg
+varroaTreatmentHistoryItemView t apiaryId hiveId model note =
+    let
+        stripsFooter =
+            case VarroaTreatmentForm.parseNote note of
+                Just parsed ->
+                    if parsed.treatmentType == VarroaTreatmentForm.Strips then
+                        if parsed.stripsRemoved then
+                            div
+                                [ attribute "data-testid" "varroa-treatment-strips-removed"
+                                , class "mt-2 mb-3 inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
+                                ]
+                                [ text (t.localize "Wyjęte: " ++ parsed.stripsRemovedDate) ]
+
+                        else
+                            div [ class "mt-2 mb-3" ]
+                                [ Ui.actionButton Ui.Secondary
+                                    [ onClick (MarkStripsRemoved apiaryId hiveId note)
+                                    , attribute "data-testid" "varroa-treatment-remove-strips"
+                                    ]
+                                    [ text (t.localize "Odnotuj wyjęcie pasków") ]
+                                ]
+
+                    else
+                        text ""
+
+                Nothing ->
+                    text ""
+    in
+    div [ attribute "data-testid" "varroa-treatment-history-item" ]
+        [ noteItemView t apiaryId hiveId model note
+        , stripsFooter
+        ]
 
 
 
@@ -836,6 +1162,20 @@ hiveActionsSection t a hive apiaryId user model =
                             [ text label ]
                 )
                 actions
+                ++ (if PollenAlert.enabledForHive model.apiaries hive && String.trim hive.pollenTrap /= "" && hive.pollenTrap /= "brak" then
+                        [ Ui.actionButton Ui.Primary
+                            [ onClick (QuickPollenCollection apiaryId hive.id)
+                            , attribute "data-testid" "hive-action-pobrano-pylek"
+                            , style "min-width" "140px"
+                            , style "padding" "10px 16px"
+                            , style "font-size" "15px"
+                            ]
+                            [ text (a.localize "Pobrano pyłek") ]
+                        ]
+
+                    else
+                        []
+                   )
             )
         ]
 

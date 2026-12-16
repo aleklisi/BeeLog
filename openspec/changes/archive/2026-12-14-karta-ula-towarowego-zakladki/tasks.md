@@ -44,4 +44,4 @@
 
 - [x] 6.1 Uruchomić `make test_openspec` oraz pełne `make all_test` przed PR.
 - [x] 6.2 Po implementacji przejrzeć `README.md` (sekcje Ramka pracy/Warroza/Ocena/„Akcje”) i zaktualizować opisy zwijanych sekcji Karty ula na zakładki, jeśli opisuje je jako zwijane; dodać wpis do `CHANGELOG.md`.
-- [ ] 6.3 Przy archiwizacji (`openspec archive`) zsynchronizować delty do specyfikacji głównych i poprawić akapity Purpose capability opisujących zwijane sekcje ula towarowego (`akcje-ule-towarowe`, `commercial-hive-work-frame`, `commercial-hive-breeding-evaluation`, `ui-ux-hive-detail`, `collapsible-hive-settings`).
+- [x] 6.3 Przy archiwizacji (`openspec archive`) zsynchronizować delty do specyfikacji głównych i poprawić akapity Purpose capability opisujących zwijane sekcje ula towarowego (`akcje-ule-towarowe`, `commercial-hive-work-frame`, `commercial-hive-breeding-evaluation`, `ui-ux-hive-detail`, `collapsible-hive-settings`).

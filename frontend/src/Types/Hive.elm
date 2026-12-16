@@ -34,6 +34,8 @@ type alias Hive =
     , nfcLink : String
     , queen : Queen
     , pollenTrap : String
+    , pollenTrapSince : String
+    , lastPollenCollectionDate : String
     , order : Int
     , korpusy : List Korpus
     , usesWorkFrame : Bool

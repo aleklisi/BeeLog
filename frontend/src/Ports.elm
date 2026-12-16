@@ -44,7 +44,7 @@ port jsLoadMoreNotes : { apiaryId : String, hiveId : String } -> Cmd msg
 port jsCreateApiary : { name : String, apiaryType : String, uid : String } -> Cmd msg
 
 
-port jsUpdateApiary : { apiaryId : String, name : String, varroaMonitoringMethod : String } -> Cmd msg
+port jsUpdateApiary : { apiaryId : String, name : String, varroaMonitoringMethod : String, pollenBottomTrapIntervalDays : Int, pollenTopTrapIntervalDays : Int, pollenTrappingEnabled : Bool } -> Cmd msg
 
 
 port jsWriteNfc : String -> Cmd msg
@@ -122,6 +122,30 @@ port jsLoadVarroaMeasurements : { apiaryId : String } -> Cmd msg
 port varroaMeasurementSaved : ({ apiaryId : String, hiveId : String } -> msg) -> Sub msg
 
 
+port jsSaveVarroaTreatment : { apiaryId : String, hiveId : String, text : String, authorId : String, authorEmail : String, tags : List String } -> Cmd msg
+
+
+port varroaTreatmentSaved : ({ apiaryId : String, hiveId : String } -> msg) -> Sub msg
+
+
+port jsMarkStripsRemoved : { apiaryId : String, hiveId : String, noteId : String, text : String, stripsRemovedDate : String } -> Cmd msg
+
+
+port stripsRemovedSaved : ({ apiaryId : String, hiveId : String, noteId : String, text : String, stripsRemovedDate : String } -> msg) -> Sub msg
+
+
+port jsSavePollenCollection : { apiaryId : String, hiveId : String, date : String, grams : Float, text : String, authorId : String, authorEmail : String, tags : List String } -> Cmd msg
+
+
+port pollenCollectionSaved : ({ apiaryId : String, hiveId : String, date : String } -> msg) -> Sub msg
+
+
+port jsLoadPollenCollections : { apiaryId : String } -> Cmd msg
+
+
+port jsLoadVarroaTreatments : { apiaryId : String } -> Cmd msg
+
+
 port jsUpdateNote : { apiaryId : String, hiveId : String, noteId : String, text : String, tags : List String } -> Cmd msg
 
 
@@ -194,7 +218,7 @@ port jsDeletePublicProfile : { uid : String, slug : String } -> Cmd msg
 port jsRenderPublicMarkdown : String -> Cmd msg
 
 
-port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, enableBreedingEvaluation : Bool, enableVarroaMonitoring : Bool, varroaThresholds : Value, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
+port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, enableBreedingEvaluation : Bool, enableVarroaMonitoring : Bool, enablePollenTrapping : Bool, varroaThresholds : Value, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
 
 
 port jsFetchTrelloBoards : { apiKey : String, token : String } -> Cmd msg
@@ -292,6 +316,12 @@ port notesReceived : (Value -> msg) -> Sub msg
 
 
 port varroaMeasurementsReceived : (Value -> msg) -> Sub msg
+
+
+port pollenCollectionsReceived : (Value -> msg) -> Sub msg
+
+
+port varroaTreatmentsReceived : (Value -> msg) -> Sub msg
 
 
 port hivesHasMore : (Bool -> msg) -> Sub msg

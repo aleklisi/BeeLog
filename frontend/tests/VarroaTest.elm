@@ -22,6 +22,7 @@ import Varroa.Chart as VarroaChart
 import Varroa.Measurement as VarroaMeasurement
 import Varroa.Thresholds as VarroaThresholds
 import Varroa.Treatment as VarroaTreatment
+import Varroa.TreatmentForm as VarroaTreatmentForm
 import Views.PasieczyskoTowarowe as PasieczyskoTowarowe
 import Views.VarroaPanel as VarroaPanel
 
@@ -65,6 +66,8 @@ baseHive =
     , nfcLink = ""
     , queen = { hasOpalit = False, color = "biały", number = "" }
     , pollenTrap = "brak"
+    , pollenTrapSince = ""
+    , lastPollenCollectionDate = ""
     , order = 0
     , korpusy = []
     , usesWorkFrame = False
@@ -91,6 +94,9 @@ baseApiary method =
     , uliki = []
     , hives = []
     , varroaMonitoringMethod = method
+    , pollenBottomTrapIntervalDays = 2
+    , pollenTopTrapIntervalDays = 7
+    , pollenTrappingEnabled = False
     }
 
 
@@ -457,30 +463,6 @@ suite =
                                 (baseModel "na100pszczol")
                     in
                     Expect.equal True (model.varroaFormError /= Nothing)
-            , test "saved measurement clears the form and marks the apiary as loaded" <|
-                \_ ->
-                    let
-                        model =
-                            applyMsgs
-                                [ VarroaMeasurementSaved { apiaryId = "apiary-1", hiveId = "h-1" } ]
-                                (let
-                                    base =
-                                        baseModel "osyp"
-                                 in
-                                 { base
-                                     | varroaFormInsertionDate = "2026-06-01"
-                                     , varroaFormMiteCount = "60"
-                                     , varroaFormResultPreview = "12 roztoczy/dzień"
-                                 }
-                                )
-                    in
-                    Expect.all
-                        [ \m -> Expect.equal "" m.varroaFormInsertionDate
-                        , \m -> Expect.equal "" m.varroaFormMiteCount
-                        , \m -> Expect.equal "" m.varroaFormResultPreview
-                        , \m -> Expect.equal (Just "apiary-1") m.varroaLoadedApiaryId
-                        ]
-                        model
             ]
         , describe "method selection in hive card"
             [ test "selecting powder method in the hive card updates the apiary method" <|
@@ -552,23 +534,25 @@ suite =
                     , timestampEpoch = 0
                     , timestampDate = ""
                     , tags = []
+                    , stripsRemoved = False
+                    , stripsRemovedDate = ""
                     }
             in
             [ test "natural drop note round-trips" <|
                 \_ ->
                     VarroaMeasurement.parseNote
                         (noteWith (VarroaMeasurement.formatNoteOsyp "2026-06-01" "2026-06-06" 60 12))
-                        |> Expect.equal (Just { date = "2026-06-06", result = 12 })
+                        |> Expect.equal (Just { date = "2026-06-06", result = 12, method = "osyp" })
             , test "powder note round-trips" <|
                 \_ ->
                     VarroaMeasurement.parseNote
                         (noteWith (VarroaMeasurement.formatNotePowder "2026-06-01" 300 5 2))
-                        |> Expect.equal (Just { date = "2026-06-01", result = 2 })
+                        |> Expect.equal (Just { date = "2026-06-01", result = 2, method = "na100pszczol" })
             , test "parser tolerates whitespace and a decimal comma" <|
                 \_ ->
                     VarroaMeasurement.parseNote
                         (noteWith "  [BeeLog warroza v1]  \n [METODA]  na100pszczol \n [DATA] 2026-06-01 \n [ROZTOCZE] 3,5 \n [WYNIK] 3,5  ")
-                        |> Expect.equal (Just { date = "2026-06-01", result = 3.5 })
+                        |> Expect.equal (Just { date = "2026-06-01", result = 3.5, method = "na100pszczol" })
             , test "parser ignores broken notes" <|
                 \_ ->
                     Expect.all
@@ -821,6 +805,8 @@ suite =
                     , timestampEpoch = 0
                     , timestampDate = ""
                     , tags = [ "varroa" ]
+                    , stripsRemoved = False
+                    , stripsRemovedDate = ""
                     }
 
                 dropTreatmentNote stage insertion removal mites result =
@@ -857,241 +843,81 @@ suite =
                         , \_ -> VarroaTreatment.efficacyPercent 0 5 |> Expect.equal Nothing
                         ]
                         ()
-             , test "treatment notes round-trip with stage, method, date and result" <|
-                \_ ->
-                    Expect.all
-                        [ \_ ->
-                            VarroaTreatment.parseNote beforeNote
-                                |> Expect.equal (Just { stage = VarroaTreatment.BeforeTreatment, method = "osyp", date = "2026-06-08", result = 12 })
-                        , \_ ->
-                            VarroaTreatment.parseNote afterNote
-                                |> Expect.equal (Just { stage = VarroaTreatment.AfterTreatment, method = "osyp", date = "2026-06-17", result = 3 })
-                        , \_ ->
-                            VarroaTreatment.parseNote (powderTreatmentNote "przed" "2026-06-08" 15 5)
-                                |> Expect.equal (Just { stage = VarroaTreatment.BeforeTreatment, method = "na100pszczol", date = "2026-06-08", result = 5 })
-                        , \_ ->
-                            VarroaTreatment.parseNote (noteWith (VarroaMeasurement.formatNoteOsyp "2026-06-01" "2026-06-08" 84 12))
-                                |> Expect.equal Nothing
-                        ]
-                        ()
-             , test "plain varroa notes without a treatment stage stay on the chart but are not treatment measurements" <|
+             , test "panel shows computed efficacy from closest before and after measurements" <|
                 \_ ->
                     let
-                        plain =
-                            noteWith (VarroaMeasurement.formatNoteOsyp "2026-06-01" "2026-06-08" 84 12)
+                        treatment =
+                            noteWith (VarroaTreatmentForm.buildNoteText
+                                { treatmentType = VarroaTreatmentForm.Apiwarol
+                                , dateFrom = "2026-06-01"
+                                , dateTo = Just "2026-06-08"
+                                , amount = Nothing
+                                , unit = Nothing
+                                })
+                        beforeMeasurement =
+                            noteWith (VarroaMeasurement.formatNoteOsyp "2026-05-25" "2026-05-30" 84 12)
+                        afterMeasurement =
+                            noteWith (VarroaMeasurement.formatNoteOsyp "2026-06-10" "2026-06-17" 21 3)
                     in
-                    Expect.all
-                        [ \_ -> VarroaMeasurement.parseNote plain |> Expect.equal (Just { date = "2026-06-08", result = 12 })
-                        , \_ -> VarroaTreatment.measurementsFromNotes [ plain ] |> Expect.equal []
-                        ]
-                        ()
-             , test "latest pair pairs the newest after measurement with the preceding before measurement" <|
-                \_ ->
-                    let
-                        measurements =
-                            VarroaTreatment.measurementsFromNotes [ beforeNote, afterNote ]
-
-                        pair =
-                            VarroaTreatment.latestPair measurements
-                    in
-                    Expect.all
-                        [ \_ -> pair |> Maybe.map .before |> Maybe.map .date |> Expect.equal (Just "2026-06-08")
-                        , \_ -> pair |> Maybe.map .after |> Maybe.map .date |> Expect.equal (Just "2026-06-17")
-                        , \_ -> pair |> Maybe.andThen VarroaTreatment.efficacyForPair |> Expect.equal (Just 75)
-                        ]
-                        ()
-             , test "latest pair picks the most recent treatment cycle" <|
-                \_ ->
-                    let
-                        before2 =
-                            dropTreatmentNote "przed" "2026-07-01" "2026-07-08" 70 10
-
-                        after2 =
-                            dropTreatmentNote "po" "2026-07-10" "2026-07-17" 14 2
-
-                        pair =
-                            VarroaTreatment.latestPair (VarroaTreatment.measurementsFromNotes [ beforeNote, afterNote, before2, after2 ])
-                    in
-                    Expect.all
-                        [ \_ -> pair |> Maybe.map .before |> Maybe.map .date |> Expect.equal (Just "2026-07-08")
-                        , \_ -> pair |> Maybe.map .after |> Maybe.map .date |> Expect.equal (Just "2026-07-17")
-                        , \_ -> pair |> Maybe.andThen VarroaTreatment.efficacyForPair |> Expect.equal (Just 80)
-                        ]
-                        ()
-             , test "no pair without a before measurement or across different methods" <|
-                \_ ->
-                    Expect.all
-                        [ \_ -> VarroaTreatment.latestPair (VarroaTreatment.measurementsFromNotes [ afterNote ]) |> Expect.equal Nothing
-                        , \_ ->
-                            VarroaTreatment.latestPair (VarroaTreatment.measurementsFromNotes [ beforeNote, powderTreatmentNote "po" "2026-06-17" 9 3 ])
-                                |> Expect.equal Nothing
-                        , \_ ->
-                            VarroaTreatment.latestPair (VarroaTreatment.measurementsFromNotes [ dropTreatmentNote "przed" "2026-06-10" "2026-06-17" 84 12, dropTreatmentNote "po" "2026-06-01" "2026-06-08" 21 3 ])
-                                |> Expect.equal Nothing
-                        ]
-                        ()
-             , test "buildMeasurement writes a standard varroa note with the treatment stage" <|
-                \_ ->
-                    case VarroaTreatment.buildMeasurement VarroaTreatment.BeforeTreatment "osyp" "2026-06-01" "2026-06-08" "84" 0 "2026-06-20" of
-                        Ok built ->
-                            Expect.all
-                                [ \_ -> Expect.equal 12 built.result
-                                , \_ -> Expect.equal "2026-06-08" built.date
-                                , \_ -> Expect.equal True (String.contains "[BeeLog warroza v1]" built.text)
-                                , \_ -> Expect.equal True (String.contains "[WYNIK] 12" built.text)
-                                , \_ -> Expect.equal True (String.contains "[LECZENIE] przed" built.text)
-                                , \_ -> VarroaTreatment.parseNote (noteWith built.text) |> Expect.equal (Just { stage = VarroaTreatment.BeforeTreatment, method = "osyp", date = "2026-06-08", result = 12 })
-                                ]
-                                ()
-
-                        Err error ->
-                            Expect.fail ("unexpected error: " ++ Debug.toString error)
-             , test "buildMeasurement rejects invalid treatment measurements" <|
-                \_ ->
-                    Expect.all
-                        [ \_ -> VarroaTreatment.buildMeasurement VarroaTreatment.BeforeTreatment "osyp" "2026-06-01" "2026-06-08" "-1" 0 "2026-06-20" |> Expect.equal (Err VarroaTreatment.NegativeMites)
-                        , \_ -> VarroaTreatment.buildMeasurement VarroaTreatment.BeforeTreatment "osyp" "2026-06-01" "2026-06-01" "10" 0 "2026-06-20" |> Expect.equal (Err VarroaTreatment.ZeroDayPeriod)
-                        , \_ -> VarroaTreatment.buildMeasurement VarroaTreatment.BeforeTreatment "osyp" "2026-06-01" "2026-06-08" "10" 0 "2026-06-05" |> Expect.equal (Err VarroaTreatment.FutureDates)
-                        , \_ -> VarroaTreatment.buildMeasurement VarroaTreatment.AfterTreatment "na100pszczol" "2026-06-10" "" "5" 0 "2026-06-20" |> Expect.equal (Err VarroaTreatment.MissingBeeCount)
-                        , \_ -> VarroaTreatment.buildMeasurement VarroaTreatment.BeforeTreatment "osyp" "2026-06-01" "2026-06-08" "abc" 0 "2026-06-20" |> Expect.equal (Err VarroaTreatment.InvalidMiteCount)
-                        ]
-                        ()
-             , test "saving the after measurement without a before measurement is blocked" <|
-                \_ ->
-                    let
-                        model =
-                            applyMsgs
-                                [ UpdateVarroaTreatmentField "po" "insertionDate" "2026-06-10"
-                                , UpdateVarroaTreatmentField "po" "removalDate" "2026-06-17"
-                                , UpdateVarroaTreatmentField "po" "miteCount" "21"
-                                , SaveVarroaTreatmentMeasurement "apiary-1" "h-1" "po"
-                                ]
-                                (baseModel "osyp")
-                    in
-                    Expect.all
-                        [ \m -> Expect.equal (Just "Najpierw zarejestruj pomiar przed zabiegiem.") m.varroaTreatmentError
-                        , \m -> Expect.equal Nothing m.varroaTreatmentPendingStage
-                        ]
-                        model
-             , test "saving the before measurement marks it pending without an error" <|
-                \_ ->
-                    let
-                        model =
-                            applyMsgs
-                                [ UpdateVarroaTreatmentField "przed" "insertionDate" "2026-06-01"
-                                , UpdateVarroaTreatmentField "przed" "removalDate" "2026-06-08"
-                                , UpdateVarroaTreatmentField "przed" "miteCount" "84"
-                                , SaveVarroaTreatmentMeasurement "apiary-1" "h-1" "przed"
-                                ]
-                                (baseModel "osyp")
-                    in
-                    Expect.all
-                        [ \m -> Expect.equal Nothing m.varroaTreatmentError
-                        , \m -> Expect.equal (Just "przed") m.varroaTreatmentPendingStage
-                        ]
-                        model
-             , test "saving the after measurement works once a before note exists" <|
-                \_ ->
-                    let
-                        base =
-                            baseModel "osyp"
-
-                        model =
-                            applyMsgs
-                                [ UpdateVarroaTreatmentField "po" "insertionDate" "2026-06-10"
-                                , UpdateVarroaTreatmentField "po" "removalDate" "2026-06-17"
-                                , UpdateVarroaTreatmentField "po" "miteCount" "21"
-                                , SaveVarroaTreatmentMeasurement "apiary-1" "h-1" "po"
-                                ]
-                                { base | notes = [ beforeNote ], currentDate = "2026-06-20" }
-                    in
-                    Expect.all
-                        [ \m -> Expect.equal Nothing m.varroaTreatmentError
-                        , \m -> Expect.equal (Just "po") m.varroaTreatmentPendingStage
-                        ]
-                        model
-             , test "after measurement dated before the before measurement is blocked" <|
-                \_ ->
-                    let
-                        base =
-                            baseModel "osyp"
-
-                        model =
-                            applyMsgs
-                                [ UpdateVarroaTreatmentField "po" "insertionDate" "2026-06-01"
-                                , UpdateVarroaTreatmentField "po" "removalDate" "2026-06-03"
-                                , UpdateVarroaTreatmentField "po" "miteCount" "21"
-                                , SaveVarroaTreatmentMeasurement "apiary-1" "h-1" "po"
-                                ]
-                                { base | notes = [ beforeNote ], currentDate = "2026-06-20" }
-                    in
-                    Expect.all
-                        [ \m -> Expect.equal True (m.varroaTreatmentError /= Nothing)
-                        , \m -> Expect.equal Nothing m.varroaTreatmentPendingStage
-                        ]
-                        model
-             , test "saved callback clears the pending stage form and shows a notice" <|
-                \_ ->
-                    let
-                        base =
-                            baseModel "osyp"
-
-                        model =
-                            applyMsgs [ VarroaMeasurementSaved { apiaryId = "apiary-1", hiveId = "h-1" } ]
-                                { base
-                                    | varroaTreatmentPendingStage = Just "po"
-                                    , varroaTreatmentAfterInsertionDate = "2026-06-10"
-                                    , varroaTreatmentAfterMiteCount = "21"
-                                }
-                    in
-                    Expect.all
-                        [ \m -> Expect.equal "" m.varroaTreatmentAfterInsertionDate
-                        , \m -> Expect.equal "" m.varroaTreatmentAfterMiteCount
-                        , \m -> Expect.equal Nothing m.varroaTreatmentPendingStage
-                        , \m -> Expect.equal (Just "Zapisano pomiar po zabiegu.") m.varroaTreatmentNotice
-                        ]
-                        model
-             , test "panel shows the computed efficacy for a complete pair" <|
-                \_ ->
-                    panelHtml [ beforeNote, afterNote ] "osyp"
+                    panelHtml [ treatment, beforeMeasurement, afterMeasurement ] "osyp"
                         |> Query.fromHtml
-                        |> Query.has [ byTestId "varroa-treatment-efficacy-result", Selector.text "Skuteczność leczenia: 75%" ]
-             , test "panel requires the before measurement before the after form is usable" <|
+                        |> Query.has [ Selector.text "Skuteczność: 75%" ]
+             , test "panel does not show efficacy when there are no measurements" <|
                 \_ ->
                     let
+                        treatment =
+                            noteWith (VarroaTreatmentForm.buildNoteText
+                                { treatmentType = VarroaTreatmentForm.Apiwarol
+                                , dateFrom = "2026-06-01"
+                                , dateTo = Just "2026-06-08"
+                                , amount = Nothing
+                                , unit = Nothing
+                                })
                         query =
-                            Query.fromHtml (panelHtml [] "osyp")
+                            Query.fromHtml (panelHtml [ treatment ] "osyp")
                     in
                     Expect.all
-                        [ \_ -> Query.has [ byTestId "varroa-treatment-after-hint", Selector.text "Najpierw zarejestruj pomiar przed zabiegiem." ] query
-                        , \_ -> Query.hasNot [ byTestId "varroa-treatment-efficacy-result" ] query
-                        , \_ -> Query.has [ byTestId "varroa-treatment-after-save", Selector.text "Zapisz pomiar po zabiegu" ] query
+                        [ \_ -> Query.hasNot [ Selector.text "Skuteczność: 75%" ] query
                         ]
                         ()
-             , test "panel shows the before measurement and asks for the after measurement" <|
+             , test "panel shows cannot compute when before measurement is zero" <|
                 \_ ->
                     let
-                        query =
-                            Query.fromHtml (panelHtml [ beforeNote ] "osyp")
+                        treatment =
+                            noteWith (VarroaTreatmentForm.buildNoteText
+                                { treatmentType = VarroaTreatmentForm.Apiwarol
+                                , dateFrom = "2026-06-01"
+                                , dateTo = Just "2026-06-08"
+                                , amount = Nothing
+                                , unit = Nothing
+                                })
+                        beforeZero =
+                            noteWith (VarroaMeasurement.formatNoteOsyp "2026-05-25" "2026-05-30" 0 0)
+                        afterMeasurement =
+                            noteWith (VarroaMeasurement.formatNoteOsyp "2026-06-10" "2026-06-17" 21 3)
                     in
-                    Expect.all
-                        [ \_ -> Query.has [ byTestId "varroa-treatment-before-summary", Selector.text "2026-06-08" ] query
-                        , \_ -> Query.has [ byTestId "varroa-treatment-after-summary", Selector.text "Brak pomiaru po zabiegu." ] query
-                        , \_ -> Query.hasNot [ byTestId "varroa-treatment-efficacy-result" ] query
-                        ]
-                        ()
-             , test "panel explains that efficacy cannot be computed from a zero before measurement" <|
-                \_ ->
-                    let
-                        zeroBefore =
-                            dropTreatmentNote "przed" "2026-06-01" "2026-06-08" 0 0
-
-                        zeroAfter =
-                            dropTreatmentNote "po" "2026-06-10" "2026-06-17" 0 0
-                    in
-                    panelHtml [ zeroBefore, zeroAfter ] "osyp"
+                    panelHtml [ treatment, beforeZero, afterMeasurement ] "osyp"
                         |> Query.fromHtml
-                        |> Query.has [ byTestId "varroa-treatment-efficacy-result", Selector.text "Nie można wyliczyć skuteczności, ponieważ pomiar przed zabiegiem wynosi 0." ]
+                        |> Query.has [ Selector.text "Nie można wyliczyć redukcji, ponieważ pomiar przed zabiegiem wynosi 0." ]
+             , test "panel shows method mismatch when before and after use different methods" <|
+                \_ ->
+                    let
+                        treatment =
+                            noteWith (VarroaTreatmentForm.buildNoteText
+                                { treatmentType = VarroaTreatmentForm.Apiwarol
+                                , dateFrom = "2026-06-01"
+                                , dateTo = Just "2026-06-08"
+                                , amount = Nothing
+                                , unit = Nothing
+                                })
+                        beforeOsyp =
+                            noteWith (VarroaMeasurement.formatNoteOsyp "2026-05-25" "2026-05-30" 84 12)
+                        afterPowder =
+                            noteWith (VarroaMeasurement.formatNotePowder "2026-06-15" 300 21 3)
+                    in
+                    panelHtml [ treatment, beforeOsyp, afterPowder ] "osyp"
+                        |> Query.fromHtml
+                        |> Query.has [ Selector.text "Brak pary pomiarów tej samej metody przed i po zabiegu." ]
              ]
             )
         , describe "chart method preview selector"

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Karta ula towarowego (`HiveDetail`) — dane techniczne ula (nazwa, typ, ramki, nadstawki), matka i opalitek, link NFC, poławiacz pyłku, edytor korpusów (dla uli korpusowych), konfiguracja gniazda i nadstawek (dla leżaka/kombinowanego) oraz notatki z dyktowaniem głosowym i zdjęciem stanu ula.
+Karta ula towarowego (`HiveDetail`, zorganizowana w pasek zakładek zgodnie z `commercial-hive-detail-tabs`) — dane techniczne ula (nazwa, typ, ramki, nadstawki), matka i opalitek, link NFC, poławiacz pyłku, edytor korpusów (dla uli korpusowych), konfiguracja gniazda i nadstawek (dla leżaka/kombinowanego) oraz notatki z dyktowaniem głosowym i zdjęciem stanu ula.
 
 ## Stan obecny (analiza)
 
@@ -60,7 +60,7 @@ Obszar notatki i przyciski dyktowania, zapisu i zdjęcia stanu uła MUST być do
 
 ### Requirement: Hive Detail Note Tag Layout
 
-In the "Notatki" section of a commercial hive's detail view, each note card SHALL show its tag chips and a `#` button opening an inline tag picker listing predefined tags not yet on the note, plus an `X` button; clicking a picker tag SHALL add it immediately and clicking a chip SHALL remove it. The new-note form and the note text edit mode SHALL NOT show tag controls. Above the list, a tag filter bar SHALL filter by a single tag, visible only when loaded notes have tags or a filter is active.
+Each note card SHALL show its tag chips and a `#` button opening an inline tag picker (predefined tags not yet on the note + `X`); clicking a picker tag SHALL add it and clicking a chip SHALL remove it. New-note and edit modes SHALL NOT show tag controls. Above the list, a single-tag filter bar SHALL appear only when loaded notes have tags or a filter is active, ordered: composer, filter bar, note cards, "Pokaż więcej".
 
 #### Scenario: Tag picker on a note card
 
@@ -97,6 +97,16 @@ In the "Notatki" section of a commercial hive's detail view, each note card SHAL
 - **THEN** the `#` button, picker options, `X` button, chips, and filter chips wrap within the viewport without horizontal overflow
 - **AND** tag chips are compact and neat: small padding around the label, no extra margins around the text, and a height well below standard form controls
 
+### Requirement: Filtered Tab Note Cards Layout
+
+The filtered note lists in the „Ramka pracy”, „Monitorowanie warrozy” and „Ocena” tabs SHALL reuse the same note cards (chips, `#` picker, edit, delete) without the new-note composer or the tag filter bar.
+
+#### Scenario: Filtered tab lists reuse note cards
+
+- **WHEN** the user opens the „Ramka pracy” tab of a hive with saved work-frame cuts
+- **THEN** each filtered note is shown as a note card with its tag chips and `#` button
+- **AND** the tab shows neither the new-note composer nor the tag filter bar
+
 ### Requirement: Hive Detail Note Tag Accessibility
 
 Tag controls in the notes section SHALL be keyboard operable: the `#` button SHALL expose `aria-expanded`, picker options and `X` SHALL be Tab-reachable buttons, tag chips SHALL be buttons whose `aria-label` announces removal, active filter chips SHALL expose `aria-pressed`, and focus SHALL be visible. All tag-related strings SHALL be localized (PL/EN); a stored tag value itself is never translated beyond the predefined label mapping.
@@ -116,7 +126,6 @@ Tag controls in the notes section SHALL be keyboard operable: the `#` button SHA
 
 - **WHEN** the user uses tag controls in Polish or English
 - **THEN** tag-related strings such as "Dodaj tag", "Zamknij listę tagów", "Usuń tag", "Filtruj:", "Wszystkie", "Brak notatek z tym tagiem" and "Wszystkie tagi dodane" are shown in the interface language, while stored tag keys remain unchanged
-
 
 ### Requirement: Hive Card TODO Indicator
 

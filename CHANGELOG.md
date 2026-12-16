@@ -1,5 +1,79 @@
 # Changelog
 
+## [2026-12-16] Naprawa zapisu enablePollenTrapping w bazie dla istniejącego usera
+
+- Dodano pole `enablePollenTrapping` do `jsLoadUserSettings` (odczyt z `users/{uid}`), do `jsSaveUserSettings` (zapis do Firestore), do wartości domyślnych E2E, do nowego dokumentu usera oraz do wysyłki `userSettingsReceived`. Poprawia to brak utraty włączenia poławiania pyłku po odświeżeniu strony.
+
+## [2026-12-16] Naprawa kompilacji elm-test
+
+- Uzupełniono brakujące elementy funkcji poławiania pyłku: pole `pollenTrappingEnabled` w typie `Apiary`, dekoderze i porcie `jsUpdateApiary` oraz pole `editApiaryPollenTrappingEnabled` z wariantem `Msg` i obsługą w `Update/Apiary`.
+- Poprawiono cudzysłowy wewnątrz ciągów tłumaczeń w `I18n.Settings` i `Views.Settings`, które przedwcześnie kończyły łańcuchy Elm i uniemożliwiały kompilację.
+- `make elm_test` przechodzi (471 testów, 0 nieudanych).
+
+## [2026-12-16] Automatyczna skuteczność leczenia varrozy w panelu
+
+- Usunięto ręczne formularze przed/po zabiegu oraz sekcję „Skuteczność leczenia” z panelu varrozy.
+- Skuteczność liczona automatycznie z dwóch najbliższych pomiarów (przed rozpoczęciem i po zakończeniu zabiegu, ta sama metoda) przez `VarroaTreatment.efficacyForTreatment`.
+- Panel wyświetla wiersze per zabieg z datami, pomiarami przed/po i obliczoną skutecznością (`VarroaPanel.elm`).
+- Usunięto pola modelu `varroaTreatmentBefore/After*` i wiadomości `UpdateVarroaTreatmentField`, `SaveVarroaTreatmentMeasurement`, `VarroaMeasurementSaved` (`Types/Core.elm`, `Update/Varroa.elm`, `Main.elm`).
+- Przetestowano w `VarroaTest.elm` (457 testów, 0 nieudanych) oraz zaktualizowano test e2e `varroa.spec.js`.
+
+## [2026-12-15] E2E: 3 workery lokalnie
+
+- Podniesiono domyślną liczbę workerów Playwright lokalnie z `2` do `3` (`playwright.config.js`; w CI nadal `2`), po wcześniejszym obniżeniu z `4` dla stabilności; zaktualizowano `e2e/README.md`.
+
+## [2026-12-15] E2E: 2 workery zamiast 4 lokalnie
+
+- Obniżono domyślną liczbę workerów Playwright z `4` lokalnie do `2` (`playwright.config.js`, w CI nadal `2`; nadpisanie przez `PLAYWRIGHT_WORKERS`/`PLAYWRIGHT_ARGS` bez zmian), aby ograniczyć flake'i przy równoległym obciążeniu maszyny; zaktualizowano `e2e/README.md`.
+
+## [2026-12-15] Zwalczanie warrozy i włączanie poławiania pyłku — domknięcie implementacji
+
+- Dokończono zmiany `zwalczanie-warrozy-ule-towarowe` i `wlaczanie-polawiania-pylku-pasieki-towarowej`: naprawiono inicjalizację speca E2E zabiegów warrozy (logowanie E2E jak w innych specach komercyjnych) oraz dodano ładowanie notatek leczenia przy wejściu w listę uli towarowych i widok „Do zrobienia” (`jsLoadVarroaTreatments`/`VarroaTreatmentsReceived`, raz na pasiekę w sesji), dzięki czemu krytyczny alert `(!)` niewyjętych pasków działa bez otwierania karty ula.
+- Odhaczono zadanie 8 zmiany zwalczania, uzupełniono macierz pokrycia w `e2e/README.md` o scenariusze zabiegów warrozy oraz zaktualizowano kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (zwalczanie zaimplementowane 8/8; `skutecznosc-leczenia-warrozy` v2 odblokowana implementacyjnie, blokuje ją tylko własny Grill me `#TO_REVIEW`). `README.md` przejrzano — opisuje obie funkcje zgodne z kodem, bez zmian.
+
+## [2026-12-15] Włączanie poławiania pyłku w pasiece towarowej (`wlaczanie-polawiania-pylku-pasieki-towarowej`)
+
+- Dodano pole `pollenTrappingEnabled` (domyślnie `false` bez migracji) i tick „Włącz poławianie pyłku” / „Enable pollen trapping” (`apiary-pollen-trapping-toggle`) w modalu edycji pasieki towarowej; pola interwałów poławiacza renderowane są tylko przy zaznaczonym ticku w szkicu, a zapis przy wyłączonym ticku zachowuje zapisane interwały i nie blokuje się na ich walidacji.
+- Przy wyłączonym ticku ukryte są: podwidok pasieki z wykresem zbiorów, zakładka „Poławianie pyłku”, szybka akcja „Pobrano pyłek”, selektor poławiacza, alert `(!)` i reguła To-Do oraz ładowanie zbiorów pyłku (fallback do podwidoku „Ule” / zakładki „Stan ula i notatki”); dane poławiania i tag `pylek` zostają bez zmian i wracają po włączeniu.
+- Dodano testy Elm (dekoder domyślny `false`, bramka `Pollen.Alert`/`DetailTabs`) i E2E w `pollen.spec.js` (ukrycie/przywrócenie powierzchni, zachowanie interwałów 3/5, brak ticka w trutowisku i przy tworzeniu pasieki); zweryfikowano brak wdrożonego `apiary-sharing-between-users`, więc `firestore.rules` bez zmian; zaktualizowano `README.md`, macierz `e2e/README.md` i kolejkę specyfikacji.
+
+## [2026-12-15] Poławianie pyłku w ulu towarowym (`polawianie-pylku-ule-towarowe`)
+
+- Zaimplementowano obsługę poławiania pyłku: szybką akcję „Pobrano pyłek” (100 g, tylko przy ustawionym poławiaczu), 7. tag notatek `pylek` („Pyłek” / „Pollen”, fioletowy, `maxNoteTags = 7`), formularz pobrania pyłku (data ≤ dziś, ilość ≥ 0 g) z odfiltrowaną historią w zakładce „Poławianie pyłku”; pobrania zapisywane są jako notatki `[BeeLog pylek v1]` z polem `pollenCollection == true` i aktualizują `lastPollenCollectionDate`.
+- Dodano interwały opróżniania poławiacza w edycji pasieki towarowej (dennicowy domyślnie 2 dni, powałkowy 7 dni, walidacja ≥ 1, dekodery tolerancyjne bez migracji), `pollenTrapSince` zapisywany przy ustawieniu poławiacza oraz alert `(!)` na karcie ula i regułę To-Do po przekroczeniu interwału.
+- Dodano podwidok „Poławianie pyłku” pasieki towarowej z wykresem SVG zbiorów (g) per ul, zakresem dat Od/Do, przyciskiem „Cały sezon” (03-01..09-30) i selektorem uli; dodano testy Elm (`PollenTest.elm`) i E2E (`e2e/views/commercial/pollen.spec.js`) oraz zaktualizowano `README.md` i kolejkę specyfikacji.
+
+## [2026-12-15] Zwalczanie warrozy w ulu towarowym (`zwalczanie-warrozy-ule-towarowe`)
+
+- Dodano zakładkę `VarroaTreatmentTab` („Zwalczanie Warrozy” / „Varroa Treatment”) w karcie ula towarowego (`Hive/DetailTabs.elm`, `Types/Core.elm`, `Views/HiveDetail.elm`, `I18n/HiveDetail.elm`) z formularzem „Zabieg” (`Varroa/TreatmentForm.elm`) dla 4 rodzajów leczenia (`Odymianie Apiwarolem`, `Sublimacja kwasu szczawiowego`, `Odparowywanie kwasu mrówkowego`, `Zastosowanie pasków`), dynamicznymi polami i walidacją dat oraz ilości środka.
+- Podpięto zapis zabiegu jako notatki w `hives/{hiveId}/notes` z markerem `[BeeLog leczenie v1]`, polem `varroaTreatment: true` i tagiem `leczenie` (`Ports.elm`, `frontend/src/js/notes.mjs`, `Update/Varroa.elm`), odfiltrowaną historię zabiegów w zakładce oraz przycisk „Odnotuj wyjęcie pasków” aktualizujący `stripsRemoved` i `stripsRemovedDate`.
+- Dodano krytyczny alert `(!)` dla niewyjętych pasków po terminie (`currentDate > dataDo`) w `Todo/HiveRules.elm` i na karcie ula w `Views/PasieczyskoTowarowe.elm`, a także testy jednostkowe (`frontend/tests/VarroaTreatmentFormTest.elm`) i E2E (`e2e/views/commercial/varroa-treatment.spec.js`).
+
+## [2026-12-15] OpenSpec: włączanie poławiania pyłku w pasiece towarowej (`wlaczanie-polawiania-pylku-pasieki-towarowej`)
+
+- Utworzono propozycję, projekt techniczny, listę zadań i specyfikację `openspec/changes/wlaczanie-polawiania-pylku-pasieki-towarowej/` dla ticka „Włącz poławianie pyłku” (`pollenTrappingEnabled`, domyślnie odznaczony) w ustawieniach pasieki towarowej; przy odznaczeniu ukryta jest cała funkcjonalność poławiania (interwały, podwidok z wykresem, zakładka i szybka akcja w karcie ula, selektor poławiacza, alerty), a dane i tag `pylek` zostają zachowane.
+- Przeprowadzono przegląd Grill me (decyzje 1A–4A w `notes_and_questions.md`, brak pytań blokujących), zaktualizowano lokalną kolejkę specyfikacji (`SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`, pozycja po `polawianie-pylku-ule-towarowe`) oraz sekcję „Planowane” w `README.md`; bez zmian w kodzie aplikacji.
+
+## [2026-12-15] OpenSpec: aktualizacja `skutecznosc-leczenia-warrozy` (zablokowana)
+
+- Zaktualizowano zmianę `openspec/changes/skutecznosc-leczenia-warrozy/` o usunięcie formularza 2 pomiarów (przed/po), automatyczny dobór najbliższych istniejących pomiarów tej samej metody przed i po zabiegu (jednodniowym lub okresowym) oraz zaznaczanie zabiegów na wykresie monitorowania warrozy.
+- Zapisano stan przeglądu Grill me (`notes_and_questions.md`, `#TO_REVIEW`) i oznaczono zmianę jako **zablokowaną** przez brak zaimplementowanego odnotowywania zabiegów leczenia warrozy (odrębny spec w przygotowaniu); zaktualizowano lokalną kolejkę specyfikacji.
+
+## [2026-12-15] OpenSpec: poławianie pyłku w ulu towarowym (`polawianie-pylku-ule-towarowe`)
+
+- Utworzono propozycję, projekt techniczny, listę zadań i specyfikację `openspec/changes/polawianie-pylku-ule-towarowe/` dla obsługi poławiania pyłku (szybka akcja „Pobrano pyłek” 100 g, tag `pylek`, formularz i historia w zakładce `PollenTab`, interwały opróżniania w ustawieniach pasieki, alert `(!)` i wykres zbiorów 03-01..09-30).
+- Przeprowadzono przegląd Grill me (`notes_and_questions.md`), zdjęto `#TO_REVIEW`, zaktualizowano lokalną kolejkę specyfikacji oraz zweryfikowano przez `make test_openspec`.
+
+## [2026-12-14] Archiwizacja i synchronizacja OpenSpec `karta-ula-towarowego-zakladki`
+
+- Zarchiwizowano zmianę `karta-ula-towarowego-zakladki` (`openspec/changes/archive/2026-12-14-karta-ula-towarowego-zakladki`) i zsynchronizowano specyfikacje główne w `openspec/specs/` (w tym utworzono `commercial-hive-detail-tabs`).
+- Zaktualizowano akapity `Purpose` specyfikacji opisujących dotychczas zwijane sekcje ula towarowego oraz zaktualizowano `README.md` i lokalną kolejkę specyfikacji.
+
+## [2026-12-14] Maksymalna wartość osi Y wykresu warrozy o 1 większa od maksimum danych
+
+- Zmieniono wyliczanie `yMax` w `frontend/src/Varroa/Chart.elm` z `niceCeil` na `max(największy pomiar, najwyższy widoczny próg alarmowy) + 1` i usunięto nieużywaną funkcję `niceCeil`.
+- Zaktualizowano asercje osi Y w `frontend/tests/VarroaTest.elm` i `e2e/views/commercial/varroa.spec.js` oraz dodano test w `VarroaTest.elm` dla pomiaru przewyższającego próg alarmowy.
+
 ## [2026-12-14] Naprawa niestabilnych połączeń w testach E2E (`ERR_CONNECTION_REFUSED`)
 
 - Ustawiono jawnie `host: '127.0.0.1'` w `vite.config.mjs` oraz `http://127.0.0.1:${port}` w `playwright.config.js`, aby uniknąć rozbieżności IPv4/IPv6 dla `localhost` powodującej `net::ERR_CONNECTION_REFUSED` podczas pełnego przebiegu `make e2e_test` (158/158 testów E2E przechodzi).
@@ -1647,3 +1721,19 @@
 
 - Cała tabela „Dane wykresu warrozy” (podpis, nagłówki „Ul”, „Data”, „Liczba roztoczy” i wiersze pomiarów) jest teraz wizualnie ukryta przez opakowanie `varroa-data-table-wrapper`; pozostaje w DOM jako tekstowy opis wykresu dla czytników ekranu.
 - Dodano asercję E2E sprawdzającą, że tabela danych wykresu warrozy istnieje, ale jest ukryta wizualnie.
+
+## [2026-12-14] Nowy OpenSpec: równoległe uruchamianie testów E2E (`parallel-e2e-tests`)
+
+- Dodano zmianę OpenSpec `parallel-e2e-tests` (`proposal.md`, `design.md`, `specs/parallel-e2e-tests/spec.md`, `tasks.md`, `notes_and_questions.md`) oraz domknięto przegląd Grill me (zdjęto `#TO_REVIEW`).
+- Zatwierdzono kierunek: `fullyParallel: true`, `2` workery w CI / `4` (lub `50%`) lokalnie z nadpisaniem przez `PLAYWRIGHT_WORKERS` lub `--workers`, `npm run preview` w CI vs `npm run dev` lokalnie, bez shardingu w tej zmianie.
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` oraz zweryfikowano `make test_openspec` (`72 passed, 0 failed`).
+
+## [2026-12-15] Nowy OpenSpec: zwalczanie warrozy w ulu towarowym
+
+- Dodano nową zmianę OpenSpec `zwalczanie-warrozy-ule-towarowe` (`proposal.md`, `design.md`, `specs/zwalczanie-warrozy-ule-towarowe/spec.md`, `tasks.md`, `notes_and_questions.md`) dla zakładki „Zwalczanie Warrozy”, formularza „Zabieg” (Odymianie Apiwarolem, Sublimacja kwasu szczawiowego, Odparowywanie kwasu mrówkowego, Zastosowanie pasków) zapisującego notatkę z tagiem `leczenie`, oznaczania wyjęcia pasków oraz alertu `(!)` To-Do po terminie.
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (nowa pozycja 11 / krok 7c odblokowujący `skutecznosc-leczenia-warrozy` v2); `README.md` przejrzane — bez zmian, dopóki funkcja pozostaje propozycją OpenSpec.
+
+## [2026-12-15] Parallel E2E tests
+
+- Enabled `fullyParallel: true` with 4 workers locally / 2 in CI, overridable via `PLAYWRIGHT_WORKERS`.
+- CI webServer now uses `npm run preview` on built `dist/`; local keeps `npm run dev`.

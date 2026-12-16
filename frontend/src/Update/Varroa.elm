@@ -1,14 +1,20 @@
 module Update.Varroa exposing (updateVarroa)
 
+import Dict
+import ModelSync exposing (refreshTodo)
+import Notes.Tags as NoteTags
 import Ports exposing (..)
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
 import Types.Language exposing (..)
+import Types.Note exposing (Note)
 import Types.User exposing (..)
 import Types.Helpers exposing (..)
 import Update.Hive exposing (refreshSpecialNotesForHive)
+import Pollen.Alert as PollenAlert
+import Update.Pollen as UpdatePollen
 import Varroa.Measurement as VarroaMeasurement
-import Varroa.Treatment as VarroaTreatment
+import Varroa.TreatmentForm as VarroaTreatmentForm
 
 
 updateVarroa : Msg -> Model -> Maybe ( Model, Cmd Msg )
@@ -16,30 +22,59 @@ updateVarroa msg model =
     case msg of
         ToggleVarroaSubView apiaryId subView ->
             Just
-                (if subView == CHSubViewVarroa then
-                    if model.varroaLoadedApiaryId == Just apiaryId && model.varroaError == Nothing then
+                (case subView of
+                    CHSubViewVarroa ->
+                        if model.varroaLoadedApiaryId == Just apiaryId && model.varroaError == Nothing then
+                            ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }, Cmd.none )
+
+                        else
+                            let
+                                ( defaultFrom, defaultTo ) =
+                                    defaultVarroaDateRange model.currentDate
+                            in
+                            ( { model
+                                | commercialHiveSubView = subView
+                                , varroaSelectedHiveId = Nothing
+                                , varroaChartDateFrom = defaultFrom
+                                , varroaChartDateTo = defaultTo
+                                , varroaChartMethod = Nothing
+                                , varroaLoadedApiaryId = Just apiaryId
+                                , varroaLoading = True
+                                , varroaError = Nothing
+                              }
+                            , jsLoadVarroaMeasurements { apiaryId = apiaryId }
+                            )
+
+                    CHSubViewPollen ->
+                        if not (PollenAlert.enabledForApiaryId model.apiaries apiaryId) then
+                            ( { model | commercialHiveSubView = CHSubViewHives }, Cmd.none )
+
+                        else
+                            let
+                                ( seasonFrom, seasonTo ) =
+                                    UpdatePollen.pollenSeasonRange model.currentDate
+
+                                alreadyLoaded =
+                                    model.pollenLoadedApiaryId == Just apiaryId && model.pollenError == Nothing
+                            in
+                            ( { model
+                                | commercialHiveSubView = subView
+                                , pollenSelectedHiveId = Nothing
+                                , pollenChartDateFrom = seasonFrom
+                                , pollenChartDateTo = seasonTo
+                                , pollenLoadedApiaryId = Just apiaryId
+                                , pollenLoading = not alreadyLoaded
+                                , pollenError = Nothing
+                              }
+                            , if alreadyLoaded then
+                                Cmd.none
+
+                              else
+                                jsLoadPollenCollections { apiaryId = apiaryId }
+                            )
+
+                    CHSubViewHives ->
                         ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }, Cmd.none )
-
-                    else
-                        let
-                            ( defaultFrom, defaultTo ) =
-                                defaultVarroaDateRange model.currentDate
-                        in
-                        ( { model
-                            | commercialHiveSubView = subView
-                            , varroaSelectedHiveId = Nothing
-                            , varroaChartDateFrom = defaultFrom
-                            , varroaChartDateTo = defaultTo
-                            , varroaChartMethod = Nothing
-                            , varroaLoadedApiaryId = Just apiaryId
-                            , varroaLoading = True
-                            , varroaError = Nothing
-                          }
-                        , jsLoadVarroaMeasurements { apiaryId = apiaryId }
-                        )
-
-                 else
-                    ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }, Cmd.none )
                 )
 
         VarroaLoadMeasurements ->
@@ -62,6 +97,47 @@ updateVarroa msg model =
 
                     Err err ->
                         ( { model | varroaLoading = False, varroaError = Just err }, Cmd.none )
+                )
+
+        VarroaTreatmentsReceived result ->
+            Just
+                (case result of
+                    Ok data ->
+                        let
+                            mergeNotes existing loaded =
+                                List.foldl
+                                    (\note acc ->
+                                        if List.any (\n -> n.id == note.id) acc then
+                                            List.map
+                                                (\n ->
+                                                    if n.id == note.id then
+                                                        note
+
+                                                    else
+                                                        n
+                                                )
+                                                acc
+
+                                        else
+                                            note :: acc
+                                    )
+                                    existing
+                                    loaded
+
+                            notesByHive =
+                                List.foldl
+                                    (\hive acc ->
+                                        Dict.insert hive.hiveId
+                                            (mergeNotes (Dict.get hive.hiveId acc |> Maybe.withDefault []) hive.notes)
+                                            acc
+                                    )
+                                    model.notesByHive
+                                    data.hives
+                        in
+                        ( refreshTodo { model | notesByHive = notesByHive }, Cmd.none )
+
+                    Err _ ->
+                        ( model, Cmd.none )
                 )
 
         VarroaLoadMeasurementsFinished ->
@@ -126,7 +202,7 @@ updateVarroa msg model =
                                 , varroaFormResultPreview = ""
                                 , varroaChartMethod = Nothing
                               }
-                            , jsUpdateApiary { apiaryId = apiary.id, name = apiary.name, varroaMonitoringMethod = normalizedMethod }
+                            , jsUpdateApiary { apiaryId = apiary.id, name = apiary.name, varroaMonitoringMethod = normalizedMethod, pollenBottomTrapIntervalDays = apiary.pollenBottomTrapIntervalDays, pollenTopTrapIntervalDays = apiary.pollenTopTrapIntervalDays, pollenTrappingEnabled = apiary.pollenTrappingEnabled }
                             )
 
                     Nothing ->
@@ -516,77 +592,6 @@ updateVarroa msg model =
                         )
                 )
 
-        UpdateVarroaTreatmentField stage field val ->
-            Just (updateTreatmentField stage field val model)
-
-        SaveVarroaTreatmentMeasurement apiaryId hiveId stage ->
-            Just (saveTreatmentMeasurement apiaryId hiveId stage model)
-
-        VarroaMeasurementSaved { apiaryId, hiveId } ->
-            Just
-                (let
-                    cleared =
-                        { model
-                            | varroaFormInsertionDate = ""
-                            , varroaFormRemovalDate = ""
-                            , varroaFormMiteCount = ""
-                            , varroaFormBeeCount = 0
-                            , varroaFormResultPreview = ""
-                            , varroaFormError = Nothing
-                            , varroaLoadedApiaryId = Just apiaryId
-                            , varroaLoading = True
-                        }
-
-                    savedModel =
-                        case model.varroaTreatmentPendingStage of
-                            Just "przed" ->
-                                { cleared
-                                    | varroaTreatmentBeforeInsertionDate = ""
-                                    , varroaTreatmentBeforeRemovalDate = ""
-                                    , varroaTreatmentBeforeMiteCount = ""
-                                    , varroaTreatmentBeforeBeeCount = 0
-                                    , varroaTreatmentPendingStage = Nothing
-                                    , varroaTreatmentNotice =
-                                        Just
-                                            (if model.language == EN then
-                                                "Measurement before treatment saved."
-
-                                             else
-                                                "Zapisano pomiar przed zabiegiem."
-                                            )
-                                }
-
-                            Just "po" ->
-                                { cleared
-                                    | varroaTreatmentAfterInsertionDate = ""
-                                    , varroaTreatmentAfterRemovalDate = ""
-                                    , varroaTreatmentAfterMiteCount = ""
-                                    , varroaTreatmentAfterBeeCount = 0
-                                    , varroaTreatmentPendingStage = Nothing
-                                    , varroaTreatmentNotice =
-                                        Just
-                                            (if model.language == EN then
-                                                "Measurement after treatment saved."
-
-                                             else
-                                                "Zapisano pomiar po zabiegu."
-                                            )
-                                }
-
-                            _ ->
-                                { cleared | varroaTreatmentPendingStage = Nothing }
-
-                    ( refreshedModel, specialNotesCmd ) =
-                        refreshSpecialNotesForHive apiaryId hiveId (Just VarroaTab) savedModel
-                 in
-                 ( refreshedModel
-                 , Cmd.batch
-                    [ jsLoadVarroaMeasurements { apiaryId = apiaryId }
-                    , jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
-                    , specialNotesCmd
-                    ]
-                 )
-                )
 
         RefreshVarroaMeasurements ->
             Just
@@ -594,214 +599,191 @@ updateVarroa msg model =
                 , jsLoadVarroaMeasurements { apiaryId = model.varroaLoadedApiaryId |> Maybe.withDefault "" }
                 )
 
-        _ ->
-            Nothing
+        SetVarroaTreatmentType treatmentType ->
+            Just
+                ( { model
+                    | varroaTreatmentType = treatmentType
+                    , varroaTreatmentErrors = VarroaTreatmentForm.emptyErrors
+                  }
+                , Cmd.none
+                )
 
+        UpdateVarroaTreatmentDateFrom val ->
+            Just
+                ( { model
+                    | varroaTreatmentDateFrom = val
+                    , varroaTreatmentErrors = VarroaTreatmentForm.emptyErrors
+                  }
+                , Cmd.none
+                )
 
-updateTreatmentField : String -> String -> String -> Model -> ( Model, Cmd Msg )
-updateTreatmentField stage field val model =
-    let
-        cleared =
-            { model | varroaTreatmentError = Nothing }
+        UpdateVarroaTreatmentDateTo val ->
+            Just
+                ( { model
+                    | varroaTreatmentDateTo = val
+                    , varroaTreatmentErrors = VarroaTreatmentForm.emptyErrors
+                  }
+                , Cmd.none
+                )
 
-        beeCount =
-            String.toInt val |> Maybe.withDefault 0
-    in
-    case ( stage, field ) of
-        ( "przed", "insertionDate" ) ->
-            ( { cleared | varroaTreatmentBeforeInsertionDate = val }, Cmd.none )
+        UpdateVarroaTreatmentAmount val ->
+            Just
+                ( { model
+                    | varroaTreatmentAmount = val
+                    , varroaTreatmentErrors = VarroaTreatmentForm.emptyErrors
+                  }
+                , Cmd.none
+                )
 
-        ( "przed", "removalDate" ) ->
-            ( { cleared | varroaTreatmentBeforeRemovalDate = val }, Cmd.none )
+        SubmitVarroaTreatment apiaryId hiveId ->
+            Just
+                (let
+                    effectiveDateFrom =
+                        if String.trim model.varroaTreatmentDateFrom == "" then
+                            model.currentDate
 
-        ( "przed", "miteCount" ) ->
-            ( { cleared | varroaTreatmentBeforeMiteCount = val }, Cmd.none )
+                        else
+                            model.varroaTreatmentDateFrom
 
-        ( "przed", "beeCount" ) ->
-            ( { cleared | varroaTreatmentBeforeBeeCount = beeCount }, Cmd.none )
+                    formInput =
+                        { treatmentType = model.varroaTreatmentType
+                        , dateFrom = effectiveDateFrom
+                        , dateTo = model.varroaTreatmentDateTo
+                        , amount = model.varroaTreatmentAmount
+                        }
+                 in
+                 case VarroaTreatmentForm.validateForm (model.language == EN) formInput of
+                    Err errors ->
+                        ( { model | varroaTreatmentErrors = errors }, Cmd.none )
 
-        ( "po", "insertionDate" ) ->
-            ( { cleared | varroaTreatmentAfterInsertionDate = val }, Cmd.none )
-
-        ( "po", "removalDate" ) ->
-            ( { cleared | varroaTreatmentAfterRemovalDate = val }, Cmd.none )
-
-        ( "po", "miteCount" ) ->
-            ( { cleared | varroaTreatmentAfterMiteCount = val }, Cmd.none )
-
-        ( "po", "beeCount" ) ->
-            ( { cleared | varroaTreatmentAfterBeeCount = beeCount }, Cmd.none )
-
-        _ ->
-            ( cleared, Cmd.none )
-
-
-treatmentErrorMessage : Language -> VarroaTreatment.ValidationError -> String
-treatmentErrorMessage language error =
-    let
-        pick pl en =
-            if language == EN then
-                en
-
-            else
-                pl
-    in
-    case error of
-        VarroaTreatment.NegativeMites ->
-            pick "Liczba roztoczy nie może być ujemna." "Mite count cannot be negative."
-
-        VarroaTreatment.InvalidMiteCount ->
-            pick "Nieprawidłowe dane pomiaru." "Invalid measurement data."
-
-        VarroaTreatment.EmptyDates ->
-            pick "Wypełnij obie daty." "Please fill in both dates."
-
-        VarroaTreatment.InvalidDates ->
-            pick "Podaj poprawne daty." "Enter valid dates."
-
-        VarroaTreatment.FutureDates ->
-            pick "Daty pomiaru nie mogą być w przyszłości." "Measurement dates cannot be in the future."
-
-        VarroaTreatment.RemovalBeforeInsertion ->
-            pick "Data wyjęcia nie może być wcześniejsza niż data włożenia." "Removal date must not be earlier than insertion date."
-
-        VarroaTreatment.ZeroDayPeriod ->
-            pick "Okres pomiaru musi wynosić co najmniej jeden dzień." "Measurement period must be at least one day."
-
-        VarroaTreatment.InvalidPowderDate ->
-            pick "Podaj poprawną datę pomiaru." "Enter a valid measurement date."
-
-        VarroaTreatment.FuturePowderDate ->
-            pick "Data pomiaru nie może być w przyszłości." "The measurement date cannot be in the future."
-
-        VarroaTreatment.MissingBeeCount ->
-            pick "Wybierz liczbę pszczół." "Please select a bee count."
-
-
-saveTreatmentMeasurement : String -> String -> String -> Model -> ( Model, Cmd Msg )
-saveTreatmentMeasurement apiaryId hiveId stageKey model =
-    let
-        fail message =
-            ( { model | varroaTreatmentError = Just message, varroaTreatmentNotice = Nothing }, Cmd.none )
-
-        pick pl en =
-            if model.language == EN then
-                en
-
-            else
-                pl
-    in
-    case VarroaTreatment.stageFromString stageKey of
-        Nothing ->
-            fail (pick "Nieprawidłowe dane pomiaru." "Invalid measurement data.")
-
-        Just stage ->
-            let
-                apiary =
-                    List.head (List.filter (\a -> a.id == apiaryId) model.apiaries)
-
-                method =
-                    case apiary |> Maybe.map .varroaMonitoringMethod of
-                        Just "na100pszczol" ->
-                            "na100pszczol"
-
-                        _ ->
-                            "osyp"
-
-                selectedHive =
-                    List.head (List.filter (\h -> h.id == hiveId) model.hives)
-
-                hiveMonitored =
-                    selectedHive |> Maybe.map .varroaMonitoringEnabled |> Maybe.withDefault False
-
-                treatmentForm =
-                    case stage of
-                        VarroaTreatment.BeforeTreatment ->
-                            { insertion = model.varroaTreatmentBeforeInsertionDate
-                            , removal = model.varroaTreatmentBeforeRemovalDate
-                            , mites = model.varroaTreatmentBeforeMiteCount
-                            , bees = model.varroaTreatmentBeforeBeeCount
-                            }
-
-                        VarroaTreatment.AfterTreatment ->
-                            { insertion = model.varroaTreatmentAfterInsertionDate
-                            , removal = model.varroaTreatmentAfterRemovalDate
-                            , mites = model.varroaTreatmentAfterMiteCount
-                            , bees = model.varroaTreatmentAfterBeeCount
-                            }
-
-                treated =
-                    VarroaTreatment.measurementsFromNotes model.notes
-
-                beforeMeasurements =
-                    List.filter (\m -> VarroaTreatment.stageKey m.stage == "przed") treated
-
-                latestBeforeSameMethod =
-                    beforeMeasurements
-                        |> List.filter (\m -> m.method == method)
-                        |> List.sortBy .date
-                        |> List.reverse
-                        |> List.head
-            in
-            case ( apiary, selectedHive, hiveMonitored ) of
-                ( Just _, Just hive, True ) ->
-                    if stage == VarroaTreatment.AfterTreatment && List.isEmpty beforeMeasurements then
-                        fail (pick "Najpierw zarejestruj pomiar przed zabiegiem." "Register the measurement before treatment first.")
-
-                    else
-                        case VarroaTreatment.buildMeasurement stage method treatmentForm.insertion treatmentForm.removal treatmentForm.mites treatmentForm.bees model.currentDate of
-                            Err error ->
-                                fail (treatmentErrorMessage model.language error)
-
-                            Ok built ->
-                                case ( stage, latestBeforeSameMethod ) of
-                                    ( VarroaTreatment.AfterTreatment, Just before ) ->
-                                        if built.date < before.date then
-                                            fail (pick "Data pomiaru po zabiegu nie może być wcześniejsza niż pomiaru przed zabiegiem." "The after-treatment measurement date cannot be earlier than the before-treatment measurement.")
-
-                                        else
-                                            treatmentSaveOk model apiaryId hive built.text stage
+                    Ok validated ->
+                        let
+                            ( authorId, authorEmail ) =
+                                case model.authState of
+                                    LoggedIn user ->
+                                        ( user.uid, user.email )
 
                                     _ ->
-                                        treatmentSaveOk model apiaryId hive built.text stage
+                                        ( "", "" )
 
-                ( _, _, False ) ->
-                    fail (pick "Monitorowanie ula nie jest włączone." "Hive monitoring is not enabled.")
+                            noteText =
+                                VarroaTreatmentForm.buildNoteText validated
+                        in
+                        ( { model
+                            | varroaTreatmentSaving = True
+                            , varroaTreatmentErrors = VarroaTreatmentForm.emptyErrors
+                          }
+                        , jsSaveVarroaTreatment
+                            { apiaryId = apiaryId
+                            , hiveId = hiveId
+                            , text = noteText
+                            , authorId = authorId
+                            , authorEmail = authorEmail
+                            , tags = [ "leczenie" ]
+                            }
+                        )
+                )
 
-                _ ->
-                    fail (pick "Wybierz ul i pasiekę." "Please select a hive and apiary.")
+        VarroaTreatmentSaved { apiaryId, hiveId } ->
+            Just
+                (let
+                    baseModel =
+                        { model
+                            | varroaTreatmentSaving = False
+                            , varroaTreatmentDateFrom = model.currentDate
+                            , varroaTreatmentDateTo = ""
+                            , varroaTreatmentAmount = ""
+                            , varroaTreatmentErrors = VarroaTreatmentForm.emptyErrors
+                            , successMessage =
+                                Just
+                                    (if model.language == EN then
+                                        "Varroa treatment saved."
 
+                                     else
+                                        "Zapisano zabieg leczenia warrozy."
+                                    )
+                        }
 
-treatmentSaveOk : Model -> String -> Hive -> String -> VarroaTreatment.Stage -> ( Model, Cmd Msg )
-treatmentSaveOk model apiaryId hive noteText stage =
-    let
-        authorId =
-            case model.authState of
-                LoggedIn u ->
-                    u.uid
+                    ( refreshedModel, specialNotesCmd ) =
+                        refreshSpecialNotesForHive apiaryId hiveId (Just VarroaTreatmentTab) baseModel
+                 in
+                 ( refreshTodo refreshedModel
+                 , Cmd.batch
+                    [ jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
+                    , specialNotesCmd
+                    ]
+                 )
+                )
 
-                _ ->
-                    ""
+        MarkStripsRemoved apiaryId hiveId note ->
+            Just
+                (let
+                    removedDate =
+                        model.currentDate
 
-        authorEmail =
-            case model.authState of
-                LoggedIn u ->
-                    u.email
+                    updatedText =
+                        VarroaTreatmentForm.appendStripsRemovedDate removedDate note.text
+                 in
+                 ( model
+                 , jsMarkStripsRemoved
+                    { apiaryId = apiaryId
+                    , hiveId = hiveId
+                    , noteId = note.id
+                    , text = updatedText
+                    , stripsRemovedDate = removedDate
+                    }
+                 )
+                )
 
-                _ ->
-                    ""
-    in
-    ( { model
-        | varroaTreatmentError = Nothing
-        , varroaTreatmentNotice = Nothing
-        , varroaTreatmentPendingStage = Just (VarroaTreatment.stageKey stage)
-      }
-    , jsSaveVarroaMeasurement
-        { apiaryId = apiaryId
-        , hiveId = hive.id
-        , text = noteText
-        , authorId = authorId
-        , authorEmail = authorEmail
-        , tags = [ "varroa" ]
-        }
-    )
+        StripsRemovedSaved payload ->
+            Just
+                (let
+                    updateNote n =
+                        if n.id == payload.noteId then
+                            { n
+                                | text = payload.text
+                                , stripsRemoved = True
+                                , stripsRemovedDate = payload.stripsRemovedDate
+                            }
+
+                        else
+                            n
+
+                    updatedNotes =
+                        List.map updateNote model.notes
+
+                    updatedNotesByHive =
+                        Dict.update payload.hiveId (Maybe.map (List.map updateNote)) model.notesByHive
+
+                    updatedSpecialStatus =
+                        if model.hiveSpecialNotesHiveId == payload.hiveId then
+                            case model.hiveSpecialNotesStatus of
+                                SpecialNotesLoaded list ->
+                                    SpecialNotesLoaded (List.map updateNote list)
+
+                                other ->
+                                    other
+
+                        else
+                            model.hiveSpecialNotesStatus
+                 in
+                 ( refreshTodo
+                    { model
+                        | notes = updatedNotes
+                        , notesByHive = updatedNotesByHive
+                        , hiveSpecialNotesStatus = updatedSpecialStatus
+                        , successMessage =
+                            Just
+                                (if model.language == EN then
+                                    "Strips removal recorded."
+
+                                 else
+                                    "Odnotowano wyjęcie pasków."
+                                )
+                    }
+                 , Cmd.none
+                 )
+                )
+
+        _ ->
+            Nothing

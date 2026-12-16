@@ -117,6 +117,77 @@ modalsView t model =
                                 , option [ value "na100pszczol", selected (model.editApiaryVarroaMethodInput == "na100pszczol") ] [ text (t.localize "Test pudrowy (roztocze na 100 pszczół)") ]
                                 ]
                             , span [ style "font-size" "12px", style "opacity" "0.85" ] [ text (t.localize "Wspólna dla wszystkich uli tej pasieki. Pomiary zapisane poprzednią metodą nie znikają — możesz je podejrzeć, wybierając metodę w selektorze podglądu na wykresie.") ]
+                            , label [ class "flex min-h-11 items-center gap-3 font-semibold", style "display" "flex", style "margin-top" "10px", style "margin-bottom" "6px", style "cursor" "pointer" ]
+                                [ input
+                                    [ type_ "checkbox"
+                                    , checked model.editApiaryPollenTrappingEnabled
+                                    , onCheck UpdateEditApiaryPollenTrappingEnabled
+                                    , attribute "data-testid" "apiary-pollen-trapping-toggle"
+                                    , attribute "aria-label" (t.localize "Włącz poławianie pyłku")
+                                    , style "width" "20px"
+                                    , style "height" "20px"
+                                    , style "flex-shrink" "0"
+                                    ]
+                                    []
+                                , text (t.localize "Włącz poławianie pyłku")
+                                ]
+                            , if model.editApiaryPollenTrappingEnabled then
+                                label [ style "display" "block", style "margin-top" "10px", style "margin-bottom" "6px" ]
+                                [ text (t.localize "Co ile dni opróżniać poławiacz dennicowy")
+                                , input
+                                    [ class Ui.inputClass
+                                    , type_ "number"
+                                    , attribute "min" "1"
+                                    , value model.editApiaryPollenBottomInput
+                                    , onInput UpdateEditApiaryPollenBottomInput
+                                    , attribute "data-testid" "apiary-pollen-bottom-interval"
+                                    , attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz dennicowy")
+                                    , style "display" "block"
+                                    , style "width" "100%"
+                                    , style "margin-top" "6px"
+                                    ]
+                                    []
+                                ]
+
+                              else
+                                text ""
+                            , if model.editApiaryPollenTrappingEnabled then
+                                label [ style "display" "block", style "margin-bottom" "6px" ]
+                                [ text (t.localize "Co ile dni opróżniać poławiacz powałkowy")
+                                , input
+                                    [ class Ui.inputClass
+                                    , type_ "number"
+                                    , attribute "min" "1"
+                                    , value model.editApiaryPollenTopInput
+                                    , onInput UpdateEditApiaryPollenTopInput
+                                    , attribute "data-testid" "apiary-pollen-top-interval"
+                                    , attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz powałkowy")
+                                    , style "display" "block"
+                                    , style "width" "100%"
+                                    , style "margin-top" "6px"
+                                    ]
+                                    []
+                                ]
+
+                              else
+                                text ""
+                            , if model.editApiaryPollenTrappingEnabled then
+                                case model.editApiaryPollenError of
+                                Just err ->
+                                    div
+                                        [ style "color" "#dc2626"
+                                        , style "font-size" "13px"
+                                        , style "margin-top" "4px"
+                                        , attribute "data-testid" "apiary-pollen-interval-error"
+                                        , attribute "role" "alert"
+                                        ]
+                                        [ text (t.localize err) ]
+
+                                Nothing ->
+                                    text ""
+
+                              else
+                                text ""
                             ]
 
                       else

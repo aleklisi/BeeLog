@@ -68,6 +68,23 @@ localizeCommercialHives language value =
                 "Pominięto " -> "Skipped "
                 " pomiarów o nieprawidłowym formacie." -> " measurements in an invalid format."
                 "Zadanie do zrobienia" -> "To-do task"
+                "Poławianie pyłku" -> "Pollen collection"
+                "Opróżnij poławiacz pyłku" -> "Empty the pollen trap"
+                "Wyjmij paski na warrozę" -> "Remove varroa strips"
+                "Ładowanie zbiorów pyłku…" -> "Loading pollen collections…"
+                "Ponów" -> "Retry"
+                "Wybierz ul" -> "Select hive"
+                "Wszystkie ule" -> "All hives"
+                "Cały sezon" -> "Whole season"
+                "Ilość pyłku (g)" -> "Pollen amount (g)"
+                "Data „od” nie może być późniejsza niż data „do”." -> "The “from” date cannot be later than the “to” date."
+                "Brak pobrań pyłku w wybranym zakresie dat." -> "No pollen collections in the selected date range."
+                "Wyczyść zakres dat, aby zobaczyć wszystkie pobrania." -> "Clear the date range to see all collections."
+                "Brak pobrań pyłku." -> "No pollen collections."
+                "Dodaj pobranie pyłku w zakładce „Poławianie pyłku” karty ula." -> "Add a pollen collection in the “Pollen collection” tab of the hive card."
+                "Wykres pobrań pyłku (g) w kolejnych datach." -> "Pollen collection chart (g) over consecutive dates."
+                "Punkty: " -> "Points: "
+                "Wykres zbiera pobrania pyłku ze wszystkich uli tej pasieki. Nowe pobranie zapiszesz w karcie ula, w zakładce „Poławianie pyłku”, albo szybką akcją „Pobrano pyłek”." -> "The chart collects pollen collections from all hives in this apiary. Add a new collection in the hive card, in the “Pollen collection” tab, or with the “Pollen collected” quick action."
                 _ ->
                     value
 

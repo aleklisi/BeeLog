@@ -49,6 +49,8 @@ baseHive id =
     , nfcLink = ""
     , queen = { hasOpalit = False, color = "biały", number = "" }
     , pollenTrap = "brak"
+    , pollenTrapSince = ""
+    , lastPollenCollectionDate = ""
     , order = 0
     , korpusy = [ { id = "k1", hasQueen = True, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
     , usesWorkFrame = False

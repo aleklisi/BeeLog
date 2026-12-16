@@ -70,6 +70,7 @@ function apiaryWith(hives) {
     apiaryType: 'towarowe',
     adminId: 'breeding-user',
     order: 0,
+    pollenTrappingEnabled: true,
     hives,
     uliki: []
   };
@@ -522,8 +523,8 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     const tabBar = page.getByTestId('hive-detail-tabs');
     await expect(tabBar).toBeVisible();
     const tabButtons = tabBar.locator('button');
-    await expect(tabButtons).toHaveCount(7);
-    for (let i = 0; i < 7; i += 1) {
+    await expect(tabButtons).toHaveCount(8);
+    for (let i = 0; i < 8; i += 1) {
       const box = await tabButtons.nth(i).boundingBox();
       expect(box).not.toBeNull();
       expect(box.height).toBeGreaterThanOrEqual(44);
@@ -707,7 +708,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
   });
 
   test.describe('Zakładki Karty ula towarowego (commercial-hive-detail-tabs)', { annotation: [{ type: 'openspec', description: 'openspec/changes/karta-ula-towarowego-zakladki/specs/commercial-hive-detail-tabs/spec.md — Pasek zakładek, warunkowa dostępność, Matka, Ustawienia, placeholder pyłku, listy specjalne' }] }, () => {
-    test('tab order, conditional visibility, queen vs settings separation, and pollen placeholder', async ({ page }) => {
+    test('tab order, conditional visibility, queen vs settings separation, and pollen collection form', async ({ page }) => {
       await init(
         page,
         [{ ...baseHive, usesWorkFrame: true, varroaMonitoringEnabled: true, breedingEvaluationEnabled: true, pollenTrap: 'powalkowy' }],
@@ -722,6 +723,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
         'hive-detail-tab-queen',
         'hive-detail-tab-work-frame',
         'hive-detail-tab-varroa',
+        'hive-detail-tab-varroa-treatment',
         'hive-detail-tab-evaluation',
         'hive-detail-tab-pollen',
         'hive-detail-tab-settings'
@@ -734,9 +736,13 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
       await expect(page.getByTestId('hive-queen-has-opalit')).toBeVisible();
       await expect(page.getByTestId('hive-function-toggles')).toHaveCount(0);
 
-      // Pollen placeholder
+      // Pollen tab: collection form instead of the former placeholder
       await page.getByTestId('hive-detail-tab-pollen').click();
-      await expect(page.getByTestId('hive-pollen-placeholder')).toContainText('Poławianie pyłku będzie dostępne wkrótce.');
+      await expect(page.getByTestId('hive-pollen-tab')).toBeVisible();
+      await expect(page.getByTestId('pollen-form-date')).toBeVisible();
+      await expect(page.getByTestId('pollen-form-grams')).toBeVisible();
+      await expect(page.getByTestId('pollen-form-save')).toBeVisible();
+      await expect(page.getByTestId('hive-pollen-placeholder')).toHaveCount(0);
 
       // Settings: function toggles at top before Dane Techniczne, no queen fields
       await page.getByTestId('hive-detail-tab-settings').click();

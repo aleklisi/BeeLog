@@ -36,6 +36,7 @@ localizeHiveActions language value =
                 "Anuluj" -> "Cancel"
                 "Liczba ramek musi być liczbą całkowitą większą lub równą 1." -> "Number of frames must be a whole number of 1 or more."
                 "Zapisano akcję ula jako notatkę." -> "Saved hive action as a note."
+                "Pobrano pyłek" -> "Pollen collected"
                 _ ->
                     value
 

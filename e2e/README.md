@@ -15,7 +15,13 @@ make e2e_test            # pełna suita (elm przez make elm_test, bramki: make a
 - **Zmiana widoku = test w pliku widoku**: zmiana funkcjonalna OpenSpec dodająca/zmieniająca widok dopisuje lub aktualizuje scenariusz w pliku tego widoku w tej samej zmianie (albo jawnie klasyfikuje pokrycie Elm/`rules_test`/ręczne w macierzy poniżej). Nowy widok powstaje razem z nowym plikiem E2E.
 - Macierz poniżej aktualizujemy w tej samej zmianie co testy.
 
-## Helpery (`e2e/helpers/`)
+## Konfiguracja równoległości
+
+- `playwright.config.js` włącza `fullyParallel: true`.
+- Liczba workerów: `3` lokalnie, `2` w CI (nadpisanie: `PLAYWRIGHT_WORKERS` lub `PLAYWRIGHT_ARGS="--workers=1"`).
+- CI serwuje zbudowaną paczkę (`npm run preview`), lokalnie `npm run dev`.
+- Testy muszą być izolowane: brak współdzielonego stanu modułowego, brak zależności od kolejności; każdy test w osobnym `BrowserContext`.
+
 
 | Plik | Zakres |
 |------|--------|
@@ -125,7 +131,20 @@ Klasyfikacja per specyfikacja: `E2E` wskazuje plik(i) widoku ze scenariuszami po
 | commercial-hive-detail-tabs — Pasek zakładek Karty ula towarowego | E2E + Elm | views/commercial/hive-detail.spec.js, views/commercial/hive-list.spec.js | frontend/tests/HiveSectionsTest.elm |  |
 | commercial-hive-detail-tabs — Warunkowa dostępność zakładek funkcji | E2E + Elm | views/commercial/hive-detail.spec.js, views/commercial/work-frame.spec.js, views/commercial/varroa.spec.js | frontend/tests/HiveSectionsTest.elm |  |
 | commercial-hive-detail-tabs — Zakładka „Matka” i „Ustawienia” z przełącznikami funkcji na górze | E2E + Elm | views/commercial/hive-detail.spec.js | frontend/tests/HiveSectionsTest.elm |  |
-| commercial-hive-detail-tabs — Placeholder zakładki „Poławianie pyłku” | E2E + Elm | views/commercial/hive-detail.spec.js | frontend/tests/HiveSectionsTest.elm |  |
+| commercial-hive-detail-tabs — Zakładka „Poławianie pyłku” z formularzem pobrania i historią | E2E + Elm | views/commercial/hive-detail.spec.js, views/commercial/pollen.spec.js | frontend/tests/HiveSectionsTest.elm, frontend/tests/PollenTest.elm |  |
+| polawianie-pylku-ule-towarowe — Szybka akcja „Pobrano pyłek” (100 g) tylko przy ustawionym poławiaczu | E2E | views/commercial/pollen.spec.js | frontend/tests/PollenTest.elm |  |
+| polawianie-pylku-ule-towarowe — Tag notatek `pylek` („Pyłek”/„Pollen”, fioletowy) | E2E + Elm | views/commercial/note-tagging.spec.js, views/commercial/pollen.spec.js | frontend/tests/NoteTagsTest.elm, frontend/tests/PollenTest.elm |  |
+| polawianie-pylku-ule-towarowe — Formularz pobrania (walidacja daty i ilości) i historia | E2E + Elm | views/commercial/pollen.spec.js | frontend/tests/PollenTest.elm |  |
+| polawianie-pylku-ule-towarowe — Interwały poławiacza w edycji pasieki (domyślnie 2/7, walidacja >= 1) | E2E | views/commercial/pollen.spec.js | frontend/tests/PollenTest.elm |  |
+| polawianie-pylku-ule-towarowe — Alert `(!)` opróżnienia poławiacza i kasowanie przez pobranie | E2E + Elm | views/commercial/pollen.spec.js | frontend/tests/PollenTest.elm |  |
+| polawianie-pylku-ule-towarowe — Podwidok pasieki z wykresem zbiorów, „Cały sezon” i selektor uli | E2E + Elm | views/commercial/pollen.spec.js | frontend/tests/PollenTest.elm |  |
+| wlaczanie-polawiania-pylku-pasieki-towarowej — Tick opt-in (domyślnie wyłączony, dekoder False) | E2E + Elm | views/commercial/pollen.spec.js | frontend/tests/PollenTest.elm, frontend/tests/HiveSectionsTest.elm |  |
+| wlaczanie-polawiania-pylku-pasieki-towarowej — Pola interwałów tylko przy włączonym ticku, dane zachowane | E2E | views/commercial/pollen.spec.js | frontend/tests/PollenTest.elm |  |
+| wlaczanie-polawiania-pylku-pasieki-towarowej — Ukrycie/przywrócenie powierzchni poławiania (fallback widoków) | E2E + Elm | views/commercial/pollen.spec.js | frontend/tests/HiveSectionsTest.elm, frontend/tests/PollenTest.elm |  |
+| wlaczanie-polawiania-pylku-pasieki-towarowej — Brak ticka w trutowisku i przy tworzeniu pasieki | E2E | views/commercial/pollen.spec.js | - |  |
+| zwalczanie-warrozy-ule-towarowe — Zakładka zawsze widoczna i dynamiczne pola 4 zabiegów | E2E + Elm | views/commercial/varroa-treatment.spec.js | frontend/tests/VarroaTreatmentFormTest.elm, frontend/tests/HiveSectionsTest.elm |  |
+| zwalczanie-warrozy-ule-towarowe — Walidacja ilości/zakresu dat i zapis zabiegów jako notatek z tagiem `leczenie` | E2E + Elm | views/commercial/varroa-treatment.spec.js | frontend/tests/VarroaTreatmentFormTest.elm |  |
+| zwalczanie-warrozy-ule-towarowe — Alert `(!)` niewyjętych pasków na karcie ula i w To-Do, kasowanie przyciskiem „Odnotuj wyjęcie pasków” | E2E + Elm | views/commercial/varroa-treatment.spec.js | frontend/tests/VarroaTreatmentFormTest.elm, frontend/tests/TodoTest.elm |  |
 | commercial-hive-detail-tabs — Odfiltrowane listy notatek i stany ładowania w zakładkach specjalnych | E2E + Elm | views/commercial/hive-detail.spec.js, views/commercial/work-frame.spec.js, views/commercial/varroa.spec.js | frontend/tests/HiveSectionsTest.elm |  |
 | commercial-hive-detail-tabs — Sesyjny stan zakładki, dostępność i responsywność | E2E + Elm | views/commercial/hive-detail.spec.js, views/commercial/hive-list.spec.js | frontend/tests/HiveSectionsTest.elm |  |
 | commercial-hive-ordering — Reorder commercial hives by drag and drop | E2E + Elm | views/commercial/hive-list.spec.js | frontend/tests/OrderTest.elm |  |

@@ -23,6 +23,8 @@ noteWithTags id tags =
     , timestampEpoch = 1
     , timestampDate = "2026-01-01"
     , tags = tags
+    , stripsRemoved = False
+    , stripsRemovedDate = ""
     }
 
 
@@ -74,10 +76,10 @@ suite =
                 \_ ->
                     NoteTags.normalize "  WIOSNA   2026 "
                         |> Expect.equal "wiosna 2026"
-            , test "predefinedTags is exactly the six standard tags" <|
+            , test "predefinedTags is exactly the seven standard tags" <|
                 \_ ->
                     NoteTags.predefinedTags
-                        |> Expect.equal [ "warroza", "karmienie", "matka", "przeglad", "leczenie", "todo" ]
+                        |> Expect.equal [ "warroza", "karmienie", "matka", "przeglad", "leczenie", "pylek", "todo" ]
             , test "resolveTag maps keys and PL/EN labels to stable keys" <|
                 \_ ->
                     [ ( "warroza", Just "warroza" )
@@ -93,6 +95,9 @@ suite =
                     , ( "Inspection", Just "przeglad" )
                     , ( "Leczenie", Just "leczenie" )
                     , ( "Treatment", Just "leczenie" )
+                    , ( "pylek", Just "pylek" )
+                    , ( "Pyłek", Just "pylek" )
+                    , ( "Pollen", Just "pylek" )
                     , ( "Todo", Just "todo" )
                     , ( "todo", Just "todo" )
                     , ( "To do", Just "todo" )
@@ -113,6 +118,8 @@ suite =
                     , NoteTags.tagColorClass "matka"
                     , NoteTags.tagColorClass "przeglad"
                     , NoteTags.tagColorClass "leczenie"
+                    , NoteTags.tagColorClass "pylek"
+                    , NoteTags.tagColorClass "Pollen"
                     , NoteTags.tagColorClass "todo"
                     , NoteTags.tagColorClass "Do zrobienia"
                     , NoteTags.tagColorClass "Ramka pracy"
@@ -124,6 +131,8 @@ suite =
                             , "note-tag-matka"
                             , "note-tag-przeglad"
                             , "note-tag-leczenie"
+                            , "note-tag-pylek"
+                            , "note-tag-pylek"
                             , "note-tag-todo"
                             , "note-tag-todo"
                             , "note-tag-legacy"
@@ -136,6 +145,8 @@ suite =
                         [ \_ -> NoteTags.addTag "Varroa" [] |> Expect.equal (Ok [ "warroza" ])
                         , \_ -> NoteTags.addTag "Karmienie" [] |> Expect.equal (Ok [ "karmienie" ])
                         , \_ -> NoteTags.addTag "przeglad" [] |> Expect.equal (Ok [ "przeglad" ])
+                        , \_ -> NoteTags.addTag "Pyłek" [] |> Expect.equal (Ok [ "pylek" ])
+                        , \_ -> NoteTags.addTag "Pollen" [] |> Expect.equal (Ok [ "pylek" ])
                         , \_ -> NoteTags.addTag "To do" [] |> Expect.equal (Ok [ "todo" ])
                         , \_ -> NoteTags.addTag "Do zrobienia" [] |> Expect.equal (Ok [ "todo" ])
                         ]
@@ -160,9 +171,9 @@ suite =
                     , NoteTags.addTag "Feeding" [ "karmienie" ]
                     ]
                         |> Expect.equal [ Err "duplicate", Err "duplicate", Err "duplicate", Err "duplicate" ]
-            , test "seventh tag is rejected at the limit" <|
+            , test "eighth tag is rejected at the limit" <|
                 \_ ->
-                    NoteTags.addTag "warroza" [ "a", "b", "c", "d", "e", "f" ]
+                    NoteTags.addTag "warroza" [ "a", "b", "c", "d", "e", "f", "g" ]
                         |> Expect.equal (Err "limit")
             , test "togglePredefinedTag adds and removes" <|
                 \_ ->

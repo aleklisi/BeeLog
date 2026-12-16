@@ -18,6 +18,8 @@ note id text timestampDate =
     , timestampEpoch = 0
     , timestampDate = timestampDate
     , tags = []
+    , stripsRemoved = False
+    , stripsRemovedDate = ""
     }
 
 

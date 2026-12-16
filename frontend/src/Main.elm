@@ -53,8 +53,10 @@ import Update.BreedingEvaluation as UpdateBreedingEvaluation
 import Update.Public as UpdatePublic
 import Update.QueenRearingFilters as UpdateQueenRearingFilters
 import Update.Varroa as UpdateVarroa
+import Update.Pollen as UpdatePollen
 import Url
 import Varroa.Thresholds as VarroaThresholds
+import Varroa.TreatmentForm as VarroaTreatmentForm
 
 
 
@@ -233,6 +235,7 @@ initWithKey flags url navKey =
       , enableQueenRearing = False
       , enableBreedingEvaluation = False
       , enableVarroaMonitoring = False
+      , enablePollenTrapping = False
       , defaultGraftCount = 24
       , starterDurationDays = 1
       , isolationDay = 10
@@ -296,6 +299,10 @@ initWithKey flags url navKey =
       , showEditApiaryModal = Nothing
       , editApiaryNameInput = ""
       , editApiaryVarroaMethodInput = "osyp"
+      , editApiaryPollenBottomInput = "2"
+      , editApiaryPollenTopInput = "7"
+      , editApiaryPollenTrappingEnabled = False
+      , editApiaryPollenError = Nothing
       , webNfcSupported = False
       , baseUrl = flags.baseUrl
       , nfcOperation = ""
@@ -363,20 +370,26 @@ initWithKey flags url navKey =
       , varroaFormBeeCount = 0
       , varroaFormResultPreview = ""
       , varroaFormError = Nothing
-      , varroaTreatmentBeforeInsertionDate = ""
-      , varroaTreatmentBeforeRemovalDate = ""
-      , varroaTreatmentBeforeMiteCount = ""
-      , varroaTreatmentBeforeBeeCount = 0
-      , varroaTreatmentAfterInsertionDate = ""
-      , varroaTreatmentAfterRemovalDate = ""
-      , varroaTreatmentAfterMiteCount = ""
-      , varroaTreatmentAfterBeeCount = 0
-      , varroaTreatmentError = Nothing
-      , varroaTreatmentNotice = Nothing
-      , varroaTreatmentPendingStage = Nothing
+      , varroaTreatmentType = VarroaTreatmentForm.Apiwarol
+      , varroaTreatmentDateFrom = ""
+      , varroaTreatmentDateTo = ""
+      , varroaTreatmentAmount = ""
+      , varroaTreatmentErrors = VarroaTreatmentForm.emptyErrors
+      , varroaTreatmentSaving = False
       , varroaIgnoredCount = 0
       , varroaLoadedApiaryId = Nothing
       , varroaChartMethod = Nothing
+      , pollenFormDate = ""
+      , pollenFormGrams = ""
+      , pollenFormError = Nothing
+      , pollenSaving = False
+      , pollenSelectedHiveId = Nothing
+      , pollenChartDateFrom = ""
+      , pollenChartDateTo = ""
+      , pollenCollections = []
+      , pollenLoading = False
+      , pollenError = Nothing
+      , pollenLoadedApiaryId = Nothing
       , varroaThresholds = VarroaThresholds.defaults
       , varroaThresholdDraft = VarroaThresholds.draftFromThresholds False VarroaThresholds.defaults
       , varroaThresholdError = Nothing
@@ -480,6 +493,7 @@ updateModel msg model =
             , UpdateSystem.updateSystem
             , UpdateBreedingEvaluation.updateBreedingEvaluation
             , UpdateVarroa.updateVarroa
+            , UpdatePollen.updatePollen
             ]
 
         tryHandlers handlersList =
@@ -512,7 +526,11 @@ subscriptions _ =
         , ulikiReceived (\val -> UlikiDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeUliki val)))
         , notesReceived (\val -> NotesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeNotesEnvelope val)))
         , varroaMeasurementsReceived (\val -> VarroaMeasurementsReceived (Result.mapError Decode.errorToString (Decode.decodeValue decodeVarroaMeasurementsPayload val)))
-        , varroaMeasurementSaved VarroaMeasurementSaved
+        , varroaTreatmentsReceived (\val -> VarroaTreatmentsReceived (Result.mapError Decode.errorToString (Decode.decodeValue decodeVarroaTreatmentsPayload val)))
+        , varroaTreatmentSaved VarroaTreatmentSaved
+        , stripsRemovedSaved StripsRemovedSaved
+        , pollenCollectionSaved PollenCollectionSaved
+        , pollenCollectionsReceived (\val -> PollenCollectionsReceived (Result.mapError Decode.errorToString (Decode.decodeValue decodePollenCollectionsPayload val)))
         , workFrameCutSaved WorkFrameCutSaved
         , breedingEvaluationSaved BreedingEvaluationSaved
         , breedingEvaluationNotesReceived

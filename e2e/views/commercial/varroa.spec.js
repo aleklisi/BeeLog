@@ -258,38 +258,83 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await expect(page.getByTestId('varroa-legend-hive').filter({ hasText: 'Ul Warrozy' })).toBeVisible();
   });
 
-  test('treatment efficacy is calculated from before and after measurements in the hive card', async ({ page }) => {
-    test.info().annotations.push({ type: 'openspec', description: 'openspec/changes/skutecznosc-leczenia-warrozy/specs/skutecznosc-leczenia-warrozy/spec.md — Dwa pomiary warrozy / Ocena skuteczności leczenia / Zabieg pomiędzy pomiarami' });
-    await init(page, [baseHive], {});
+  test('treatment efficacy is calculated from closest existing measurements', async ({ page }) => {
+    test.info().annotations.push({ type: 'openspec', description: 'openspec/changes/skutecznosc-leczenia-warrozy/specs/skutecznosc-leczenia-warrozy/spec.md — Automatyczny dobór najbliższych pomiarów tej samej metody przed i po zabiegu' });
+    await init(page, [baseHive], {
+      [baseHive.id]: [
+        {
+          id: 'm-before',
+          text: [
+            '[BeeLog warroza v1]',
+            '[METODA] osyp',
+            '[DATA-WSADZENIA] 2026-05-01',
+            '[DATA-WYJECIA] 2026-05-08',
+            '[DNI] 7',
+            '[ROZTOCZE] 84',
+            '[WYNIK] 12'
+          ].join('\n'),
+          authorId: 'varroa-user',
+          authorEmail: 'varroa@beelog.test',
+          timestamp: '1.05.2026, 10:00:00',
+          timestampEpoch: 1767264000000,
+          timestampDate: '2026-05-08',
+          tags: ['varroa'],
+          varroaMeasurement: true
+        },
+        {
+          id: 'm-after',
+          text: [
+            '[BeeLog warroza v1]',
+            '[METODA] osyp',
+            '[DATA-WSADZENIA] 2026-05-15',
+            '[DATA-WYJECIA] 2026-05-22',
+            '[DNI] 7',
+            '[ROZTOCZE] 21',
+            '[WYNIK] 3'
+          ].join('\n'),
+          authorId: 'varroa-user',
+          authorEmail: 'varroa@beelog.test',
+          timestamp: '15.05.2026, 10:00:00',
+          timestampEpoch: 1768464000000,
+          timestampDate: '2026-05-22',
+          tags: ['varroa'],
+          varroaMeasurement: true
+        },
+        {
+          id: 'treatment-1',
+          text: [
+            '[BeeLog leczenie v1]',
+            '[ZABIEG] Sublimacja kwasu szczawiowego',
+            '[TYP] oxalic_acid',
+            '[DATA] 2026-05-10'
+          ].join('\n'),
+          authorId: 'varroa-user',
+          authorEmail: 'varroa@beerlog.test',
+          timestamp: '10.05.2026, 10:00:00',
+          timestampEpoch: 1768032000000,
+          timestampDate: '2026-05-10',
+          tags: ['leczenie'],
+          varroaMeasurement: false
+        }
+      ]
+    });
     await openApiary(page);
     await openHive(page, 'Ul Warrozy');
     await page.getByTestId('hive-detail-tab-varroa').click();
 
-    await expect(page.getByTestId('varroa-treatment-section')).toBeVisible();
-    await expect(page.getByTestId('varroa-treatment-before-summary')).toContainText('Brak pomiaru przed zabiegiem.');
-    await expect(page.getByTestId('varroa-treatment-after-save')).toBeDisabled();
-    await expect(page.getByTestId('varroa-treatment-after-hint')).toBeVisible();
+    // No manual before/after treatment measurement forms
+    await expect(page.getByTestId('varroa-treatment-section')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-treatment-before-summary')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-treatment-after-summary')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-treatment-before-save')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-treatment-after-save')).toHaveCount(0);
 
-    await page.getByTestId('varroa-treatment-przed-insertion-date').fill('2026-06-01');
-    await page.getByTestId('varroa-treatment-przed-removal-date').fill('2026-06-08');
-    await page.getByTestId('varroa-treatment-przed-mite-count').fill('84');
-    await page.getByTestId('varroa-treatment-before-save').click();
+    // Standard measurement form is present
+    await expect(page.getByTestId('varroa-monitoring-section')).toBeVisible();
+    await expect(page.getByTestId('varroa-save-measurement')).toBeVisible();
 
-    await expect(page.getByTestId('varroa-treatment-notice')).toContainText('Zapisano pomiar przed zabiegiem.');
-    await expect(page.locator('text=[LECZENIE] przed')).toBeVisible();
-    await expect(page.getByTestId('varroa-treatment-before-summary')).toContainText('2026-06-08');
-    await expect(page.getByTestId('varroa-treatment-after-summary')).toContainText('Brak pomiaru po zabiegu.');
-    await expect(page.getByTestId('varroa-treatment-after-save')).toBeEnabled();
-
-    await page.getByTestId('varroa-treatment-po-insertion-date').fill('2026-06-10');
-    await page.getByTestId('varroa-treatment-po-removal-date').fill('2026-06-17');
-    await page.getByTestId('varroa-treatment-po-mite-count').fill('21');
-    await page.getByTestId('varroa-treatment-after-save').click();
-
-    await expect(page.getByTestId('varroa-treatment-notice')).toContainText('Zapisano pomiar po zabiegu.');
-    await expect(page.locator('text=[LECZENIE] po')).toBeVisible();
-    await expect(page.getByTestId('varroa-treatment-after-summary')).toContainText('2026-06-17');
-    await expect(page.getByTestId('varroa-treatment-efficacy-result')).toContainText('Skuteczność leczenia: 75%');
+    // Efficacy computed from closest measurements of the same method
+    await expect(page.getByText('Skuteczność: 75%')).toBeVisible();
   });
 
   test('powder method can be selected in the apiary edit window and switches the hive form', async ({ page }) => {
@@ -440,7 +485,7 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await expect(page.getByTestId('varroa-chart-description')).toContainText('wspólne dla wszystkich pasieczysk');
 
     const yTicks = await page.getByTestId('varroa-axis-y-tick').allTextContents();
-    expect(yTicks).toContain('5');
+    expect(yTicks).toContain('4');
   });
 
   test('chart threshold legend follows the powder test unit of the apiary', async ({ page }) => {
@@ -456,7 +501,7 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await expect(page.getByTestId('varroa-threshold-alarm-line')).toBeVisible();
 
     const yTicks = await page.getByTestId('varroa-axis-y-tick').allTextContents();
-    expect(yTicks).toContain('5');
+    expect(yTicks).toContain('4');
   });
 
   test('chart method preview selector switches method without changing the apiary method', async ({ page }) => {
