@@ -14,6 +14,10 @@
 - Poprawiono cudzysłowy wewnątrz ciągów tłumaczeń w `I18n.Settings` i `Views.Settings`, które przedwcześnie kończyły łańcuchy Elm i uniemożliwiały kompilację.
 - `make elm_test` przechodzi (471 testów, 0 nieudanych).
 
+## [2026-12-16] Najwyższa wartość OY na wykresie pyłku
+
+- Maksymalna wartość osi OY wykresu zbiorów pyłku ustawiona na `1.05 * najwyższa ilość pobranego pyłku` (wcześniej `max + 1`), co zostawia 5% zapasu nad najwyższym punktem (`frontend/src/Pollen/Chart.elm:282`).
+
 ## [2026-12-16] Automatyczna skuteczność leczenia varrozy w panelu
 
 - Usunięto ręczne formularze przed/po zabiegu oraz sekcję „Skuteczność leczenia” z panelu varrozy.

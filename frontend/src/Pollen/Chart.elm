@@ -279,7 +279,7 @@ chartSvgView model series allPoints =
             xAxisRange model.dateFrom model.dateTo (List.map .x allPoints)
 
         yMax =
-            Basics.max 1 (Maybe.withDefault 0 (List.maximum (List.map .grams allPoints)) + 1)
+            Basics.max 1 (Maybe.withDefault 0 (List.maximum (List.map .grams allPoints)) * 1.05)
 
         xPos dateDays =
             case xRange of
