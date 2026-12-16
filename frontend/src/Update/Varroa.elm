@@ -437,6 +437,9 @@ updateVarroa msg model =
                                     ( { model
                                         | varroaFormResultPreview = resultText
                                         , varroaFormError = Nothing
+                                        , varroaFormMiteCount = ""
+                                        , varroaFormInsertionDate = ""
+                                        , varroaFormRemovalDate = ""
                                       }
                                     , jsSaveVarroaMeasurement
                                         { apiaryId = apiaryId
@@ -538,6 +541,9 @@ updateVarroa msg model =
                                     ( { model
                                         | varroaFormResultPreview = resultText
                                         , varroaFormError = Nothing
+                                        , varroaFormMiteCount = ""
+                                        , varroaFormInsertionDate = ""
+                                        , varroaFormRemovalDate = ""
                                       }
                                     , jsSaveVarroaMeasurement
                                         { apiaryId = apiaryId

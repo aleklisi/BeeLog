@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-16] Reset formularza po zapisie pomiaru warrozy
+
+- Po zapisaniu pomiaru warrozy (`SaveVarroaMeasurement`) pola formularza (`varroaFormMiteCount`, `varroaFormInsertionDate`, `varroaFormRemovalDate`) są resetowane, aby pole liczby roztoczy było puste po zapisie, zgodnie z oczekiwaniem testu e2e.
+
 ## [2026-12-16] Naprawa zapisu enablePollenTrapping w bazie dla istniejącego usera
 
 - Dodano pole `enablePollenTrapping` do `jsLoadUserSettings` (odczyt z `users/{uid}`), do `jsSaveUserSettings` (zapis do Firestore), do wartości domyślnych E2E, do nowego dokumentu usera oraz do wysyłki `userSettingsReceived`. Poprawia to brak utraty włączenia poławiania pyłku po odświeżeniu strony.
