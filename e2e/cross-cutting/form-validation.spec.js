@@ -206,10 +206,11 @@ test.describe('FormValidation', { annotation: [{ type: 'openspec', description: 
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'fv-user', email: 'fv@beelog.test' }));
     await openApiariesList(page);
     await page.click('text=+ Dodaj Pasieczysko');
-    await page.fill('input[placeholder="Nazwa pasieczyska"]', 'Moja Pasieka');
+    await page.fill('input[placeholder="Nazwa pasieczyska"]', '   ');
     await page.getByRole('button', { name: 'Zapisz' }).click();
-    // Form should still be open with the entered name
-    await expect(page.locator('input[placeholder="Nazwa pasieczyska"]')).toHaveValue('Moja Pasieka');
+    // Whitespace-only name is invalid after trimming; form should stay open with the input preserved
+    await expect(page.getByText('Nazwa pasieczyska jest wymagana')).toBeVisible();
+    await expect(page.locator('input[placeholder="Nazwa pasieczyska"]')).toHaveValue('   ');
     await expect(page.getByRole('button', { name: 'Anuluj' })).toBeVisible();
   });
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026-12-18] Fix flaky apiary form preservation E2E test
+
+- Corrected `e2e/cross-cutting/form-validation.spec.js` to submit a whitespace-only apiary name, which triggers the trim-based validation error, instead of a valid name that correctly closes the modal after creation.
+- Asserted the validation message and the preserved input value so the test is deterministic.
+
 ## [2026-12-18] Fix TodoView time category sections not rendering
 
 - Fixed E2E test failure for "zadania są podzielone na kategorie czasowe" by sending `todayReceived` and `currentEpochReceived` ports in `initApp` helper (`e2e/views/todo/todo.spec.js`). Without these ports, `model.currentDate` remained empty, causing `classifyTimeCategory` to return `Nothing` for all items, so time sections (Dziś, Jutro, Zaległe, Bez terminu) were not rendered.
