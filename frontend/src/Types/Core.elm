@@ -95,6 +95,8 @@ type ViewState
     | PublicLandingView
     | PublicProfileView String
     | PublicDirectoryView
+    | AccessDeniedView
+    | AccessConfigErrorView
 
 type QueenRearingSubView
     = QRSubViewList
@@ -103,10 +105,22 @@ type QueenRearingSubView
     | QRSubViewExport
     | QRSubViewAvailability
 
+type QueenRearingResourcesTab
+    = QRResourcesTabBreederQueens
+    | QRResourcesTabStarters
+    | QRResourcesTabFinishers
+    | QRResourcesTabBreedingFrames
+
 type CommercialHiveSubView
     = CHSubViewHives
     | CHSubViewVarroa
     | CHSubViewPollen
+    | CHSubViewSettings
+    | CHSubViewZbor
+
+type MatingSubView
+    = MatingSubViewUliki
+    | MatingSubViewSettings
 
 type HiveDetailTab
     = StateTab
@@ -199,6 +213,7 @@ type alias Model =
     , showNewApiaryModal : Bool
     , newApiaryName : String
     , newApiaryType : String
+    , newApiaryError : Maybe String
     , showEditApiaryModal : Maybe Apiary
     , editApiaryNameInput : String
     , editApiaryVarroaMethodInput : String
@@ -206,12 +221,15 @@ type alias Model =
      , editApiaryPollenTopInput : String
      , editApiaryPollenTrappingEnabled : Bool
      , editApiaryPollenError : Maybe String
+     , editApiaryBulkPollenTrapInput : String
+     , bulkPollenTrapConfirm : Maybe { apiaryId : String, trap : String, hiveCount : Int }
      , webNfcSupported : Bool
     , baseUrl : String
     , nfcOperation : String
     , showDeleteApiaryModal : Maybe Apiary
     , showNewHiveModal : Bool
     , newHiveName : String
+    , newHiveError : Maybe String
     , newHiveType : String
     , newHiveFrameType : String
     , newHiveBroodFrameType : String
@@ -224,6 +242,7 @@ type alias Model =
     , newHiveMaxSuperFrames : Int
     , showNewUlikModal : Bool
     , newUlikName : String
+    , newUlikError : Maybe String
     , newUlikHiveType : String
     , newNoteText : String
     , noteTagFilter : Maybe String
@@ -288,6 +307,7 @@ type alias Model =
     , queenRearingData : QR.QueenRearingData
     , queenRearingLoaded : Bool
     , queenRearingSubView : QueenRearingSubView
+    , queenRearingResourcesTab : QueenRearingResourcesTab
     , queenRearingCalendarWeekOffset : Int
     , queenRearingBatchSearch : String
     , queenRearingBatchStatusFilter : String
@@ -330,13 +350,14 @@ type alias Model =
     , zapotrzebowanieTryb : String
     , zapotrzebowanieGrupa : Bool
     , zapotrzebowaniePunc : Bool
-    , zapotrzebowanieExpanded : Bool
+    , trutowskActiveTab : String
     , zapotrzebowanieWynik : List ZapotrzebowanieEntry
     , zapotrzebowanieSearched : Bool
     , zapotrzebowanieBlad : Maybe String
     , enableVarroaMonitoring : Bool
     , enablePollenTrapping : Bool
     , commercialHiveSubView : CommercialHiveSubView
+    , matingApiarySubView : MatingSubView
     , varroaSelectedHiveId : Maybe String
     , varroaChartDateFrom : String
     , varroaChartDateTo : String
@@ -377,6 +398,8 @@ type alias Model =
     , actionPopup : Maybe ( HiveAction, String )
     , actionError : Maybe String
     , actionReturnFocusTestId : Maybe String
+    , accessEmail : String
+    , accessAdminEmail : String
     }
 
 type alias BreedingHoneyFlow =
@@ -532,6 +555,7 @@ type Msg
     | CombineBatches String String
     | SaveBatchNotes String
     | SetQueenRearingSubView QueenRearingSubView
+    | SetQueenRearingResourcesTab QueenRearingResourcesTab
     | ChangeQueenRearingCalendarWeek Int
     | ResetQueenRearingCalendarWeek
     | SetQueenRearingBatchSearch String
@@ -563,6 +587,8 @@ type Msg
     | AccountDeletionFinished (Result String String)
     | UpdateQueenSetting String String
     | AuthStateUpdated { uid : String, email : String }
+    | AccessDeniedReceived { email : String, adminEmail : String }
+    | AccessConfigErrorReceived { email : String, adminEmail : String }
     | HashChanged String
     | CurrentDateReceived String
     | CurrentEpochReceived Int
@@ -594,6 +620,10 @@ type Msg
      | UpdateEditApiaryPollenBottomInput String
      | UpdateEditApiaryPollenTopInput String
      | UpdateEditApiaryPollenTrappingEnabled Bool
+     | UpdateEditApiaryBulkPollenTrapInput String
+     | OpenBulkPollenTrapConfirm
+     | CloseBulkPollenTrapConfirm
+     | SubmitBulkPollenTrap
      | CopyApiaryNfcLink
     | WriteApiaryNfcLink
     | WebNfcSupportChanged Bool
@@ -727,10 +757,12 @@ type Msg
     | ToggleZapotrzebowanieGrupa
     | ToggleZapotrzebowaniePunc
     | ZapotrzebowanieSearch
-    | ToggleZapotrzebowanieSection
+    | SetTrutowskActiveTab String
     | ToggleEnableVarroaMonitoring
     | ToggleEnablePollenTrapping
     | ToggleVarroaSubView String CommercialHiveSubView
+    | ToggleCommercialSubView String CommercialHiveSubView
+    | ToggleMatingSubView MatingSubView
     | VarroaMeasurementsReceived (Result String { apiaryId : String, hives : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float, method : String } }, ignoredCount : Int })
     | VarroaTreatmentsReceived (Result String { apiaryId : String, hives : List { hiveId : String, notes : List Note } })
     | VarroaLoadMeasurements

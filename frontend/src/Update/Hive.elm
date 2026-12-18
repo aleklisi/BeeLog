@@ -19,6 +19,7 @@ updateHive msg model =
                 ( { model
                     | showNewHiveModal = True
                     , newHiveName = ""
+                    , newHiveError = Nothing
                     , newHiveType = "korpusowy"
                     , newHiveFrameType = "Wielkopolska"
                     , newHiveBroodFrameType = "Wielkopolska"
@@ -35,11 +36,11 @@ updateHive msg model =
 
         CloseNewHiveModal ->
             Just
-                ( { model | showNewHiveModal = False }, Cmd.none )
+                ( { model | showNewHiveModal = False, newHiveError = Nothing }, Cmd.none )
 
         UpdateNewHiveName name ->
             Just
-                ( { model | newHiveName = name }, Cmd.none )
+                ( { model | newHiveName = name, newHiveError = Nothing }, Cmd.none )
 
         UpdateNewHiveType ht ->
             Just
@@ -83,24 +84,29 @@ updateHive msg model =
 
         SubmitCreateHive apiaryId ->
             Just
-                ( { model | showNewHiveModal = False }
-                , Cmd.batch
-                    [ jsCreateHive
-                        { apiaryId = apiaryId
-                        , name = model.newHiveName
-                        , hiveType = model.newHiveType
-                        , frameType = model.newHiveFrameType
-                        , broodFrameType = model.newHiveBroodFrameType
-                        , broodFrameCount = model.newHiveBroodFrameCount
-                        , maxBroodFrames = model.newHiveMaxBroodFrames
-                        , hasSuper = model.newHiveHasSuper
-                        , superFrameType = model.newHiveSuperFrameType
-                        , superCount = Basics.max 0 model.newHiveSuperCount
-                        , superFrameCount = model.newHiveSuperFrameCount
-                        , maxSuperFrames = model.newHiveMaxSuperFrames
-                        }
-                    , trackFeatureUsedCmd "commercial_hives" "create_commercial_hive"
-                    ]
+                (if String.isEmpty (String.trim model.newHiveName) then
+                    ( { model | newHiveError = Just "Nazwa ula jest wymagana" }, Cmd.none )
+
+                else
+                    ( { model | showNewHiveModal = False, newHiveError = Nothing }
+                    , Cmd.batch
+                        [ jsCreateHive
+                            { apiaryId = apiaryId
+                            , name = model.newHiveName
+                            , hiveType = model.newHiveType
+                            , frameType = model.newHiveFrameType
+                            , broodFrameType = model.newHiveBroodFrameType
+                            , broodFrameCount = model.newHiveBroodFrameCount
+                            , maxBroodFrames = model.newHiveMaxBroodFrames
+                            , hasSuper = model.newHiveHasSuper
+                            , superFrameType = model.newHiveSuperFrameType
+                            , superCount = Basics.max 0 model.newHiveSuperCount
+                            , superFrameCount = model.newHiveSuperFrameCount
+                            , maxSuperFrames = model.newHiveMaxSuperFrames
+                            }
+                        , trackFeatureUsedCmd "commercial_hives" "create_commercial_hive"
+                        ]
+                    )
                 )
 
         UpdateHiveField apiaryId hiveId field value ->

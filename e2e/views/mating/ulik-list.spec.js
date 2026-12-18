@@ -188,8 +188,7 @@ test.describe('UlikListView', { annotation: [{ type: 'openspec', description: 'o
       await expect(alerts).toHaveCount(3);
 
       // 3. Połączenie filtru akcji z filtrem stanu ulików
-      const stateSelect = page.locator('select').first();
-      await stateSelect.selectOption('pnu');
+      await page.getByTestId('ulik-filter-state-pnu').click();
 
       await expect(page.getByText('Ulik PNU Deadline')).toBeVisible();
       await expect(page.getByText('Ulik Bezmatek')).not.toBeVisible();
@@ -198,11 +197,11 @@ test.describe('UlikListView', { annotation: [{ type: 'openspec', description: 'o
       await expect(page.getByText('Ulik Pusty')).not.toBeVisible();
 
       // 4. Pusty stan przy braku dopasowań
-      await stateSelect.selectOption('pusty_ulik');
+      await page.getByTestId('ulik-filter-state-pusty_ulik').click();
       await expect(page.getByText('Brak ulików wymagających akcji.')).toBeVisible();
 
       // Lista pozostaje sterowalna i responsywna
-      await stateSelect.selectOption('all');
+      await page.getByTestId('ulik-filter-state-all').click();
       await expect(page.getByText('Brak ulików wymagających akcji.')).not.toBeVisible();
       await expect(page.getByText('Ulik Bezmatek')).toBeVisible();
 
@@ -269,17 +268,24 @@ test.describe('UlikListView', { annotation: [{ type: 'openspec', description: 'o
       await page.click('text=← Powrót');
 
       // Przetestuj filtr stanów: Bezmatek
-      await page.selectOption('div:has-text("Filtruj stan:") select', 'bezmatek');
+      await page.getByTestId('ulik-filter-state-bezmatek').click();
+      await expect(page.getByTestId('ulik-filter-state-bezmatek')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('text=Ulik Bezmatek')).toBeVisible();
       await expect(page.locator('text=Ulik Z Matecznikiem')).not.toBeVisible();
 
+      // Ponowne kliknięcie aktywnego stanu wraca do wszystkich ulików
+      await page.getByTestId('ulik-filter-state-bezmatek').click();
+      await expect(page.getByTestId('ulik-filter-state-all')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.locator('text=Ulik Z Matecznikiem')).toBeVisible();
+
       // Przetestuj filtr stanów: Z matecznikiem
-      await page.selectOption('div:has-text("Filtruj stan:") select', 'z_matecznikiem');
+      await page.getByTestId('ulik-filter-state-z_matecznikiem').click();
+      await expect(page.getByTestId('ulik-filter-state-z_matecznikiem')).toHaveAttribute('aria-pressed', 'true');
       await expect(page.locator('text=Ulik Z Matecznikiem')).toBeVisible();
       await expect(page.locator('text=Ulik Bezmatek')).not.toBeVisible();
 
       // Przetestuj filtr stanów: Wszystkie
-      await page.selectOption('div:has-text("Filtruj stan:") select', 'all');
+      await page.getByTestId('ulik-filter-state-all').click();
       await expect(page.locator('text=Ulik Bezmatek')).toBeVisible();
       await expect(page.locator('text=Ulik Z Matecznikiem')).toBeVisible();
     });
@@ -397,7 +403,7 @@ test.describe('UlikListView', { annotation: [{ type: 'openspec', description: 'o
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '🐝 Trutowiska' }).click();
       await page.getByText('Mating A').click();
-      await page.getByTestId('ulik-filter-state').selectOption('bezmatek');
+      await page.getByTestId('ulik-filter-state-bezmatek').click();
       const visibleUlikOrder = () => idsIn('[data-testid="mating-hive-card"]', 'data-ulik-id');
       await expect.poll(visibleUlikOrder).toEqual(['ulik-a', 'ulik-b']);
       await expect(page.locator('[data-testid="mating-hive-card"] button[title="Przesuń w górę"], [data-testid="mating-hive-card"] button[title="Przesuń w dół"]')).toHaveCount(0);

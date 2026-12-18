@@ -105,11 +105,23 @@ body _ model =
 
 tabButton : Bool -> String -> String -> String -> Html Msg
 tabButton english tab activeTab labelText =
+    let
+        isActive =
+            tab == activeTab
+    in
     button
         [ type_ "button"
         , onClick (SetPerformanceTab tab)
-        , class ("min-h-11 rounded px-4 py-2 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 " ++ if tab == activeTab then "bg-emerald-700 text-white" else "border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700")
-        , attribute "aria-pressed" (if tab == activeTab then "true" else "false")
+        , class ("min-h-11 rounded px-4 py-2 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-colors cursor-pointer "
+            ++ (if isActive then
+                    "bg-emerald-700 text-white shadow-sm"
+                else if english then
+                    "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 dark:border-emerald-800"
+                else
+                    "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 dark:border-emerald-800"
+            )
+        )
+        , attribute "aria-pressed" (if isActive then "true" else "false")
         , attribute "data-testid" ("performance-tab-" ++ tab)
         ]
         [ text labelText ]

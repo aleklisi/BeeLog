@@ -29,17 +29,19 @@ type alias CommercialHivesTranslations =
     , back : String
     , delete : String
     , frameType : String
+    , settings : String
+    , zbor : String
     }
 
 
 polish : CommercialHivesTranslations
 polish =
-    { localize = localizeCommercialHives PL, isEnglish = False, hives = "Ule towarowe", noHives = "Brak uli", addHive = "+ Dodaj Nowy Ul", varroaMonitoring = "Monitorowanie warrozy", varroaChart = "Wykres warrozy", varroaHives = "Ule", varroaSelectHive = "Wybierz ulę:", varroaAllHives = "Wszystkie ule", varroaRefresh = "Odśwież", varroaNewMeasurement = "Nowy pomiar warrozy", varroaInsertionDate = "Data włożenia wkładki", varroaRemovalDate = "Data usunięcia pasków", varroaMiteCount = "Liczba roztoczy", varroaBeeCount = "Liczba pszczół", varroaNotes = "Notatka", varroaSaveMeasurement = "Zapisz pomiar", varroaNoMeasurements = "Brak pomiarów warrozy.", varroaAddFirst = "Dodaj pierwszy pomiar w panelu po prawej.", varroaLoading = "Ładowanie pomiarów warrozy…", varroaSelectAll = "Wszystkie", back = "", delete = "", frameType = "" }
+    { localize = localizeCommercialHives PL, isEnglish = False, hives = "Ule towarowe", noHives = "Brak uli", addHive = "+ Dodaj Nowy Ul", varroaMonitoring = "Monitorowanie warrozy", varroaChart = "Wykres warrozy", varroaHives = "Ule", varroaSelectHive = "Wybierz ulę:", varroaAllHives = "Wszystkie ule", varroaRefresh = "Odśwież", varroaNewMeasurement = "Nowy pomiar warrozy", varroaInsertionDate = "Data włożenia wkładki", varroaRemovalDate = "Data usunięcia pasków", varroaMiteCount = "Liczba roztoczy", varroaBeeCount = "Liczba pszczół", varroaNotes = "Notatka", varroaSaveMeasurement = "Zapisz pomiar", varroaNoMeasurements = "Brak pomiarów warrozy.", varroaAddFirst = "Dodaj pierwszy pomiar w panelu po prawej.", varroaLoading = "Ładowanie pomiarów warrozy…", varroaSelectAll = "Wszystkie", back = "", delete = "", frameType = "", settings = "Ustawienia", zbor = "Zbor" }
 
 
 english : CommercialHivesTranslations
 english =
-    { localize = localizeCommercialHives EN, isEnglish = True, hives = "Commercial hives", noHives = "No hives", addHive = "+ Add New Hive", varroaMonitoring = "Varroa monitoring", varroaChart = "Varroa chart", varroaHives = "Hives", varroaSelectHive = "Select hive:", varroaAllHives = "All hives", varroaRefresh = "Refresh", varroaNewMeasurement = "New varroa measurement", varroaInsertionDate = "Strip insertion date", varroaRemovalDate = "Strip removal date", varroaMiteCount = "Mite count", varroaBeeCount = "Bee count", varroaNotes = "Notes", varroaSaveMeasurement = "Save measurement", varroaNoMeasurements = "No varroa measurements.", varroaAddFirst = "Add the first measurement in the panel on the right.", varroaLoading = "Loading varroa measurements…", varroaSelectAll = "All", back = "", delete = "", frameType = "" }
+    { localize = localizeCommercialHives EN, isEnglish = True, hives = "Commercial hives", noHives = "No hives", addHive = "+ Add New Hive", varroaMonitoring = "Varroa monitoring", varroaChart = "Varroa chart", varroaHives = "Hives", varroaSelectHive = "Select hive:", varroaAllHives = "All hives", varroaRefresh = "Refresh", varroaNewMeasurement = "New varroa measurement", varroaInsertionDate = "Strip insertion date", varroaRemovalDate = "Strip removal date", varroaMiteCount = "Mite count", varroaBeeCount = "Bee count", varroaNotes = "Notes", varroaSaveMeasurement = "Save measurement", varroaNoMeasurements = "No varroa measurements.", varroaAddFirst = "Add the first measurement in the panel on the right.", varroaLoading = "Loading varroa measurements…", varroaSelectAll = "All", back = "", delete = "", frameType = "", settings = "Settings", zbor = "Harvest" }
 
 
 localizeCommercialHives : Language -> String -> String
@@ -65,6 +67,8 @@ localizeCommercialHives language value =
                 "Wykres zbiera pomiary warrozy ze wszystkich uli tej pasieki. Nowy pomiar dodasz w karcie ula, w sekcji „Monitorowanie warrozy”." -> "The chart collects varroa measurements from all hives in this apiary. Add a new measurement in the hive card, in the “Varroa monitoring” section."
                 "Wszystkie serie widoczne. Oczekiwane podwojenie populacji to 3–4 tygodnie. Kliknij nazwę ula w legendzie, aby filtrować." -> "All series visible. The expected population doubling is 3–4 weeks. Click a hive name in the legend to filter."
                 "Zielone i czerwone linie oraz strefy pokazują bezpieczny i alarmowy próg porażenia z Ustawień (wspólne dla wszystkich pasieczysk), interpolowane między miesiącami." -> "The green and red lines and zones show the safe and alarm infestation thresholds from Settings (shared by all apiaries), interpolated between months."
+                "Zabieg leczenia warrozy (jednodniowy)" -> "Varroa treatment (one-day)"
+                "Zabieg leczenia warrozy (okres od–do)" -> "Varroa treatment (date range)"
                 "Pominięto " -> "Skipped "
                 " pomiarów o nieprawidłowym formacie." -> " measurements in an invalid format."
                 "Zadanie do zrobienia" -> "To-do task"
@@ -85,10 +89,14 @@ localizeCommercialHives language value =
                 "Wykres pobrań pyłku (g) w kolejnych datach." -> "Pollen collection chart (g) over consecutive dates."
                 "Punkty: " -> "Points: "
                 "Wykres zbiera pobrania pyłku ze wszystkich uli tej pasieki. Nowe pobranie zapiszesz w karcie ula, w zakładce „Poławianie pyłku”, albo szybką akcją „Pobrano pyłek”." -> "The chart collects pollen collections from all hives in this apiary. Add a new collection in the hive card, in the “Pollen collection” tab, or with the “Pollen collected” quick action."
+                "Ustawienia pasieczyska" -> "Apiary settings"
+                "Funkcja w przygotowaniu" -> "Feature coming soon"
+                "Ta funkcja jest w przygotowaniu i nie ma jeszcze danych ani formularza." -> "This feature is being prepared and has no data or form yet."
+                "Brak danych pasieczyska." -> "No apiary data."
                 _ ->
                     value
 
 
 translationValues : CommercialHivesTranslations -> List String
 translationValues t =
-    [t.hives, t.noHives, t.addHive, t.varroaMonitoring, t.varroaChart, t.varroaHives, t.varroaSelectHive, t.varroaAllHives, t.varroaRefresh, t.varroaNewMeasurement, t.varroaInsertionDate, t.varroaRemovalDate, t.varroaMiteCount, t.varroaBeeCount, t.varroaNotes, t.varroaSaveMeasurement, t.varroaNoMeasurements, t.varroaAddFirst, t.varroaLoading, t.varroaSelectAll]
+    [t.hives, t.noHives, t.addHive, t.varroaMonitoring, t.varroaChart, t.varroaHives, t.varroaSelectHive, t.varroaAllHives, t.varroaRefresh, t.varroaNewMeasurement, t.varroaInsertionDate, t.varroaRemovalDate, t.varroaMiteCount, t.varroaBeeCount, t.varroaNotes, t.varroaSaveMeasurement, t.varroaNoMeasurements, t.varroaAddFirst, t.varroaLoading, t.varroaSelectAll, t.settings, t.zbor]

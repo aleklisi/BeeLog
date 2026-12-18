@@ -4,22 +4,30 @@ Niniejsza zmiana przygotowuje jedną specyfikację OpenSpec na każdy widok apli
 
 ## Specy (jeden na widok)
 
-| # | Widok | Spec | Zakres UI/UX |
+| # | Widok | Spec | Status | Zakres UI/UX |
+|---|---|---|---|---|
+| 1 | Strona startowa / logowanie (publiczna, wylogowany) | `openspec/specs/ui-ux-landing-view/spec.md` | gotowy | Nagłówek, lista funkcji, CTA, ciemny motyw |
+| 2 | Lista pasieczysk (panel: pasieki, trutowiska, pasieczyska towarowe) | `openspec/specs/ui-ux-apiary-list/spec.md` | gotowy | Karty pasieczysk, alerty uwagi, filtr, dodawanie, reorder |
+| 3 | Ule w pasiece towarowej | `openspec/specs/ui-ux-commercial-hive-list/spec.md` | gotowy | Karty uli, reorder myszą/klawiatury, „Pokaż więcej” |
+| 4 | Karta ula towarowego | `openspec/specs/ui-ux-hive-detail/spec.md` | do zaktualizowania | Edytor korpusów, notatki, dyktowanie, matka, NFC; nowe: zakładki, panele Varroa/ramka pracy/HiveNotes, ocena hodowlana |
+| 5 | Lista ulików weselnych | `openspec/specs/ui-ux-mating-apiary-list/spec.md` | do zaktualizowania | Filtry, karty ulików, oś czasu, sekcja Zapotrzebowanie; nowe: zakładki Trutowiska / Zapotrzebowanie |
+| 6 | Karta uлика weselnego | `openspec/specs/ui-ux-mating-hive-detail/spec.md` | gotowy | Oś czasu, stany przejść, ustawienia, historia |
+| 7 | Hodowla matek (partie, kalendarz, analiza, komasowanie, Trello) | `openspec/specs/ui-ux-queen-rearing/spec.md` | do zaktualizowania | Gęste dane, formularze, wykresy, eksport; nowe: subwidoki BatchDetail/Calendar/Export/Resource/Trello |
+| 8 | Zasoby hodowlane (matki, ramki hodowlane) | `openspec/specs/ui-ux-queen-rearing-resources/spec.md` | gotowy | Listy i formularze zasobów, szczegóły zasobu |
+| 9 | Dzienne dostępności matek linii | `openspec/specs/ui-ux-queen-availability/spec.md` | gotowy | Tabela/karty dostępności, filtry dat i linii |
+| 10 | Analiza wydajności | `openspec/specs/ui-ux-performance/spec.md` | gotowy | Filtry, metryki, eksport CSV |
+| 11 | Widok zadań do zrobienia | `openspec/specs/ui-ux-todo-view/spec.md` | gotowy | Grupy nasilenia, karty zadań, pasek podsumowania |
+| 12 | Ustawienia i konto | `openspec/specs/ui-ux-settings/spec.md` | do zaktualizowania | Sekcje zwijane, profil publiczny, Trello, ciemny motyw; nowe: zakładki pasiek i trutowisk |
+| 13 | Publiczny katalog pasiek z mapą | `openspec/specs/ui-ux-public-directory/spec.md` | gotowy | Mapa Leaflet, lista profili, puste stany |
+| 14 | Publiczny profil pszczelarza | `openspec/specs/ui-ux-public-profile/spec.md` | gotowy | Podgląd i edycja profilu, walidacja sluga, zdjęcie |
+
+Nowe widoki i powierzchnie UI (specy do przygotowania):
+
+| # | Widok / powierzchnia | Spec (do utworzenia) | Zakres UI/UX |
 |---|---|---|---|
-| 1 | Strona startowa / logowanie (publiczna, wylogowany) | `openspec/specs/ui-ux-landing-view/spec.md` | Nagłówek, lista funkcji, CTA, ciemny motyw |
-| 2 | Lista pasieczysk | `openspec/specs/ui-ux-apiary-list/spec.md` | Karty pasieczysk, alerty uwagi, filtr, dodawanie |
-| 3 | Ule w pasiece towarowej | `openspec/specs/ui-ux-commercial-hive-list/spec.md` | Karty uli, reorder myszą/klawiatury, „Pokaż więcej” |
-| 4 | Karta ula towarowego | `openspec/specs/ui-ux-hive-detail/spec.md` | Edytor korpusów, notatki, dyktowanie, matka, NFC |
-| 5 | Lista ulików weselnych | `openspec/specs/ui-ux-mating-apiary-list/spec.md` | Filtry, karty ulików, oś czasu, sekcja Zapotrzebowanie |
-| 6 | Karta uлика weselnego | `openspec/specs/ui-ux-mating-hive-detail/spec.md` | Oś czasu, stany przejść, ustawienia, historia |
-| 7 | Hodowla matek (partie, kalendarz, analiza, komasowanie, Trello) | `openspec/specs/ui-ux-queen-rearing/spec.md` | Gęste dane, formularze, wykresy, eksport |
-| 8 | Zasoby hodowlane (matki, ramki hodowlane) | `openspec/specs/ui-ux-queen-rearing-resources/spec.md` | Listy i formularze zasobów |
-| 9 | Dzienne dostępności matek linii | `openspec/specs/ui-ux-queen-availability/spec.md` | Tabela/karty dostępności, filtry dat i linii |
-| 10 | Analiza wydajności | `openspec/specs/ui-ux-performance/spec.md` | Filtry, metryki, eksport CSV |
-| 11 | Widok zadań do zrobienia | `openspec/specs/ui-ux-todo-view/spec.md` | Grupy nasilenia, karty zadań, pasek podsumowania |
-| 12 | Ustawienia i konto | `openspec/specs/ui-ux-settings/spec.md` | Sekcje zwijane, profil publiczny, Trello, ciemny motyw |
-| 13 | Publiczny katalog pasiek z mapą | `openspec/specs/ui-ux-public-directory/spec.md` | Mapa Leaflet, lista profili, puste stany |
-| 14 | Publiczny profil pszczelarza | `openspec/specs/ui-ux-public-profile/spec.md` | Podgląd i edycja profilu, walidacja sluga, zdjęcie |
+| 15 | Widoki dostępu (Brak dostępu, Błąd konfiguracji dostępu) | `openspec/specs/ui-ux-access/spec.md` | Ekrany allowlisty e-mail, komunikaty błędu konfiguracji |
+| 16 | Strona 404 | `openspec/specs/ui-ux-not-found/spec.md` | Pusta strona nie znaleziono, powrót do katalogu |
+| 17 | Powierzchnie wspólne wszystkich widoków | `openspec/specs/ui-ux-layout/spec.md` | Nagłówek Header, powiadomienia Notifications, modale Modals, baner zgody ConsentBanner, polityka prywatności PrivacyPolicy |
 
 ## Powiązania
 

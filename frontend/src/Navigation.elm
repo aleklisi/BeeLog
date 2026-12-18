@@ -45,10 +45,17 @@ navigateToView state model =
                 HiveListView { apiaryId } ->
                     { navModel
                         | commercialHiveSubView = CHSubViewHives
+                        , matingApiarySubView = MatingSubViewUliki
                         , varroaSelectedHiveId = Nothing
                         , varroaChartDateFrom = ""
                         , varroaChartDateTo = ""
                         , varroaLoadedApiaryId = Nothing
+                    }
+
+                UlikListView { apiaryId } ->
+                    { navModel
+                        | matingApiarySubView = MatingSubViewUliki
+                        , commercialHiveSubView = CHSubViewHives
                     }
 
                 _ ->

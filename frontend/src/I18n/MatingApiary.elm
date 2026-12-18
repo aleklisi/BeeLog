@@ -13,17 +13,18 @@ type alias MatingApiaryTranslations =
     , delete : String
     , edit : String
     , moveMatingHive : String
+    , settings : String
     }
 
 
 polish : MatingApiaryTranslations
 polish =
-    { localize = localizeMatingApiary PL, isEnglish = False, filterState = "Filtruj stan:", allStates = "Wszystkie stany", addMatingHive = "+ Dodaj Ulik Weselny", back = "", delete = "", edit = "", moveMatingHive = "" }
+    { localize = localizeMatingApiary PL, isEnglish = False, filterState = "Filtruj stan:", allStates = "Wszystkie stany", addMatingHive = "+ Dodaj Ulik Weselny", back = "", delete = "", edit = "Zmień nazwę", moveMatingHive = "", settings = "Ustawienia" }
 
 
 english : MatingApiaryTranslations
 english =
-    { localize = localizeMatingApiary EN, isEnglish = True, filterState = "Filter by state:", allStates = "All states", addMatingHive = "+ Add Mating Hive", back = "", delete = "", edit = "", moveMatingHive = "" }
+    { localize = localizeMatingApiary EN, isEnglish = True, filterState = "Filter by state:", allStates = "All states", addMatingHive = "+ Add Mating Hive", back = "", delete = "", edit = "Rename", moveMatingHive = "", settings = "Settings" }
 
 
 localizeMatingApiary : Language -> String -> String
@@ -47,10 +48,22 @@ localizeMatingApiary language value =
                 "Bez opalitka" -> "No tag"
                 "Brak matki" -> "No queen"
                 "Wyjaśnij kolory osi czasu" -> "Explain timeline colors"
+                "Ustawienia trutowiska" -> "Mating apiary settings"
+                "Nazwa trutowiska:" -> "Mating apiary name:"
+                "Link do NFC:" -> "NFC link:"
+                "📋 Kopiuj link do NFC" -> "📋 Copy NFC link"
+                "Zapisuję…" -> "Writing…"
+                "✍️ Zapisz tag NFC" -> "✍️ Write NFC tag"
+                "Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie." -> "This browser does not support Web NFC. You can copy the link manually."
+                "Anuluj" -> "Cancel"
+                "Zapisz" -> "Save"
+                "Uliki weselne" -> "Mating hives"
+                "Brak danych trutowiska." -> "No mating apiary data."
+                "Stan:" -> "State:"
                 _ ->
                     value
 
 
 translationValues : MatingApiaryTranslations -> List String
 translationValues t =
-    [t.filterState, t.allStates, t.addMatingHive]
+    [t.filterState, t.allStates, t.addMatingHive, t.settings]

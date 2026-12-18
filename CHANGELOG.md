@@ -1,5 +1,156 @@
 # Changelog
 
+## [2026-12-18] Fix TodoView time category sections not rendering
+
+- Fixed E2E test failure for "zadania są podzielone na kategorie czasowe" by sending `todayReceived` and `currentEpochReceived` ports in `initApp` helper (`e2e/views/todo/todo.spec.js`). Without these ports, `model.currentDate` remained empty, causing `classifyTimeCategory` to return `Nothing` for all items, so time sections (Dziś, Jutro, Zaległe, Bez terminu) were not rendered.
+
+## [2026-12-17] Walidacja formularzy modalowych — zachowuj dane przy błędzie walidacji
+
+- Dodano walidację po stronie Elm dla formularzy tworzenia pasieczyska, ula i uliku: jeśli nazwa jest pusta, modal pozostaje otwarty, wyświetla komunikat błędu i zachowuje wprowadzone dane (frontend/src/Types/Core.elm, Update/Apiary.elm, Update/Hive.elm, Update/Ulik.elm, Views/Modals.elm).
+- Naprawiono test E2E "modal form preserves entered data on validation error (apiary)" w e2e/cross-cutting/form-validation.spec.js.
+
+## [2026-12-17] Stabilizacja testu E2E Escape dla zbiorczego poławiania pyłku
+
+- Test „Escape zamyka dialog bez zapisu i przywraca fokus" czekał, aż dialog potwierdzenia otworzy się i przejmie fokus, zanim naciśnięty został `Escape` — wcześniej klawisz mógł zginąć przed otwarciem dialogu, powodując flaky test (dialog pozostający otwarty lub brak przywrócenia fokusu).
+
+## [2026-12-17] OpenSpec: zaktualizowano comprehensive-test-scenarios — stan implementacji testów
+
+- Zaktualizowano `openspec/changes/comprehensive-test-scenarios/proposal.md` i `tasks.md` z rzeczywistym stanem: pokrycie testowe (elm-coverage w CI) gotowe, TodoTest.elm i RouteTest.elm pokrywają Todo.Rules i public routes w pełni, wiele E2E testów już zaimplementowane.
+- Oznaczone zadania jako niepotrzebne: `TodoRulesTest.elm` i `PublicRoutesTest.elm` (już pokryte).
+- Zidentyfikowane braki do uzupełnienia: form-validation E2E (walidacja pól, zachowanie modalu), commercial hive notes CRUD ręczne, queen config, NFC deep links, schedule thresholds w login, parseDate/Note/Korpus decodery, applyUlikTransition w ApiaryTest.elm.
+
+## [2026-12-17] Ujednolicenie stylów zakładek na wszystkich widokach
+
+- Zaktualizowano style zakładek we wszystkich widokach (Performance, Trutowisko, HiveDetail, QueenRearingResources, PublicHeader): aktywna zakładka jest ciemnozielona (emerald-700), nieaktywne są jasnozielone/limonkowe (emerald-100/200 w trybie jasnym, emerald-900/30 w trybie ciemnym) z odpowiednim kontrastem tekstu.
+- Usunięte niespójne style szare (slate) z nieaktywnych zakładek.
+
+## [2026-12-17] Filtrowanie stanów ulików jak tagi notatek
+
+- Zastąpiono listę rozwijaną filtra stanów w widoku trutowska paskiem kolorowych chipów („Wszystkie stany” + stany ulików) działającym jak filtr tagów notatek: ponowne kliknięcie aktywnego chipa wraca do wszystkich, a kolory odpowiadają odznakom stanów.
+- Zaktualizowano style (`frontend/src/styles.css`), testy E2E `e2e/views/mating/ulik-list.spec.js` oraz opis w `README.md`.
+
+## [2026-12-17] OpenSpec: zsynchronizowano i zarchiwizowano zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej
+
+- Zsynchronizowano delta spec do głównej specyfikacji `openspec/specs/polawianie-pylku-ule-towarowe/spec.md` (sekcja zbiorcza, potwierdzenie z liczbą uli, zapis wszystkich uli także poza paginacją, wyłączenie, natychmiastowa spójność, błędy zapisu i dostępność) i zarchiwizowano zmianę w `openspec/changes/archive/2026-12-17-zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej/`.
+- Zaktualizowano `README.md` (opis połączony z sekcją poławiania, link do głównej specyfikacji) i lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (zmiana usunięta z kolejki oczekujących).
+- Uzupełniono placeholdery `## Purpose` w `openspec/specs/allowed-emails-login-restriction/spec.md` i `openspec/specs/widok-zadan-podzial-czasowy/spec.md`, dzięki czemu `make test_openspec` przechodzi w trybie strict.
+
+## [2026-12-17] OpenSpec: zsynchronizowano i zarchiwizowano allowed-emails-login-restriction
+
+- Zsynchronizowano delta spec change do nowego głównego specu `openspec/specs/allowed-emails-login-restriction/spec.md` (9 wymagań ADDED, placeholder Purpose — do uzupełnienia ręcznie), zweryfikowano (`openspec validate --specs`: 69 passed, 0 failed); zmienę zarchiwizowano do `openspec/changes/archive/2026-12-17-allowed-emails-login-restriction/` i zaktualizowano kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`.
+
+## [2026-12-17] Dokończenie implementacji zbiorczego włączania poławiania pyłku
+
+- Dokończono przepływ zbiorczego poławiacza: fokus w dialogu potwierdzenia i powrót do przycisku „Zastosuj do wszystkich uli”, zachowanie uli innych pasiek w lokalnym modelu (`frontend/src/Update/Apiary.elm`), licznik zapisów `trackWrite` w handlerze portu (`frontend/src/js/apiaries.mjs`).
+- Rozszerzono testy E2E (`e2e/views/commercial/pollen.spec.js`) o 51 uli ponad pierwszą stronę paginacji, izolację drugiej pasieki oraz sprawdzenie fokusu; zaktualizowano macierz `e2e/README.md` i odhaczono zadania w `tasks.md`.
+
+## [2026-12-17] Fix settings tabs E2E tests
+
+- Fixed 12 failing E2E tests in `e2e/views/settings-tabs.spec.js` by correcting test setup to properly load E2E state via ports (apiariesReceived, hivesReceived, ulikiReceived, notesReceived, userSettingsReceived) instead of relying on localStorage only.
+- Added `aria-selected` attribute to mating apiary tab buttons in `frontend/src/Views/Trutowisko.elm` for accessibility and test compatibility.
+- Added a test hive to commercial apiary test setup to verify delete button visibility on hive cards.
+
+## [2026-12-17] OpenSpec: zaktualizowano widoki w serii UI/UX wszystkich widoków (ui-ux-improvement-all-views)
+
+- Zaktualizowano spis widoków w `openspec/changes/ui-ux-improvement-all-views/` (proposal, index, tasks, notes) do aktualnego kodu: 14 istniejących speców (`ui-ux-landing-view`, `apiary-list`, `commercial-hive-list`, `hive-detail`, `mating-apiary-list`, `mating-hive-detail`, `queen-rearing`, `queen-rearing-resources`, `queen-availability`, `performance`, `todo-view`, `settings`, `public-directory`, `public-profile`) oraz 3 nowe powierzchnie do własnych speców (`ui-ux-access` — ekrany dostępu/allowlista, `ui-ux-not-found` — strona 404, `ui-ux-layout` — nagłówek, powiadomienia, modale, baner zgody, polityka prywatności).
+- Oznaczono specy do zaktualizowania (`hive-detail` — zakładki, panele Varroa/ramka pracy/HiveNotes, ocena hodowlana; `settings` — zakładki pasiek i trutowisk; `queen-rearing` — subwidoki partii; `mating-apiary-list` — zakładki Trutowiska/Zapotrzebowanie).
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (status częściowo zaimplementowane).
+
+
+- Zaimplementowano zbiorczy selektor „Poławiacz pyłku dla całej pasieki” (powałkowy/dennicowy/brak) i przycisk „Zastosuj do wszystkich uli” w modalu edycji pasieki towarowej (`frontend/src/Views/Modals.elm`, `frontend/src/Pollen/Bulk.elm`, `frontend/src/Update/Apiary.elm`, `frontend/src/js/apiaries.mjs`, `src/firebase.js`), z dialogiem potwierdzenia pokazującym liczbę uli i nazwę pasieki.
+- Operacja ustawia `pollenTrap`, `pollenTrapSince`, `lastPollenCollectionDate` we wszystkich ulach pasieki (zapytanie po `apiaryId`, niezależnie od paginacji) oraz `pollenTrappingEnabled` na dokumencie pasieki; zapis paczkami `writeBatch` (max 500 operacji na partię).
+- „Brak” czyści trzy pola poławiacza i wyłącza `pollenTrappingEnabled`; typ ustawia go na `true`; ten sam typ zachowuje istniejące daty (idempotencja).
+- Dodano testy Elm (`frontend/tests/PollenBulkTest.elm`: `normalizeTrap`, `applyTrap`, `apiaryEnabledAfterApply`) oraz 12 scenariuszy E2E (`e2e/views/commercial/pollen.spec.js`: selektor, dialog, potwierdzenie, anulowanie, Escape, paginacja, synchronizacja checkboxa, trutowisko, tworzenie pasieki, pusta pasieka).
+- Zaktualizowano `README.md` (przeniesione z „Planowane” do „Dostępne”), macierz pokrycia w `e2e/README.md` oraz lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`; `firestore.rules` bez zmian.
+
+
+## [2026-12-17] Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej)
+
+- Dodano zbiorczy selektor „Poławiacz pyłku dla całej pasieki” i przycisk „Zastosuj do wszystkich uli” w modalu edycji pasieki towarowej (`frontend/src/Views/Modals.elm`, `frontend/src/Pollen/Bulk.elm`, `frontend/src/Update/Apiary.elm`, `frontend/src/js/apiaries.mjs`), z dialogiem potwierdzenia pokazującym liczbę uli i nazwę pasieki.
+- Operacja ustawia `pollenTrap`, `pollenTrapSince`, `lastPollenCollectionDate` we wszystkich ulach pasieki oraz `pollenTrappingEnabled` na dokumencie pasieki; „Brak” wyłącza poławianie, ten sam typ zachowuje istniejące daty (idempotencja).
+- Dodano 12 scenariuszy E2E (`e2e/views/commercial/pollen.spec.js`); Elm testy w `PollenBulkTest.elm` già istniejące.
+- Przeniesiono funkcję z „Planowane” do „Dostępne” w `README.md`; zaktualizowano macierz pokrycia w `e2e/README.md` i lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`.
+## [2026-12-17] OpenSpec: widok-zadan-podzial-czasowy
+
+- Dodano podział zadań do zrobienia na kategorie czasowe Dziś / Jutro / Zaległe oraz sekcję „Bez terminu” z nagłówkami i licznikami w widoku `Todo` (`frontend/src/Views/Todo.elm`, `frontend/src/Todo/Rules.elm`, `frontend/src/Types/Todo.elm`); zadania zaległe wyróżnione czerwonym wykrzyknikiem i czerwoną etykietą (widoczne w `light:` i `dark:`), bez zmian w modelu danych ani `firestore.rules`.
+- Dodano testy Elm dla klasyfikacji i grupowania czasowego oraz scenariusz E2E dla kategorii, liczników, wyróżnienia zaległości i nawigacji z zadania zaległego.
+- Zsynchronizowano deltę specyfikacji do głównego specu `openspec/specs/widok-zadan-podzial-czasowy/spec.md` i zarchiwizowano zmianę jako `openspec/changes/archive/2026-12-17-widok-zadan-podzial-czasowy/`.
+
+## [2026-12-17] Ograniczenie logowania allowlistą e-mail (allowed-emails-login-restriction)
+
+- Egzekwowanie allowlisty `allowedEmails/{znormalizowanyEmail}` i konfiguracji `config/accessControl` (`enabled`, `admin`) w `firestore.rules` wraz z odmową zapisów klienta i ochroną podkolekcji uli; dodano testy reguł w `scripts/firestore-rules-test.mjs`.
+- Dodano odczyt konfiguracji i własnego wpisu allowlisty w `frontend/src/js/auth.mjs`, porty i stany Elm oraz odrębne ekrany „Brak dostępu” (z komunikatem o kontakcie z administratorem z `config/accessControl.admin`) i błędu konfiguracji w `frontend/src/Views/Access.elm`; widoki publiczne pozostały bez zmian.
+- Dodano tłumaczenia PL/EN, testy Elm (`frontend/tests/AccessControlTest.elm`), testy E2E (`e2e/views/login/allowlist.spec.js`), zaktualizowano `README.md`, dokumentację OpenSpec i lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`.
+
+## [2026-12-17] OpenSpec: ustawienia-pasiek-i-trutowisk-zakladki
+
+- Dodano zakładkę „Ustawienia” i placeholder „Zbor” w widoku pasieki towarowej oraz zakładkę „Ustawienia” w widoku trutowiska (`frontend/src/Views/PasieczyskoTowarowe.elm`, `frontend/src/Views/Trutowisko.elm`).
+- Usunięto przycisk ✏️ edycji pasieczyska z `ApiaryList.elm` oraz przycisk ✏️ zmiany nazwy ulika z karty ulików w `Trutowisko.elm`.
+- Dodano typy `CHSubViewSettings`, `CHSubViewZbor`, `MatingSubView` oraz pola modelu `commercialHiveSubView`, `matingApiarySubView` w `Types/Core.elm` i handlery przełączania zakładek w `Update/Varroa.elm` oraz `Update/Ulik.elm`.
+- Dodano tłumaczenia PL/EN dla zakładek „Ustawienia”/„Settings”, „Zbor”/„Harvest” oraz pól formularza w `I18n/MatingApiary.elm` i `I18n/CommercialHives.elm`.
+- Dodano testy Elm (`frontend/tests/SettingsTabsTest.elm`) i E2E (`e2e/views/settings-tabs.spec.js`).
+
+## [2026-12-17] Poprawki blokujące kompilację i testy (OpenSpec: trutowsk-zakładki-trutowiska-zapotrzebowanie)
+
+- Naprawiono uszkodzoną strukturę składniową w `frontend/src/Views/Trutowisko.elm` (`ulikListView`: usunięto niezdefiniowaną `listContent` i wiszący `case` strzałkę `MatingSubViewSettings`; zastąpiono niezdefiniowane `matingSubViewTab` oraz `matingSettingsView` poprawnymi przyciskami i placeholderem).
+- Naprawiono uszkodzoną strukturę listy w `frontend/src/Views/Modals.elm` (przedwczesne zamknięcie listy `Ui.modalView` przed sekcją połapka pyłku; brak `else` dla `if apiary.apiaryType /= "trutowisko"`).
+- Dodano brakujący import `ModelSync exposing (refreshTodo)` w `frontend/src/Update/Apiary.elm`.
+- Uzupełniono brakujące pola modelu (`bulkPollenTrapConfirm`, `editApiaryBulkPollenTrapInput`, `matingApiarySubView`) w `initWithKey` w `frontend/src/Main.elm`.
+- Naprawiono `Pollen.Bulk.apiaryEnabledAfterApply` (pusta wartość zwraca teraz `False` zamiast `True`).
+- Ukryto toggle poławiania pyłku w modalu edycji pasieczyska dla pasieczysk typu `trutowisko` (`frontend/src/Views/Modals.elm`), co naprawiło test E2E `pollen.spec.js` (brak toggle dla trutowiska ani w modalu tworzenia pasieczyska).
+- Wszystkie testy przechodzą: `make elm_test` (487/487), `make test_openspec` (78/78), `make e2e_test` (170/170).
+
+## [2026-12-17] OpenSpec: archiwizacja zakładek Trutowiska / Zapotrzebowanie
+
+- Zarchiwizowano zmianę `trutowsk-zakladki-trutowiska-zapotrzebowanie` jako `openspec/changes/archive/2026-12-17-trutowsk-zakladki-trutowiska-zapotrzebowanie/` (bez syncu delt, ponieważ główny spec `openspec/specs/trutowsk-zapotrzebowanie/spec.md` już odzwierciedla zakładki; delta w języku polskim nie była scalana, aby nie duplikować wymagań). Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`.
+
+## [2026-12-16] OpenSpec: archiwizacja wdrożenia per klient i aliasów
+
+- Zarchiwizowano niezaimplementowaną zmianę `per-client-deployment-and-aliases` (0/11 zadań; delta spec z 8 requirementami ADDED) jako `openspec/changes/archive/2026-12-16-per-client-deployment-and-aliases/` bez syncu delt do głównego specu, zgodnie z decyzją o rezygnacji z implementacji.
+
+## [2026-12-16] Większe tytuły stron i sekcji
+
+- Wszystkie tytuły stron (`h1`) i sekcji (`h2`) zostały ujednolicone i powiększone (strony `text-3xl font-bold`, sekcje `text-2xl font-bold`) w widokach Elm.
+
+## [2026-12-16] Ukrycie kodu NFC na liście ramek hodowlanych
+
+- Na liście ramek hodowlanych (zakładka „Ramki hodowlane” w Zasobach hodowli matek) wyświetlana jest tylko numer ramki i liczba larw, bez kodu NFC (`Views/QueenRearingResources.elm`); zaktualizowano asercje testów E2E.
+
+## [2026-12-16] Zakładki w widoku Zasobów hodowli matek
+
+- Zastąpiono cztery zwijane sekcje czterema zakładkami („Matki reproduktorki” domyślna, „Startery”, „Finishery”, „Ramki hodowlane”) w `Views/QueenRearingResources.elm`, z licznikami pozycji, wyłącznie treścią aktywnej zakładki i stanem sesyjnym `queenRearingResourcesTab`.
+- Zsynchronizowano spec `openspec/specs/queen-rearing-resources/spec.md`, dodano testy Elm (`QueenRearingResourcesTest.elm`) i zaktualizowano testy E2E widoku zasobów; `README.md` bez zmian.
+
+## [2026-12-16] OpenSpec: archiwizacja zakładek Zasobów hodowli matek
+
+- Zsynchronizowano deltę `zasoby-hodowli-matek-zakladki` do głównego specu `openspec/specs/queen-rearing-resources/spec.md` i zarchiwizowano zmianę jako `openspec/changes/archive/2026-12-16-zasoby-hodowli-matek-zakladki/`.
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`.
+
+## [2026-12-16] OpenSpec: archiwizacja skuteczności leczenia warrozy
+
+- Zsynchronizowano deltę `skutecznosc-leczenia-warrozy` do głównego specu `openspec/specs/skutecznosc-leczenia-warrozy/spec.md` i zarchiwizowano zmianę jako `openspec/changes/archive/2026-12-16-skutecznosc-leczenia-warrozy/`.
+- Zaktualizowano `README.md` (link do specyfikacji) oraz lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`.
+
+## [2026-12-16] Implementacja skuteczności leczenia warrozy
+
+- Odblokowano i zaimplementowano `skutecznosc-leczenia-warrozy`: automatyczny dobór najbliższych pomiarów tej samej metody przed i po zabiegu (jednodniowym lub okresowym), wybór najbliższej pary przy obu metodach oraz wiersze zabiegów ze skutecznością w panelu „Monitorowanie warrozy”.
+- Dodano znaczniki zabiegów na wykresie monitorowania warrozy (jednodniowe jako linia z punktem, okresowe jako wyróżniony przedział) z legendą, filtrowaniem po ulu i zakresie dat, obsługą trybu jasnego/ciemnego i tłumaczeniami PL/EN.
+- Domknięto przegląd Grill me w dokumentacji OpenSpec, dodano testy Elm i E2E, zaktualizowano `README.md` oraz lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`; `firestore.rules` bez zmian.
+
+## [2026-12-16] OpenSpec: zbiorcze włączanie poławiania pyłku w pasiece towarowej
+
+- Dodano zmianę `zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej`: selektor „Poławiacz pyłku dla całej pasieki” i przycisk „Zastosuj do wszystkich uli” w edycji pasieki towarowej, z potwierdzeniem i liczbą uli, zbiorczym zapisem wszystkich uli (także poza paginacją), synchronizacją `pollenTrappingEnabled` i zachowaniem historii pobrań.
+- Zaktualizowano `README.md` (sekcja „Planowane”) oraz kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`; `firestore.rules` bez zmian.
+
+## [2026-12-16] OpenSpec: zakładki Trutowiska / Zapotrzebowanie w widoku trutowsk
+
+- Utworzono zmianę OpenSpec `trutowsk-zakladki-trutowiska-zapotrzebowanie` zamieniającą zwijaną sekcję „Zapotrzebowanie” na dwie zakładki („Trutowiska”, „Zapotrzebowanie”) w widoku listy trutowsk; zaktualizowano główny spec `trutowsk-zapotrzebowanie`, `make test_openspec` przechodzi (76/76).
+
+## [2026-12-16] Implementacja zakładek Trutowiska / Zapotrzebowanie
+
+- Zastąpiono zwijaną sekcję „Zapotrzebowanie” na liście pasieczysk zakładkami „Trutowiska”/„Zapotrzebowanie” (`trutowskActiveTab`, `SetTrutowskActiveTab`, `trutowskoTabs`); usunięto `zapotrzebowanieExpanded` i `ToggleZapotrzebowanieSection`.
+- Dodano testy Elm (`TrutowskoTabsTest.elm`) i zaktualizowano E2E `mating-demand.spec.js`; `make elm_test`, `make e2e_test` (170 testów) i `make test_openspec` przechodzą. Zaktualizowano `README.md` oraz lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`.
+
 ## [2026-12-16] Reset formularza po zapisie pomiaru warrozy
 
 - Po zapisaniu pomiaru warrozy (`SaveVarroaMeasurement`) pola formularza (`varroaFormMiteCount`, `varroaFormInsertionDate`, `varroaFormRemovalDate`) są resetowane, aby pole liczby roztoczy było puste po zapisie, zgodnie z oczekiwaniem testu e2e.
@@ -1745,3 +1896,8 @@
 
 - Enabled `fullyParallel: true` with 4 workers locally / 2 in CI, overridable via `PLAYWRIGHT_WORKERS`.
 - CI webServer now uses `npm run preview` on built `dist/`; local keeps `npm run dev`.
+
+## [2026-12-16] Nowy OpenSpec: zakładki w Zasobach hodowli matek
+
+- Dodano zmianę OpenSpec `zasoby-hodowli-matek-zakladki` (`proposal.md`, `design.md`, `specs/queen-rearing-resources/spec.md`, `tasks.md`, `notes_and_questions.md`) z przeglądem Grill me: cztery zakładki („Matki reproduktorki” domyślna, „Startery”, „Finishery”, „Ramki hodowlane”) zamiast zwijanych sekcji w widoku Zasobów hodowli matek, wzorem paska podwidoków Hodowli matek.
+- Zaktualizowano kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (nowa pozycja 13 / krok 11b); `README.md` przejrzane — bez zmian, dopóki funkcja pozostaje propozycją OpenSpec.

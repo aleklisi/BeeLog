@@ -6,6 +6,24 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/pasieczyska/$(apiaryId)).data.adminId == request.auth.uid;
     }
 
+    function userEmail() {
+      return request.auth.token.email;
+    }
+
+    function isAllowed() {
+      return request.auth != null
+        && userEmail() != null
+        && exists(/databases/$(database)/documents/config/accessControl)
+        && isAllowedByConfig();
+    }
+
+    function isAllowedByConfig() {
+      let control = get(/databases/$(database)/documents/config/accessControl).data;
+      return control.enabled is bool
+        && (control.enabled == false
+          || exists(/databases/$(database)/documents/allowedEmails/$(userEmail().lower())));
+    }
+
     function profileRef(slug) {
       return /databases/$(database)/documents/publicProfiles/$(slug);
     }
@@ -36,10 +54,13 @@ service cloud.firestore {
 
     match /pasieczyska/{pasieczyskoId} {
       allow create: if request.auth != null
+        && isAllowed()
         && request.resource.data.adminId == request.auth.uid;
       allow read, delete: if request.auth != null
+        && isAllowed()
         && resource.data.adminId == request.auth.uid;
       allow update: if request.auth != null
+        && isAllowed()
         && resource.data.adminId == request.auth.uid
         && request.resource.data.adminId == request.auth.uid;
 
@@ -49,83 +70,111 @@ service cloud.firestore {
     }
 
     match /hives/{hiveId} {
-      allow create: if ownsApiary(request.resource.data.apiaryId);
-      allow read, delete: if ownsApiary(resource.data.apiaryId);
+      allow create: if ownsApiary(request.resource.data.apiaryId)
+        && isAllowed();
+      allow read, delete: if ownsApiary(resource.data.apiaryId)
+        && isAllowed();
       allow update: if ownsApiary(resource.data.apiaryId)
+        && isAllowed()
         && ownsApiary(request.resource.data.apiaryId);
 
       match /{allSubcollections=**} {
         allow read, write: if ownsApiary(
           get(/databases/$(database)/documents/hives/$(hiveId)).data.apiaryId
-        );
+        )
+          && isAllowed();
       }
     }
 
     match /breederQueens/{queenId} {
       allow create: if request.auth != null
+        && isAllowed()
         && request.resource.data.userId == request.auth.uid;
       allow read, delete: if request.auth != null
+        && isAllowed()
         && resource.data.userId == request.auth.uid;
       allow update: if request.auth != null
+        && isAllowed()
         && resource.data.userId == request.auth.uid
         && request.resource.data.userId == request.auth.uid;
     }
 
     match /starterColonies/{colonyId} {
       allow create: if request.auth != null
+        && isAllowed()
         && request.resource.data.userId == request.auth.uid;
       allow read, delete: if request.auth != null
+        && isAllowed()
         && resource.data.userId == request.auth.uid;
       allow update: if request.auth != null
+        && isAllowed()
         && resource.data.userId == request.auth.uid
         && request.resource.data.userId == request.auth.uid;
     }
 
     match /finisherColonies/{colonyId} {
       allow create: if request.auth != null
+        && isAllowed()
         && request.resource.data.userId == request.auth.uid;
       allow read, delete: if request.auth != null
+        && isAllowed()
         && resource.data.userId == request.auth.uid;
       allow update: if request.auth != null
+        && isAllowed()
         && resource.data.userId == request.auth.uid
         && request.resource.data.userId == request.auth.uid;
     }
 
     match /breedingFrames/{frameId} {
       allow create: if request.auth != null
+        && isAllowed()
         && request.resource.data.userId == request.auth.uid;
       allow read, delete: if request.auth != null
+        && isAllowed()
         && resource.data.userId == request.auth.uid;
       allow update: if request.auth != null
+        && isAllowed()
         && resource.data.userId == request.auth.uid
         && request.resource.data.userId == request.auth.uid;
     }
 
     match /rearingBatches/{batchId} {
       allow create: if request.auth != null
+        && isAllowed()
         && request.resource.data.userId == request.auth.uid;
       allow read, delete: if request.auth != null
+        && isAllowed()
         && resource != null
         && resource.data.userId == request.auth.uid;
       allow update: if request.auth != null
+        && isAllowed()
         && resource.data.userId == request.auth.uid
         && request.resource.data.userId == request.auth.uid;
     }
 
     match /users/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null && request.auth.uid == userId
+      allow read: if request.auth != null
+        && isAllowed()
+        && request.auth.uid == userId;
+      allow create: if request.auth != null
+        && isAllowed()
+        && request.auth.uid == userId
         && (!('publicProfileSlug' in request.resource.data)
           || (request.resource.data.publicProfileSlug is string
             && existsAfter(profileRef(request.resource.data.publicProfileSlug))
             && !exists(profileRef(request.resource.data.publicProfileSlug))));
-      allow update: if request.auth != null && request.auth.uid == userId
+      allow update: if request.auth != null
+        && isAllowed()
+        && request.auth.uid == userId
         && ( !('publicProfileSlug' in request.resource.data)
           || validProfilePointerChange() );
-      allow delete: if request.auth != null && request.auth.uid == userId;
+      allow delete: if request.auth != null
+        && isAllowed()
+        && request.auth.uid == userId;
 
       match /{subcollection}/{documentId} {
         allow read, write: if request.auth != null
+          && isAllowed()
           && request.auth.uid == userId
           && subcollection in [
             'breederQueens',
@@ -140,16 +189,31 @@ service cloud.firestore {
 
     match /publicProfiles/{slug} {
       allow get: if resource == null || resource.data.get('published', false) == true
-        || currentProfileOwner(slug);
+        || (currentProfileOwner(slug) && isAllowed());
       allow list: if resource.data.get('published', false) == true
-        || currentProfileOwner(slug);
+        || (currentProfileOwner(slug) && isAllowed());
       allow create: if request.auth != null
+        && isAllowed()
         && request.resource.data.slug == slug
         && getAfter(userRef(request.auth.uid)).data.publicProfileSlug == slug;
       allow update: if currentProfileOwner(slug)
+        && isAllowed()
         && request.resource.data.slug == slug
         && getAfter(userRef(request.auth.uid)).data.publicProfileSlug == slug;
-      allow delete: if currentProfileOwner(slug);
+      allow delete: if currentProfileOwner(slug)
+        && isAllowed();
+    }
+
+    match /config/accessControl {
+      allow read: if request.auth != null;
+      allow write: if false;
+    }
+
+    match /allowedEmails/{emailId} {
+      allow read: if request.auth != null
+        && request.auth.token.email != null
+        && emailId == request.auth.token.email.lower();
+      allow write: if false;
     }
   }
 }

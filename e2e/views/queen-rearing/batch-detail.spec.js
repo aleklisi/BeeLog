@@ -22,7 +22,7 @@ test.describe('QueenRearingBatchView', { annotation: [{ type: 'openspec', descri
       await expect(page.getByTestId('queen-rearing-view')).toBeVisible();
 
       await page.getByRole('button', { name: 'Zasoby' }).click();
-      await page.getByTestId('qr-resource-toggle-breederQueens').click();
+      await page.getByTestId('qr-resources-tab-breederQueens').click();
       const breederSection = page.getByTestId('qr-resource-section-breederQueens');
       await page.getByTestId('qr-input-breedLine').selectOption('car. Galicja');
       await page.getByTestId('qr-input-markingColor').selectOption('blue');
@@ -32,25 +32,25 @@ test.describe('QueenRearingBatchView', { annotation: [{ type: 'openspec', descri
       await page.waitForTimeout(500);
       await expect(page.getByText('1 · car. Galicja · 🔵 Niebieski 17')).toBeVisible();
 
-      await page.getByTestId('qr-resource-toggle-starterColonies').click();
+      await page.getByTestId('qr-resources-tab-starterColonies').click();
       const starterSection = page.getByTestId('qr-resource-section-starterColonies');
       await starterSection.getByTestId('qr-input-starterColonies-hiveNumber').fill('2');
       await starterSection.getByTestId('qr-resource-save-starterColonies').click();
       await expect(page.getByText('2', { exact: true })).toBeVisible();
 
-      await page.getByTestId('qr-resource-toggle-finisherColonies').click();
+      await page.getByTestId('qr-resources-tab-finisherColonies').click();
       const finisherSection = page.getByTestId('qr-resource-section-finisherColonies');
       await finisherSection.getByTestId('qr-input-finisherColonies-hiveNumber').fill('3');
       await finisherSection.getByTestId('qr-resource-save-finisherColonies').click();
       await expect(page.getByText('3', { exact: true })).toBeVisible();
 
-      await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+      await page.getByTestId('qr-resources-tab-breedingFrames').click();
       const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
       await expect(frameSection.getByTestId('qr-input-breedingFrames-nfcTagId')).toHaveCount(0);
       await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-01');
       await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
       await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
-      await expect(frameSection).toContainText(/RF-01 · 24 larw · NFC: qr-/);
+      await expect(frameSection).toContainText(/RF-01 · 24 larw/);
 
       await page.getByRole('button', { name: '← Hodowla matek' }).click();
 
@@ -91,7 +91,9 @@ test.describe('QueenRearingBatchView', { annotation: [{ type: 'openspec', descri
       await expect(batch).toContainText('Zakończona');
       await expect(batch).toContainText('Wygryzione: 5');
       await page.getByRole('button', { name: 'Zasoby' }).click();
+      await page.getByTestId('qr-resources-tab-starterColonies').click();
       await expect(page.getByText('2', { exact: true })).toBeVisible();
+      await page.getByTestId('qr-resources-tab-finisherColonies').click();
       await expect(page.getByText('3', { exact: true })).toBeVisible();
       await page.getByRole('button', { name: '← Hodowla matek' }).click();
       // Back returns to the batch detail that opened the resources, not straight to the list.
@@ -153,17 +155,17 @@ test.describe('QueenRearingBatchView', { annotation: [{ type: 'openspec', descri
 
     // Setup resources: starter 21, starter 22, finisher 31
     await page.getByRole('button', { name: 'Zasoby' }).click();
-    await page.getByTestId('qr-resource-toggle-starterColonies').click();
+    await page.getByTestId('qr-resources-tab-starterColonies').click();
     await page.getByTestId('qr-resource-section-starterColonies').getByTestId('qr-input-starterColonies-hiveNumber').fill('21');
     await page.getByTestId('qr-resource-save-starterColonies').click();
     await page.getByTestId('qr-resource-section-starterColonies').getByTestId('qr-input-starterColonies-hiveNumber').fill('22');
     await page.getByTestId('qr-resource-save-starterColonies').click();
 
-    await page.getByTestId('qr-resource-toggle-finisherColonies').click();
+    await page.getByTestId('qr-resources-tab-finisherColonies').click();
     await page.getByTestId('qr-resource-section-finisherColonies').getByTestId('qr-input-finisherColonies-hiveNumber').fill('31');
     await page.getByTestId('qr-resource-save-finisherColonies').click();
 
-    await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+    await page.getByTestId('qr-resources-tab-breedingFrames').click();
     const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
     await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-ASSIGN');
     await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');

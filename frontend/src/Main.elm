@@ -28,6 +28,7 @@ import Views.UlikDetail exposing (ulikDetailView)
 import Views.Header exposing (headerView)
 import Views.Notifications exposing (notificationsView)
 import Views.Login exposing (loginView)
+import Views.Access exposing (accessConfigErrorView, accessDeniedView)
 import Views.PrivacyPolicy exposing (privacyPolicyView)
 import Views.ConsentBanner exposing (consentBannerView)
 import Views.PublicProfile exposing (publicProfileView)
@@ -263,6 +264,7 @@ initWithKey flags url navKey =
       , queenRearingData = QR.QueenRearingData [] [] [] [] []
       , queenRearingLoaded = False
       , queenRearingSubView = QRSubViewList
+      , queenRearingResourcesTab = QRResourcesTabBreederQueens
       , queenRearingCalendarWeekOffset = 0
       , queenRearingBatchSearch = ""
       , queenRearingBatchStatusFilter = "all"
@@ -296,12 +298,14 @@ initWithKey flags url navKey =
       , showNewApiaryModal = False
       , newApiaryName = ""
       , newApiaryType = "towarowe"
+      , newApiaryError = Nothing
       , showEditApiaryModal = Nothing
       , editApiaryNameInput = ""
       , editApiaryVarroaMethodInput = "osyp"
       , editApiaryPollenBottomInput = "2"
       , editApiaryPollenTopInput = "7"
       , editApiaryPollenTrappingEnabled = False
+      , editApiaryBulkPollenTrapInput = ""
       , editApiaryPollenError = Nothing
       , webNfcSupported = False
       , baseUrl = flags.baseUrl
@@ -309,6 +313,7 @@ initWithKey flags url navKey =
       , showDeleteApiaryModal = Nothing
       , showNewHiveModal = False
       , newHiveName = ""
+      , newHiveError = Nothing
       , newHiveType = "korpusowy"
       , newHiveFrameType = "Wielkopolska"
       , newHiveBroodFrameType = "Wielkopolska"
@@ -321,6 +326,7 @@ initWithKey flags url navKey =
       , newHiveMaxSuperFrames = 18
       , showNewUlikModal = False
       , newUlikName = ""
+      , newUlikError = Nothing
       , newUlikHiveType = "Mini plus"
       , newNoteText = ""
       , noteTagFilter = Nothing
@@ -353,11 +359,13 @@ initWithKey flags url navKey =
       , zapotrzebowanieTryb = ""
       , zapotrzebowanieGrupa = False
       , zapotrzebowaniePunc = False
-      , zapotrzebowanieExpanded = False
+      , trutowskActiveTab = "trutowiska"
       , zapotrzebowanieWynik = []
       , zapotrzebowanieSearched = False
       , zapotrzebowanieBlad = Nothing
       , commercialHiveSubView = CHSubViewHives
+      , matingApiarySubView = MatingSubViewUliki
+      , bulkPollenTrapConfirm = Nothing
       , varroaSelectedHiveId = Nothing
       , varroaChartDateFrom = ""
       , varroaChartDateTo = ""
@@ -398,6 +406,8 @@ initWithKey flags url navKey =
       , actionPopup = Nothing
       , actionError = Nothing
       , actionReturnFocusTestId = Nothing
+      , accessEmail = ""
+      , accessAdminEmail = ""
       }
     , Cmd.batch
         [ cmd
@@ -521,6 +531,8 @@ subscriptions : Model -> Sub Msg
 subscriptions _ =
     Sub.batch
         [ authStateChanged (\val -> AuthStateUpdated val)
+        , accessDenied (\val -> AccessDeniedReceived val)
+        , accessConfigError (\val -> AccessConfigErrorReceived val)
         , apiariesReceived (\val -> ApiariesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeApiaries val)))
         , hivesReceived (\val -> HivesDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeHives val)))
         , ulikiReceived (\val -> UlikiDecoded (Result.mapError Decode.errorToString (Decode.decodeValue decodeUliki val)))
@@ -573,6 +585,8 @@ subscriptions _ =
 type Page
     = LandingPage
     | LoginPage
+    | AccessDeniedPage
+    | AccessConfigErrorPage
     | PublicDirectoryPage
     | PublicProfilePage String
     | ApiariesPage
@@ -610,6 +624,12 @@ pageForModel model =
                     PublicDirectoryView ->
                         PublicDirectoryPage
 
+                    AccessDeniedView ->
+                        AccessDeniedPage
+
+                    AccessConfigErrorView ->
+                        AccessConfigErrorPage
+
                     _ ->
                         LoginPage
 
@@ -617,6 +637,12 @@ pageForModel model =
                 case model.viewState of
                     LoginView ->
                         ApiariesPage
+
+                    AccessDeniedView ->
+                        AccessDeniedPage
+
+                    AccessConfigErrorView ->
+                        AccessConfigErrorPage
 
                     PublicLandingView ->
                         ApiariesPage
@@ -682,6 +708,20 @@ titleForPage english page =
 
             else
                 "BeeLog – Logowanie"
+
+        AccessDeniedPage ->
+            if english then
+                "BeeLog – Access denied"
+
+            else
+                "BeeLog – Brak dostępu"
+
+        AccessConfigErrorPage ->
+            if english then
+                "BeeLog – Access configuration error"
+
+            else
+                "BeeLog – Błąd konfiguracji dostępu"
 
         PublicDirectoryPage ->
             if english then
@@ -831,6 +871,12 @@ view model =
 
                 LoginPage ->
                     Views.Login.loginView t.common model
+
+                AccessDeniedPage ->
+                    accessDeniedView t.common model
+
+                AccessConfigErrorPage ->
+                    accessConfigErrorView t.common model
 
                 PublicDirectoryPage ->
                     Views.PublicDirectory.publicDirectoryView model

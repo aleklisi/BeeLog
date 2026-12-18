@@ -141,6 +141,7 @@ thresholdChartHtml thresholds measurements =
                     }
                 )
                 measurements
+        , treatments = []
         , selectedHiveId = Nothing
         , loading = False
         , error = Nothing
@@ -160,6 +161,45 @@ thresholdChartHtml thresholds measurements =
         , method = "osyp"
         , thresholds = thresholds
         }
+treatmentChartHtml :
+    Maybe String
+    ->
+        List
+            { hiveId : String
+            , hiveName : String
+            , label : String
+            , dateFrom : String
+            , dateTo : Maybe String
+            }
+    -> Html Msg
+treatmentChartHtml selectedHiveId treatments =
+    VarroaChart.chartView
+        { apiaryId = "apiary-1"
+        , hives = [ baseHive, { baseHive | id = "h-2", name = "Ul 2" } ]
+        , measurements =
+            [ { hiveId = "h-1", hiveName = "Ul 1", measurements = [ { date = "2026-06-01", result = 2, method = "osyp" }, { date = "2026-06-15", result = 2.5, method = "osyp" } ] } ]
+        , treatments = treatments
+        , selectedHiveId = selectedHiveId
+        , loading = False
+        , error = Nothing
+        , darkMode = False
+        , localize = identity
+        , isEnglish = False
+        , unit = "szt./dzień"
+        , dateFrom = "2026-06-01"
+        , dateTo = "2026-06-30"
+        , onSelectHive = \_ -> NoOp
+        , onSelectMethod = \_ -> NoOp
+        , onRefresh = NoOp
+        , onDateFromChange = \_ -> NoOp
+        , onDateToChange = \_ -> NoOp
+        , onClearDateRange = NoOp
+        , onWholeSeason = NoOp
+        , method = "osyp"
+        , thresholds = VarroaThresholds.defaults
+        }
+
+
 byTestId : String -> Selector.Selector
 byTestId testId =
     Selector.attribute (Attr.attribute "data-testid" testId)
@@ -832,7 +872,51 @@ suite =
                         "apiary-1"
                         method
              in
-             [ test "efficacy percent reduces, stays and can go negative" <|
+             [ test "efficacyForTreatment pairs closest same-method measurements and ignores same-day points" <|
+                \_ ->
+                    let
+                        measurement date result method =
+                            { date = date, result = result, method = method }
+
+                        effectiveness =
+                            VarroaTreatment.efficacyForTreatment
+                                { dateFrom = "2026-06-10", dateTo = Just "2026-06-12" }
+                                [ measurement "2026-06-05" 20 "osyp"
+                                , measurement "2026-06-10" 50 "osyp"
+                                , measurement "2026-06-11" 40 "osyp"
+                                , measurement "2026-06-12" 35 "osyp"
+                                , measurement "2026-06-15" 2 "osyp"
+                                ]
+                    in
+                    Expect.all
+                        [ \r -> Expect.equal (Maybe.map .date r.before) (Just "2026-06-05")
+                        , \r -> Expect.equal (Maybe.map .date r.after) (Just "2026-06-15")
+                        , \r -> Expect.equal r.percent (Just 90)
+                        ]
+                        effectiveness
+             , test "efficacyForTreatment considers each method separately and picks the closest valid pair" <|
+                \_ ->
+                    let
+                        measurement date result method =
+                            { date = date, result = result, method = method }
+
+                        effectiveness =
+                            VarroaTreatment.efficacyForTreatment
+                                { dateFrom = "2026-06-10", dateTo = Nothing }
+                                [ measurement "2026-06-01" 30 "osyp"
+                                , measurement "2026-06-14" 4 "osyp"
+                                , measurement "2026-06-09" 10 "na100pszczol"
+                                , measurement "2026-06-11" 8 "na100pszczol"
+                                ]
+                    in
+                    Expect.all
+                        [ \r -> Expect.equal (Maybe.map .method r.before) (Just "na100pszczol")
+                        , \r -> Expect.equal (Maybe.map .result r.before) (Just 10)
+                        , \r -> Expect.equal (Maybe.map .result r.after) (Just 8)
+                        , \r -> Expect.equal r.percent (Just 20)
+                        ]
+                        effectiveness
+             , test "efficacy percent reduces, stays and can go negative" <|
                 \_ ->
                     Expect.all
                         [ \_ -> VarroaTreatment.efficacyPercent 12 3 |> Expect.equal (Just 75)
@@ -920,6 +1004,95 @@ suite =
                         |> Query.has [ Selector.text "Brak pary pomiarów tej samej metody przed i po zabiegu." ]
              ]
             )
+        , describe "treatment markers on chart"
+            [ test "renders one-day marker and multi-day range with legend entries" <|
+                \_ ->
+                    let
+                        treatments =
+                            [ { hiveId = "h-1", hiveName = "Ul 1", label = "Sublimacja kwasu szczawiowego", dateFrom = "2026-06-10", dateTo = Nothing }
+                            , { hiveId = "h-1", hiveName = "Ul 1", label = "Zastosowanie pasków", dateFrom = "2026-06-05", dateTo = Just "2026-06-20" }
+                            ]
+
+                        query =
+                            Query.fromHtml (treatmentChartHtml Nothing treatments)
+                    in
+                    Expect.all
+                        [ \_ -> query |> Query.findAll [ byTestId "varroa-treatment-marker" ] |> Query.count (Expect.equal 1)
+                        , \_ -> query |> Query.findAll [ byTestId "varroa-treatment-range" ] |> Query.count (Expect.equal 1)
+                        , \_ -> query |> Query.has [ byTestId "varroa-legend-treatment-marker" ]
+                        , \_ -> query |> Query.has [ byTestId "varroa-legend-treatment-range" ]
+                        ]
+                        ()
+            , test "does not render treatments outside the selected date range" <|
+                \_ ->
+                    let
+                        treatments =
+                            [ { hiveId = "h-1", hiveName = "Ul 1", label = "Sublimacja kwasu szczawiowego", dateFrom = "2026-05-10", dateTo = Nothing }
+                            , { hiveId = "h-1", hiveName = "Ul 1", label = "Zastosowanie pasków", dateFrom = "2026-05-05", dateTo = Just "2026-05-20" }
+                            ]
+
+                        query =
+                            Query.fromHtml (treatmentChartHtml Nothing treatments)
+                    in
+                    Expect.all
+                        [ \_ -> query |> Query.findAll [ byTestId "varroa-treatment-marker" ] |> Query.count (Expect.equal 0)
+                        , \_ -> query |> Query.findAll [ byTestId "varroa-treatment-range" ] |> Query.count (Expect.equal 0)
+                        , \_ -> query |> Query.hasNot [ byTestId "varroa-legend-treatment-marker" ]
+                        , \_ -> query |> Query.hasNot [ byTestId "varroa-legend-treatment-range" ]
+                        ]
+                        ()
+            , test "selected hive filters treatments to that hive" <|
+                \_ ->
+                    let
+                        treatments =
+                            [ { hiveId = "h-1", hiveName = "Ul 1", label = "Sublimacja kwasu szczawiowego", dateFrom = "2026-06-10", dateTo = Nothing }
+                            , { hiveId = "h-2", hiveName = "Ul 2", label = "Sublimacja kwasu szczawiowego", dateFrom = "2026-06-12", dateTo = Nothing }
+                            ]
+
+                        query =
+                            Query.fromHtml (treatmentChartHtml (Just "h-2") treatments)
+                    in
+                    Expect.all
+                        [ \_ -> query |> Query.findAll [ byTestId "varroa-treatment-marker" ] |> Query.count (Expect.equal 1)
+                        , \_ -> query |> Query.findAll [ byTestId "varroa-treatment-marker", Selector.attribute (Attr.attribute "data-hive-id" "h-2") ] |> Query.count (Expect.equal 1)
+                        ]
+                        ()
+            , test "treatment marker is visible even without measurements in the range" <|
+                \_ ->
+                    let
+                        treatments =
+                            [ { hiveId = "h-1", hiveName = "Ul 1", label = "Sublimacja kwasu szczawiowego", dateFrom = "2026-06-10", dateTo = Nothing }
+                            ]
+
+                        html =
+                            VarroaChart.chartView
+                                { apiaryId = "apiary-1"
+                                , hives = [ baseHive ]
+                                , measurements = [ { hiveId = "h-1", hiveName = "Ul 1", measurements = [] } ]
+                                , treatments = treatments
+                                , selectedHiveId = Nothing
+                                , loading = False
+                                , error = Nothing
+                                , darkMode = True
+                                , localize = identity
+                                , isEnglish = False
+                                , unit = "szt./dzień"
+                                , dateFrom = "2026-06-01"
+                                , dateTo = "2026-06-30"
+                                , onSelectHive = \_ -> NoOp
+                                , onSelectMethod = \_ -> NoOp
+                                , onRefresh = NoOp
+                                , onDateFromChange = \_ -> NoOp
+                                , onDateToChange = \_ -> NoOp
+                                , onClearDateRange = NoOp
+                                , onWholeSeason = NoOp
+                                , method = "osyp"
+                                , thresholds = VarroaThresholds.defaults
+                                }
+                    in
+                    Query.fromHtml html
+                        |> Query.has [ byTestId "varroa-treatment-marker" ]
+            ]
         , describe "chart method preview selector"
             [ test "selecting a chart method sets only the preview override" <|
                 \_ ->

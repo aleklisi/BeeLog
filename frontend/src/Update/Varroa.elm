@@ -75,6 +75,65 @@ updateVarroa msg model =
 
                     CHSubViewHives ->
                         ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }, Cmd.none )
+
+                    CHSubViewSettings ->
+                        case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
+                            Just apiary ->
+                                ( { model
+                                    | commercialHiveSubView = subView
+                                    , showEditApiaryModal = Just apiary
+                                    , editApiaryNameInput = apiary.name
+                                    , editApiaryVarroaMethodInput =
+                                        if apiary.varroaMonitoringMethod == "na100pszczol" then
+                                            "na100pszczol"
+
+                                        else
+                                            "osyp"
+                                    , editApiaryPollenBottomInput = String.fromInt apiary.pollenBottomTrapIntervalDays
+                                    , editApiaryPollenTopInput = String.fromInt apiary.pollenTopTrapIntervalDays
+                                    , editApiaryPollenTrappingEnabled = apiary.pollenTrappingEnabled
+                                    , editApiaryPollenError = Nothing
+                                  }
+                                , Cmd.none )
+
+                            Nothing ->
+                                ( { model | commercialHiveSubView = CHSubViewHives }, Cmd.none )
+
+                    CHSubViewZbor ->
+                        ( { model | commercialHiveSubView = subView }, Cmd.none )
+                )
+
+        ToggleCommercialSubView apiaryId subView ->
+            Just
+                (case subView of
+                    CHSubViewSettings ->
+                        case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
+                            Just apiary ->
+                                ( { model
+                                    | commercialHiveSubView = subView
+                                    , showEditApiaryModal = Just apiary
+                                    , editApiaryNameInput = apiary.name
+                                    , editApiaryVarroaMethodInput =
+                                        if apiary.varroaMonitoringMethod == "na100pszczol" then
+                                            "na100pszczol"
+
+                                        else
+                                            "osyp"
+                                    , editApiaryPollenBottomInput = String.fromInt apiary.pollenBottomTrapIntervalDays
+                                    , editApiaryPollenTopInput = String.fromInt apiary.pollenTopTrapIntervalDays
+                                    , editApiaryPollenTrappingEnabled = apiary.pollenTrappingEnabled
+                                    , editApiaryPollenError = Nothing
+                                  }
+                                , Cmd.none )
+
+                            Nothing ->
+                                ( { model | commercialHiveSubView = CHSubViewHives }, Cmd.none )
+
+                    CHSubViewZbor ->
+                        ( { model | commercialHiveSubView = subView }, Cmd.none )
+
+                    _ ->
+                        ( { model | commercialHiveSubView = subView, showEditApiaryModal = Nothing }, Cmd.none )
                 )
 
         VarroaLoadMeasurements ->

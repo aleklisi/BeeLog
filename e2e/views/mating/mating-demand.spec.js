@@ -157,24 +157,39 @@ async function initialize(page) {
   await expect(page.getByRole('heading', { name: 'Trutowiska' })).toBeVisible();
 }
 
-test.describe('UlikListView (zapotrzebowanie)', { annotation: [{ type: 'openspec', description: 'openspec/specs/trutowsk-zapotrzebowanie/spec.md — Collapsible Zapotrzebowanie section on mating apiaries list' }] }, () => {
+test.describe('Mating apiaries list (Trutowiska / Zapotrzebowanie tabs)', { annotation: [{ type: 'openspec', description: 'openspec/specs/trutowsk-zapotrzebowanie/spec.md — Trutowiska / Zapotrzebowanie tabs on mating apiaries list' }] }, () => {
   test('calculates demand on mating apiaries list and sorts mating hives in detail view', async ({ page }) => {
     await initialize(page);
 
-    const toggle = page.getByTestId('trutowsk-section-toggle-zapotrzebowanie');
+    const trutowskaTab = page.getByTestId('trutowsk-tab-trutowiska');
+    const zapotrzebowanieTab = page.getByTestId('trutowsk-tab-zapotrzebowanie');
     const addApiaryBtn = page.getByRole('button', { name: 'Dodaj pasieczysko' });
     const firstApiaryCard = page.getByTestId('apiary-card').first();
     const addBtnBox = await addApiaryBtn.boundingBox();
-    const toggleBox = await toggle.boundingBox();
     const firstCardBox = await firstApiaryCard.boundingBox();
-    expect(toggleBox.y).toBeGreaterThan(addBtnBox.y);
-    expect(toggleBox.y).toBeLessThan(firstCardBox.y);
+    const tabBox = await trutowskaTab.boundingBox();
+    expect(tabBox.y).toBeGreaterThan(addBtnBox.y);
+    expect(tabBox.y).toBeLessThan(firstCardBox.y);
 
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(trutowskaTab).toHaveAttribute('aria-selected', 'true');
+    await expect(zapotrzebowanieTab).toHaveAttribute('aria-selected', 'false');
+    await expect(firstApiaryCard).toBeVisible();
+    await expect(page.getByTestId('zapotrzebowanie-search')).toHaveCount(0);
+
+    await zapotrzebowanieTab.click();
+    await expect(trutowskaTab).toHaveAttribute('aria-selected', 'false');
+    await expect(zapotrzebowanieTab).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('zapotrzebowanie-search')).toBeVisible();
+    await expect(page.getByTestId('apiary-card')).toHaveCount(0);
     await expect(page.getByTestId('zapotrzebowanie-line')).toHaveCount(0);
 
+    await trutowskaTab.click();
+    await expect(trutowskaTab).toHaveAttribute('aria-selected', 'true');
+    await expect(zapotrzebowanieTab).toHaveAttribute('aria-selected', 'false');
+    await expect(firstApiaryCard).toBeVisible();
+    await expect(page.getByTestId('zapotrzebowanie-search')).toHaveCount(0);
+
+    await zapotrzebowanieTab.click();
     const search = page.getByTestId('zapotrzebowanie-search');
     const error = page.getByTestId('zapotrzebowanie-error');
 
@@ -221,14 +236,23 @@ test.describe('UlikListView (zapotrzebowanie)', { annotation: [{ type: 'openspec
     const hasOverflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
     expect(hasOverflow).toBe(false);
 
+    await trutowskaTab.click();
+    await expect(page.getByTestId('apiary-card').first()).toBeVisible();
+    await expect(page.getByTestId('zapotrzebowanie-results')).toHaveCount(0);
+    await zapotrzebowanieTab.click();
+    await expect(page.getByTestId('zapotrzebowanie-results')).toBeVisible();
+    await expect(page.getByTestId('apiary-card')).toHaveCount(0);
+
     await results.getByTestId('zapotrzebowanie-result-item').filter({ hasText: 'Ulik PUNC' }).click();
     await expect(page.getByRole('heading', { name: 'Ulik Weselny: Ulik PUNC' })).toBeVisible();
     await page.getByRole('button', { name: '← Powrót' }).click();
     // Back returns to the previous view (the Mating Apiaries list), not the projection.
     await expect(page.getByRole('heading', { name: 'Trutowiska' })).toBeVisible();
+    await trutowskaTab.click();
+    await expect(page.getByTestId('apiary-card').filter({ hasText: 'Trutowisko zapotrzebowania' })).toBeVisible();
     await page.getByTestId('apiary-card').filter({ hasText: 'Trutowisko zapotrzebowania' }).click();
     await expect(page.getByRole('heading', { name: 'Trutowisko: Trutowisko zapotrzebowania' })).toBeVisible();
-    await expect(page.getByTestId('trutowsk-section-toggle-zapotrzebowanie')).toHaveCount(0);
+    await expect(page.getByTestId('trutowsk-tab-trutowiska')).toHaveCount(0);
 
     const cardIds = page.locator('[data-testid="mating-hive-card"]');
     await expect.poll(async () => cardIds.evaluateAll(cards => cards.map(card => card.dataset.ulikId)))

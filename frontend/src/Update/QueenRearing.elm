@@ -69,6 +69,9 @@ updateQueenRearing msg model =
                         ( { model | queenRearingLoaded = True, errorMessage = Just ("Queen-rearing data could not be read: " ++ error) }, Cmd.none )
                 )
 
+        SetQueenRearingResourcesTab tab ->
+            Just ( { model | queenRearingResourcesTab = tab }, Cmd.none )
+
         QueenRearingInput key value ->
             Just
                 (let
@@ -577,9 +580,24 @@ updateQueenRearing msg model =
 
                                     Nothing ->
                                         True
+
+                            isEmergedCountValid =
+                                case maybeBatch of
+                                    Just b ->
+                                        let
+                                            acceptedCount =
+                                                Maybe.withDefault 0 b.acceptedCount
+                                        in
+                                        count >= 0 && count <= acceptedCount
+
+                                    Nothing ->
+                                        True
                         in
                         if action == "toFinisher" && not isCountValid then
                             ( { model | errorMessage = Just "Accepted cell count must be between 1 and the graft count." }, Cmd.none )
+
+                        else if (action == "completeDirect" || action == "completeIncubator") && not isEmergedCountValid then
+                            ( { model | errorMessage = Just "Emergence count is outside the accepted count." }, Cmd.none )
 
                         else if action == "toFinisher" && (finisherId == "" || not isFinisherAvailable) then
                             ( { model | errorMessage = Just "The selected finisher is already reserved." }, Cmd.none )

@@ -63,6 +63,12 @@ viewSectionInfo vs =
         LoginView ->
             Nothing
 
+        AccessDeniedView ->
+            Nothing
+
+        AccessConfigErrorView ->
+            Nothing
+
 
 trackSectionViewCmd : String -> String -> Cmd Msg
 trackSectionViewCmd section screenName =

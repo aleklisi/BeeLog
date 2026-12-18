@@ -14,6 +14,8 @@ publicHeaderView t model =
 
         isLoginPage =
             model.viewState == LoginView
+                || model.viewState == AccessDeniedView
+                || model.viewState == AccessConfigErrorView
 
         isPublicProfile =
             case model.viewState of
@@ -39,7 +41,7 @@ publicHeaderView t model =
 
         tabClass active =
             if active then
-                "font-semibold underline decoration-2 underline-offset-2"
+                "font-semibold underline decoration-2 underline-offset-2 underline-emerald-700"
 
             else
                 "font-normal"
@@ -53,10 +55,10 @@ publicHeaderView t model =
 
         tabColor =
             if model.darkMode then
-                "#e0e0e0"
+                "#6ee7b7"
 
             else
-                "#333333"
+                "#15803d"
 
         activeTabColor =
             if model.darkMode then

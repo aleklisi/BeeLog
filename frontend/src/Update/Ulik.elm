@@ -25,15 +25,15 @@ updateUlik msg model =
 
         OpenNewUlikModal ->
             Just
-                ( { model | showNewUlikModal = True, newUlikName = "", newUlikHiveType = Maybe.withDefault "Mini plus" (List.head model.ulikTypes) }, Cmd.none )
+                ( { model | showNewUlikModal = True, newUlikName = "", newUlikError = Nothing, newUlikHiveType = Maybe.withDefault "Mini plus" (List.head model.ulikTypes) }, Cmd.none )
 
         CloseNewUlikModal ->
             Just
-                ( { model | showNewUlikModal = False }, Cmd.none )
+                ( { model | showNewUlikModal = False, newUlikError = Nothing }, Cmd.none )
 
         UpdateNewUlikName name ->
             Just
-                ( { model | newUlikName = name }, Cmd.none )
+                ( { model | newUlikName = name, newUlikError = Nothing }, Cmd.none )
 
         UpdateNewUlikHiveType ht ->
             Just
@@ -41,11 +41,16 @@ updateUlik msg model =
 
         SubmitCreateUlik apiaryId ->
             Just
-                ( { model | showNewUlikModal = False }
-                , Cmd.batch
-                    [ jsCreateUlik { apiaryId = apiaryId, name = model.newUlikName, hiveType = model.newUlikHiveType }
-                    , trackFeatureUsedCmd "mating_hives" "create_mating_hive"
-                    ]
+                (if String.isEmpty (String.trim model.newUlikName) then
+                    ( { model | newUlikError = Just "Nazwa uliku jest wymagana" }, Cmd.none )
+
+                else
+                    ( { model | showNewUlikModal = False, newUlikError = Nothing }
+                    , Cmd.batch
+                        [ jsCreateUlik { apiaryId = apiaryId, name = model.newUlikName, hiveType = model.newUlikHiveType }
+                        , trackFeatureUsedCmd "mating_hives" "create_mating_hive"
+                        ]
+                    )
                 )
 
         UpdateUlikField apiaryId ulikId field value ->
@@ -371,9 +376,38 @@ updateUlik msg model =
                                     ( { model | zapotrzebowanieWynik = entries, zapotrzebowanieBlad = Nothing, zapotrzebowanieSearched = True }, Cmd.none )
                 )
 
-        ToggleZapotrzebowanieSection ->
+        SetTrutowskActiveTab tab ->
             Just
-                ( { model | zapotrzebowanieExpanded = not model.zapotrzebowanieExpanded, zapotrzebowanieBlad = Nothing }, Cmd.none )
+                ( { model | trutowskActiveTab = tab }, Cmd.none )
+
+        ToggleMatingSubView subView ->
+            Just
+                (case subView of
+                    MatingSubViewSettings ->
+                        let
+                            apiaryId =
+                                case model.viewState of
+                                    UlikListView info ->
+                                        info.apiaryId
+
+                                    _ ->
+                                        ""
+                        in
+                        case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
+                            Just apiary ->
+                                ( { model
+                                    | matingApiarySubView = subView
+                                    , showEditApiaryModal = Just apiary
+                                    , editApiaryNameInput = apiary.name
+                                  }
+                                , Cmd.none )
+
+                            Nothing ->
+                                ( model, Cmd.none )
+
+                    MatingSubViewUliki ->
+                        ( { model | matingApiarySubView = subView, showEditApiaryModal = Nothing }, Cmd.none )
+                )
 
         SubmitUlikModal apiaryId ulikId modalType ->
             Just

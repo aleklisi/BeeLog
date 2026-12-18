@@ -202,6 +202,12 @@ routeForViewState viewState =
         PublicDirectoryView ->
             PublicDirectory
 
+        AccessDeniedView ->
+            Login
+
+        AccessConfigErrorView ->
+            Login
+
 
 viewStateForRoute : Route -> ViewState
 viewStateForRoute route =

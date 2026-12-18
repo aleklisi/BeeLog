@@ -855,6 +855,57 @@ button.note-tag-chip[data-testid="note-tag-filter-all"].is-selected {
     text-align: center;
 }
 
+/* Mating hive state filter chips: same chip look as note tag filters,
+   colored to match the mating hive status badges. */
+
+button.note-tag-chip.ulik-state-chip-all.is-selected {
+    background-color: #365314;
+    border-color: #14532d;
+    color: #ecfccb;
+}
+
+button.note-tag-chip.ulik-state-chip-bezmatek {
+    background-color: #e74c3c;
+    border-color: #a93226;
+    color: #ffffff;
+}
+
+button.note-tag-chip.ulik-state-chip-z_matecznikiem {
+    background-color: #f7dc6f;
+    border-color: #b88900;
+    color: #422006;
+}
+
+button.note-tag-chip.ulik-state-chip-matka_wygryziona {
+    background-color: #d4ac0d;
+    border-color: #8a6d00;
+    color: #422006;
+}
+
+button.note-tag-chip.ulik-state-chip-matka_czerwi {
+    background-color: #27ae60;
+    border-color: #1e8449;
+    color: #ffffff;
+}
+
+button.note-tag-chip.ulik-state-chip-pnu {
+    background-color: #f39c12;
+    border-color: #b7791f;
+    color: #2c3e50;
+}
+
+button.note-tag-chip.ulik-state-chip-punc {
+    background-color: #16a085;
+    border-color: #117a65;
+    color: #ffffff;
+}
+
+button.note-tag-chip.ulik-state-chip-pusty_ulik {
+    background-color: #64748b;
+    border-color: #475569;
+    color: #ffffff;
+}
+
 .hive-todo-indicator {
     display: inline-flex;
     align-items: center;

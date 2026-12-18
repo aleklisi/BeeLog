@@ -2,6 +2,8 @@ module Update.Apiary exposing (updateApiary)
 
 import Analytics exposing (..)
 import Navigation exposing (NavigationHistoryMode(..), applyNavigation, navigateToView)
+import ModelSync exposing (refreshTodo)
+import Pollen.Bulk exposing (..)
 import Ports exposing (..)
 import Types.Core exposing (..)
 import Types.User exposing (..)
@@ -28,6 +30,7 @@ updateApiary msg model =
                 ( { model
                     | showNewApiaryModal = True
                     , newApiaryName = ""
+                    , newApiaryError = Nothing
                     , newApiaryType =
                         if model.viewState == MatingApiariesView then
                             "trutowisko"
@@ -50,11 +53,11 @@ updateApiary msg model =
 
         CloseNewApiaryModal ->
             Just
-                ( { model | showNewApiaryModal = False }, Cmd.none )
+                ( { model | showNewApiaryModal = False, newApiaryError = Nothing }, Cmd.none )
 
         UpdateNewApiaryName name ->
             Just
-                ( { model | newApiaryName = name }, Cmd.none )
+                ( { model | newApiaryName = name, newApiaryError = Nothing }, Cmd.none )
 
         UpdateNewApiaryType t ->
             Just
@@ -64,20 +67,24 @@ updateApiary msg model =
             Just
                 (case model.authState of
                     LoggedIn user ->
-                        let
-                            apiarySection =
-                                if model.newApiaryType == "trutowisko" then
-                                    "mating_hives"
+                        if String.isEmpty (String.trim model.newApiaryName) then
+                            ( { model | newApiaryError = Just "Nazwa pasieczyska jest wymagana" }, Cmd.none )
 
-                                else
-                                    "commercial_hives"
-                        in
-                        ( { model | showNewApiaryModal = False }
-                        , Cmd.batch
-                            [ jsCreateApiary { name = model.newApiaryName, apiaryType = model.newApiaryType, uid = user.uid }
-                            , trackFeatureUsedCmd apiarySection "create_apiary"
-                            ]
-                        )
+                        else
+                            let
+                                apiarySection =
+                                    if model.newApiaryType == "trutowisko" then
+                                        "mating_hives"
+
+                                    else
+                                        "commercial_hives"
+                            in
+                            ( { model | showNewApiaryModal = False, newApiaryError = Nothing }
+                            , Cmd.batch
+                                [ jsCreateApiary { name = model.newApiaryName, apiaryType = model.newApiaryType, uid = user.uid }
+                                , trackFeatureUsedCmd apiarySection "create_apiary"
+                                ]
+                            )
 
                     _ ->
                         ( model, Cmd.none )
@@ -98,6 +105,8 @@ updateApiary msg model =
                     , editApiaryPollenTopInput = String.fromInt apiary.pollenTopTrapIntervalDays
                     , editApiaryPollenTrappingEnabled = apiary.pollenTrappingEnabled
                     , editApiaryPollenError = Nothing
+                    , editApiaryBulkPollenTrapInput = ""
+                    , bulkPollenTrapConfirm = Nothing
                   }
                 , Cmd.none
                 )
@@ -111,6 +120,8 @@ updateApiary msg model =
                     , editApiaryPollenTopInput = ""
                     , editApiaryPollenTrappingEnabled = False
                     , editApiaryPollenError = Nothing
+                    , editApiaryBulkPollenTrapInput = ""
+                    , bulkPollenTrapConfirm = Nothing
                   }
                 , Cmd.none
                 )
@@ -143,6 +154,90 @@ updateApiary msg model =
         UpdateEditApiaryPollenTrappingEnabled value ->
             Just
                 ( { model | editApiaryPollenTrappingEnabled = value, editApiaryPollenError = Nothing }, Cmd.none )
+
+        UpdateEditApiaryBulkPollenTrapInput value ->
+            Just
+                ( { model
+                    | editApiaryBulkPollenTrapInput = value
+                    , bulkPollenTrapConfirm = Nothing
+                  }
+                , Cmd.none
+                )
+
+        OpenBulkPollenTrapConfirm ->
+            Just
+                (case model.showEditApiaryModal of
+                    Just apiary ->
+                        ( { model
+                            | bulkPollenTrapConfirm = Just { apiaryId = apiary.id, trap = model.editApiaryBulkPollenTrapInput, hiveCount = apiary.hiveCount }
+                          }
+                        , jsFocusElement "apiary-bulk-pollen-trap-confirm"
+                        )
+
+                    Nothing ->
+                        ( model, Cmd.none )
+                )
+
+        CloseBulkPollenTrapConfirm ->
+            Just
+                ( { model | bulkPollenTrapConfirm = Nothing }
+                , jsFocusElement "apiary-bulk-pollen-trap-apply"
+                )
+
+        SubmitBulkPollenTrap ->
+            Just
+                (case model.bulkPollenTrapConfirm of
+                    Just { apiaryId, trap, hiveCount } ->
+                        let
+                            normalizedTrap =
+                                Pollen.Bulk.normalizeTrap trap
+
+                            enabled =
+                                Pollen.Bulk.apiaryEnabledAfterApply normalizedTrap
+
+                            updatedHives =
+                                List.map
+                                    (\h ->
+                                        if h.apiaryId == apiaryId then
+                                            Pollen.Bulk.applyTrap model.currentDate normalizedTrap [ h ]
+                                                |> List.head
+                                                |> Maybe.withDefault h
+
+                                        else
+                                            h
+                                    )
+                                    model.hives
+
+                            updatedApiaries =
+                                List.map
+                                    (\a ->
+                                        if a.id == apiaryId then
+                                            { a | pollenTrappingEnabled = enabled }
+
+                                        else
+                                            a
+                                    )
+                                    model.apiaries
+
+                            baseModel =
+                                { model
+                                    | hives = updatedHives
+                                    , apiaries = updatedApiaries
+                                    , editApiaryPollenTrappingEnabled = enabled
+                                    , bulkPollenTrapConfirm = Nothing
+                                    , performanceCacheKey = ""
+                                  }
+                        in
+                        ( refreshTodo baseModel
+                        , Cmd.batch
+                            [ jsApplyApiaryPollenTrap { apiaryId = apiaryId, trap = normalizedTrap, date = model.currentDate }
+                            , jsFocusElement "apiary-bulk-pollen-trap-apply"
+                            ]
+                        )
+
+                    Nothing ->
+                        ( model, Cmd.none )
+                )
 
         CopyApiaryNfcLink ->
             Just

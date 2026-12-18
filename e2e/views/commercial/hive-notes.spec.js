@@ -152,4 +152,66 @@ test.describe('HiveDetailView (sekcja Notatki)', { annotation: [{ type: 'openspe
     await expect(page.getByTestId('commercial-hive-card').filter({ hasText: 'Ul TODO' }).getByTestId('commercial-hive-todo-indicator')).toHaveCount(0);
   });
 
+  test('manual note CRUD: create, edit, delete with reload persistence', async ({ page }) => {
+    await boot(page);
+    await createHive(page, 'Pasieka CRUD', 'Ul CRUD');
+
+    // Create a manual note via the notes section
+    await page.locator('textarea[placeholder="Wpisz notatkę lub użyj dyktowania głosowego..."]').fill('Ręcznie dodana notatka testowa');
+    await page.getByRole('button', { name: 'Zapisz Notatkę' }).click();
+    const createdCard = page.locator('.ui-subcard').filter({ hasText: 'Ręcznie dodana notatka testowa' });
+    await expect(createdCard).toBeVisible();
+
+    // Edit the note
+    await createdCard.getByRole('button', { name: 'Edytuj' }).click();
+    const editingCard = page.locator('.ui-subcard').filter({ has: page.locator('textarea') });
+    await editingCard.locator('textarea').fill('Zaktualizowana notatka testowa');
+    await editingCard.getByRole('button', { name: 'Zapisz', exact: true }).click();
+    const updatedCard = page.locator('.ui-subcard').filter({ hasText: 'Zaktualizowana notatka testowa' });
+    await expect(updatedCard).toBeVisible();
+    await expect(page.locator('.ui-subcard').filter({ hasText: 'Ręcznie dodana notatka testowa' })).toHaveCount(0);
+
+    // Delete the note
+    await updatedCard.getByRole('button', { name: 'Usuń' }).click();
+    await expect(page.locator('.ui-subcard').filter({ hasText: 'Zaktualizowana notatka testowa' })).toHaveCount(0);
+
+    // Reload and verify persistence
+    await page.reload();
+    await page.getByRole('button', { name: '← Powrót' }).click();
+    await page.getByText('Pasieka CRUD').click();
+    await page.getByText('Ul CRUD').click();
+    await expect(page.locator('text=Karta Ula: Ul CRUD')).toBeVisible();
+    await expect(page.locator('.ui-subcard').filter({ hasText: 'Zaktualizowana notatka testowa' })).toHaveCount(0);
+  });
+
+  test('commercial hive queen configuration: color, number, opalit', async ({ page }) => {
+    await boot(page);
+    await createHive(page, 'Pasieka Królowa', 'Ul Królowa');
+
+    // Open queen tab and enable the opalite tag details
+    await page.getByRole('button', { name: 'Matka' }).click();
+    await page.getByTestId('hive-queen-has-opalit').selectOption('true');
+
+    // Verify queen configuration fields are present
+    await expect(page.getByTestId('hive-queen-number')).toBeVisible();
+    await expect(page.getByTestId('hive-queen-color')).toBeVisible();
+  });
+
+  test('commercial hive NFC deep link routing', async ({ page }) => {
+    await boot(page);
+    await createHive(page, 'Pasieka NFC', 'Ul NFC');
+
+    // Get the NFC link from hive settings
+    await page.getByRole('button', { name: 'Ustawienia' }).click();
+    const nfcLink = await page.locator('input[readonly]').inputValue();
+    expect(nfcLink).toContain('#hive/');
+
+    // Navigate directly to the NFC deep link
+    await page.goto(nfcLink);
+    await expect(page.locator('text=Karta Ula: Ul NFC')).toBeVisible();
+
+    // Verify back navigation returns to the apiary
+    await page.getByRole('button', { name: '← Powrót' }).click();
+    await expect(page.getByText('Pasieka NFC')).toBeVisible();
+  });
 });

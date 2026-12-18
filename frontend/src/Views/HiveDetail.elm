@@ -114,7 +114,7 @@ hiveDetailView t a user info model =
             Ui.card []
                 [ Ui.pageHeader
                     [ Ui.backButton [] (NavigateBack (HiveListView { apiaryId = actualApiaryId, apiaryName = apiaryName })) t.back
-                    , h2 [ style "margin" "0", style "color" headingColor ] [ text (t.localize "Karta Ula: " ++ hive.name) ]
+                    , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text (t.localize "Karta Ula: " ++ hive.name) ]
                     ]
                     []
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px" ]
@@ -230,10 +230,10 @@ hiveDetailTabButton t model activeTab tab =
                         "bg-emerald-700 text-white shadow-sm"
 
                     else if model.darkMode then
-                        "bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700"
+                        "bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/50 border border-emerald-800"
 
                     else
-                        "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300"
+                        "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300"
                    )
             )
         ]

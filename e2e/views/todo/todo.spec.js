@@ -62,7 +62,7 @@ const queenRearingData = {
   sequences: {}
 };
 
-async function initApp(page, { language = 'pl', emptyData = false } = {}) {
+async function initApp(page, { language = 'pl', emptyData = false, apiariesOverride = null, qrOverride = null } = {}) {
   await page.addInitScript((lang) => {
     window.__E2E__ = true;
     localStorage.setItem('beelog_language', lang);
@@ -80,13 +80,13 @@ async function initApp(page, { language = 'pl', emptyData = false } = {}) {
 
   const apiariesPayload = emptyData
     ? []
-    : [
+    : (apiariesOverride || [
         { ...commercialApiary, hives: [hiveNoQueen] },
         { ...matingApiary, uliki: [ulikHatchOverdue, ulikReadyInfo] }
-      ];
+      ]);
   const qrPayload = emptyData
     ? { breederQueens: [], starterColonies: [], finisherColonies: [], breedingFrames: [], rearingBatches: [], sequences: {} }
-    : queenRearingData;
+    : (qrOverride || queenRearingData);
 
   await page.evaluate(({ apiariesPayload, qrPayload }) => {
     localStorage.setItem('__E2E_STATE__', JSON.stringify({
@@ -103,6 +103,14 @@ async function initApp(page, { language = 'pl', emptyData = false } = {}) {
     window.app.ports.apiariesReceived.send(apiariesPayload);
     window.app.ports.queenRearingReceived.send(qrPayload);
   }, { apiariesPayload, qrPayload });
+
+  // Ensure currentDate and currentEpoch are set for time category classification
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const currentEpoch = Date.now();
+  await page.evaluate(({ todayStr, currentEpoch }) => {
+    window.app.ports.todayReceived.send(todayStr);
+    window.app.ports.currentEpochReceived.send(currentEpoch);
+  }, { todayStr, currentEpoch });
 }
 
 test.describe('TodoView', { annotation: [{ type: 'openspec', description: 'openspec/specs/todo-view-issues-navigation/spec.md — Automatycznie generowana lista To-Do' }] }, () => {
@@ -223,6 +231,77 @@ test.describe('TodoView', { annotation: [{ type: 'openspec', description: 'opens
     await expect(page.getByTestId('todo-view')).toBeVisible();
     await expect(page.getByTestId('todo-empty-state')).toBeVisible();
     await expect(page.getByTestId('todo-empty-state')).toContainText('No to-do items');
+  });
+
+  test('zadania są podzielone na kategorie czasowe (Dziś / Jutro / Zaległe / Bez terminu) z licznikami i nawigacją', async ({ page }) => {
+    const now = new Date();
+    const toISO = d => d.toISOString().slice(0, 10);
+    const today = toISO(now);
+    const yesterday = toISO(new Date(now.getTime() - 86400000));
+
+    const commercialApiary = apiary({ id: 'ap-comm-1', name: 'Pasieka Towarowa', apiaryType: 'towarowe', adminId: 'todo-user', order: 0 });
+    const matingApiary = apiary({ id: 'ap-mate-1', name: 'Trutowisko Czas', apiaryType: 'trutowisko', adminId: 'todo-user', order: 1 });
+
+    const ulikDzis = ulik({
+      id: 'ulik-dzis',
+      apiaryId: matingApiary.id,
+      name: 'Ulik Dziś',
+      state: 'z_matecznikiem',
+      expectedHatchDate: today,
+      expectedMatingDate: ''
+    });
+
+    const ulikZalegle = ulik({
+      id: 'ulik-zalegle',
+      apiaryId: matingApiary.id,
+      name: 'Ulik Zaległe',
+      state: 'z_matecznikiem',
+      expectedHatchDate: yesterday,
+      expectedMatingDate: ''
+    });
+
+    const hiveBezTerminu = hive({
+      id: 'hive-bez-terminu',
+      apiaryId: commercialApiary.id,
+      name: 'Ul Bez Terminu',
+      korpusy: [{ id: 'k1', hasQueen: false, hasExcluderAbove: false, hasFoilAbove: false, hasOpenEntrance: false }]
+    });
+
+    await initApp(page, {
+      language: 'pl',
+      apiariesOverride: [
+        { ...commercialApiary, hives: [hiveBezTerminu] },
+        { ...matingApiary, uliki: [ulikDzis, ulikZalegle] }
+      ],
+      qrOverride: { breederQueens: [], starterColonies: [], finisherColonies: [], breedingFrames: [], rearingBatches: [], sequences: {} }
+    });
+
+    await page.getByRole('button', { name: 'Menu główne' }).click();
+    await page.getByTestId('menu-todo').click();
+    await expect(page.getByTestId('todo-view')).toBeVisible();
+
+    // Sekcje czasowe z licznikami (Jutro jest puste — reguły nie wyznaczają terminów na jutro)
+    await expect(page.getByTestId('todo-time-section-dzis')).toBeVisible();
+    await expect(page.getByTestId('todo-time-section-counter-dzis')).toHaveText('(1)');
+    await expect(page.getByTestId('todo-time-section-zalegle')).toBeVisible();
+    await expect(page.getByTestId('todo-time-section-counter-zalegle')).toHaveText('(1)');
+    await expect(page.getByTestId('todo-time-section-bez-terminu')).toBeVisible();
+    await expect(page.getByTestId('todo-time-section-counter-bez-terminu')).toHaveText('(1)');
+    await expect(page.getByTestId('todo-time-section-jutro')).toHaveCount(0);
+
+    // Zadania we właściwych sekcjach
+    await expect(page.getByTestId('todo-item-ulik:ulik-dzis:hatch-exceeded')).toBeVisible();
+    await expect(page.getByTestId('todo-item-ulik:ulik-zalegle:hatch-exceeded')).toBeVisible();
+    await expect(page.getByTestId('todo-item-hive:hive-bez-terminu:no-queen')).toBeVisible();
+
+    // Zadanie zaległe ma czerwone wyróżnienie
+    const overdueItem = page.getByTestId('todo-item-ulik:ulik-zalegle:hatch-exceeded');
+    await expect(overdueItem).toContainText('❗');
+    await expect(overdueItem).toHaveCSS('border-left-color', 'rgb(231, 76, 60)');
+
+    // Kliknięcie w zadanie zaległe nawiguje do uлика
+    await overdueItem.click();
+    await expect(page.getByRole('heading', { name: /Ulik Weselny: Ulik Zaległe/ })).toBeVisible();
   });
 
 });

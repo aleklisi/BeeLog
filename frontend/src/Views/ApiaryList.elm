@@ -9,7 +9,7 @@ import Types.Core exposing (..)
 import Types.Ulik exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
-import Views.Trutowisko exposing (attentionSummaryText, attentionUlikNames, zapotrzebowanieSection)
+import Views.Trutowisko exposing (attentionSummaryText, attentionUlikNames, trutowskoTabs)
 import I18n.ApiaryList exposing (ApiaryListTranslations)
 import Ui.Components as Ui
 
@@ -36,24 +36,29 @@ apiariesView t model =
                 && (model.apiaryFilter == "trutowisko"
                         || (model.apiaryFilter == "all" && List.any (\a -> a.apiaryType == "trutowisko") filteredApiaries)
                    )
+        trutowskContent =
+            div []
+                [ if not model.apiariesLoaded then
+                    div [ attribute "role" "status", attribute "aria-label" (if t.isEnglish then "Loading apiaries" else "Ładowanie pasieczysk"), style "display" "flex", style "justify-content" "center", style "padding" "24px" ]
+                        [ span [ class "loading-spinner", attribute "aria-hidden" "true" ] [] ]
+
+                  else if List.isEmpty filteredApiaries then
+                    p [ attribute "data-testid" "apiary-empty-state" ] [ text (if model.apiaryFilter == "trutowisko" then t.noMatingApiaries else if model.apiaryFilter == "towarowe" then t.noCommercialApiaries else t.noApiaries) ]
+
+                  else
+                    div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
+                        (List.map (apiaryCardView t model) filteredApiaries)
+                ]
     in
     div []
         [ Ui.pageHeader
-            [ h2 [ style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (if model.apiaryFilter == "trutowisko" then t.matingApiariesHeading else if model.apiaryFilter == "towarowe" then t.commercialApiariesHeading else t.apiaries) ] ]
+            [ h2 [ class "text-2xl font-bold", style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (if model.apiaryFilter == "trutowisko" then t.matingApiariesHeading else if model.apiaryFilter == "towarowe" then t.commercialApiariesHeading else t.apiaries) ] ]
             [ Ui.actionButton Ui.Primary [ onClick OpenNewApiaryModal ] [ text t.addApiary ] ]
         , if showZapotrzebowanie then
-            zapotrzebowanieSection t model
+            trutowskoTabs t model trutowskContent
 
           else
-            text ""
-        , if not model.apiariesLoaded then
-            div [ attribute "role" "status", attribute "aria-label" (if t.isEnglish then "Loading apiaries" else "Ładowanie pasieczysk"), style "display" "flex", style "justify-content" "center", style "padding" "24px" ]
-                [ span [ class "loading-spinner", attribute "aria-hidden" "true" ] [] ]
-          else if List.isEmpty filteredApiaries then
-            p [ attribute "data-testid" "apiary-empty-state" ] [ text (if model.apiaryFilter == "trutowisko" then t.noMatingApiaries else if model.apiaryFilter == "towarowe" then t.noCommercialApiaries else t.noApiaries) ]
-          else text ""
-        , div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
-            (List.map (apiaryCardView t model) filteredApiaries)
+            trutowskContent
         ]
 
 apiaryCardView : ApiaryListTranslations -> Model -> Apiary -> Html Msg
@@ -189,7 +194,7 @@ apiaryCardView t model apiary =
                 , div [ style "display" "flex", style "align-items" "center", style "gap" "8px" ]
                     [ span [ style "background" typeBadgeBg, style "color" "white", style "padding" "2px 8px", style "border-radius" "12px", style "font-size" "11px" ] [ text typeLabel ]
                     , div [ class "ui-item-actions", stopPropagationOn "click" (Decode.succeed ( NoOp, True )) ]
-                        [ Ui.compactButton Ui.Primary [ onClick (OpenEditApiaryModal apiary), title t.edit, attribute "aria-label" t.edit ] [ text "✏️" ]
+                        [ Ui.compactButton Ui.Primary [ onClick (OpenEditApiaryModal apiary), title t.edit, attribute "aria-label" t.edit, attribute "data-testid" "apiary-edit" ] [ text "✏️" ]
                         , Ui.compactButton Ui.Destructive [ onClick (OpenDeleteApiaryModal apiary), title t.delete, attribute "aria-label" t.delete ] [ text "🗑️" ]
                         ]
                     ]

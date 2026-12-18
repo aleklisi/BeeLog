@@ -19,7 +19,10 @@ test.describe('QueenRearingResourcesView', { annotation: [{ type: 'openspec', de
       await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
 
       await page.getByRole('button', { name: 'Zasoby' }).click();
-      await page.getByTestId('qr-resource-toggle-breederQueens').click();
+      await expect(page.getByTestId('qr-resources-tab-breederQueens')).toHaveAttribute('aria-pressed', 'true');
+      await expect(page.getByTestId('qr-resource-section-breederQueens')).toBeVisible();
+      await expect(page.getByTestId('qr-resource-section-starterColonies')).toHaveCount(0);
+      await expect(page.locator('[data-testid^="qr-resource-toggle-"]')).toHaveCount(0);
       const breederSection = page.getByTestId('qr-resource-section-breederQueens');
       await page.getByTestId('qr-input-breedLine').selectOption('car. Galicja');
       await breederSection.getByTestId('qr-input-breederQueens-hiveNumber').fill('7');
@@ -39,18 +42,18 @@ test.describe('QueenRearingResourcesView', { annotation: [{ type: 'openspec', de
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
       await page.getByRole('button', { name: 'Zasoby' }).click();
-      await page.getByTestId('qr-resource-toggle-breederQueens').click();
+      await page.getByTestId('qr-resources-tab-breederQueens').click();
       queenRow = page.locator(`[data-testid="qr-resource-${queenId}"]`);
       await expect(queenRow).toContainText('cau. M');
 
-      await page.getByTestId('qr-resource-toggle-starterColonies').click();
+      await page.getByTestId('qr-resources-tab-starterColonies').click();
       const starterSection = page.getByTestId('qr-resource-section-starterColonies');
       await starterSection.getByTestId('qr-input-starterColonies-hiveNumber').fill('7');
       await starterSection.getByTestId('qr-resource-save-starterColonies').click();
       const starterRow = starterSection.locator('[data-testid^="qr-resource-qr-"]').filter({ hasText: '7' });
       const starterId = await starterRow.getAttribute('data-testid').then(id => id.replace('qr-resource-', ''));
 
-      await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+      await page.getByTestId('qr-resources-tab-breedingFrames').click();
       const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
       await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-RES');
       await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
@@ -91,10 +94,12 @@ test.describe('QueenRearingResourcesView', { annotation: [{ type: 'openspec', de
       await expect(page.getByText('Wybrany starter jest już zarezerwowany.')).toBeVisible();
 
       await page.getByRole('button', { name: 'Zasoby' }).click();
+      await page.getByTestId('qr-resources-tab-breederQueens').click();
       queenRow = page.locator(`[data-testid="qr-resource-${queenId}"]`);
       await queenRow.getByRole('button', { name: 'Usuń' }).click();
       await expect(page.getByText('Nie można usunąć matki reprodukcyjnej powiązanej z serią. Zamiast tego ją wycofaj.')).toBeVisible();
       await expect(queenRow).toBeVisible();
+      await page.getByTestId('qr-resources-tab-starterColonies').click();
       await starterRow.getByRole('button', { name: 'Usuń' }).click();
       await expect(page.getByText('Ten ulik jest zarezerwowany przez aktywną serię.')).toBeVisible();
       await expect(starterRow).toBeVisible();
@@ -112,11 +117,14 @@ test.describe('QueenRearingResourcesView', { annotation: [{ type: 'openspec', de
       await expect(page.getByTestId(conflictingBatchTestId)).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Utwórz zaplanowaną serię' })).toBeVisible();
       await page.getByRole('button', { name: 'Zasoby' }).click();
+      await page.getByTestId('qr-resources-tab-starterColonies').click();
       const releasedStarter = page.locator(`[data-testid="qr-resource-${starterId}"]`);
-      const releasedQueen = page.locator(`[data-testid="qr-resource-${queenId}"]`);
       await expect(releasedStarter).toBeVisible();
       await releasedStarter.getByRole('button', { name: 'Usuń' }).click();
       await expect(releasedStarter).toHaveCount(0);
+      await page.getByTestId('qr-resources-tab-breederQueens').click();
+      const releasedQueen = page.locator(`[data-testid="qr-resource-${queenId}"]`);
+      await expect(releasedQueen).toBeVisible();
       await releasedQueen.getByRole('button', { name: 'Usuń' }).click();
       await expect(releasedQueen).toHaveCount(0);
     });
@@ -135,22 +143,22 @@ test.describe('QueenRearingResourcesView', { annotation: [{ type: 'openspec', de
 
       // Create breeder, starter, and breeding frames
       await page.getByRole('button', { name: 'Zasoby' }).click();
-      await page.getByTestId('qr-resource-toggle-breederQueens').click();
+      await page.getByTestId('qr-resources-tab-breederQueens').click();
       await page.getByTestId('qr-input-breedLine').selectOption('car. Galicja');
       await page.getByTestId('qr-resource-section-breederQueens').getByTestId('qr-input-breederQueens-hiveNumber').fill('5');
       await page.getByTestId('qr-resource-save-breederQueens').click();
 
-      await page.getByTestId('qr-resource-toggle-starterColonies').click();
+      await page.getByTestId('qr-resources-tab-starterColonies').click();
       await page.getByTestId('qr-resource-section-starterColonies').getByTestId('qr-input-starterColonies-hiveNumber').fill('6');
       await page.getByTestId('qr-resource-save-starterColonies').click();
 
-      await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+      await page.getByTestId('qr-resources-tab-breedingFrames').click();
       const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
       await expect(frameSection.getByTestId('qr-input-breedingFrames-nfcTagId')).toHaveCount(0);
       await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-10');
       await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('30');
       await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
-      await expect(frameSection).toContainText(/RF-10 · 30 larw · NFC: qr-/);
+      await expect(frameSection).toContainText(/RF-10 · 30 larw/);
 
       // Duplicate frame number is rejected
       await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-10');
@@ -176,6 +184,7 @@ test.describe('QueenRearingResourcesView', { annotation: [{ type: 'openspec', de
 
       // Create a second idle frame for fallback routing test
       await page.getByRole('button', { name: '← Zasoby' }).click();
+      await expect(page.getByTestId('qr-resources-tab-breedingFrames')).toHaveAttribute('aria-pressed', 'true');
       await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-IDLE');
       await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('18');
       await frameSection.getByTestId('qr-resource-save-breedingFrames').click();
@@ -230,6 +239,7 @@ test.describe('QueenRearingResourcesView', { annotation: [{ type: 'openspec', de
 
       // Deleting RF-10 while assigned to active batch3 is rejected
       await page.getByRole('button', { name: 'Zasoby' }).click();
+      await expect(page.getByTestId('qr-resources-tab-breedingFrames')).toHaveAttribute('aria-pressed', 'true');
       await frameSection.locator(`[data-testid="qr-resource-${frameId}"]`).getByRole('button', { name: 'Usuń' }).click();
       await expect(page.getByText('Nie można usunąć ramki hodowlanej przypisanej do aktywnej serii.')).toBeVisible();
       await page.getByText('✕').click();
@@ -256,7 +266,7 @@ test.describe('QueenRearingResourcesView', { annotation: [{ type: 'openspec', de
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
     await page.getByRole('button', { name: 'Zasoby' }).click();
-    await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+    await page.getByTestId('qr-resources-tab-breedingFrames').click();
     const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
     await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('0');
     await frameSection.getByTestId('qr-resource-save-breedingFrames').click();

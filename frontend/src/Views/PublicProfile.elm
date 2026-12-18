@@ -21,7 +21,7 @@ publicProfileView model slug =
 
         missing =
             div [ class "rounded-xl border border-slate-300 bg-white p-6 text-center dark:border-slate-700 dark:bg-slate-900", attribute "data-testid" "public-profile-not-found" ]
-                [ h1 [ class "text-2xl font-bold" ] [ text (if english then "Profile not found" else "Nie znaleziono profilu") ]
+                [ h1 [ class "text-3xl font-bold" ] [ text (if english then "Profile not found" else "Nie znaleziono profilu") ]
                 , p [] [ text (if english then "This profile is unavailable or has not been published." else "Ten profil jest niedostępny lub nie został opublikowany.") ]
                 , linkToDirectory
                 ]

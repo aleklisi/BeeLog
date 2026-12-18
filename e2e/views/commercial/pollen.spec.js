@@ -388,3 +388,258 @@ test.describe('Poławianie pyłku w ulu towarowym (polawianie-pylku-ule-towarowe
     await expect(page.getByTestId('apiary-pollen-trapping-toggle')).toHaveCount(0);
   });
 });
+
+test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej)', { annotation: [{ type: 'openspec', description: 'openspec/changes/zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej/specs/zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej/spec.md' }] }, () => {
+
+  test('pusty selektor i nieaktywny przycisk przy otwarciu edycji pasieki towarowej', async ({ page }) => {
+    await init(page, [baseHive, secondHive], {}, { hiveCount: 2 });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-select')).toHaveValue('');
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toBeDisabled();
+  });
+
+  test('brak sekcji zbiorczej w trutowisku', async ({ page }) => {
+    await init(page, [baseHive], {}, { apiaryType: 'trutowisko', hiveCount: 1 });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-select')).toHaveCount(0);
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toHaveCount(0);
+  });
+
+  test('brak sekcji zbiorczej w modalu tworzenia pasieki', async ({ page }) => {
+    await init(page, [baseHive], {}, { hiveCount: 2 });
+    await page.getByRole('button', { name: '+ Dodaj Pasieczysko' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-select')).toHaveCount(0);
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toHaveCount(0);
+    await page.getByRole('dialog').getByRole('button', { name: 'Anuluj' }).click();
+  });
+
+  test('pusta pasieka (hiveCount = 0) — przycisk nieaktywny z komunikatem', async ({ page }) => {
+    await init(page, [], {}, { hiveCount: 0 });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-select')).toHaveValue('');
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toBeDisabled();
+    await expect(dialog.getByText('Pasieka nie ma jeszcze uli.')).toBeVisible();
+  });
+
+  test('Dennicowy → dialog z liczbą uli → potwierdzenie → wszystkie ule dennicowy, daty ustawione, pollenTrappingEnabled = true', async ({ page }) => {
+    await init(page, [baseHive, { ...secondHive, pollenTrap: 'brak' }], {}, { hiveCount: 2 });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).not.toBeDisabled();
+    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+
+    const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
+    await expect(confirm).toBeVisible();
+    await expect(confirm.getByTestId('apiary-bulk-pollen-trap-confirm')).toBeFocused();
+    await expect(confirm).toContainText('Pasieka: Pasieka Pyłkowa');
+    await expect(confirm).toContainText('Poławiacz: Dennicowy');
+    await expect(confirm).toContainText('Liczba uli: 2');
+    await confirm.getByRole('button', { name: 'Zastosuj' }).click();
+
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    expect(state.apiaries[0].pollenTrappingEnabled).toBe(true);
+    const hives = state.hives['apiary-pollen'];
+    expect(hives).toHaveLength(2);
+    expect(hives[0].pollenTrap).toBe('dennicowy');
+    expect(hives[0].pollenTrapSince).toBe('');
+    expect(hives[0].lastPollenCollectionDate).toBe('');
+    expect(hives[1].pollenTrap).toBe('dennicowy');
+    expect(hives[1].pollenTrapSince).toBe(localDateString());
+  });
+
+  test('ten sam typ nie resetuje dat (idempotencja)', async ({ page }) => {
+    await init(page, [{ ...baseHive, pollenTrap: 'dennicowy', pollenTrapSince: '2026-06-01' }], {}, { hiveCount: 1 });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+
+    const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
+    await confirm.getByRole('button', { name: 'Zastosuj' }).click();
+
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    const hives = state.hives['apiary-pollen'];
+    expect(hives[0].pollenTrap).toBe('dennicowy');
+    expect(hives[0].pollenTrapSince).toBe('2026-06-01');
+  });
+
+  test('zmieniony typ resetuje pollenTrapSince i czyści lastPollenCollectionDate', async ({ page }) => {
+    await init(page, [{ ...baseHive, pollenTrap: 'dennicowy', pollenTrapSince: '2026-06-01', lastPollenCollectionDate: '2026-06-05' }], {}, { hiveCount: 1 });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+
+    const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
+    await confirm.getByRole('button', { name: 'Zastosuj' }).click();
+
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    const hives = state.hives['apiary-pollen'];
+    expect(hives[0].pollenTrap).toBe('powałkowy');
+    expect(hives[0].pollenTrapSince).toBe(localDateString());
+    expect(hives[0].lastPollenCollectionDate).toBe('');
+  });
+
+  test('Brak → wszystkie ule wyczyszczone, pollenTrappingEnabled = false', async ({ page }) => {
+    await init(page, [{ ...baseHive, pollenTrap: 'dennicowy', pollenTrapSince: '2026-06-01', lastPollenCollectionDate: '2026-06-05' }], {}, { hiveCount: 1 });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('brak');
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).not.toBeDisabled();
+    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+
+    const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
+    await expect(confirm).toContainText('Poławiacz: Brak (wyłącz na całej pasiece)');
+    await confirm.getByRole('button', { name: 'Wyłącz poławiacz' }).click();
+
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    expect(state.apiaries[0].pollenTrappingEnabled).toBe(false);
+    const hives = state.hives['apiary-pollen'];
+    expect(hives[0].pollenTrap).toBe('brak');
+    expect(hives[0].pollenTrapSince).toBe('');
+    expect(hives[0].lastPollenCollectionDate).toBe('');
+  });
+
+  test('Anulowanie w dialogu nie zmienia stanu', async ({ page }) => {
+    await init(page, [baseHive], {}, { hiveCount: 1 });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+
+    const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
+    await confirm.getByRole('button', { name: 'Anuluj' }).click();
+    await expect(confirm).toHaveCount(0);
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toBeFocused();
+
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    expect(state.apiaries[0].pollenTrappingEnabled).toBe(true);
+    expect(state.hives['apiary-pollen'][0].pollenTrap).toBe('dennicowy');
+  });
+
+  test('Escape zamyka dialog bez zapisu i przywraca fokus', async ({ page }) => {
+    await init(page, [baseHive], {}, { hiveCount: 1 });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+
+    const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
+    await expect(confirm).toBeVisible();
+    await page.waitForFunction(() => {
+      const active = document.activeElement;
+      return active !== null && active.closest('[data-testid="apiary-bulk-pollen-trap-confirm-dialog"]') !== null;
+    });
+    await page.keyboard.press('Escape');
+    await expect(confirm).toHaveCount(0);
+    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toBeFocused();
+
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    expect(state.apiaries[0].pollenTrappingEnabled).toBe(true);
+    expect(state.hives['apiary-pollen'][0].pollenTrap).toBe('dennicowy');
+  });
+
+  test('wszystkie ule są aktualizowane (także poza pierwszą stroną paginacji)', async ({ page }) => {
+    const hives = [
+      baseHive,
+      ...Array.from({ length: 50 }, (_, i) => ({
+        ...baseHive,
+        id: `hive-${i + 2}`,
+        name: `Ul ${i + 2}`,
+        order: i + 1,
+        pollenTrap: 'brak'
+      }))
+    ];
+    await init(page, hives, {}, { hiveCount: 51 });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+
+    const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
+    await expect(confirm).toContainText('Liczba uli: 51');
+    await confirm.getByRole('button', { name: 'Zastosuj' }).click();
+
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    const hivesState = state.hives['apiary-pollen'];
+    expect(hivesState).toHaveLength(51);
+    for (const h of hivesState) {
+      expect(h.pollenTrap).toBe('powałkowy');
+      expect(h.pollenTrapSince).toBe(localDateString());
+    }
+    expect(state.apiaries[0].pollenTrappingEnabled).toBe(true);
+  });
+
+  test('operacja nie dotyka uli ani bramki innej pasieki', async ({ page }) => {
+    await init(page, [baseHive], {}, { hiveCount: 1 });
+    await page.evaluate((otherHive) => {
+      const state = JSON.parse(localStorage.getItem('__E2E_STATE__'));
+      state.apiaries.push({
+        id: 'apiary-other',
+        name: 'Inna Pasieka',
+        apiaryType: 'towarowe',
+        adminId: 'pollen-user',
+        order: 1,
+        pollenTrappingEnabled: false,
+        hives: [],
+        uliki: []
+      });
+      state.hives['apiary-other'] = [{ ...otherHive, id: 'hive-other', apiaryId: 'apiary-other', name: 'Ul Inny' }];
+      localStorage.setItem('__E2E_STATE__', JSON.stringify(state));
+      window.app.ports.apiariesReceived.send(state.apiaries);
+    }, { ...baseHive, pollenTrap: 'powałkowy', pollenTrapSince: '2026-06-01' });
+    await expect(page.getByTestId('apiary-card')).toHaveCount(2);
+
+    await page.getByTestId('apiary-card').filter({ hasText: 'Pasieka Pyłkowa' }).getByRole('button', { name: 'Edytuj' }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+    await page.getByTestId('apiary-bulk-pollen-trap-confirm').click();
+
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    const otherApiary = state.apiaries.find(a => a.id === 'apiary-other');
+    expect(otherApiary.pollenTrappingEnabled).toBe(false);
+    const otherHive = state.hives['apiary-other'][0];
+    expect(otherHive.pollenTrap).toBe('powałkowy');
+    expect(otherHive.pollenTrapSince).toBe('2026-06-01');
+    expect(state.apiaries.find(a => a.id === 'apiary-pollen').pollenTrappingEnabled).toBe(true);
+  });
+
+  test('synchronizacja checkboxa po zastosowaniu — późniejszy „Zapisz” nie cofa bramki', async ({ page }) => {
+    await init(page, [baseHive], {}, { hiveCount: 1, pollenTrappingEnabled: false });
+    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('apiary-pollen-trapping-toggle')).not.toBeChecked();
+
+    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
+    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+
+    const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
+    await confirm.getByRole('button', { name: 'Zastosuj' }).click();
+
+    await expect(dialog.getByTestId('apiary-pollen-trapping-toggle')).toBeChecked();
+
+    await dialog.getByRole('button', { name: 'Zapisz' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+    expect(state.apiaries[0].pollenTrappingEnabled).toBe(true);
+  });
+});

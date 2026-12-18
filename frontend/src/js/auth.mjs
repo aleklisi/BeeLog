@@ -157,9 +157,85 @@ if (app.ports && app.ports.jsSetAnalyticsUserProperties) {
 }
 
 
+function normalizeEmail(email) {
+    return String(email || '').trim().toLowerCase();
+}
+
+async function resolveRealAccess(user) {
+    const email = user.email || '';
+    let configSnap;
+    try {
+        configSnap = await getDoc(doc(db, 'config', 'accessControl'));
+    } catch (error) {
+        return { status: 'config-error', email, adminEmail: '' };
+    }
+    if (!configSnap.exists()) {
+        return { status: 'config-error', email, adminEmail: '' };
+    }
+    const config = configSnap.data() || {};
+    const adminEmail = typeof config.admin === 'string' ? config.admin.trim() : '';
+    if (typeof config.enabled !== 'boolean') {
+        return { status: 'config-error', email, adminEmail };
+    }
+    if (config.enabled === false) {
+        return { status: 'allowed', email, adminEmail };
+    }
+    const normalizedEmail = normalizeEmail(email);
+    if (!normalizedEmail) {
+        return { status: 'denied', email, adminEmail };
+    }
+    try {
+        const allowedSnap = await getDoc(doc(db, 'allowedEmails', normalizedEmail));
+        return allowedSnap.exists()
+            ? { status: 'allowed', email, adminEmail }
+            : { status: 'denied', email, adminEmail };
+    } catch (error) {
+        return { status: 'config-error', email, adminEmail };
+    }
+}
+
+function resolveE2EAccess(email, allowlist) {
+    const adminEmail = typeof allowlist?.admin === 'string' ? allowlist.admin.trim() : '';
+    if (!allowlist) return { status: 'allowed', email, adminEmail };
+    if (allowlist.missing === true || allowlist.configError === true) {
+        return { status: 'config-error', email, adminEmail };
+    }
+    if (typeof allowlist.enabled !== 'boolean') {
+        return { status: 'config-error', email, adminEmail };
+    }
+    if (allowlist.enabled === false) {
+        return { status: 'allowed', email, adminEmail };
+    }
+    const emails = Array.isArray(allowlist.emails) ? allowlist.emails.map(normalizeEmail) : [];
+    return emails.includes(normalizeEmail(email))
+        ? { status: 'allowed', email, adminEmail }
+        : { status: 'denied', email, adminEmail };
+}
+
+function deliverAccessDecision(result, uid) {
+    if (result.status === 'allowed') {
+        app.ports.authStateChanged.send({
+            uid,
+            email: result.email || ''
+        });
+        return;
+    }
+    releaseAllSubscriptions();
+    resetQueenRearingState();
+    const payload = { email: result.email || '', adminEmail: result.adminEmail || '' };
+    if (result.status === 'denied') {
+        app.ports.accessDenied.send(payload);
+    } else {
+        app.ports.accessConfigError.send(payload);
+    }
+}
+
+let accessCheckToken = 0;
+
 // Auth state observer
 onAuthStateChanged(auth, (user) => {
     isFirebaseAuthenticated = Boolean(user);
+    const token = ++accessCheckToken;
     if (user) {
         document.getElementById('google-signin-button')?.replaceChildren();
     }
@@ -168,16 +244,23 @@ onAuthStateChanged(auth, (user) => {
             try {
                 const savedAuth = JSON.parse(localStorage.getItem('__E2E_AUTH__') || 'null');
                 if (savedAuth && savedAuth.uid) {
-                    app.ports.authStateChanged.send({ uid: savedAuth.uid, email: savedAuth.email || '' });
+                    const result = resolveE2EAccess(savedAuth.email || '', getE2EState().allowlist);
+                    deliverAccessDecision(result, savedAuth.uid);
                 }
             } catch (e) {}
         }
         return;
     }
     if (user) {
-        app.ports.authStateChanged.send({
-            uid: user.uid,
-            email: user.email || ""
+        resolveRealAccess(user).then((result) => {
+            if (token !== accessCheckToken) return;
+            if (auth.currentUser?.uid !== user.uid) return;
+            deliverAccessDecision(result, user.uid);
+        }).catch(() => {
+            if (token !== accessCheckToken) return;
+            releaseAllSubscriptions();
+            resetQueenRearingState();
+            app.ports.accessConfigError.send({ email: user.email || '', adminEmail: '' });
         });
     } else {
         releaseAllSubscriptions();

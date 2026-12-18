@@ -1,6 +1,7 @@
 module Update.Auth exposing (updateAuth)
 
 import Dict
+import ModelSync exposing (isPublicView)
 import Navigation exposing (pushPathCmd)
 import Ports exposing (..)
 import Types.Core exposing (..)
@@ -13,9 +14,24 @@ updateAuth msg model =
     case msg of
         ClickLogout ->
             Just
-                ( { model | authState = LoggedOut, viewState = LoginView, apiaries = [], notes = [], notesByHive = Dict.empty, viewHistory = [] }
+                ( { model
+                    | authState = LoggedOut
+                    , viewState = LoginView
+                    , apiaries = []
+                    , notes = []
+                    , notesByHive = Dict.empty
+                    , viewHistory = []
+                    , accessEmail = ""
+                    , accessAdminEmail = ""
+                  }
                 , Cmd.batch [ jsLogout (), pushPathCmd model "/login" ]
                 )
+
+        AccessDeniedReceived { email, adminEmail } ->
+            Just (restrictedAccess model email adminEmail AccessDeniedView)
+
+        AccessConfigErrorReceived { email, adminEmail } ->
+            Just (restrictedAccess model email adminEmail AccessConfigErrorView)
 
         OpenPrivacyPolicy ->
             Just
@@ -99,3 +115,32 @@ updateAuth msg model =
 
         _ ->
             Nothing
+
+
+restrictedAccess : Model -> String -> String -> ViewState -> ( Model, Cmd Msg )
+restrictedAccess model email adminEmail restrictedView =
+    ( { model
+        | authState = LoggedOut
+        , viewState =
+            if isPublicView model.viewState then
+                model.viewState
+
+            else
+                restrictedView
+        , apiaries = []
+        , apiariesLoaded = False
+        , hives = []
+        , uliki = []
+        , notes = []
+        , notesByHive = Dict.empty
+        , todoItems = []
+        , todoTotalCount = 0
+        , todoUrgentCount = 0
+        , todoLoaded = False
+        , queenRearingLoaded = False
+        , viewHistory = []
+        , accessEmail = email
+        , accessAdminEmail = adminEmail
+      }
+    , Cmd.none
+    )

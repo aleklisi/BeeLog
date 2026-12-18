@@ -16,6 +16,7 @@ type alias ChartModel msg =
     { apiaryId : String
     , hives : List Hive
     , measurements : List { hiveId : String, hiveName : String, measurements : List { date : String, result : Float, method : String } }
+    , treatments : List TreatmentInput
     , selectedHiveId : Maybe String
     , loading : Bool
     , error : Maybe String
@@ -34,6 +35,27 @@ type alias ChartModel msg =
     , onWholeSeason : msg
     , method : String
     , thresholds : VarroaThresholds.Thresholds
+    }
+
+
+type alias TreatmentInput =
+    { hiveId : String
+    , hiveName : String
+    , label : String
+    , dateFrom : String
+    , dateTo : Maybe String
+    }
+
+
+type alias TreatmentMarker =
+    { hiveId : String
+    , hiveName : String
+    , label : String
+    , dateFrom : String
+    , dateTo : String
+    , startDay : Float
+    , endDay : Float
+    , isRange : Bool
     }
 
 
@@ -144,6 +166,72 @@ xAxisRange dateFrom dateTo pointDays =
             Nothing
 
 
+visibleTreatments : ChartModel msg -> Maybe ( Float, Float ) -> List TreatmentMarker
+visibleTreatments model xRange =
+    let
+        selected hiveId =
+            case model.selectedHiveId of
+                Just selectedId ->
+                    selectedId == hiveId
+
+                Nothing ->
+                    True
+
+        parseMarker treatment =
+            case parseDay treatment.dateFrom of
+                Just startDay ->
+                    let
+                        maybeEnd =
+                            case treatment.dateTo of
+                                Just rawEnd ->
+                                    parseDay rawEnd
+
+                                Nothing ->
+                                    Just startDay
+                    in
+                    case maybeEnd of
+                        Just endDay ->
+                            let
+                                normalizedEnd =
+                                    Basics.max startDay endDay
+                            in
+                            Just
+                                { hiveId = treatment.hiveId
+                                , hiveName = treatment.hiveName
+                                , label = treatment.label
+                                , dateFrom = treatment.dateFrom
+                                , dateTo =
+                                    case treatment.dateTo of
+                                        Just rawEnd ->
+                                            rawEnd
+
+                                        Nothing ->
+                                            treatment.dateFrom
+                                , startDay = startDay
+                                , endDay = normalizedEnd
+                                , isRange = normalizedEnd > startDay
+                                }
+
+                        Nothing ->
+                            Nothing
+
+                Nothing ->
+                    Nothing
+
+        intersectsRange marker =
+            case xRange of
+                Just ( mn, mx ) ->
+                    marker.endDay >= mn && marker.startDay <= mx
+
+                Nothing ->
+                    False
+    in
+    model.treatments
+        |> List.filter (\treatment -> selected treatment.hiveId)
+        |> List.filterMap parseMarker
+        |> List.filter intersectsRange
+
+
 palette : List String
 palette =
     [ "#ef4444", "#f97316", "#eab308", "#84cc16", "#22c55e", "#10b981", "#14b8a6", "#06b6d4", "#0ea5e9", "#3b82f6", "#6366f1", "#a855f7", "#d946ef" ]
@@ -225,8 +313,14 @@ chartView model =
                     xRange =
                         xAxisRange model.dateFrom model.dateTo (List.map .x validPoints)
 
+                    treatmentMarkers =
+                        visibleTreatments model xRange
+
+                    hasChart =
+                        hasData || (not (List.isEmpty treatmentMarkers) && xRange /= Nothing)
+
                     thresholdAlarmMax =
-                        if not (isSingleMethodView model) then
+                        if not hasData || not (isSingleMethodView model) then
                             0
 
                         else
@@ -238,7 +332,7 @@ chartView model =
                                     0
 
                     safeCurve =
-                        if not (isSingleMethodView model) then
+                        if not hasData || not (isSingleMethodView model) then
                             []
 
                         else
@@ -250,7 +344,7 @@ chartView model =
                                     []
 
                     alarmCurve =
-                        if not (isSingleMethodView model) then
+                        if not hasData || not (isSingleMethodView model) then
                             []
 
                         else
@@ -299,7 +393,7 @@ chartView model =
                 in
                 div []
                     [ dateFilterEl model
-                    , if hasData then
+                    , if hasChart then
                         div
                             [ style "width" "100%"
                             , style "overflow" "hidden"
@@ -320,8 +414,10 @@ chartView model =
                                 , g []
                                     [ axesEl model margin plotWidth plotHeight xTicks yTicks xPos yPos
                                     , g [ attribute "clip-path" "url(#varroa-clip)" ]
-                                    (thresholdZonesEl model margin plotWidth plotHeight xPos yPos safeCurve alarmCurve
+                                    (treatmentRangesEl model treatmentMarkers xRange xPos margin plotHeight
+                                        ++ thresholdZonesEl model margin plotWidth plotHeight xPos yPos safeCurve alarmCurve
                                         ++ thresholdLinesEl model xPos yPos safeCurve alarmCurve
+                                        ++ treatmentMarkersEl model treatmentMarkers xPos margin plotHeight
                                         ++ List.concatMap
                                             (\s ->
                                                 case s.trend of
@@ -341,7 +437,7 @@ chartView model =
 
                       else
                         emptyStateView model
-                    , lineLegendEl series model
+                    , lineLegendEl series treatmentMarkers model
                     , methodSelectorEl model
                     , legendEl series model
                     , doublingSummary series model
@@ -751,6 +847,151 @@ thresholdLinesEl model xPos yPos safeCurve alarmCurve =
         ]
 
 
+treatmentColor : ChartModel msg -> String
+treatmentColor model =
+    if model.darkMode then
+        "#c4b5fd"
+
+    else
+        "#7c3aed"
+
+
+treatmentRangeColor : ChartModel msg -> String
+treatmentRangeColor model =
+    if model.darkMode then
+        "#4c1d95"
+
+    else
+        "#ddd6fe"
+
+
+treatmentRangeOpacity : ChartModel msg -> String
+treatmentRangeOpacity model =
+    if model.darkMode then
+        "0.45"
+
+    else
+        "0.65"
+
+
+clampDay : ( Float, Float ) -> Float -> Float
+clampDay ( mn, mx ) day =
+    Basics.max mn (Basics.min mx day)
+
+
+treatmentRangesEl : ChartModel msg -> List TreatmentMarker -> Maybe ( Float, Float ) -> (Float -> Float) -> { top : Int, right : Int, bottom : Int, left : Int } -> Float -> List (Svg msg)
+treatmentRangesEl model markers xRange xPos margin plotHeight =
+    let
+        top =
+            toFloat margin.top
+
+        bottom =
+            top + plotHeight
+
+        rangeEl marker =
+            case xRange of
+                Just bounds ->
+                    let
+                        startX =
+                            xPos (clampDay bounds marker.startDay)
+
+                        endX =
+                            xPos (clampDay bounds marker.endDay)
+
+                        left =
+                            Basics.min startX endX
+
+                        width =
+                            Basics.max 1 (abs (endX - startX))
+
+                        titleText =
+                            marker.hiveName ++ ": " ++ marker.label ++ " (" ++ marker.dateFrom ++ " – " ++ marker.dateTo ++ ")"
+                    in
+                    Just
+                        (g
+                            [ attribute "data-testid" "varroa-treatment-range-group"
+                            , attribute "data-hive-id" marker.hiveId
+                            , attribute "data-start" marker.dateFrom
+                            , attribute "data-end" marker.dateTo
+                            ]
+                            [ Svg.title [] [ Svg.text titleText ]
+                            , rect
+                                [ SvgAttr.x (floatToStr left)
+                                , SvgAttr.y (floatToStr top)
+                                , SvgAttr.width (floatToStr width)
+                                , SvgAttr.height (floatToStr plotHeight)
+                                , SvgAttr.fill (treatmentRangeColor model)
+                                , attribute "fill-opacity" (treatmentRangeOpacity model)
+                                , attribute "stroke" (treatmentColor model)
+                                , attribute "stroke-width" "1"
+                                , attribute "stroke-dasharray" "4,3"
+                                , attribute "data-testid" "varroa-treatment-range"
+                                , attribute "data-hive-id" marker.hiveId
+                                , attribute "data-start" marker.dateFrom
+                                , attribute "data-end" marker.dateTo
+                                ]
+                                []
+                            ]
+                        )
+
+                Nothing ->
+                    Nothing
+    in
+    markers
+        |> List.filter .isRange
+        |> List.filterMap rangeEl
+
+
+treatmentMarkersEl : ChartModel msg -> List TreatmentMarker -> (Float -> Float) -> { top : Int, right : Int, bottom : Int, left : Int } -> Float -> List (Svg msg)
+treatmentMarkersEl model markers xPos margin plotHeight =
+    let
+        top =
+            toFloat margin.top
+
+        bottom =
+            top + plotHeight
+
+        markerEl marker =
+            let
+                x =
+                    xPos marker.startDay
+
+                titleText =
+                    marker.hiveName ++ ": " ++ marker.label ++ " – " ++ marker.dateFrom
+            in
+            g
+                [ attribute "data-testid" "varroa-treatment-marker-group"
+                , attribute "data-hive-id" marker.hiveId
+                , attribute "data-date" marker.dateFrom
+                ]
+                [ Svg.title [] [ Svg.text titleText ]
+                , line
+                    [ SvgAttr.x1 (floatToStr x)
+                    , SvgAttr.y1 (floatToStr top)
+                    , SvgAttr.x2 (floatToStr x)
+                    , SvgAttr.y2 (floatToStr bottom)
+                    , SvgAttr.stroke (treatmentColor model)
+                    , attribute "stroke-width" "2"
+                    , attribute "stroke-dasharray" "5,3"
+                    , attribute "data-testid" "varroa-treatment-marker"
+                    , attribute "data-hive-id" marker.hiveId
+                    , attribute "data-date" marker.dateFrom
+                    ]
+                    []
+                , circle
+                    [ SvgAttr.cx (floatToStr x)
+                    , SvgAttr.cy (floatToStr (top + 8.0))
+                    , SvgAttr.r "4"
+                    , SvgAttr.fill (treatmentColor model)
+                    ]
+                    []
+                ]
+    in
+    markers
+        |> List.filter (\marker -> not marker.isRange)
+        |> List.map markerEl
+
+
 trendPath : HiveSeries -> { curve : List Pt, doublingWeeks : Maybe Float } -> (Float -> Float) -> (Float -> Float) -> Svg msg
 trendPath series trend xPos yPos =
     path
@@ -794,14 +1035,20 @@ pointsEl series xPos yPos model =
     g [] (List.map pointEl series.points)
 
 
-lineLegendEl : List HiveSeries -> ChartModel msg -> Html msg
-lineLegendEl series model =
+lineLegendEl : List HiveSeries -> List TreatmentMarker -> ChartModel msg -> Html msg
+lineLegendEl series treatments model =
     let
         hasPoints =
             List.any (\s -> not (List.isEmpty s.points)) series
 
         hasTrend =
             List.any (\s -> s.trend /= Nothing) series
+
+        hasOneDayTreatment =
+            List.any (\marker -> not marker.isRange) treatments
+
+        hasRangeTreatment =
+            List.any .isRange treatments
 
         showThresholdLegend =
             hasPoints
@@ -834,7 +1081,7 @@ lineLegendEl series model =
             else
                 []
     in
-    if hasPoints || hasTrend || showReference then
+    if hasPoints || hasTrend || showReference || hasOneDayTreatment || hasRangeTreatment then
         div
             [ style "display" "flex"
             , style "flex-direction" "column"
@@ -887,6 +1134,16 @@ lineLegendEl series model =
                     (item "varroa-legend-zone-danger"
                         (legendZoneSample (thresholdZoneColor model "danger"))
                         (model.localize "Strefa ryzyka")
+                    )
+                ++ whenItem hasOneDayTreatment
+                    (item "varroa-legend-treatment-marker"
+                        (legendTreatmentMarkerSample model)
+                        (model.localize "Zabieg leczenia warrozy (jednodniowy)")
+                    )
+                ++ whenItem hasRangeTreatment
+                    (item "varroa-legend-treatment-range"
+                        (legendTreatmentRangeSample model)
+                        (model.localize "Zabieg leczenia warrozy (okres od–do)")
                     )
             )
 
@@ -966,6 +1223,43 @@ legendPointSample color =
             ]
             []
         ]
+
+
+legendTreatmentMarkerSample : ChartModel msg -> Html msg
+legendTreatmentMarkerSample model =
+    Svg.svg
+        [ SvgAttr.viewBox "0 0 36 12"
+        , SvgAttr.width "36"
+        , SvgAttr.height "12"
+        , attribute "aria-hidden" "true"
+        , attribute "data-testid" "varroa-legend-treatment-marker-sample"
+        ]
+        [ Svg.line
+            [ SvgAttr.x1 "18"
+            , SvgAttr.y1 "1"
+            , SvgAttr.x2 "18"
+            , SvgAttr.y2 "11"
+            , SvgAttr.stroke (treatmentColor model)
+            , attribute "stroke-width" "2"
+            , attribute "stroke-dasharray" "3,2"
+            ]
+            []
+        ]
+
+
+legendTreatmentRangeSample : ChartModel msg -> Html msg
+legendTreatmentRangeSample model =
+    div
+        [ attribute "aria-hidden" "true"
+        , attribute "data-testid" "varroa-legend-treatment-range-sample"
+        , style "width" "36px"
+        , style "height" "12px"
+        , style "background" (treatmentRangeColor model)
+        , style "border" ("1px dashed " ++ treatmentColor model)
+        , style "box-sizing" "border-box"
+        , style "flex-shrink" "0"
+        ]
+        []
 
 
 methodSelectorEl : ChartModel msg -> Html msg

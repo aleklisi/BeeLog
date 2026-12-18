@@ -82,7 +82,7 @@ privacyPolicyView t model =
                     , style "float" "right"
                     ]
                     [ text "✕" ]
-                , h2 [ id "privacy-policy-title" ] [ text titleText ]
+                , h2 [ id "privacy-policy-title", class "text-2xl font-bold" ] [ text titleText ]
                 , p []
                     [ text
                         (if t.isEnglish then

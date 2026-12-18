@@ -1,5 +1,6 @@
 module I18n.Common exposing (CommonTranslations, english, localizeCommon, polish, translationValues)
 
+import String
 import Types.Language exposing (Language(..))
 
 
@@ -15,6 +16,11 @@ type alias CommonTranslations =
     , loginTitle : String
     , loginDescription : String
     , loginButton : String
+    , accessDeniedTitle : String
+    , accessDeniedMessage : String -> String
+    , accessConfigErrorTitle : String
+    , accessConfigErrorMessage : String
+    , loggedInAs : String
     , logout : String
     , mainNavigation : String
     , menu : String
@@ -41,12 +47,12 @@ type alias CommonTranslations =
 
 polish : CommonTranslations
 polish =
-    { localize = localizeCommon PL, isEnglish = False, back = "← Powrót", settings = "⚙️ Ustawienia", commercialApiaries = "Pasieczyska towarowe", matingApiaries = "Trutowiska", queen = "Matka", noQueen = "Brak matki", loginTitle = "Witaj w BeeLog", loginDescription = "Zarządzaj pasieką, ulami i notatkami głosowymi w terenie.", loginButton = "Zaloguj przez Google", logout = "Wyloguj się", mainNavigation = "Nawigacja główna", menu = "Menu główne", toDo = "Zadania do zrobienia", add = "Dodaj", save = "Zapisz", cancel = "Anuluj", delete = "Usuń", edit = "Edytuj", enabled = "Włączony", remove = "Usuń", frameType = "Typ ramki:", moveUp = "Przesuń w górę", moveDown = "Przesuń w dół", queenRearing = "Hodowla matek", moveMatingHive = "Przenieś ulik na inne trutowisko", profileNotFound = "Nie znaleziono profilu", directoryTitle = "Nasze pasieki", directoryEmpty = "Brak opublikowanych profili. Wróć później.", directoryLoading = "Ładowanie katalogu…", directoryError = "Nie udało się pobrać katalogu. Spróbuj ponownie." }
+    { localize = localizeCommon PL, isEnglish = False, back = "← Powrót", settings = "⚙️ Ustawienia", commercialApiaries = "Pasieczyska towarowe", matingApiaries = "Trutowiska", queen = "Matka", noQueen = "Brak matki", loginTitle = "Witaj w BeeLog", loginDescription = "Zarządzaj pasieką, ulami i notatkami głosowymi w terenie.", loginButton = "Zaloguj przez Google", accessDeniedTitle = "Brak dostępu", accessDeniedMessage = \adminEmail -> if String.trim adminEmail == "" then "Nie masz dostępu do aplikacji, z prośbą o dostęp napisz do administratora" else "Nie masz dostępu do aplikacji, z prośbą o dostęp napisz do " ++ String.trim adminEmail, accessConfigErrorTitle = "Błąd konfiguracji dostępu", accessConfigErrorMessage = "Konfiguracja kontroli dostępu jest niedostępna lub niepoprawna. Skontaktuj się z administratorem aplikacji.", loggedInAs = "Zalogowane konto:", logout = "Wyloguj się", mainNavigation = "Nawigacja główna", menu = "Menu główne", toDo = "Zadania do zrobienia", add = "Dodaj", save = "Zapisz", cancel = "Anuluj", delete = "Usuń", edit = "Edytuj", enabled = "Włączony", remove = "Usuń", frameType = "Typ ramki:", moveUp = "Przesuń w górę", moveDown = "Przesuń w dół", queenRearing = "Hodowla matek", moveMatingHive = "Przenieś ulik na inne trutowisko", profileNotFound = "Nie znaleziono profilu", directoryTitle = "Nasze pasieki", directoryEmpty = "Brak opublikowanych profili. Wróć później.", directoryLoading = "Ładowanie katalogu…", directoryError = "Nie udało się pobrać katalogu. Spróbuj ponownie." }
 
 
 english : CommonTranslations
 english =
-    { localize = localizeCommon EN, isEnglish = True, back = "← Back", settings = "⚙️ Settings", commercialApiaries = "Commercial Apiaries", matingApiaries = "Mating Apiaries", queen = "Queen", noQueen = "No queen", loginTitle = "Welcome to BeeLog", loginDescription = "Manage your apiary, hives and voice notes in the field.", loginButton = "Sign in with Google", logout = "Log out", mainNavigation = "Main navigation", menu = "Main menu", toDo = "To-Do", add = "Add", save = "Save", cancel = "Cancel", delete = "Delete", edit = "Edit", enabled = "Enabled", remove = "Remove", frameType = "Frame type:", moveUp = "Move up", moveDown = "Move down", queenRearing = "Queen rearing", moveMatingHive = "Move mating hive to another apiary", profileNotFound = "Profile not found", directoryTitle = "Our apiaries", directoryEmpty = "No published profiles yet. Come back later.", directoryLoading = "Loading directory…", directoryError = "Could not load directory. Please try again." }
+    { localize = localizeCommon EN, isEnglish = True, back = "← Back", settings = "⚙️ Settings", commercialApiaries = "Commercial Apiaries", matingApiaries = "Mating Apiaries", queen = "Queen", noQueen = "No queen", loginTitle = "Welcome to BeeLog", loginDescription = "Manage your apiary, hives and voice notes in the field.", loginButton = "Sign in with Google", accessDeniedTitle = "Access denied", accessDeniedMessage = \adminEmail -> if String.trim adminEmail == "" then "You do not have access to the application. To request access, contact the administrator." else "You do not have access to the application. To request access, write to " ++ String.trim adminEmail, accessConfigErrorTitle = "Access configuration error", accessConfigErrorMessage = "The access-control configuration is missing or invalid. Contact the application administrator.", loggedInAs = "Signed in account:", logout = "Log out", mainNavigation = "Main navigation", menu = "Main menu", toDo = "To-Do", add = "Add", save = "Save", cancel = "Cancel", delete = "Delete", edit = "Edit", enabled = "Enabled", remove = "Remove", frameType = "Frame type:", moveUp = "Move up", moveDown = "Move down", queenRearing = "Queen rearing", moveMatingHive = "Move mating hive to another apiary", profileNotFound = "Profile not found", directoryTitle = "Our apiaries", directoryEmpty = "No published profiles yet. Come back later.", directoryLoading = "Loading directory…", directoryError = "Could not load directory. Please try again." }
 
 
 localizeCommon : Language -> String -> String
@@ -245,4 +251,4 @@ localizeCommon language value =
 
 translationValues : CommonTranslations -> List String
 translationValues t =
-    [t.back, t.settings, t.commercialApiaries, t.matingApiaries, t.queen, t.noQueen, t.loginTitle, t.loginDescription, t.loginButton, t.logout, t.mainNavigation, t.menu, t.toDo, t.add, t.save, t.cancel, t.delete, t.edit, t.enabled, t.remove, t.frameType, t.moveUp, t.moveDown, t.queenRearing, t.moveMatingHive, t.profileNotFound, t.directoryTitle, t.directoryEmpty, t.directoryLoading, t.directoryError]
+    [t.back, t.settings, t.commercialApiaries, t.matingApiaries, t.queen, t.noQueen, t.loginTitle, t.loginDescription, t.loginButton, t.accessDeniedTitle, t.accessDeniedMessage "admin@example.com", t.accessConfigErrorTitle, t.accessConfigErrorMessage, t.loggedInAs, t.logout, t.mainNavigation, t.menu, t.toDo, t.add, t.save, t.cancel, t.delete, t.edit, t.enabled, t.remove, t.frameType, t.moveUp, t.moveDown, t.queenRearing, t.moveMatingHive, t.profileNotFound, t.directoryTitle, t.directoryEmpty, t.directoryLoading, t.directoryError]

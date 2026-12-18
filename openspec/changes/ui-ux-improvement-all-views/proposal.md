@@ -33,24 +33,41 @@ Nowe katalogi w `openspec/specs/ui-ux-*/` oraz `openspec/changes/ui-ux-improveme
 
 ## Widoki objęte serią speców (jeden spec na widok)
 
-1. `ui-ux-landing-view` — strona startowa / logowanie (widok publiczny, wylogowany)
-2. `ui-ux-apiary-list` — lista pasieczysk (komercyjne i weselne)
-3. `ui-ux-commercial-hive-list` — ule w obrębie pasieki towarowej (`PasieczyskoTowarowe`)
-4. `ui-ux-hive-detail` — karta ula towarowego (edytor korpusów, notatki, matka, NFC)
-5. `ui-ux-mating-apiary-list` — lista ulików weselnych (`Trutowisko`) i sekcja Zapotrzebowanie
-6. `ui-ux-mating-hive-detail` — karta uлика weselnego (oś czasu, stany przejść, historia)
-7. `ui-ux-queen-rearing` — hodowla matek: partie, szczegóły partii, kalendarz, analiza, komasowanie, Trello
-8. `ui-ux-queen-rearing-resources` — zasoby hodowlane (matki hodowlane, ramki hodowlane)
+Specy już istniejące (utworzone 2026-12-10, katalog `openspec/specs/ui-ux-*/`):
+
+1. `ui-ux-landing-view` — strona startowa / logowanie (widok publiczny, wylogowany): `Landing`, `Login`
+2. `ui-ux-apiary-list` — lista pasieczysk (panel: pasieki, trutowiska, pasieczyska towarowe): widok `ApiaryList` obsługuje trasy `Apiaries`, `MatingApiaries`, `CommercialApiaries`
+3. `ui-ux-commercial-hive-list` — ule w obrębie pasieki towarowej (`PasieczyskoTowarowe` / trasa `HiveList`): karty uli, reorder, „Pokaż więcej”
+4. `ui-ux-hive-detail` — karta ula towarowego (`HiveDetail`): pasek zakładek (`commercial-hive-detail-tabs`), edytor korpusów, notatki, matka, NFC, panele Varroa i ramka pracy, formularz oceny hodowlanej
+5. `ui-ux-mating-apiary-list` — trutowisko / lista ulików weselnych (`Trutowisko`) i sekcja Zapotrzebowanie: zakładki Trutowiska / Zapotrzebowanie
+6. `ui-ux-mating-hive-detail` — karta uлика weselnego (`UlikDetail`): oś czasu, stany przejść, historia
+7. `ui-ux-queen-rearing` — hodowla matek: partie, szczegóły partii, kalendarz, analiza, komasowanie, Trello (subwidoki `BatchDetail`, `BatchTimeline`, `Calendar`, `Export`, `ResourceAssignment`, `TrelloSection`)
+8. `ui-ux-queen-rearing-resources` — zasoby hodowlane (matki hodowlane, ramki hodowlane) + szczegóły zasobu
 9. `ui-ux-queen-availability` — dzienna dostępność matek linii hodowlanych
 10. `ui-ux-performance` — analiza wydajności pasieczysk i serii
 11. `ui-ux-todo-view` — widok zadań do zrobienia (pilne zadania i problemy)
-12. `ui-ux-settings` — ustawienia i konto (profil publiczny, moduły, zgody, Trello)
+12. `ui-ux-settings` — ustawienia i konto (profil publiczny, moduły, zgody, Trello): zakładki sekcji pasiek i trutowisk
 13. `ui-ux-public-directory` — publiczny katalog pasiek z mapą
 14. `ui-ux-public-profile` — publiczny profil pszczelarza (podgląd i edycja)
 
+Nowe widoki i powierzchnie UI, które pojawiły się po proposali i wymagają własnych speców:
+
+15. `ui-ux-access` — widoki dostępu (`AccessDenied` „Brak dostępu”, `AccessConfigError` „Błąd konfiguracji dostępu”) — efekt zmiany allowlisty e-mail (`allowed-emails-login-restriction`)
+16. `ui-ux-not-found` — strona 404 (`NotFound`)
+17. `ui-ux-layout` — powierzchnie wspólne wszystkich widoków: nagłówek `Header`, powiadomienia `Notifications`, wspólne modale `Modals`, baner zgody `ConsentBanner`, polityka prywatności `PrivacyPolicy`
+
+Zaktualizowane widoki (kod zmienił się od proposali — specy do zaktualizowania):
+- `ui-ux-hive-detail`: pasek zakładek, panele Varroa/ramka pracy/HiveNotes, formularz oceny hodowlanej
+- `ui-ux-settings`: zakładki sekcji pasiek i trutowisk
+- `ui-ux-queen-rearing`: subwidoki partii (szczegóły, kalendarz, eksport, zasoby, Trello)
+- `ui-ux-mating-apiary-list`: zakładki Trutowiska / Zapotrzebowanie
+
+Każdy nowy spec odnosi się do `openspec/specs/ui-responsive-layout/spec.md` zamiast redefiniować globalne zasady responsywności.
+
 ## Definition of Done
 
-- Każdy widok z listy powyżej ma własny spec w `openspec/specs/ui-ux-*/spec.md`.
+- Każdy widok z listy powyżej ma własny spec w `openspec/specs/ui-ux-*/spec.md` (14 już istnieje; 15–17 do przygotowania).
+- Zaktualizowane specy (`ui-ux-hive-detail`, `ui-ux-settings`, `ui-ux-queen-rearing`, `ui-ux-mating-apiary-list`) uwzględniają nowe zakładki, panele i subwidoki.
 - Każde wymaganie ma co najmniej jeden scenariusz z `WHEN`/`THEN`/`AND`.
 - Wszystkie specy przechodzą `openspec validate --all --strict` (`make test_openspec`).
 - Każdy spec odnosi się do `ui-responsive-layout` w kwestii telefon vs laptop.

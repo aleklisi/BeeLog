@@ -29,6 +29,8 @@ updateData msg model =
                         , notes = []
                         , notesByHive = Dict.empty
                         , viewHistory = []
+                        , accessEmail = ""
+                        , accessAdminEmail = ""
                       }
                     , Cmd.none
                     )
@@ -62,6 +64,8 @@ updateData msg model =
                         , todoLoaded = False
                         , viewHistory = []
                         , queenRearingLoaded = False
+                        , accessEmail = ""
+                        , accessAdminEmail = ""
                       }
                     , Cmd.batch
                         [ jsSetActiveView [ "apiaries", "apiaries-details" ]

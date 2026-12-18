@@ -47,6 +47,9 @@ port jsCreateApiary : { name : String, apiaryType : String, uid : String } -> Cm
 port jsUpdateApiary : { apiaryId : String, name : String, varroaMonitoringMethod : String, pollenBottomTrapIntervalDays : Int, pollenTopTrapIntervalDays : Int, pollenTrappingEnabled : Bool } -> Cmd msg
 
 
+port jsApplyApiaryPollenTrap : { apiaryId : String, trap : String, date : String } -> Cmd msg
+
+
 port jsWriteNfc : String -> Cmd msg
 
 
@@ -301,6 +304,12 @@ port jsSetAnalyticsUserProperties : { appLanguage : String, usesQueenRearing : S
 
 
 port authStateChanged : ({ uid : String, email : String } -> msg) -> Sub msg
+
+
+port accessDenied : ({ email : String, adminEmail : String } -> msg) -> Sub msg
+
+
+port accessConfigError : ({ email : String, adminEmail : String } -> msg) -> Sub msg
 
 
 port apiariesReceived : (Value -> msg) -> Sub msg

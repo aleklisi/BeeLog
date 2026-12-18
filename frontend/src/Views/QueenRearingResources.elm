@@ -27,98 +27,6 @@ queenRearingResourcesView t model =
         formValue kind key =
             Dict.get (kind ++ "." ++ key) model.queenRearingForm |> Maybe.withDefault ""
 
-        sectionCard section title emoji count testId content =
-            let
-                expanded =
-                    List.member section model.expandedSettingsSections
-
-                sectionBorderColor =
-                    if model.darkMode then
-                        "#444"
-
-                    else
-                        "#ddd"
-            in
-            div [ class "flex flex-col", attribute "data-testid" ("qr-resource-section-" ++ testId) ]
-                [ button
-                    [ class "settings-secondary-action settings-section-toggle"
-                    , onClick (ToggleSettingsSection section)
-                    , style "display" "flex"
-                    , style "align-items" "center"
-                    , style "justify-content" "space-between"
-                    , style "width" "100%"
-                    , style "border-bottom" ("2px solid " ++ sectionBorderColor)
-                    , style "padding" "0 0 8px 0"
-                    , style "margin-bottom"
-                        (if expanded then
-                            "16px"
-
-                         else
-                            "0"
-                        )
-                    , style "cursor" "pointer"
-                    , style "text-align" "left"
-                    , attribute "aria-expanded"
-                        (if expanded then
-                            "true"
-
-                         else
-                            "false"
-                        )
-                    , attribute "data-testid" ("qr-resource-toggle-" ++ testId)
-                    ]
-                    [ h2
-                        [ style "margin" "0"
-                        , style "color"
-                            (if model.darkMode then
-                                "#ffffff"
-
-                             else
-                                "#2c3e50"
-                            )
-                        ]
-                        [ text (emoji ++ " " ++ title) ]
-                    , span
-                        [ class "inline-flex items-center gap-2"
-                        , style "flex-shrink" "0"
-                        ]
-                        [ span [ class "rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-700 dark:bg-slate-800 dark:text-slate-200" ] [ text (String.fromInt count) ]
-                        , span
-                            [ style "display" "inline-flex"
-                            , style "align-items" "center"
-                            , style "justify-content" "center"
-                            , style "width" "28px"
-                            , style "height" "28px"
-                            , style "border-radius" "50%"
-                            , style "border" ("1px solid " ++ sectionBorderColor)
-                            , style "font-size" "14px"
-                            , style "color"
-                                (if model.darkMode then
-                                    "#ffffff"
-
-                                 else
-                                    "#2c3e50"
-                                )
-                            , style "flex-shrink" "0"
-                            , attribute "aria-hidden" "true"
-                            ]
-                            [ text
-                                (if expanded then
-                                    "∧"
-
-                                 else
-                                    "∨"
-                                )
-                            ]
-                        ]
-                    ]
-                , if expanded then
-                    div [ class "flex flex-col gap-4", attribute "data-testid" ("qr-resource-content-" ++ testId) ] content
-
-                  else
-                    text ""
-                ]
-
         inputClass =
             "min-h-11 w-full rounded-md border px-3 py-2 text-sm "
                 ++ (if model.darkMode then
@@ -230,6 +138,47 @@ queenRearingResourcesView t model =
         breederRows =
             List.map (\queen -> row queen.id (String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line ++ " · " ++ tr queen.markingColor (markingColorLabel queen.markingColor) ++ " " ++ queen.markingCode) "breederQueens") model.queenRearingData.breederQueens
 
+        starterRows =
+            List.map
+                (\colony ->
+                    row colony.id
+                        ((if colony.name == "" then
+                            ""
+
+                          else
+                            colony.name ++ " · "
+                         )
+                            ++ String.fromInt colony.hiveNumber
+                        )
+                        "starterColonies"
+                )
+                model.queenRearingData.starterColonies
+
+        finisherRows =
+            List.map
+                (\colony ->
+                    row colony.id
+                        ((if colony.name == "" then
+                            ""
+
+                          else
+                            colony.name ++ " · "
+                         )
+                            ++ String.fromInt colony.hiveNumber
+                        )
+                        "finisherColonies"
+                )
+                model.queenRearingData.finisherColonies
+
+        frameRows =
+            List.map
+                (\frame ->
+                    row frame.id
+                        (frame.number ++ " · " ++ String.fromInt frame.larvaeCount ++ " " ++ tr "larvae" "larw")
+                        "breedingFrames"
+                )
+                model.queenRearingData.breedingFrames
+
         listing records =
             if List.isEmpty records then
                 p [ class "py-3 text-sm text-slate-500 dark:text-slate-400" ] [ text (tr "No resources yet." "Brak zasobów.") ]
@@ -237,8 +186,56 @@ queenRearingResourcesView t model =
             else
                 div [] records
 
-        card section title emoji kind count rows =
-            sectionCard section title emoji count kind (editor kind :: [ listing rows ])
+        tabContent kind rows =
+            div [ class "flex flex-col gap-4", attribute "data-testid" ("qr-resource-section-" ++ kind) ]
+                (editor kind :: [ listing rows ])
+
+        tabButton tab testId label count =
+            let
+                isActive =
+                    model.queenRearingResourcesTab == tab
+            in
+            button
+                [ onClick (SetQueenRearingResourcesTab tab)
+                , type_ "button"
+                , attribute "data-testid" ("qr-resources-tab-" ++ testId)
+                , attribute "aria-pressed"
+                    (if isActive then
+                        "true"
+
+                     else
+                        "false"
+                    )
+                , class
+                    ("qr-custom-btn inline-flex min-h-11 items-center gap-2 px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 "
+                        ++ (if isActive then
+                                "bg-emerald-700 text-white shadow-sm"
+
+                            else if model.darkMode then
+                                "bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/50 border border-emerald-800"
+
+                            else
+                                "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300"
+                           )
+                    )
+                ]
+                [ span [] [ text label ]
+                , span
+                    [ class
+                        ("rounded-full px-2 py-0.5 text-xs "
+                            ++ (if isActive then
+                                    "bg-white/20 text-white"
+
+                                else if model.darkMode then
+                                    "bg-emerald-800 text-emerald-200"
+
+                                else
+                                    "bg-emerald-200 text-emerald-800"
+                               )
+                        )
+                    ]
+                    [ text (String.fromInt count) ]
+                ]
     in
     case model.viewState of
         QueenResourceDetailView info ->
@@ -463,60 +460,24 @@ queenRearingResourcesView t model =
                     [ h2 [ class "m-0 text-2xl font-bold" ] [ text (tr "Queen rearing resources" "Zasoby hodowli matek") ]
                     , Ui.backButton [] (NavigateBack QueenRearingView) (tr "← Queen rearing" "← Hodowla matek")
                     ]
-                , card SectionBreederQueens (tr "Breeder queens" "Matki reprodukcyjne") "👑" "breederQueens" (List.length model.queenRearingData.breederQueens) breederRows
-                , card SectionStarters
-                    (tr "Starter colonies" "Startery")
-                    "🐝"
-                    "starterColonies"
-                    (List.length model.queenRearingData.starterColonies)
-                    (List.map
-                        (\colony ->
-                            row colony.id
-                                ((if colony.name == "" then
-                                    ""
+                , div [ class "mb-4 flex flex-wrap gap-2", attribute "data-testid" "qr-resources-view-switcher" ]
+                    [ tabButton QRResourcesTabBreederQueens "breederQueens" (tr "Breeder queens" "Matki reproduktorki") (List.length model.queenRearingData.breederQueens)
+                    , tabButton QRResourcesTabStarters "starterColonies" (tr "Starter colonies" "Startery") (List.length model.queenRearingData.starterColonies)
+                    , tabButton QRResourcesTabFinishers "finisherColonies" (tr "Finisher colonies" "Finishery") (List.length model.queenRearingData.finisherColonies)
+                    , tabButton QRResourcesTabBreedingFrames "breedingFrames" (tr "Breeding frames" "Ramki hodowlane") (List.length model.queenRearingData.breedingFrames)
+                    ]
+                , case model.queenRearingResourcesTab of
+                    QRResourcesTabBreederQueens ->
+                        tabContent "breederQueens" breederRows
 
-                                  else
-                                    colony.name ++ " · "
-                                 )
-                                    ++ String.fromInt colony.hiveNumber
-                                )
-                                "starterColonies"
-                        )
-                        model.queenRearingData.starterColonies
-                    )
-                , card SectionFinishers
-                    (tr "Finisher colonies" "Finishery")
-                    "🍯"
-                    "finisherColonies"
-                    (List.length model.queenRearingData.finisherColonies)
-                    (List.map
-                        (\colony ->
-                            row colony.id
-                                ((if colony.name == "" then
-                                    ""
+                    QRResourcesTabStarters ->
+                        tabContent "starterColonies" starterRows
 
-                                  else
-                                    colony.name ++ " · "
-                                 )
-                                    ++ String.fromInt colony.hiveNumber
-                                )
-                                "finisherColonies"
-                        )
-                        model.queenRearingData.finisherColonies
-                    )
-                , card SectionBreedingFrames
-                    (tr "Breeding frames" "Ramki hodowlane")
-                    "🖼️"
-                    "breedingFrames"
-                    (List.length model.queenRearingData.breedingFrames)
-                    (List.map
-                        (\frame ->
-                            row frame.id
-                                (frame.number ++ " · " ++ String.fromInt frame.larvaeCount ++ " " ++ tr "larvae" "larw" ++ " · NFC: " ++ frame.nfcTagId)
-                                "breedingFrames"
-                        )
-                        model.queenRearingData.breedingFrames
-                    )
+                    QRResourcesTabFinishers ->
+                        tabContent "finisherColonies" finisherRows
+
+                    QRResourcesTabBreedingFrames ->
+                        tabContent "breedingFrames" frameRows
                 ]
 
 

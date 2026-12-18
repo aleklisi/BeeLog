@@ -227,23 +227,23 @@ test.describe('QueenRearingView (kalendarz)', { annotation: [{ type: 'openspec',
 
       // Setup resources
       await page.getByRole('button', { name: 'Zasoby' }).click();
-      await page.getByTestId('qr-resource-toggle-breederQueens').click();
+      await page.getByTestId('qr-resources-tab-breederQueens').click();
       const breederSection = page.getByTestId('qr-resource-section-breederQueens');
       await page.getByTestId('qr-input-breedLine').selectOption('car. Galicja');
       await breederSection.getByTestId('qr-input-breederQueens-hiveNumber').fill('10');
       await page.getByTestId('qr-resource-save-breederQueens').click();
 
-      await page.getByTestId('qr-resource-toggle-starterColonies').click();
+      await page.getByTestId('qr-resources-tab-starterColonies').click();
       const starterSection = page.getByTestId('qr-resource-section-starterColonies');
       await starterSection.getByTestId('qr-input-starterColonies-hiveNumber').fill('20');
       await page.getByTestId('qr-resource-save-starterColonies').click();
 
-      await page.getByTestId('qr-resource-toggle-finisherColonies').click();
+      await page.getByTestId('qr-resources-tab-finisherColonies').click();
       const finisherSection = page.getByTestId('qr-resource-section-finisherColonies');
       await finisherSection.getByTestId('qr-input-finisherColonies-hiveNumber').fill('30');
       await page.getByTestId('qr-resource-save-finisherColonies').click();
 
-      await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+      await page.getByTestId('qr-resources-tab-breedingFrames').click();
       const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
       await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-HANDOVER');
       await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');
@@ -329,10 +329,7 @@ test.describe('QueenRearingView (kalendarz)', { annotation: [{ type: 'openspec',
 
       // Check resource details calendar and rename
       await page.getByRole('button', { name: 'Zasoby' }).click();
-      const finisherToggle = page.getByTestId('qr-resource-toggle-finisherColonies');
-      if (await finisherToggle.getAttribute('aria-expanded') === 'false') {
-          await finisherToggle.click();
-      }
+      await page.getByTestId('qr-resources-tab-finisherColonies').click();
       const finisherCard = finisherSection.locator('[data-testid^="qr-resource-qr-"]').filter({ hasText: '30' });
       const finisherColonyId = await finisherCard.getAttribute('data-testid').then(id => id.replace('qr-resource-', ''));
       await finisherCard.getByTestId(`qr-resource-open-${finisherColonyId}`).click();

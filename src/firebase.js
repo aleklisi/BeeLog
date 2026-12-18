@@ -2,7 +2,7 @@
 import { initializeApp } from "firebase/app";
 import { getAnalytics, isSupported, logEvent, setAnalyticsCollectionEnabled, setUserProperties } from "firebase/analytics";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, deleteUser, connectAuthEmulator } from "firebase/auth";
-import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, limit, getDocs, getCountFromServer, onSnapshot, runTransaction, Timestamp, increment, connectFirestoreEmulator } from "firebase/firestore";
+import { getFirestore, collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, deleteField, query, where, orderBy, limit, getDocs, getCountFromServer, onSnapshot, runTransaction, Timestamp, increment, writeBatch, connectFirestoreEmulator } from "firebase/firestore";
 
 // Firebase environment selection: VITE_FIREBASE_ENV=dev (default) | prod
 const isProd = import.meta.env.VITE_FIREBASE_ENV === 'prod';
@@ -91,5 +91,6 @@ export {
   onSnapshot,
   runTransaction,
   Timestamp,
-  increment
+  increment,
+  writeBatch
 };

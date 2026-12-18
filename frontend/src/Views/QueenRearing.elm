@@ -61,7 +61,7 @@ queenRearingView t _ model =
     in
     div [ attribute "data-testid" "queen-rearing-view" ]
         [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center" ]
-            [ h2 []
+            [ h2 [ class "text-2xl font-bold" ]
                 [ text
                     (if english then
                         "Queen Rearing"

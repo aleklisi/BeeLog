@@ -1,4 +1,4 @@
-module Views.Trutowisko exposing (attentionReason, attentionReasons, attentionSummaryText, attentionUlikNames, ulikAttentionReasons, ulikListView, zapotrzebowanieSection)
+module Views.Trutowisko exposing (attentionReason, attentionReasons, attentionSummaryText, attentionUlikNames, ulikAttentionReasons, ulikListView, zapotrzebowanieSection, trutowskoTabs)
 
 import Html exposing (..)
 import Html.Attributes exposing (..)
@@ -99,6 +99,70 @@ validDateDays dateString =
                     Nothing
             )
 
+ulikStateFilterOptions : MatingApiaryTranslations -> List ( String, String )
+ulikStateFilterOptions t =
+    [ ( "bezmatek", t.localize "(B) Bezmatek" )
+    , ( "z_matecznikiem", t.localize "(M) Matecznik" )
+    , ( "matka_wygryziona", t.localize "(N) Matka nieunasienniona" )
+    , ( "pnu", t.localize "(PNU) Potencjalnie nieunasienniona" )
+    , ( "matka_czerwi", t.localize "(UNC) Matka unasienniona" )
+    , ( "punc", t.localize "(PUNC) Potencjalnie unasieniona czerwiąca" )
+    , ( "pusty_ulik", t.localize "(P) Pusty ulik" )
+    ]
+
+
+ulikStateFilterBar : MatingApiaryTranslations -> Model -> Html Msg
+ulikStateFilterBar t model =
+    let
+        isActive value =
+            model.ulikFilter == value
+
+        filterChip value label =
+            button
+                [ type_ "button"
+                , class
+                    ("note-tag-chip ulik-state-chip-"
+                        ++ value
+                        ++ (if isActive value then
+                                " is-selected"
+
+                            else
+                                ""
+                           )
+                    )
+                , attribute "aria-pressed"
+                    (if isActive value then
+                        "true"
+
+                     else
+                        "false"
+                    )
+                , onClick
+                    (SetUlikFilter
+                        (if value /= "all" && isActive value then
+                            "all"
+
+                         else
+                            value
+                        )
+                    )
+                , attribute "data-testid" ("ulik-filter-state-" ++ value)
+                ]
+                [ text label ]
+    in
+    div
+        [ class "note-tag-filter-bar"
+        , attribute "data-testid" "ulik-state-filter-bar"
+        , attribute "role" "group"
+        , attribute "aria-label" t.filterState
+        ]
+        ([ span [ class "note-tag-filter-label" ] [ text t.filterState ]
+         , filterChip "all" t.allStates
+         ]
+            ++ List.map (\( value, label ) -> filterChip value label) (ulikStateFilterOptions t)
+        )
+
+
 ulikListView : MatingApiaryTranslations -> User -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
 ulikListView t user info model =
     let
@@ -107,9 +171,6 @@ ulikListView t user info model =
         headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
         borderColor = if model.darkMode then "#333" else "#eee"
         metaBg = if model.darkMode then "#2d2d2d" else "#f1f2f6"
-        inputBg = if model.darkMode then "#2a2a2a" else "white"
-        inputColor = if model.darkMode then "#e0e0e0" else "#333"
-        inputBorder = if model.darkMode then "1px solid #444" else "1px solid #ccc"
 
         stateFilteredUliki =
             List.filter
@@ -130,64 +191,71 @@ ulikListView t user info model =
     div []
         [ Ui.pageHeader
             [ Ui.backButton [] (NavigateBack ApiariesView) t.back
-            , h2 [ style "margin" "0", style "color" headingColor ] [ text (t.localize "Trutowisko: " ++ info.apiaryName) ]
+            , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text (t.localize "Trutowisko: " ++ info.apiaryName) ]
             ]
             [ Ui.actionButton Ui.Secondary [ onClick (OpenPerformance "apiaries" (Just info.apiaryId)) ] [ text (if model.language == EN then "Mating performance" else "Wydajność unasienniania") ] ]
-        , div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "20px", style "flex-wrap" "wrap", style "gap" "12px" ]
-            [ Ui.actionGroup
-                [ Ui.actionButton Ui.Primary [ onClick OpenNewUlikModal ] [ text t.addMatingHive ]
-                ]
-            , div [ style "display" "flex", style "align-items" "center", style "gap" "16px", style "flex-wrap" "wrap" ]
-                [ label [ for "filter-action-required", style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "color" textColor, style "font-size" "14px", style "user-select" "none" ]
-                    [ input
-                        [ type_ "checkbox"
-                        , id "filter-action-required"
-                        , checked model.ulikActionRequiredOnly
-                        , onCheck (\_ -> ToggleUlikActionRequiredOnly)
-                        , style "cursor" "pointer"
-                        , style "width" "18px"
-                        , style "height" "18px"
-                        ]
-                        []
-                    , text (t.localize "Tylko wymagające akcji")
-                    ]
-                , div [ style "display" "flex", style "align-items" "center", style "gap" "8px" ]
-                    [ span [ style "color" textColor, style "font-size" "14px" ] [ text t.filterState ]
-                    , select [ onInput SetUlikFilter, attribute "data-testid" "ulik-filter-state", style "padding" "8px 12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px" ]
-                        [ option [ value "all", selected (model.ulikFilter == "all") ] [ text t.allStates ]
-                        , option [ value "bezmatek", selected (model.ulikFilter == "bezmatek") ] [ text (t.localize "(B) Bezmatek") ]
-                        , option [ value "z_matecznikiem", selected (model.ulikFilter == "z_matecznikiem") ] [ text (t.localize "(M) Matecznik") ]
-                        , option [ value "matka_wygryziona", selected (model.ulikFilter == "matka_wygryziona") ] [ text (t.localize "(N) Matka nieunasienniona") ]
-                        , option [ value "pnu", selected (model.ulikFilter == "pnu") ] [ text (t.localize "(PNU) Potencjalnie nieunasienniona") ]
-                        , option [ value "matka_czerwi", selected (model.ulikFilter == "matka_czerwi") ] [ text (t.localize "(UNC) Matka unasienniona") ]
-                        , option [ value "punc", selected (model.ulikFilter == "punc") ] [ text (t.localize "(PUNC) Potencjalnie unasienniona czerwiąca") ]
-                        , option [ value "pusty_ulik", selected (model.ulikFilter == "pusty_ulik") ] [ text (t.localize "(P) Pusty ulik") ]
-                        ]
-                    ]
-                ]
+        , div [ style "display" "flex", style "gap" "8px", style "border-bottom" ("1px solid " ++ (if model.darkMode then "#333" else "#e5e7eb")), style "padding-bottom" "8px", style "margin-bottom" "16px", style "flex-wrap" "wrap" ]
+            [ button [ type_ "button"
+                     , onClick (ToggleMatingSubView MatingSubViewUliki)
+                     , attribute "data-testid" "trutowisko-view-uliki"
+                     , attribute "aria-selected" (if model.matingApiarySubView == MatingSubViewUliki then "true" else "false")
+                     , class (if model.matingApiarySubView == MatingSubViewUliki then "border-b-2 border-emerald-700 text-emerald-800 dark:border-emerald-500 dark:text-emerald-300" else "border-b-2 border-transparent text-slate-600 hover:text-slate-900")
+                     , style "padding" "8px 16px", style "font-size" "15px", style "cursor" "pointer", style "border" "none", style "background" "transparent"
+                     ]                     [ text (t.localize "Ule") ]
+            , button [ type_ "button"
+                     , onClick (ToggleMatingSubView MatingSubViewSettings)
+                     , attribute "data-testid" "trutowisko-view-settings"
+                     , attribute "aria-selected" (if model.matingApiarySubView == MatingSubViewSettings then "true" else "false")
+                     , class (if model.matingApiarySubView == MatingSubViewSettings then "border-b-2 border-emerald-700 text-emerald-800 dark:border-emerald-500 dark:text-emerald-300" else "border-b-2 border-transparent text-slate-600 hover:text-slate-900")
+                     , style "padding" "8px 16px", style "font-size" "15px", style "cursor" "pointer", style "border" "none", style "background" "transparent"
+                     ] [ text t.settings ]
             ]
-        , if List.isEmpty filteredUliki then
-            div [ style "padding" "32px 16px", style "text-align" "center", style "background" cardBg, style "border-radius" "8px", style "border" ("1px dashed " ++ borderColor), style "color" (if model.darkMode then "#aaa" else "#666") ]
-                [ p [ style "margin" "0", style "font-size" "15px" ]
-                    [ text
-                        (if model.ulikActionRequiredOnly then
-                            t.localize "Brak ulików wymagających akcji."
-                         else if model.ulikFilter /= "all" then
-                            t.localize "Brak ulików o wybranym stanie."
-                         else
-                            t.localize "Brak ulików w tym trutowisku."
-                        )
+        , case model.matingApiarySubView of
+            MatingSubViewUliki ->
+                div []
+                    [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "20px", style "flex-wrap" "wrap", style "gap" "12px" ]
+                        [ Ui.actionGroup
+                            [ Ui.actionButton Ui.Primary [ onClick OpenNewUlikModal ] [ text t.addMatingHive ]
+                            ]
+                        , label [ for "filter-action-required", style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "color" textColor, style "font-size" "14px", style "user-select" "none" ]
+                            [ input
+                                [ type_ "checkbox"
+                                , id "filter-action-required"
+                                , checked model.ulikActionRequiredOnly
+                                , onCheck (\_ -> ToggleUlikActionRequiredOnly)
+                                , style "cursor" "pointer"
+                                , style "width" "18px"
+                                , style "height" "18px"
+                                ]
+                                []
+                            , text (t.localize "Tylko wymagające akcji")
+                            ]
+                        ]
+                    , ulikStateFilterBar t model
+                    , if List.isEmpty filteredUliki then
+                        div [ style "padding" "32px 16px", style "text-align" "center", style "background" cardBg, style "border-radius" "8px", style "border" ("1px dashed " ++ borderColor), style "color" (if model.darkMode then "#aaa" else "#666") ]
+                            [ p [ style "margin" "0", style "font-size" "15px" ]
+                                [ text
+                                    (if model.ulikActionRequiredOnly then
+                                        t.localize "Brak ulików wymagających akcji."
+                                     else if model.ulikFilter /= "all" then
+                                        t.localize "Brak ulików o wybranym stanie."
+                                     else
+                                        t.localize "Brak ulików w tym trutowisku."
+                                    )
+                                ]
+                            ]
+                      else
+                        div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
+                            (List.map (ulikCardView t info.apiaryId model) filteredUliki)
+                    , if model.ulikiHasMore then
+                        div [ style "display" "flex", style "justify-content" "center", style "margin-top" "15px" ]
+                            [ Ui.actionButton Ui.Secondary [ onClick LoadMoreUliki, attribute "data-testid" "load-more-uliki" ] [ text (t.localize "Pokaż więcej") ] ]
+                      else
+                        text ""
                     ]
-                ]
-          else
-            div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
-                (List.map (ulikCardView t info.apiaryId model) filteredUliki)
-        , if model.ulikiHasMore then
-            div [ style "display" "flex", style "justify-content" "center", style "margin-top" "15px" ]
-                [ Ui.actionButton Ui.Secondary [ onClick LoadMoreUliki, attribute "data-testid" "load-more-uliki" ] [ text (t.localize "Pokaż więcej") ] ]
-
-          else
-            text ""
+            MatingSubViewSettings ->
+                matingApiarySettingsView t info model
         ]
 
 ulikTimelineView : MatingApiaryTranslations -> Model -> UlikWeselny -> Html Msg
@@ -322,7 +390,6 @@ ulikCardView t apiaryId model ulik =
             ([ h3 [ style "margin" "0", style "color" headingColor, style "flex" "1", style "min-width" "0" ] [ text ulik.name ]
              , Ui.itemActions
                 [ Ui.compactButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", stopPropagationOn "click" (Decode.succeed (OpenMoveUlikModal apiaryId ulik, True)), title t.moveMatingHive ] [ text (t.localize "🚚") ]
-                , Ui.compactButton (Ui.MatingState "m") [ stopPropagationOn "click" (Decode.succeed (OpenRenameUlikModal apiaryId ulik, True)), title t.edit ] [ text (t.localize "✏️") ]
                 , Ui.compactButton Ui.Destructive [ attribute "data-testid" "delete-ulik-trigger", stopPropagationOn "click" (Decode.succeed (OpenDeleteUlikModal apiaryId ulik, True)), title t.delete ] [ text (t.localize "🗑️") ]
                 ]
              ]
@@ -358,6 +425,62 @@ ulikCardView t apiaryId model ulik =
         , div [ style "margin-top" "10px", style "font-size" "12px", style "background" metaBg, style "padding" "6px", style "border-radius" "4px", style "color" textColor ]
             [ text (t.localize "Matka: " ++ (if ulik.hasQueen then (if ulik.queen.hasOpalit then t.localize "Opalit " ++ t.localize ulik.queen.color ++ " #" ++ ulik.queen.number else t.localize "Bez opalitka") ++ (if ulik.queen.breedLine /= "" then " (" ++ ulik.queen.breedLine ++ ")" else "") else t.localize "Brak matki")) ]
         , ulikTimelineView t model ulik
+        ]
+
+
+trutowskTabButton : ApiaryListTranslations -> Model -> String -> String -> Bool -> Html Msg
+trutowskTabButton t model tabId label isActive =
+    button
+        [ type_ "button"
+        , onClick (SetTrutowskActiveTab tabId)
+        , attribute "role" "tab"
+        , attribute "aria-selected" (if isActive then "true" else "false")
+        , attribute "data-testid" ("trutowsk-tab-" ++ tabId)
+        , class
+            ("min-h-11 rounded-t-lg px-4 py-2 text-sm font-medium transition-colors cursor-pointer "
+                ++ (if isActive then
+                        "border-b-2 border-emerald-700 bg-emerald-50 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-500"
+
+                    else if model.darkMode then
+                        "bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/50 border-b-2 border-transparent"
+
+                    else
+                        "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border-b-2 border-transparent"
+                   )
+            )
+        ]
+        [ text label ]
+
+
+trutowskTabBar : ApiaryListTranslations -> Model -> Html Msg
+trutowskTabBar t model =
+    let
+        tabs =
+            [ ( "trutowiska", t.matingApiariesHeading )
+            , ( "zapotrzebowanie", t.zapotrzebowanie )
+            ]
+    in
+    div
+        [ attribute "role" "tablist"
+        , attribute "aria-label" (t.localize "Zakładki trutowiska")
+        , style "display" "flex"
+        , style "gap" "8px"
+        , style "flex-wrap" "wrap"
+        , style "margin-bottom" "16px"
+        , style "border-bottom" ("1px solid " ++ (if model.darkMode then "#333" else "#e5e7eb"))
+        ]
+        (List.map (\( tabId, label ) -> trutowskTabButton t model tabId label (model.trutowskActiveTab == tabId)) tabs)
+
+
+trutowskoTabs : ApiaryListTranslations -> Model -> Html Msg -> Html Msg
+trutowskoTabs t model listContent =
+    div []
+        [ trutowskTabBar t model
+        , if model.trutowskActiveTab == "zapotrzebowanie" then
+            zapotrzebowanieSection t model
+
+          else
+            listContent
         ]
 
 
@@ -568,6 +691,78 @@ zapotrzebowanieSection t model =
                     groups
                 )
     in
-    Ui.collapsibleSection model.darkMode "trutowsk-section-zapotrzebowanie" t.zapotrzebowanie model.zapotrzebowanieExpanded ToggleZapotrzebowanieSection
-        ( [ div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ] content ]
-        )
+    div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
+        content
+
+
+matingApiarySettingsView : MatingApiaryTranslations -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
+matingApiarySettingsView t info model =
+    let
+        inputBg = if model.darkMode then "#2a2a2a" else "white"
+        inputColor = if model.darkMode then "#e0e0e0" else "#333"
+        inputBorder = if model.darkMode then "1px solid #444" else "1px solid #ccc"
+        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
+        textColor = if model.darkMode then "#e0e0e0" else "#333"
+        cardBg = if model.darkMode then "#1e1e1e" else "white"
+        apiaryId = info.apiaryId
+        matingUliki = List.filter (\u -> u.apiaryId == apiaryId) model.uliki
+    in
+    case model.showEditApiaryModal of
+        Just apiary ->
+            div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "color" textColor ]
+                [ h3 [ style "color" headingColor, style "margin" "0 0 16px 0" ] [ text (t.localize "Ustawienia trutowiska") ]
+                , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Nazwa trutowiska:") ]
+                , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, attribute "aria-label" (t.localize "Nazwa trutowiska:"), style "width" "100%", style "padding" "8px 12px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Link do NFC:") ]
+                , input [ class Ui.inputClass, type_ "text", value (model.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (t.localize "Link do NFC:"), style "margin-bottom" "10px", style "width" "100%", style "padding" "8px 12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "margin-bottom" "12px" ]
+                    ([ Ui.actionButton Ui.Nfc [ onClick CopyApiaryNfcLink ] [ text (t.localize "📋 Kopiuj link do NFC") ] ]
+                        ++ (if model.webNfcSupported then
+                                [ Ui.actionButton Ui.Nfc
+                                    [ onClick WriteApiaryNfcLink
+                                    , attribute "data-testid" "apiary-nfc-write"
+                                    , disabled (model.nfcOperation /= "")
+                                    , attribute "aria-disabled" (if model.nfcOperation /= "" then "true" else "false")
+                                    , attribute "aria-busy" (if model.nfcOperation == "writing" then "true" else "false")
+                                    ]
+                                    [ text (if model.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
+                                ]
+                            else
+                                []
+                           )
+                    )
+                , if model.webNfcSupported then text "" else p [ style "font-size" "13px", style "color" textColor ] [ text (t.localize "Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie.") ]
+                , Ui.formActions
+                    [ Ui.actionButton Ui.Secondary [ onClick CloseEditApiaryModal ] [ text (t.localize "Anuluj") ]
+                    , Ui.actionButton Ui.Save [ onClick SubmitUpdateApiary ] [ text (t.localize "Zapisz") ]
+                    ]
+                , h3 [ style "color" headingColor, style "margin" "24px 0 12px 0" ] [ text (t.localize "Uliki weselne") ]
+                , if List.isEmpty matingUliki then
+                    div [ style "padding" "32px 16px", style "text-align" "center", style "background" cardBg, style "border-radius" "8px", style "border" ("1px dashed " ++ (if model.darkMode then "#333" else "#eee")), style "color" textColor ]
+                        [ p [ style "margin" "0", style "font-size" "15px" ] [ text (t.localize "Brak ulików w tym trutowisku.") ] ]
+                  else
+                    div [ style "display" "flex", style "flex-direction" "column", style "gap" "12px" ]
+                        (List.map (\ulik -> matingUlikSettingsRow t apiaryId model ulik) matingUliki)
+                ]
+        Nothing ->
+            div [ style "padding" "32px 16px", style "text-align" "center" ]
+                [ p [ style "font-size" "15px", style "color" textColor ] [ text (t.localize "Brak danych trutowiska.") ] ]
+
+
+matingUlikSettingsRow : MatingApiaryTranslations -> String -> Model -> UlikWeselny -> Html Msg
+matingUlikSettingsRow t apiaryId model ulik =
+    let
+        cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
+        textColor = if model.darkMode then "#e0e0e0" else "#333"
+        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
+        metaBg = if model.darkMode then "#2d2d2d" else "#f1f2f6"
+    in
+    div [ class ("ui-card ui-card-interactive"), style "background" cardBg, style "border-radius" "6px", style "padding" "12px", style "margin-bottom" "8px" ]
+        [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "gap" "8px" ]
+            [ h3 [ style "margin" "0", style "color" headingColor, style "flex" "1", style "min-width" "0" ] [ text ulik.name ]
+            , div [ style "display" "flex", style "gap" "6px" ]
+                [ Ui.compactButton Ui.Secondary [ onClick (OpenRenameUlikModal apiaryId ulik), title t.edit, attribute "aria-label" t.edit ] [ text "✏️" ]
+                ]
+            ]
+        , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.localize "Stan: ") , statusBadge t.localize (getUlikState ulik) ]
+        ]

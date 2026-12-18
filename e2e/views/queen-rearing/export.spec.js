@@ -132,21 +132,21 @@ test.describe('QueenRearingView (eksport)', { annotation: [{ type: 'openspec', d
     await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
     await page.getByRole('button', { name: 'Zasoby' }).click();
 
-    await page.getByTestId('qr-resource-toggle-breederQueens').click();
+    await page.getByTestId('qr-resources-tab-breederQueens').click();
     const breederSection = page.getByTestId('qr-resource-section-breederQueens');
     await page.getByTestId('qr-input-breedLine').selectOption('car. Galicja');
     await breederSection.getByTestId('qr-input-breederQueens-hiveNumber').fill('104');
     await page.getByTestId('qr-resource-save-breederQueens').click();
 
-    await page.getByTestId('qr-resource-toggle-starterColonies').click();
+    await page.getByTestId('qr-resources-tab-starterColonies').click();
     await page.getByTestId('qr-resource-section-starterColonies').getByTestId('qr-input-starterColonies-hiveNumber').fill('5');
     await page.getByTestId('qr-resource-save-starterColonies').click();
 
-    await page.getByTestId('qr-resource-toggle-finisherColonies').click();
+    await page.getByTestId('qr-resources-tab-finisherColonies').click();
     await page.getByTestId('qr-resource-section-finisherColonies').getByTestId('qr-input-finisherColonies-hiveNumber').fill('12');
     await page.getByTestId('qr-resource-save-finisherColonies').click();
 
-    await page.getByTestId('qr-resource-toggle-breedingFrames').click();
+    await page.getByTestId('qr-resources-tab-breedingFrames').click();
     const frameSection = page.getByTestId('qr-resource-section-breedingFrames');
     await frameSection.getByTestId('qr-input-breedingFrames-number').fill('RF-12');
     await frameSection.getByTestId('qr-input-breedingFrames-larvaeCount').fill('24');

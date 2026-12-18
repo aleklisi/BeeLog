@@ -1,7 +1,9 @@
 module Todo.Rules exposing
     ( TodoInput
     , TodoResult
+    , TimeCategorySection
     , groupItemsBySeverity
+    , groupItemsByTimeCategory
     , todoCriticalWarningCount
     , todoItems
     , todoResult
@@ -187,6 +189,52 @@ groupItemsBySeverity english items =
         [ buildGroup Critical criticalItems
         , buildGroup Warning warningItems
         , buildGroup Info infoItems
+        ]
+
+
+type alias TimeCategorySection =
+    { category : Maybe TodoTimeCategory
+    , groups : List TodoGroup
+    }
+
+
+groupItemsByTimeCategory : Bool -> String -> List TodoItem -> List TimeCategorySection
+groupItemsByTimeCategory english currentDate items =
+    let
+        classified =
+            List.map (\item -> ( item, classifyTimeCategory currentDate item )) items
+
+        todays =
+            List.map Tuple.first (List.filter (\( _, category ) -> category == Just Today) classified)
+
+        tomorrows =
+            List.map Tuple.first (List.filter (\( _, category ) -> category == Just Tomorrow) classified)
+
+        overdues =
+            List.map Tuple.first (List.filter (\( _, category ) -> category == Just Overdue) classified)
+
+        noDueDates =
+            List.map Tuple.first (List.filter (\( _, category ) -> category == Just NoDueDate) classified)
+
+        defereds =
+            List.map Tuple.first (List.filter (\( _, category ) -> category == Nothing) classified)
+
+        groupsFor list =
+            groupItemsBySeverity english list
+
+        build category list =
+            if List.isEmpty list then
+                Nothing
+
+            else
+                Just { category = category, groups = groupsFor list }
+    in
+    List.filterMap identity
+        [ build (Just Today) todays
+        , build (Just Tomorrow) tomorrows
+        , build (Just Overdue) overdues
+        , build (Just NoDueDate) noDueDates
+        , build Nothing defereds
         ]
 
 

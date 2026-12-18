@@ -62,6 +62,12 @@ modalsView t model =
                 [ h3 [ style "color" headingColor ] [ text (t.localize "Nowe Pasieczysko") ]
                 , Ui.fieldLabel (t.localize "Nazwa pasieczyska:")
                 , input [ class Ui.inputClass, type_ "text", placeholder (t.localize "Nazwa pasieczyska"), value model.newApiaryName, onInput UpdateNewApiaryName, style "margin-bottom" "10px" ] []
+                , case model.newApiaryError of
+                    Just err ->
+                        div [ class "error-message", style "color" "var(--error-color, #dc3545)", style "font-size" "13px", style "margin-bottom" "10px" ] [ text err ]
+
+                    Nothing ->
+                        text ""
                 , if typeScoped then
                     text (t.localize "")
 
@@ -106,92 +112,172 @@ modalsView t model =
             text (t.localize "")
         , case model.showEditApiaryModal of
             Just apiary ->
-                Ui.modalView []
-                    [ h3 [ style "color" headingColor ] [ text (t.localize "Edytuj Nazwę Pasieczyska") ]
+                if model.commercialHiveSubView == CHSubViewSettings || model.matingApiarySubView == MatingSubViewSettings then
+                    text (t.localize "")
+
+                else
+                    Ui.modalView []
+                        [ h3 [ style "color" headingColor ] [ text (t.localize "Edytuj Nazwę Pasieczyska") ]
                     , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, style "margin-bottom" "15px" ] []
                     , if apiary.apiaryType /= "trutowisko" then
-                        label [ style "display" "block", style "margin-bottom" "6px" ]
-                            [ text (t.localize "Metoda pomiaru warrozy")
-                            , select [ class Ui.selectClass, value model.editApiaryVarroaMethodInput, onInput UpdateEditApiaryVarroaMethodInput, attribute "data-testid" "apiary-varroa-method", attribute "aria-label" (t.localize "Metoda pomiaru warrozy"), style "display" "block", style "width" "100%", style "margin-top" "6px", style "margin-bottom" "6px" ]
-                                [ option [ value "osyp", selected (model.editApiaryVarroaMethodInput == "osyp") ] [ text (t.localize "Naturalny osyp (szt./dzień)") ]
-                                , option [ value "na100pszczol", selected (model.editApiaryVarroaMethodInput == "na100pszczol") ] [ text (t.localize "Test pudrowy (roztocze na 100 pszczół)") ]
-                                ]
-                            , span [ style "font-size" "12px", style "opacity" "0.85" ] [ text (t.localize "Wspólna dla wszystkich uli tej pasieki. Pomiary zapisane poprzednią metodą nie znikają — możesz je podejrzeć, wybierając metodę w selektorze podglądu na wykresie.") ]
-                            , label [ class "flex min-h-11 items-center gap-3 font-semibold", style "display" "flex", style "margin-top" "10px", style "margin-bottom" "6px", style "cursor" "pointer" ]
-                                [ input
-                                    [ type_ "checkbox"
-                                    , checked model.editApiaryPollenTrappingEnabled
-                                    , onCheck UpdateEditApiaryPollenTrappingEnabled
-                                    , attribute "data-testid" "apiary-pollen-trapping-toggle"
-                                    , attribute "aria-label" (t.localize "Włącz poławianie pyłku")
-                                    , style "width" "20px"
-                                    , style "height" "20px"
-                                    , style "flex-shrink" "0"
+                        div []
+                            [ label [ style "display" "block", style "margin-bottom" "6px" ]
+                                [ text (t.localize "Metoda pomiaru warrozy")
+                                , select [ class Ui.selectClass, value model.editApiaryVarroaMethodInput, onInput UpdateEditApiaryVarroaMethodInput, attribute "data-testid" "apiary-varroa-method", attribute "aria-label" (t.localize "Metoda pomiaru warrozy"), style "display" "block", style "width" "100%", style "margin-top" "6px", style "margin-bottom" "6px" ]
+                                    [ option [ value "osyp", selected (model.editApiaryVarroaMethodInput == "osyp") ] [ text (t.localize "Naturalny osyp (szt./dzień)") ]
+                                    , option [ value "na100pszczol", selected (model.editApiaryVarroaMethodInput == "na100pszczol") ] [ text (t.localize "Test pudrowy (roztocze na 100 pszczół)") ]
                                     ]
-                                    []
-                                , text (t.localize "Włącz poławianie pyłku")
                                 ]
-                            , if model.editApiaryPollenTrappingEnabled then
-                                label [ style "display" "block", style "margin-top" "10px", style "margin-bottom" "6px" ]
-                                [ text (t.localize "Co ile dni opróżniać poławiacz dennicowy")
-                                , input
-                                    [ class Ui.inputClass
-                                    , type_ "number"
-                                    , attribute "min" "1"
-                                    , value model.editApiaryPollenBottomInput
-                                    , onInput UpdateEditApiaryPollenBottomInput
-                                    , attribute "data-testid" "apiary-pollen-bottom-interval"
-                                    , attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz dennicowy")
-                                    , style "display" "block"
-                                    , style "width" "100%"
-                                    , style "margin-top" "6px"
-                                    ]
-                                    []
-                                ]
-
-                              else
-                                text ""
-                            , if model.editApiaryPollenTrappingEnabled then
-                                label [ style "display" "block", style "margin-bottom" "6px" ]
-                                [ text (t.localize "Co ile dni opróżniać poławiacz powałkowy")
-                                , input
-                                    [ class Ui.inputClass
-                                    , type_ "number"
-                                    , attribute "min" "1"
-                                    , value model.editApiaryPollenTopInput
-                                    , onInput UpdateEditApiaryPollenTopInput
-                                    , attribute "data-testid" "apiary-pollen-top-interval"
-                                    , attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz powałkowy")
-                                    , style "display" "block"
-                                    , style "width" "100%"
-                                    , style "margin-top" "6px"
-                                    ]
-                                    []
-                                ]
-
-                              else
-                                text ""
-                            , if model.editApiaryPollenTrappingEnabled then
-                                case model.editApiaryPollenError of
-                                Just err ->
-                                    div
-                                        [ style "color" "#dc2626"
-                                        , style "font-size" "13px"
-                                        , style "margin-top" "4px"
-                                        , attribute "data-testid" "apiary-pollen-interval-error"
-                                        , attribute "role" "alert"
-                                        ]
-                                        [ text (t.localize err) ]
-
-                                Nothing ->
-                                    text ""
-
-                              else
-                                text ""
                             ]
+                    else
+                        text ""
+                            , if apiary.apiaryType /= "trutowisko" then
+                                div []
+                                    [ span [ style "font-size" "12px", style "opacity" "0.85" ] [ text (t.localize "Wspólna dla wszystkich uli tej pasieki. Pomiary zapisane poprzednią metodą nie znikają — możesz je podejrzeć, wybierając metodę w selektorze podglądu na wykresie.") ]
+                                    , label [ class "flex min-h-11 items-center gap-3 font-semibold", style "display" "flex", style "margin-top" "10px", style "margin-bottom" "6px", style "cursor" "pointer" ]
+                                        [ input
+                                            [ type_ "checkbox"
+                                            , checked model.editApiaryPollenTrappingEnabled
+                                            , onCheck UpdateEditApiaryPollenTrappingEnabled
+                                            , attribute "data-testid" "apiary-pollen-trapping-toggle"
+                                            , attribute "aria-label" (t.localize "Włącz poławianie pyłku")
+                                            , style "width" "20px"
+                                            , style "height" "20px"
+                                            , style "flex-shrink" "0"
+                                            ]
+                                            []
+                                        , text (t.localize "Włącz poławianie pyłku")
+                                        ]
+                                    ]
+                            else
+                                text ""
+                            , if apiary.apiaryType /= "trutowisko" then
+                                div []
+                                    [ if model.editApiaryPollenTrappingEnabled then
+                                        label [ style "display" "block", style "margin-top" "10px", style "margin-bottom" "6px" ]
+                                        [ text (t.localize "Co ile dni opróżniać poławiacz dennicowy")
+                                        , input
+                                            [ class Ui.inputClass
+                                            , type_ "number"
+                                            , attribute "min" "1"
+                                            , value model.editApiaryPollenBottomInput
+                                            , onInput UpdateEditApiaryPollenBottomInput
+                                            , attribute "data-testid" "apiary-pollen-bottom-interval"
+                                            , attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz dennicowy")
+                                            , style "display" "block"
+                                            , style "width" "100%"
+                                            , style "margin-top" "6px"
+                                            ]
+                                            []
+                                        ]
+                                      else
+                                        text ""
+                                    ]
+                            else
+                                text ""
+                            , if apiary.apiaryType /= "trutowisko" then
+                                div []
+                                    [ if model.editApiaryPollenTrappingEnabled then
+                                        label [ style "display" "block", style "margin-bottom" "6px" ]
+                                        [ text (t.localize "Co ile dni opróżniać poławiacz powałkowy")
+                                        , input
+                                            [ class Ui.inputClass
+                                            , type_ "number"
+                                            , attribute "min" "1"
+                                            , value model.editApiaryPollenTopInput
+                                            , onInput UpdateEditApiaryPollenTopInput
+                                            , attribute "data-testid" "apiary-pollen-top-interval"
+                                            , attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz powałkowy")
+                                            , style "display" "block"
+                                            , style "width" "100%"
+                                            , style "margin-top" "6px"
+                                            ]
+                                            []
+                                        ]
+                                      else
+                                        text ""
+                                    ]
+                            else
+                                text ""
+                            , if apiary.apiaryType /= "trutowisko" then
+                                div []
+                                    [ if model.editApiaryPollenTrappingEnabled then
+                                        case model.editApiaryPollenError of
+                                        Just err ->
+                                            div
+                                                [ style "color" "#dc2626"
+                                                , style "font-size" "13px"
+                                                , style "margin-top" "4px"
+                                                , attribute "data-testid" "apiary-pollen-interval-error"
+                                                , attribute "role" "alert"
+                                                ]
+                                                [ text (t.localize err) ]
 
-                      else
-                        text (t.localize "")
+                                        Nothing ->
+                                            text ""
+                                      else
+                                        text ""
+                                    ]
+                            else
+                                text ""
+                            , if apiary.apiaryType /= "trutowisko" then
+                                let
+                                    bulkDisabled =
+                                        model.editApiaryBulkPollenTrapInput == "" || apiary.hiveCount <= 0
+                                in
+                                div []
+                                    [ label [ style "display" "block", style "margin-top" "14px", style "margin-bottom" "6px", style "font-weight" "bold" ]
+                                        [ text (t.localize "Poławiacz pyłku dla całej pasieki") ]
+                                    , select
+                                        [ class Ui.selectClass
+                                        , value model.editApiaryBulkPollenTrapInput
+                                        , onInput UpdateEditApiaryBulkPollenTrapInput
+                                        , attribute "data-testid" "apiary-bulk-pollen-trap-select"
+                                        , attribute "aria-label" (t.localize "Poławiacz pyłku dla całej pasieki")
+                                        , style "display" "block"
+                                        , style "width" "100%"
+                                        , style "margin-top" "6px"
+                                        , style "margin-bottom" "6px"
+                                        , style "padding" "8px 10px"
+                                        , style "min-height" "44px"
+                                        , style "background" (if model.darkMode then "#2a2a2a" else "white")
+                                        , style "color" (if model.darkMode then "#e0e0e0" else "#333")
+                                        , style "border" (if model.darkMode then "1px solid #444" else "1px solid #ccc")
+                                        ]
+                                        [ option [ value "" ] [ text (t.localize "Wybierz…") ]
+                                        , option [ value "powałkowy" ] [ text (t.localize "Powałkowy") ]
+                                        , option [ value "dennicowy" ] [ text (t.localize "Dennicowy") ]
+                                        , option [ value "brak" ] [ text (t.localize "Brak (wyłącz na całej pasiece)") ]
+                                        ]
+                                    , button
+                                        [ type_ "button"
+                                        , class "ui-btn ui-btn-primary save-action"
+                                        , attribute "data-testid" "apiary-bulk-pollen-trap-apply"
+                                        , attribute "aria-label" (t.localize "Zastosuj do wszystkich uli")
+                                        , onClick OpenBulkPollenTrapConfirm
+                                        , disabled bulkDisabled
+                                        , attribute "aria-disabled" (if bulkDisabled then "true" else "false")
+                                        , style "display" "block"
+                                        , style "width" "100%"
+                                        , style "margin-top" "6px"
+                                        , style "min-height" "44px"
+                                        , style "padding" "8px 16px"
+                                        , style "background" (if model.darkMode then "#173b27" else "#059669")
+                                        , style "color" (if model.darkMode then "#dcfce7" else "#ffffff")
+                                        , style "border" "none"
+                                        , style "border-radius" "6px"
+                                        , style "cursor" (if bulkDisabled then "not-allowed" else "pointer")
+                                        , style "opacity" (if bulkDisabled then "0.5" else "1")
+                                        ]
+                                        [ text (t.localize "Zastosuj do wszystkich uli") ]
+                                    , if bulkDisabled && apiary.hiveCount <= 0 then
+                                        span [ style "font-size" "13px", style "opacity" "0.8", style "margin-top" "6px", style "display" "block" ]
+                                            [ text (t.localize "Pasieka nie ma jeszcze uli.") ]
+                                      else
+                                        text ""
+                                    ]
+                            else
+                                text (t.localize "")
                     , label [ style "display" "block", style "margin-bottom" "6px" ] [ text (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska") ]
                     , input [ class Ui.inputClass, type_ "text", value (model.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (if t.isEnglish then "Apiary NFC link" else "Link NFC pasieczyska"), style "margin-bottom" "10px" ] []
                     , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "margin-bottom" "12px" ]
@@ -220,6 +306,64 @@ modalsView t model =
 
             Nothing ->
                 text (t.localize "")
+        , case model.bulkPollenTrapConfirm of
+            Just { apiaryId, trap, hiveCount } ->
+                let
+                    apiaryName =
+                        case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
+                            Just a ->
+                                a.name
+
+                            Nothing ->
+                                ""
+
+                    trapLabel =
+                        case trap of
+                            "powałkowy" ->
+                                t.localize "Powałkowy"
+
+                            "dennicowy" ->
+                                t.localize "Dennicowy"
+
+                            _ ->
+                                t.localize "Brak (wyłącz na całej pasiece)"
+
+                    infoText =
+                        if trap == "brak" then
+                            t.localize "Poławiacz zostanie usunięty ze wszystkich uli i poławianie w pasiece zostanie wyłączone."
+
+                        else
+                            t.localize "Ule z już ustawionym tym samym poławiaczem zachowają daty; notatki pobrań pozostaną bez zmian."
+                in
+                Ui.modalView
+                    [ attribute "data-testid" "apiary-bulk-pollen-trap-confirm-dialog"
+                    , attribute "role" "dialog"
+                    , attribute "aria-modal" "true"
+                    , on "keydown"
+                        (Decode.field "key" Decode.string
+                            |> Decode.andThen
+                                (\key ->
+                                    if key == "Escape" then
+                                        Decode.succeed CloseBulkPollenTrapConfirm
+
+                                    else
+                                        Decode.fail "Not Escape"
+                                )
+                        )
+                    ]
+                    [ h3 [ style "color" headingColor ] [ text (t.localize "Zastosuj poławiacz do wszystkich uli") ]
+                    , p [] [ text (t.localize "Pasieka: " ++ apiaryName) ]
+                    , p [] [ text (t.localize "Poławiacz: " ++ trapLabel) ]
+                    , p [] [ text (t.localize "Liczba uli: " ++ String.fromInt hiveCount) ]
+                    , p [] [ text infoText ]
+                    , Ui.formActions
+                        [ Ui.actionButton Ui.Secondary [ onClick CloseBulkPollenTrapConfirm, attribute "data-testid" "apiary-bulk-pollen-trap-cancel" ] [ text (t.localize "Anuluj") ]
+                        , Ui.actionButton (if trap == "brak" then Ui.Destructive else Ui.Save) [ onClick SubmitBulkPollenTrap, attribute "data-testid" "apiary-bulk-pollen-trap-confirm" ] [ text (if trap == "brak" then t.localize "Wyłącz poławiacz" else t.localize "Zastosuj") ]
+                        ]
+                    ]
+
+            Nothing ->
+                text (t.localize "")
         , case model.showDeleteApiaryModal of
             Just apiary ->
                 Ui.modalView []
@@ -239,6 +383,12 @@ modalsView t model =
                     [ h3 [ style "color" headingColor ] [ text (t.localize "Nowy Ul") ]
                     , label [] [ text (t.localize "Nazwa / Numer ula:") ]
                     , input [ type_ "text", placeholder (t.localize "np. Ul #04"), value model.newHiveName, onInput UpdateNewHiveName, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                    , case model.newHiveError of
+                        Just err ->
+                            div [ class "error-message", style "color" "var(--error-color, #dc3545)", style "font-size" "13px", style "margin-bottom" "10px" ] [ text err ]
+
+                        Nothing ->
+                            text ""
                     , label [] [ text (t.localize "Typ ula:") ]
                     , select [ value model.newHiveType, onInput UpdateNewHiveType, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
                         [ option [ value "korpusowy", selected (model.newHiveType == "korpusowy") ] [ text (t.localize "Ul korpusowy") ]
@@ -312,6 +462,12 @@ modalsView t model =
                 [ h3 [ style "color" headingColor ] [ text (t.localize "Nowy Ulik Weselny") ]
                 , Ui.fieldLabel (t.localize "Nazwa / Numer uliku:")
                 , input [ class Ui.inputClass, type_ "text", placeholder (t.localize "np. Ulik #01"), value model.newUlikName, onInput UpdateNewUlikName, style "margin-bottom" "10px" ] []
+                , case model.newUlikError of
+                    Just err ->
+                        div [ class "error-message", style "color" "var(--error-color, #dc3545)", style "font-size" "13px", style "margin-bottom" "10px" ] [ text err ]
+
+                    Nothing ->
+                        text ""
                 , Ui.fieldLabel (t.localize "Typ ula:")
                 , select [ class Ui.selectClass, value model.newUlikHiveType, onInput UpdateNewUlikHiveType, style "margin-bottom" "15px" ]
                     (List.map (\ut -> option [ value ut, selected (model.newUlikHiveType == ut) ] [ text ut ]) model.ulikTypes)
@@ -513,7 +669,7 @@ modalsView t model =
                                 )
                         )
                     ]
-                    [ h2 [ style "color" headingColor ] [ text (t.localize "Eksportuj dane z oceny") ]
+                    [ h2 [ class "text-2xl font-bold", style "color" headingColor ] [ text (t.localize "Eksportuj dane z oceny") ]
                     , label [ style "display" "flex", style "flex-direction" "column", style "gap" "5px", style "margin-bottom" "10px" ]
                         [ text (t.localize "Od")
                         , input [ class Ui.inputClass, type_ "date", value dialog.from, onInput (UpdateBreedingExportDate "from"), attribute "data-testid" "evaluation-export-from" ] []

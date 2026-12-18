@@ -29,6 +29,42 @@ async function denied(operation, message) {
     throw new Error(`${message}: access unexpectedly succeeded`);
 }
 
+function encodeValue(value) {
+    if (typeof value === 'boolean') return { booleanValue: value };
+    if (typeof value === 'string') return { stringValue: value };
+    if (value === null) return { nullValue: null };
+    if (typeof value === 'number') return { integerValue: String(value) };
+    if (Array.isArray(value)) return { arrayValue: { values: value.map(encodeValue) } };
+    if (typeof value === 'object') return { mapValue: { fields: encodeFields(value) } };
+    throw new Error(`Unsupported test value: ${String(value)}`);
+}
+
+function encodeFields(data) {
+    return Object.fromEntries(Object.entries(data).map(([key, value]) => [key, encodeValue(value)]));
+}
+
+async function adminSetDoc(path, data) {
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+    const url = `http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents/${encodedPath}`;
+    const response = await fetch(url, {
+        method: 'PATCH',
+        headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fields: encodeFields(data) })
+    });
+    if (!response.ok) {
+        throw new Error(`Admin seeding failed for ${path}: ${response.status} ${await response.text()}`);
+    }
+}
+
+async function adminDeleteDoc(path) {
+    const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+    const url = `http://127.0.0.1:8080/v1/projects/${projectId}/databases/(default)/documents/${encodedPath}`;
+    const response = await fetch(url, { method: 'DELETE', headers: { Authorization: 'Bearer owner' } });
+    if (!response.ok && response.status !== 404) {
+        throw new Error(`Admin delete failed for ${path}: ${response.status} ${await response.text()}`);
+    }
+}
+
 try {
     await createUserWithEmailAndPassword(ownerAuth, 'owner@beelog.test', 'test-password-123');
     await createUserWithEmailAndPassword(otherAuth, 'other@beelog.test', 'test-password-123');
@@ -36,7 +72,73 @@ try {
     const otherUid = otherAuth.currentUser.uid;
     const collections = ['breederQueens', 'starterColonies', 'finisherColonies', 'rearingBatches'];
 
+    // Allowlist enforcement: missing configuration denies protected access.
+    await adminDeleteDoc('config/accessControl');
+    await adminDeleteDoc('allowedEmails/owner@beelog.test');
+    await adminDeleteDoc('allowedEmails/other@beelog.test');
     const apiaryRef = doc(ownerDb, 'pasieczyska', 'owner-apiary');
+    await denied(
+        () => setDoc(apiaryRef, { name: 'Owner apiary', adminId: ownerUid }),
+        'Missing access-control configuration allowed a protected write'
+    );
+
+    // Malformed configuration (enabled is not a boolean) also denies access.
+    await adminSetDoc('config/accessControl', { enabled: 'true' });
+    await denied(
+        () => setDoc(apiaryRef, { name: 'Owner apiary', adminId: ownerUid }),
+        'Malformed access-control configuration allowed a protected write'
+    );
+
+    // Enabled allowlist with an empty list is fail-closed.
+    await adminSetDoc('config/accessControl', { enabled: true });
+    await denied(
+        () => setDoc(apiaryRef, { name: 'Owner apiary', adminId: ownerUid }),
+        'Enabled empty allowlist allowed a protected write'
+    );
+
+    // Allowlisted owner can read/write protected data; non-allowlisted user cannot.
+    await adminSetDoc('allowedEmails/owner@beelog.test', {});
+    await setDoc(apiaryRef, { name: 'Owner apiary', adminId: ownerUid });
+    await denied(
+        () => setDoc(doc(otherDb, 'pasieczyska', 'other-apiary'), { name: 'Other apiary', adminId: otherUid }),
+        'Non-allowlisted user wrote protected data while allowlist was enabled'
+    );
+    await denied(
+        () => getDoc(doc(otherDb, 'pasieczyska', 'owner-apiary')),
+        'Non-allowlisted user read protected data while allowlist was enabled'
+    );
+
+    // Clients may read only their own allowlist doc and the access config, never write them.
+    assert((await getDoc(doc(ownerDb, 'allowedEmails', 'owner@beelog.test'))).exists(), 'User could not read their own allowlist document');
+    await denied(
+        () => getDoc(doc(ownerDb, 'allowedEmails', 'other@beelog.test')),
+        'User could read another email allowlist document'
+    );
+    const configRead = await getDoc(doc(otherDb, 'config', 'accessControl'));
+    assert(configRead.data().enabled === true, 'Authenticated user could not read access-control configuration');
+    await denied(
+        () => setDoc(doc(ownerDb, 'config', 'accessControl'), { enabled: false }),
+        'Client wrote access-control configuration'
+    );
+    await denied(
+        () => setDoc(doc(ownerDb, 'allowedEmails', 'other@beelog.test'), {}),
+        'Client wrote an allowlist entry'
+    );
+    await denied(
+        () => deleteDoc(doc(ownerDb, 'allowedEmails', 'owner@beelog.test')),
+        'Client deleted an allowlist entry'
+    );
+
+    // Explicitly disabled allowlist opens protected data to every signed-in user.
+    await adminSetDoc('config/accessControl', { enabled: false });
+    const otherTempRef = doc(otherDb, 'breederQueens', 'disabled-allowlist-record');
+    await setDoc(otherTempRef, { userId: otherUid, kind: 'breederQueens' });
+    assert((await getDoc(otherTempRef)).exists(), 'Disabled allowlist blocked a signed-in user');
+    await deleteDoc(otherTempRef);
+
+    // Restore enabled allowlist for the remaining rules matrix.
+    await adminSetDoc('config/accessControl', { enabled: true, admin: 'admin@beelog.test' });
+
     await setDoc(apiaryRef, { name: 'Owner apiary', adminId: ownerUid });
     await updateDoc(apiaryRef, { name: 'Updated owner apiary' });
     assert((await getDoc(apiaryRef)).data().name === 'Updated owner apiary', 'Apiary owner could not update their apiary');

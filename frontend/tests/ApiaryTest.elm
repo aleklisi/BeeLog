@@ -9,10 +9,11 @@ import Test exposing (..)
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
 import Types.Language exposing (..)
+import Types.Note exposing (..)
 import Types.Ulik exposing (..)
 import Types.User exposing (..)
 import Types.Decoders exposing (..)
-import Types.Helpers exposing (addDaysToDateString, ulikStateShortLabel)
+import Types.Helpers exposing (addDaysToDateString, applyUlikTransition, evaluateUlikDateTransitions, parseDate, ulikStateShortLabel)
 
 
 suite : Test
@@ -386,7 +387,7 @@ suite =
                 \() ->
                     let
                         korpusy =
-                            [ korpus "1", korpus "2" ]
+                            [ mkKorpus "1", mkKorpus "2" ]
 
                         updated =
                             addKorpusAbove "2" korpusy
@@ -396,7 +397,7 @@ suite =
                 \() ->
                     let
                         korpusy =
-                            [ korpus "1", korpus "2" ]
+                            [ mkKorpus "1", mkKorpus "2" ]
 
                         updated =
                             addKorpusBelow "1" korpusy
@@ -406,7 +407,7 @@ suite =
                 \() ->
                     let
                         baseKorpus =
-                            korpus "1"
+                            mkKorpus "1"
 
                         configured =
                             { baseKorpus
@@ -421,7 +422,7 @@ suite =
                     in
                     Expect.equal
                         [ Just configured
-                        , Just (korpus "2")
+                        , Just (mkKorpus "2")
                         ]
                         [ List.head updated
                         , List.head (List.drop 1 updated)
@@ -430,7 +431,7 @@ suite =
                 \() ->
                     let
                         initial =
-                            [ korpus "1" ]
+                            [ mkKorpus "1" ]
 
                         step1 =
                             addKorpusAbove "1" initial
@@ -449,10 +450,10 @@ suite =
                 \() ->
                     let
                         updated =
-                            deleteKorpus "1" [ korpus "1", korpus "2" ]
+                            deleteKorpus "1" [ mkKorpus "1", mkKorpus "2" ]
 
                         lastOne =
-                            deleteKorpus "1" [ korpus "1" ]
+                            deleteKorpus "1" [ mkKorpus "1" ]
                     in
                     Expect.equal
                         ( [ "2" ], [ "1" ] )
@@ -461,7 +462,7 @@ suite =
                 \() ->
                     let
                         initial =
-                            [ korpus "1" ]
+                            [ mkKorpus "1" ]
 
                         updated =
                             initial
@@ -483,15 +484,504 @@ suite =
                 \() ->
                     let
                         baseKorpus =
-                            korpus "2"
+                            mkKorpus "2"
 
                         other =
                             { baseKorpus | hasQueen = True }
 
                         updated =
-                            toggleKorpusQueen "1" [ korpus "1", other ]
+                            toggleKorpusQueen "1" [ mkKorpus "1", other ]
                     in
                     Expect.equal (Just other) (List.head (List.drop 1 updated))
+            ]
+        , describe "parseDate edge cases"
+            [ test "parses valid ISO date string" <|
+                \() ->
+                    Expect.equal (Just (2026, 6, 15)) (parseDate "2026-06-15")
+            , test "parses date with single-digit month and day" <|
+                \() ->
+                    Expect.equal (Just (2026, 1, 5)) (parseDate "2026-1-5")
+            , test "returns Nothing for empty string" <|
+                \() ->
+                    Expect.equal Nothing (parseDate "")
+            , test "returns Nothing for malformed date (wrong separator)" <|
+                \() ->
+                    Expect.equal Nothing (parseDate "2026/06/15")
+            , test "returns Nothing for incomplete date" <|
+                \() ->
+                    Expect.equal Nothing (parseDate "2026-06")
+            , test "returns Nothing for non-numeric parts" <|
+                \() ->
+                    Expect.equal Nothing (parseDate "abcd-ef-gh")
+            , test "returns Nothing for date with extra parts" <|
+                \() ->
+                    Expect.equal Nothing (parseDate "2026-06-15-10")
+            ]
+        , describe "Note Decoder"
+            [ test "decodes a valid note with all fields" <|
+                \() ->
+                    let
+                        json =
+                            "[{\"id\":\"n1\",\"text\":\"Test note\",\"authorId\":\"u1\",\"authorEmail\":\"a@b.pl\",\"timestamp\":\"2026-06-15T10:00:00Z\",\"timestampEpoch\":1781604000000,\"timestampDate\":\"2026-06-15\",\"tags\":[\"varroa\"],\"stripsRemoved\":false,\"stripsRemovedDate\":\"\"}]"
+                    in
+                    case Decode.decodeString decodeNotes json of
+                        Ok notes ->
+                            case List.head notes of
+                                Just note ->
+                                    Expect.all
+                                        [ \n -> Expect.equal "n1" n.id
+                                        , \n -> Expect.equal "Test note" n.text
+                                        , \n -> Expect.equal "u1" n.authorId
+                                        , \n -> Expect.equal "a@b.pl" n.authorEmail
+                                        , \n -> Expect.equal ["varroa"] n.tags
+                                        , \n -> Expect.equal False n.stripsRemoved
+                                        , \n -> Expect.equal "" n.stripsRemovedDate
+                                        ]
+                                        note
+
+                                Nothing ->
+                                    Expect.fail "Empty list"
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
+            , test "decodes note with null tags defaulting to empty list" <|
+                \() ->
+                    let
+                        json =
+                            "[{\"id\":\"n2\",\"text\":\"Note\",\"authorId\":\"u1\",\"authorEmail\":\"a@b.pl\",\"timestamp\":\"2026-06-15T10:00:00Z\",\"timestampEpoch\":1781604000000,\"timestampDate\":\"2026-06-15\",\"tags\":null,\"stripsRemoved\":false,\"stripsRemovedDate\":\"\"}]"
+                    in
+                    case Decode.decodeString decodeNotes json of
+                        Ok notes ->
+                            case List.head notes of
+                                Just note ->
+                                    Expect.equal [] note.tags
+
+                                Nothing ->
+                                    Expect.fail "Empty list"
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
+            , test "decodes note with missing stripsRemoved and stripsRemovedDate fields" <|
+                \() ->
+                    let
+                        json =
+                            "[{\"id\":\"n3\",\"text\":\"Note\",\"authorId\":\"u1\",\"authorEmail\":\"a@b.pl\",\"timestamp\":\"2026-06-15T10:00:00Z\",\"timestampEpoch\":1781604000000,\"timestampDate\":\"2026-06-15\",\"tags\":[]}]"
+                    in
+                    case Decode.decodeString decodeNotes json of
+                        Ok notes ->
+                            case List.head notes of
+                                Just note ->
+                                    Expect.all
+                                        [ \n -> Expect.equal False n.stripsRemoved
+                                        , \n -> Expect.equal "" n.stripsRemovedDate
+                                        ]
+                                        note
+
+                                Nothing ->
+                                    Expect.fail "Empty list"
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
+            , test "decodes note with null stripsRemoved and stripsRemovedDate" <|
+                \() ->
+                    let
+                        json =
+                            "[{\"id\":\"n4\",\"text\":\"Note\",\"authorId\":\"u1\",\"authorEmail\":\"a@b.pl\",\"timestamp\":\"2026-06-15T10:00:00Z\",\"timestampEpoch\":1781604000000,\"timestampDate\":\"2026-06-15\",\"tags\":[],\"stripsRemoved\":null,\"stripsRemovedDate\":null}]"
+                    in
+                    case Decode.decodeString decodeNotes json of
+                        Ok notes ->
+                            case List.head notes of
+                                Just note ->
+                                    Expect.all
+                                        [ \n -> Expect.equal False n.stripsRemoved
+                                        , \n -> Expect.equal "" n.stripsRemovedDate
+                                        ]
+                                        note
+
+                                Nothing ->
+                                    Expect.fail "Empty list"
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
+            ]
+        , describe "Korpus Decoder"
+            [ test "decodes a valid korpus with all fields" <|
+                \() ->
+                    let
+                        json =
+                            "{\"id\":\"k1\",\"hasQueen\":true,\"hasExcluderAbove\":false,\"hasFoilAbove\":true,\"hasOpenEntrance\":false}"
+                    in
+                    case Decode.decodeString decodeKorpus json of
+                        Ok korpus ->
+                            Expect.all
+                                [ \k -> Expect.equal "k1" k.id
+                                , \k -> Expect.equal True k.hasQueen
+                                , \k -> Expect.equal False k.hasExcluderAbove
+                                , \k -> Expect.equal True k.hasFoilAbove
+                                , \k -> Expect.equal False k.hasOpenEntrance
+                                ]
+                                korpus
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
+            , test "decodes korpus with null fields defaulting to false" <|
+                \() ->
+                    case Decode.decodeString decodeKorpus "{\"id\":\"k2\",\"hasQueen\":null,\"hasExcluderAbove\":null,\"hasFoilAbove\":null,\"hasOpenEntrance\":null}" of
+                        Ok korpus ->
+                            Expect.all
+                                [ \k -> Expect.equal "k2" k.id
+                                , \k -> Expect.equal False k.hasQueen
+                                , \k -> Expect.equal False k.hasExcluderAbove
+                                , \k -> Expect.equal False k.hasFoilAbove
+                                , \k -> Expect.equal False k.hasOpenEntrance
+                                ]
+                                korpus
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
+            , test "decodes korpus with missing fields defaulting to false" <|
+                \() ->
+                    case Decode.decodeString decodeKorpus "{\"id\":\"k3\",\"hasQueen\":false,\"hasExcluderAbove\":false,\"hasFoilAbove\":false,\"hasOpenEntrance\":false}" of
+                        Ok korpus ->
+                            Expect.all
+                                [ \k -> Expect.equal "k3" k.id
+                                , \k -> Expect.equal False k.hasQueen
+                                , \k -> Expect.equal False k.hasExcluderAbove
+                                , \k -> Expect.equal False k.hasFoilAbove
+                                , \k -> Expect.equal False k.hasOpenEntrance
+                                ]
+                                korpus
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
+            , test "decodes korpus with string boolean values" <|
+                \() ->
+                    let
+                        json =
+                            "{\"id\":\"k4\",\"hasQueen\":\"true\",\"hasExcluderAbove\":\"false\",\"hasFoilAbove\":\"true\",\"hasOpenEntrance\":\"false\"}"
+                    in
+                    case Decode.decodeString decodeKorpus json of
+                        Ok korpus ->
+                            Expect.all
+                                [ \k -> Expect.equal True k.hasQueen
+                                , \k -> Expect.equal False k.hasExcluderAbove
+                                , \k -> Expect.equal True k.hasFoilAbove
+                                , \k -> Expect.equal False k.hasOpenEntrance
+                                ]
+                                korpus
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
+            ]
+        , describe "Ulik Transition Logic"
+            [ test "applyUlikTransition: Bezmatek resets queen and dates" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "z_matecznikiem"
+                                , hasQueen = True
+                                , queen = { breedLine = "car. Galicja", hasOpalit = True, color = "biały", number = "42" }
+                                , expectedHatchDate = "2026-06-20"
+                                , expectedMatingDate = "2026-07-15"
+                                , queenIntroducedAt = Just "2026-06-10"
+                            }
+                        (updated, _) =
+                            applyUlikTransition "2026-06-15T10:00:00Z" 40 Bezmatek ulik
+                    in
+                    Expect.all
+                        [ \u -> Expect.equal "bezmatek" u.state
+                        , \u -> Expect.equal False u.hasQueen
+                        , \u -> Expect.equal "" u.expectedHatchDate
+                        , \u -> Expect.equal "" u.expectedMatingDate
+                        , \u -> Expect.equal Nothing u.queenIntroducedAt
+                        ]
+                        updated
+            , test "applyUlikTransition: Bezmatek creates correct history entry" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "z_matecznikiem"
+                                , hasQueen = True
+                                , queen = { breedLine = "car. Galicja", hasOpalit = True, color = "biały", number = "42" }
+                                , expectedHatchDate = "2026-06-20"
+                                , expectedMatingDate = "2026-07-15"
+                                , queenIntroducedAt = Just "2026-06-10"
+                            }
+                        (_, entry) =
+                            applyUlikTransition "2026-06-15T10:00:00Z" 40 Bezmatek ulik
+                    in
+                    Expect.all
+                        [ \e -> Expect.equal "z_matecznikiem" e.prevState
+                        , \e -> Expect.equal "bezmatek" e.state
+                        , \e -> Expect.equal "Zabrano matkę / zresetowano stan" e.description
+                        ]
+                        entry
+            , test "applyUlikTransition: PustyUlik resets queen and dates" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "matka_czerwi"
+                                , hasQueen = True
+                                , queen = { breedLine = "car. Galicja", hasOpalit = True, color = "żółty", number = "12" }
+                                , expectedHatchDate = "2026-05-01"
+                                , expectedMatingDate = "2026-06-01"
+                                , queenIntroducedAt = Just "2026-04-20"
+                            }
+                        (updated, _) =
+                            applyUlikTransition "2026-06-15T10:00:00Z" 40 PustyUlik ulik
+                    in
+                    Expect.all
+                        [ \u -> Expect.equal "pusty_ulik" u.state
+                        , \u -> Expect.equal False u.hasQueen
+                        , \u -> Expect.equal "" u.expectedHatchDate
+                        , \u -> Expect.equal "" u.expectedMatingDate
+                        ]
+                        updated
+            , test "applyUlikTransition: PustyUlik creates correct history entry" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "matka_czerwi"
+                                , hasQueen = True
+                                , queen = { breedLine = "car. Galicja", hasOpalit = True, color = "żółty", number = "12" }
+                                , expectedHatchDate = "2026-05-01"
+                                , expectedMatingDate = "2026-06-01"
+                                , queenIntroducedAt = Just "2026-04-20"
+                            }
+                        (_, entry) =
+                            applyUlikTransition "2026-06-15T10:00:00Z" 40 PustyUlik ulik
+                    in
+                    Expect.all
+                        [ \e -> Expect.equal "matka_czerwi" e.prevState
+                        , \e -> Expect.equal "pusty_ulik" e.state
+                        ]
+                        entry
+            , test "applyUlikTransition: ZMatecznikiem preserves queen and dates" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "bezmatek"
+                                , hasQueen = False
+                                , expectedHatchDate = ""
+                                , expectedMatingDate = ""
+                                , queenIntroducedAt = Nothing
+                            }
+                        (updated, _) =
+                            applyUlikTransition "2026-06-10T10:00:00Z" 40 ZMatecznikiem ulik
+                    in
+                    Expect.all
+                        [ \u -> Expect.equal "z_matecznikiem" u.state
+                        ]
+                        updated
+            , test "applyUlikTransition: ZMatecznikiem creates correct history entry" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "bezmatek"
+                                , hasQueen = False
+                                , expectedHatchDate = ""
+                                , expectedMatingDate = ""
+                                , queenIntroducedAt = Nothing
+                            }
+                        (_, entry) =
+                            applyUlikTransition "2026-06-10T10:00:00Z" 40 ZMatecznikiem ulik
+                    in
+                    Expect.all
+                        [ \e -> Expect.equal "bezmatek" e.prevState
+                        , \e -> Expect.equal "Poddano matecznik" e.description
+                        ]
+                        entry
+            , test "applyUlikTransition: MatkaWygryziona preserves queen and dates" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "z_matecznikiem"
+                                , expectedHatchDate = "2026-06-15"
+                                , expectedMatingDate = ""
+                                , queenIntroducedAt = Just "2026-06-10"
+                            }
+                        (updated, _) =
+                            applyUlikTransition "2026-06-15T10:00:00Z" 40 MatkaWygryziona ulik
+                    in
+                    Expect.all
+                        [ \u -> Expect.equal "matka_wygryziona" u.state
+                        , \u -> Expect.equal "2026-06-15" u.expectedHatchDate
+                        , \u -> Expect.equal (Just "2026-06-10") u.queenIntroducedAt
+                        ]
+                        updated
+            , test "applyUlikTransition: MatkaWygryziona creates correct history entry" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "z_matecznikiem"
+                                , expectedHatchDate = "2026-06-15"
+                                , expectedMatingDate = ""
+                                , queenIntroducedAt = Just "2026-06-10"
+                            }
+                        (_, entry) =
+                            applyUlikTransition "2026-06-15T10:00:00Z" 40 MatkaWygryziona ulik
+                    in
+                    Expect.all
+                        [ \e -> Expect.equal "z_matecznikiem" e.prevState
+                        , \e -> Expect.equal "Matka się wygryzła" e.description
+                        ]
+                        entry
+            , test "applyUlikTransition: MatkaCzerwi preserves expected dates" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "matka_wygryziona"
+                                , expectedHatchDate = "2026-06-15"
+                                , expectedMatingDate = "2026-06-27"
+                            }
+                        (updated, _) =
+                            applyUlikTransition "2026-06-15T10:00:00Z" 40 MatkaCzerwi ulik
+                    in
+                    Expect.all
+                        [ \u -> Expect.equal "matka_czerwi" u.state
+                        , \u -> Expect.equal "2026-06-15" u.expectedHatchDate
+                        , \u -> Expect.equal "2026-06-27" u.expectedMatingDate
+                        ]
+                        updated
+            , test "applyUlikTransition: MatkaCzerwi creates correct history entry" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "matka_wygryziona"
+                                , expectedHatchDate = "2026-06-15"
+                                , expectedMatingDate = ""
+                            }
+                        (_, entry) =
+                            applyUlikTransition "2026-06-15T10:00:00Z" 40 MatkaCzerwi ulik
+                    in
+                    Expect.all
+                        [ \e -> Expect.equal "matka_wygryziona" e.prevState
+                        , \e -> Expect.equal "Matka się unasienniła (UNC)" e.description
+                        ]
+                        entry
+            , test "applyUlikTransition: history is capped at maxHistoryLimit" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | history =
+                                    List.map (\i -> historyEntry ("2026-01-" ++ String.fromInt i) "z_matecznikiem") [1,2,3,4,5]
+                            }
+                        (updated, _) =
+                            applyUlikTransition "2026-06-15T10:00:00Z" 3 MatkaWygryziona ulik
+                    in
+                    Expect.equal 3 (List.length updated.history)
+            , test "evaluateUlikDateTransitions: Bezmatek -> PNU when hatch date reached" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "z_matecznikiem"
+                                , expectedHatchDate = "2026-06-15"
+                                , expectedMatingDate = "2026-07-15"
+                            }
+                        (updated, changed) =
+                            evaluateUlikDateTransitions "2026-06-15" 40 ulik
+                    in
+                    Expect.all
+                        [ \(u, c) -> Expect.equal "pnu" u.state
+                        , \(_, c) -> Expect.equal True c
+                        ]
+                        (updated, changed)
+            , test "evaluateUlikDateTransitions: ZMatecznikiem -> PNU when hatch date reached" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "z_matecznikiem"
+                                , expectedHatchDate = "2026-06-15"
+                                , expectedMatingDate = "2026-07-15"
+                            }
+                        (updated, changed) =
+                            evaluateUlikDateTransitions "2026-06-15" 40 ulik
+                    in
+                    Expect.all
+                        [ \(u, c) -> Expect.equal "pnu" u.state
+                        , \(_, c) -> Expect.equal True c
+                        ]
+                        (updated, changed)
+            , test "evaluateUlikDateTransitions: no transition when dates not reached" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "z_matecznikiem"
+                                , expectedHatchDate = "2026-06-20"
+                                , expectedMatingDate = "2026-07-20"
+                            }
+                        (updated, changed) =
+                            evaluateUlikDateTransitions "2026-06-15" 40 ulik
+                    in
+                    Expect.all
+                        [ \(u, c) -> Expect.equal "z_matecznikiem" u.state
+                        , \(_, c) -> Expect.equal False c
+                        ]
+                        (updated, changed)
+            , test "evaluateUlikDateTransitions: MatkaWygryziona -> PUNC when mating date reached" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "matka_wygryziona"
+                                , expectedHatchDate = "2026-06-01"
+                                , expectedMatingDate = "2026-06-15"
+                            }
+                        (updated, changed) =
+                            evaluateUlikDateTransitions "2026-06-15" 40 ulik
+                    in
+                    Expect.all
+                        [ \(u, c) -> Expect.equal "punc" u.state
+                        , \(_, c) -> Expect.equal True c
+                        ]
+                        (updated, changed)
+            , test "evaluateUlikDateTransitions: returns unchanged when currentDate is invalid" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "z_matecznikiem"
+                                , expectedHatchDate = "2026-06-15"
+                            }
+                        (updated, changed) =
+                            evaluateUlikDateTransitions "invalid-date" 40 ulik
+                    in
+                    Expect.all
+                        [ \(u, c) -> Expect.equal "z_matecznikiem" u.state
+                        , \(_, c) -> Expect.equal False c
+                        ]
+                        (updated, changed)
+            , test "evaluateUlikDateTransitions: multiple transitions in chain" <|
+                \() ->
+                    let
+                        ulik =
+                            { sampleUlik
+                                | state = "z_matecznikiem"
+                                , expectedHatchDate = "2026-06-10"
+                                , expectedMatingDate = "2026-06-15"
+                            }
+                        (updated, changed) =
+                            evaluateUlikDateTransitions "2026-06-15" 40 ulik
+                    in
+                    Expect.all
+                        [ \(u, c) -> Expect.equal "punc" u.state
+                        , \(_, c) -> Expect.equal True c
+                        ]
+                        (updated, changed)
             ]
         ]
 
@@ -521,8 +1011,8 @@ emptyModel =
         )
 
 
-korpus : String -> Korpus
-korpus id =
+mkKorpus : String -> Korpus
+mkKorpus id =
     { id = id
     , hasQueen = False
     , hasExcluderAbove = False

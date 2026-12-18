@@ -142,6 +142,17 @@ Klasyfikacja per specyfikacja: `E2E` wskazuje plik(i) widoku ze scenariuszami po
 | wlaczanie-polawiania-pylku-pasieki-towarowej — Pola interwałów tylko przy włączonym ticku, dane zachowane | E2E | views/commercial/pollen.spec.js | frontend/tests/PollenTest.elm |  |
 | wlaczanie-polawiania-pylku-pasieki-towarowej — Ukrycie/przywrócenie powierzchni poławiania (fallback widoków) | E2E + Elm | views/commercial/pollen.spec.js | frontend/tests/HiveSectionsTest.elm, frontend/tests/PollenTest.elm |  |
 | wlaczanie-polawiania-pylku-pasieki-towarowej — Brak ticka w trutowisku i przy tworzeniu pasieki | E2E | views/commercial/pollen.spec.js | - |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — Selektor zbiorczy i przycisk „Zastosuj do wszystkich uli” w edycji pasieki towarowej | E2E | views/commercial/pollen.spec.js | - |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — Dialog potwierdzenia z nazwą pasieki, typem poławiacza i liczbą uli | E2E | views/commercial/pollen.spec.js | - |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — Potwierdzenie typu ustawia pollenTrap, pollenTrapSince i pollenTrappingEnabled = true | E2E | views/commercial/pollen.spec.js | frontend/tests/PollenBulkTest.elm |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — „Brak” czyści pollenTrap, pollenTrapSince, lastPollenCollectionDate i ustawia pollenTrappingEnabled = false | E2E | views/commercial/pollen.spec.js | frontend/tests/PollenBulkTest.elm |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — Idempotencja: ten sam typ zachowuje daty, nie resetuje alertów | E2E | views/commercial/pollen.spec.js | frontend/tests/PollenBulkTest.elm |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — Anulowanie i Escape nie zmieniają stanu i przywracają fokus | E2E | views/commercial/pollen.spec.js | - |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — Ule spoza pierwszej strony paginacji są objęte zbiorczym zapisem | E2E | views/commercial/pollen.spec.js | - |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — Operacja nie dotyka uli ani bramki innej pasieki | E2E | views/commercial/pollen.spec.js | - |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — Synchronizacja checkboxa; późniejszy „Zapisz” nie cofa bramki | E2E | views/commercial/pollen.spec.js | - |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — Brak sekcji w trutowisku i przy tworzeniu pasieki | E2E | views/commercial/pollen.spec.js | - |  |
+| zbiorcze-wlaczanie-polawiania-pylku-pasieki-towarowej — Pusta pasieka blokuje przycisk z komunikatem | E2E | views/commercial/pollen.spec.js | - |  |
 | zwalczanie-warrozy-ule-towarowe — Zakładka zawsze widoczna i dynamiczne pola 4 zabiegów | E2E + Elm | views/commercial/varroa-treatment.spec.js | frontend/tests/VarroaTreatmentFormTest.elm, frontend/tests/HiveSectionsTest.elm |  |
 | zwalczanie-warrozy-ule-towarowe — Walidacja ilości/zakresu dat i zapis zabiegów jako notatek z tagiem `leczenie` | E2E + Elm | views/commercial/varroa-treatment.spec.js | frontend/tests/VarroaTreatmentFormTest.elm |  |
 | zwalczanie-warrozy-ule-towarowe — Alert `(!)` niewyjętych pasków na karcie ula i w To-Do, kasowanie przyciskiem „Odnotuj wyjęcie pasków” | E2E + Elm | views/commercial/varroa-treatment.spec.js | frontend/tests/VarroaTreatmentFormTest.elm, frontend/tests/TodoTest.elm |  |

@@ -46,7 +46,7 @@ hiveListView t user info model =
     div []
         [ Ui.pageHeader
             [ Ui.backButton [] (NavigateBack ApiariesView) t.back
-            , h2 [ style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (t.localize "Pasieka: " ++ info.apiaryName) ]
+            , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (t.localize "Pasieka: " ++ info.apiaryName) ]
             ]
             [ Ui.actionButton Ui.Primary [ onClick OpenNewHiveModal ] [ text t.addHive ] ]
         , div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
@@ -62,6 +62,8 @@ hiveListView t user info model =
 
                   else
                     text ""
+                , subviewTab t model info.apiaryId "commercial-hive-view-settings" CHSubViewSettings t.settings
+                , subviewTab t model info.apiaryId "commercial-hive-view-zbor" CHSubViewZbor t.zbor
                 ]
             , case model.commercialHiveSubView of
                 CHSubViewHives ->
@@ -85,6 +87,12 @@ hiveListView t user info model =
                     else
                         div []
                             (List.map (hiveCardView t info.apiaryId model) (List.filter (\hive -> hive.apiaryId == info.apiaryId) model.hives))
+
+                CHSubViewSettings ->
+                    apiarySettingsView t info model
+
+                CHSubViewZbor ->
+                    zborPlaceholderView t model
             ]
         ]
 
@@ -187,6 +195,23 @@ varroaView t info model =
                 )
                 methodFilteredMeasurements
 
+        chartTreatments =
+            hives
+                |> List.concatMap
+                    (\hive ->
+                        (Dict.get hive.id model.notesByHive |> Maybe.withDefault [])
+                            |> List.filterMap VarroaTreatmentForm.parseNote
+                            |> List.map
+                                (\treatment ->
+                                    { hiveId = hive.id
+                                    , hiveName = hive.name
+                                    , label = VarroaTreatmentForm.treatmentTypeLabel t.isEnglish treatment.treatmentType
+                                    , dateFrom = treatment.dateFrom
+                                    , dateTo = treatment.dateTo
+                                    }
+                                )
+                    )
+
         filteredMeasurements =
             case selectedHiveId of
                 Just sid ->
@@ -209,6 +234,7 @@ varroaView t info model =
                 { apiaryId = apiaryId
                 , hives = hives
                 , measurements = filteredMeasurements
+                , treatments = chartTreatments
                 , selectedHiveId = selectedHiveId
                 , loading = model.varroaLoading
                 , error = model.varroaError
@@ -412,4 +438,96 @@ hiveCardView t apiaryId model hive =
         , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.frameType ++ " " ++ hive.frameType) ]
         , div [ style "margin-top" "10px", style "font-size" "12px", style "background" metaBg, style "padding" "6px", style "border-radius" "4px", style "color" textColor ]
             [ text (t.localize "Matka: " ++ (if hive.queen.hasOpalit then t.localize "Opalitek " ++ t.localize hive.queen.color ++ " #" ++ hive.queen.number else t.localize "Brak opalitka")) ]
+        ]
+
+
+apiarySettingsView : CommercialHivesTranslations -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
+apiarySettingsView t info model =
+    let
+        inputBg = if model.darkMode then "#2a2a2a" else "white"
+        inputColor = if model.darkMode then "#e0e0e0" else "#333"
+        inputBorder = if model.darkMode then "1px solid #444" else "1px solid #ccc"
+        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
+        textColor = if model.darkMode then "#e0e0e0" else "#333"
+        cardBg = if model.darkMode then "#1e1e1e" else "white"
+    in
+    case model.showEditApiaryModal of
+        Just apiary ->
+            div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "color" textColor ]
+                [ h3 [ style "color" headingColor, style "margin" "0 0 16px 0" ] [ text (t.localize "Ustawienia pasieczyska") ]
+                , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Nazwa pasieczyska:") ]
+                , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, attribute "aria-label" (t.localize "Nazwa pasieczyska:"), style "width" "100%", style "padding" "8px 12px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Metoda pomiaru warrozy") ]
+                , select [ class Ui.selectClass, value model.editApiaryVarroaMethodInput, onInput UpdateEditApiaryVarroaMethodInput, attribute "aria-label" (t.localize "Metoda pomiaru warrozy"), style "width" "100%", style "padding" "8px 12px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ]
+                    [ option [ value "osyp", selected (model.editApiaryVarroaMethodInput == "osyp") ] [ text (t.localize "Naturalny osyp (szt./dzień)") ]
+                    , option [ value "na100pszczol", selected (model.editApiaryVarroaMethodInput == "na100pszczol") ] [ text (t.localize "Test pudrowy (roztocze na 100 pszczół)") ]
+                    ]
+                , span [ style "font-size" "12px", style "opacity" "0.85", style "color" textColor ] [ text (t.localize "Wspólna dla wszystkich uli tej pasieki. Pomiary zapisane poprzednią metodą nie znikają — możesz je podejrzeć, wybierając metodę w selektorze podglądu na wykresie.") ]
+                , label [ class "flex min-h-11 items-center gap-3 font-semibold", style "display" "flex", style "margin-top" "16px", style "margin-bottom" "8px", style "cursor" "pointer" ]
+                    [ input
+                        [ type_ "checkbox"
+                        , checked model.editApiaryPollenTrappingEnabled
+                        , onCheck UpdateEditApiaryPollenTrappingEnabled
+                        , attribute "data-testid" "apiary-pollen-trapping-toggle"
+                        , attribute "aria-label" (t.localize "Włącz poławianie pyłku")
+                        , style "width" "20px"
+                        , style "height" "20px"
+                        , style "flex-shrink" "0"
+                        ]
+                        []
+                    , text (t.localize "Włącz poławianie pyłku")
+                    ]
+                , if model.editApiaryPollenTrappingEnabled then
+                    div []
+                        [ label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Co ile dni opróżniać poławiacz dennicowy") ]
+                        , input [ class Ui.inputClass, type_ "number", attribute "min" "1", value model.editApiaryPollenBottomInput, onInput UpdateEditApiaryPollenBottomInput, attribute "data-testid" "apiary-pollen-bottom-interval", attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz dennicowy"), style "display" "block", style "width" "100%", style "padding" "8px 12px", style "margin-top" "6px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                        , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Co ile dni opróżniać poławiacz powałkowy") ]
+                        , input [ class Ui.inputClass, type_ "number", attribute "min" "1", value model.editApiaryPollenTopInput, onInput UpdateEditApiaryPollenTopInput, attribute "data-testid" "apiary-pollen-top-interval", attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz powałkowy"), style "display" "block", style "width" "100%", style "padding" "8px 12px", style "margin-top" "6px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                        , case model.editApiaryPollenError of
+                            Just err ->
+                                div [ style "color" "#dc2626", style "font-size" "13px", style "margin-top" "4px", attribute "data-testid" "apiary-pollen-interval-error", attribute "role" "alert" ]
+                                    [ text (t.localize err) ]
+                            Nothing ->
+                                text ""
+                        ]
+                  else
+                    text ""
+                , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Link do NFC:") ]
+                , input [ class Ui.inputClass, type_ "text", value (model.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (t.localize "Link do NFC:"), style "margin-bottom" "10px", style "width" "100%", style "padding" "8px 12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "margin-bottom" "12px" ]
+                    ([ Ui.actionButton Ui.Nfc [ onClick CopyApiaryNfcLink ] [ text (t.localize "📋 Kopiuj link do NFC") ] ]
+                        ++ (if model.webNfcSupported then
+                                [ Ui.actionButton Ui.Nfc
+                                    [ onClick WriteApiaryNfcLink
+                                    , attribute "data-testid" "apiary-nfc-write"
+                                    , disabled (model.nfcOperation /= "")
+                                    , attribute "aria-disabled" (if model.nfcOperation /= "" then "true" else "false")
+                                    , attribute "aria-busy" (if model.nfcOperation == "writing" then "true" else "false")
+                                    ]
+                                    [ text (if model.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
+                                ]
+                            else
+                                []
+                           )
+                    )
+                , if model.webNfcSupported then text "" else p [ style "font-size" "13px", style "color" textColor ] [ text (t.localize "Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie.") ]
+                , Ui.formActions
+                    [ Ui.actionButton Ui.Secondary [ onClick CloseEditApiaryModal ] [ text (t.localize "Anuluj") ]
+                    , Ui.actionButton Ui.Save [ onClick SubmitUpdateApiary ] [ text (t.localize "Zapisz") ]
+                    ]
+                ]
+
+        Nothing ->
+            div [ style "padding" "32px 16px", style "text-align" "center" ]
+                [ p [ style "font-size" "15px", style "color" textColor ] [ text (t.localize "Brak danych pasieczyska.") ] ]
+
+
+zborPlaceholderView : CommercialHivesTranslations -> Model -> Html Msg
+zborPlaceholderView t model =
+    let
+        textColor = if model.darkMode then "#e0e0e0" else "#333"
+    in
+    div [ style "padding" "48px 16px", style "text-align" "center", style "color" textColor ]
+        [ p [ style "font-size" "16px", style "font-weight" "600", style "margin-bottom" "8px", style "color" textColor ] [ text (t.localize "Funkcja w przygotowaniu") ]
+        , p [ style "font-size" "14px", style "color" (if model.darkMode then "#888" else "#666") ] [ text (t.localize "Ta funkcja jest w przygotowaniu i nie ma jeszcze danych ani formularza.") ]
         ]

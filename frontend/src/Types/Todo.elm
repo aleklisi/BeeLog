@@ -3,17 +3,78 @@ module Types.Todo exposing
     , TodoSeverity(..)
     , TodoTarget(..)
     , TodoGroup
+    , TodoTimeCategory(..)
     , todoItemId
     , severityOrder
     , severityLabel
     , severityColor
+    , todoTimeCategoryLabel
+    , classifyTimeCategory
     )
+
+
+import Types.Helpers exposing (dateToDays, parseDate)
 
 
 type TodoSeverity
     = Critical
     | Warning
     | Info
+
+
+type TodoTimeCategory
+    = Today
+    | Tomorrow
+    | Overdue
+    | NoDueDate
+
+
+todoTimeCategoryLabel : Bool -> TodoTimeCategory -> String
+todoTimeCategoryLabel english category =
+    case category of
+        Today ->
+            if english then "Today" else "Dziś"
+
+        Tomorrow ->
+            if english then "Tomorrow" else "Jutro"
+
+        Overdue ->
+            if english then "Overdue" else "Zaległe"
+
+        NoDueDate ->
+            if english then "No due date" else "Bez terminu"
+
+
+classifyTimeCategory : String -> TodoItem -> Maybe TodoTimeCategory
+classifyTimeCategory currentDate item =
+    case item.dueDate of
+        Nothing ->
+            Just NoDueDate
+
+        Just due ->
+            case ( parseDate (String.left 10 currentDate), parseDate (String.left 10 due) ) of
+                ( Just ( cy, cm, cd ), Just ( dy, dm, dd ) ) ->
+                    let
+                        todayDays =
+                            dateToDays cy cm cd
+
+                        dueDays =
+                            dateToDays dy dm dd
+                    in
+                    if dueDays == todayDays then
+                        Just Today
+
+                    else if dueDays == todayDays + 1 then
+                        Just Tomorrow
+
+                    else if dueDays < todayDays then
+                        Just Overdue
+
+                    else
+                        Nothing
+
+                _ ->
+                    Nothing
 
 
 type TodoTarget

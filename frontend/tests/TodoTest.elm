@@ -147,6 +147,18 @@ mkHistory ts st =
     }
 
 
+mkTodoItem : String -> Maybe String -> TodoItem
+mkTodoItem id due =
+    { id = id
+    , severity = Info
+    , title = "T " ++ id
+    , description = ""
+    , target = TodoHive { apiaryId = "ap-1", hiveId = id, hiveName = "H " ++ id }
+    , dueDate = due
+    , actionLabel = "Zobacz"
+    }
+
+
 suite : Test
 suite =
     describe "Todo.Rules"
@@ -635,6 +647,67 @@ suite =
                     Expect.all
                         [ \_ -> Expect.equal 2 (Rules.todoCriticalWarningCount items)
                         , \_ -> Expect.equal [ "Krytyczne (1)", "Ostrzeżenia (1)", "Informacje (1)" ] (List.map .sectionTitle groups)
+                        ]
+                        ()
+            ]
+        , describe "time categories"
+            [ test "classifyTimeCategory sorts due dates into Today / Tomorrow / Overdue / NoDueDate" <|
+                \_ ->
+                    let
+                        today = mkTodoItem "t1" (Just "2026-06-15")
+                        tomorrow = mkTodoItem "t2" (Just "2026-06-16")
+                        overdue = mkTodoItem "t3" (Just "2026-06-14")
+                        older = mkTodoItem "t4" (Just "2026-06-10")
+                        noDate = mkTodoItem "t5" Nothing
+                        future = mkTodoItem "t6" (Just "2026-06-20")
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal (Just Today) (classifyTimeCategory "2026-06-15" today)
+                        , \_ -> Expect.equal (Just Tomorrow) (classifyTimeCategory "2026-06-15" tomorrow)
+                        , \_ -> Expect.equal (Just Overdue) (classifyTimeCategory "2026-06-15" overdue)
+                        , \_ -> Expect.equal (Just Overdue) (classifyTimeCategory "2026-06-15" older)
+                        , \_ -> Expect.equal (Just NoDueDate) (classifyTimeCategory "2026-06-15" noDate)
+                        , \_ -> Expect.equal Nothing (classifyTimeCategory "2026-06-15" future)
+                        ]
+                        ()
+            , test "todoTimeCategoryLabel returns Polish and English labels" <|
+                \_ ->
+                    Expect.all
+                        [ \_ -> Expect.equal "Dziś" (todoTimeCategoryLabel False Today)
+                        , \_ -> Expect.equal "Jutro" (todoTimeCategoryLabel False Tomorrow)
+                        , \_ -> Expect.equal "Zaległe" (todoTimeCategoryLabel False Overdue)
+                        , \_ -> Expect.equal "Bez terminu" (todoTimeCategoryLabel False NoDueDate)
+                        , \_ -> Expect.equal "Today" (todoTimeCategoryLabel True Today)
+                        , \_ -> Expect.equal "Tomorrow" (todoTimeCategoryLabel True Tomorrow)
+                        , \_ -> Expect.equal "Overdue" (todoTimeCategoryLabel True Overdue)
+                        , \_ -> Expect.equal "No due date" (todoTimeCategoryLabel True NoDueDate)
+                        ]
+                        ()
+            , test "groupItemsByTimeCategory creates sections with counters" <|
+                \_ ->
+                    let
+                        items =
+                            [ mkTodoItem "a" (Just "2026-06-15")
+                            , mkTodoItem "b" (Just "2026-06-15")
+                            , mkTodoItem "c" (Just "2026-06-16")
+                            , mkTodoItem "d" (Just "2026-06-14")
+                            , mkTodoItem "e" Nothing
+                            ]
+                        sections = Rules.groupItemsByTimeCategory False "2026-06-15" items
+                        sectionTitle section =
+                            case section.category of
+                                Just category ->
+                                    todoTimeCategoryLabel False category
+                                        ++ " ("
+                                        ++ String.fromInt (List.sum (List.map (\g -> List.length g.items) section.groups))
+                                        ++ ")"
+
+                                Nothing ->
+                                    ""
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal 4 (List.length sections)
+                        , \_ -> Expect.equal [ "Dziś (2)", "Jutro (1)", "Zaległe (1)", "Bez terminu (1)" ] (List.map sectionTitle sections)
                         ]
                         ()
             ]

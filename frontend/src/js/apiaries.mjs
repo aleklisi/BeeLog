@@ -1,7 +1,7 @@
-import { db, collection, doc, setDoc, updateDoc, deleteDoc, query, where, orderBy, getDocs, onSnapshot, Timestamp } from '../../../src/firebase.js';
+import { db, collection, doc, setDoc, updateDoc, deleteDoc, writeBatch, query, where, orderBy, getDocs, onSnapshot, Timestamp } from '../../../src/firebase.js';
 import { summaryFromDocument, hasSummaryCounters, emptySummary } from '../firestore/apiaryCounters.mjs';
 import { getE2EState, saveE2EState } from './e2eState.mjs';
-import { applyPendingChildWrites, beginListLoad, currentUid, finishListLoad, includePendingCreatedChildren, legacyLoadTestMode, releaseSubscription, subscribe, trackReads } from './subscriptions.mjs';
+import { applyPendingChildWrites, beginListLoad, currentUid, finishListLoad, includePendingCreatedChildren, legacyLoadTestMode, releaseSubscription, subscribe, trackReads, trackWrite } from './subscriptions.mjs';
 
 let app;
 
@@ -364,6 +364,78 @@ app.ports.jsUpdateApiary.subscribe(async ({ apiaryId, name, varroaMonitoringMeth
     try {
         const docRef = doc(db, "pasieczyska", apiaryId);
         await updateDoc(docRef, payload);
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
+
+app.ports.jsApplyApiaryPollenTrap.subscribe(async ({ apiaryId, trap, date }) => {
+    const normalizedTrap = trap === "powałkowy" || trap === "dennicowy" ? trap : "brak";
+    const enabled = normalizedTrap !== "brak";
+
+    if (window.__E2E__) {
+        const state = getE2EState();
+        state.apiaries = state.apiaries.map(a =>
+            a.id === apiaryId ? { ...a, pollenTrappingEnabled: enabled } : a
+        );
+        const hives = state.hives[apiaryId] || [];
+        state.hives[apiaryId] = hives.map(h => {
+            if (normalizedTrap === "brak") {
+                return { ...h, pollenTrap: "brak", pollenTrapSince: "", lastPollenCollectionDate: "" };
+            }
+            if (h.pollenTrap === normalizedTrap) {
+                return h;
+            }
+            return { ...h, pollenTrap: normalizedTrap, pollenTrapSince: date, lastPollenCollectionDate: "" };
+        });
+        saveE2EState(state);
+        app.ports.apiariesReceived.send(state.apiaries);
+        app.ports.hivesReceived.send(state.hives[apiaryId]);
+        return;
+    }
+    try {
+        const hivesSnap = await getDocs(query(collection(db, "hives"), where("apiaryId", "==", apiaryId)));
+        trackReads(hivesSnap.size);
+
+        const apiaryRef = doc(db, "pasieczyska", apiaryId);
+        let batch = writeBatch(db);
+        let batchOps = 0;
+        const flushBatch = async () => {
+            if (batchOps > 0) {
+                await batch.commit();
+                trackWrite(batchOps);
+                batch = writeBatch(db);
+                batchOps = 0;
+            }
+        };
+
+        const docs = hivesSnap.docs;
+        for (let i = 0; i < docs.length; i++) {
+            const docSnap = docs[i];
+            const data = docSnap.data();
+            const currentTrap = data.pollenTrap || "brak";
+            if (normalizedTrap === "brak") {
+                batch.update(doc(db, "hives", docSnap.id), {
+                    pollenTrap: "brak",
+                    pollenTrapSince: "",
+                    lastPollenCollectionDate: ""
+                });
+            } else if (currentTrap !== normalizedTrap) {
+                batch.update(doc(db, "hives", docSnap.id), {
+                    pollenTrap: normalizedTrap,
+                    pollenTrapSince: date,
+                    lastPollenCollectionDate: ""
+                });
+            }
+            batchOps++;
+            if (batchOps >= 500) {
+                await flushBatch();
+            }
+        }
+        await flushBatch();
+
+        await updateDoc(apiaryRef, { pollenTrappingEnabled: enabled });
+        trackWrite(1);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }

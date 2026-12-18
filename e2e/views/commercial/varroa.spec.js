@@ -337,6 +337,71 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await expect(page.getByText('Skuteczność: 75%')).toBeVisible();
   });
 
+  test('chart marks one-day and multi-day varroa treatments within the selected date range', async ({ page }) => {
+    test.info().annotations.push({ type: 'openspec', description: 'openspec/changes/skutecznosc-leczenia-warrozy/specs/skutecznosc-leczenia-warrozy/spec.md — Zaznaczenie zabiegów leczenia na wykresie monitorowania warrozy' });
+    await init(page, [baseHive], {
+      [baseHive.id]: [
+        dropNote('m1', '2026-06-01', 2),
+        dropNote('m2', '2026-06-25', 4),
+        {
+          id: 'treatment-one-day',
+          text: [
+            '[BeeLog leczenie v1]',
+            '[ZABIEG] Sublimacja kwasu szczawiowego',
+            '[TYP] oxalic_acid',
+            '[DATA] 2026-06-10'
+          ].join('\n'),
+          authorId: 'varroa-user',
+          authorEmail: 'varroa@beelog.test',
+          timestamp: '10.06.2026, 10:00:00',
+          timestampEpoch: 1781085600000,
+          timestampDate: '2026-06-10',
+          tags: ['leczenie'],
+          varroaTreatment: true,
+          stripsRemoved: false,
+          stripsRemovedDate: ''
+        },
+        {
+          id: 'treatment-range',
+          text: [
+            '[BeeLog leczenie v1]',
+            '[ZABIEG] Zastosowanie pasków',
+            '[TYP] strips',
+            '[DATA-OD] 2026-06-05',
+            '[DATA-DO] 2026-06-20'
+          ].join('\n'),
+          authorId: 'varroa-user',
+          authorEmail: 'varroa@beelog.test',
+          timestamp: '5.06.2026, 10:00:00',
+          timestampEpoch: 1780653600000,
+          timestampDate: '2026-06-05',
+          tags: ['leczenie'],
+          varroaTreatment: true,
+          stripsRemoved: false,
+          stripsRemovedDate: ''
+        }
+      ]
+    });
+    await openApiary(page);
+    await page.getByTestId('commercial-hive-view-varroa').click();
+
+    await expect(page.getByTestId('varroa-chart-view')).toBeVisible();
+    await expect(page.getByTestId('varroa-treatment-marker')).toHaveCount(1);
+    await expect(page.getByTestId('varroa-treatment-marker')).toHaveAttribute('data-date', '2026-06-10');
+    await expect(page.getByTestId('varroa-treatment-range')).toHaveCount(1);
+    await expect(page.getByTestId('varroa-treatment-range')).toHaveAttribute('data-start', '2026-06-05');
+    await expect(page.getByTestId('varroa-treatment-range')).toHaveAttribute('data-end', '2026-06-20');
+    await expect(page.getByTestId('varroa-legend-treatment-marker')).toContainText('Zabieg leczenia warrozy (jednodniowy)');
+    await expect(page.getByTestId('varroa-legend-treatment-range')).toContainText('Zabieg leczenia warrozy (okres od–do)');
+
+    await page.getByTestId('varroa-chart-date-from').fill('2026-06-25');
+    await page.getByTestId('varroa-chart-date-to').fill('2026-06-30');
+    await expect(page.getByTestId('varroa-treatment-marker')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-treatment-range')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-legend-treatment-marker')).toHaveCount(0);
+    await expect(page.getByTestId('varroa-legend-treatment-range')).toHaveCount(0);
+  });
+
   test('powder method can be selected in the apiary edit window and switches the hive form', async ({ page }) => {
     await init(page, [baseHive], {});
 

@@ -103,7 +103,7 @@ settingsView t user model =
                 , attribute "data-testid" testId
                 , attribute "aria-expanded" (if expanded then "true" else "false")
                 ]
-                [ h2 [ style "margin" "0", style "color" headingColor ] [ text (emoji ++ " " ++ titleText) ]
+                [ h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text (emoji ++ " " ++ titleText) ]
                 , span
                     [ style "display" "inline-flex"
                     , style "align-items" "center"
@@ -421,7 +421,7 @@ settingsView t user model =
     Ui.card []
         [ Ui.pageHeader
             [ Ui.backButton [] (NavigateBack ApiariesView) t.back
-            , h2 [ style "margin" "0", style "color" headingColor ] [ text t.settings ]
+            , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text t.settings ]
             ]
             []
         , div [ style "display" "flex", style "flex-direction" "column", style "gap" "30px" ]
@@ -840,7 +840,7 @@ settingsView t user model =
                 div []
                     [ page
                     , Ui.modalView []
-                        [ h2 [] [ text (if t.isEnglish then "Delete account" else "Usuń konto") ]
+                        [ h2 [ class "text-2xl font-bold" ] [ text (if t.isEnglish then "Delete account" else "Usuń konto") ]
                         , p [] [ text ((if t.isEnglish then "Type exactly " else "Wpisz dokładnie: ") ++ "Tak, usuwam konto!") ]
                         , input [ class Ui.inputClass, type_ "text", value model.deletionPhrase, onInput UpdateDeletionPhrase, disabled model.deletionBusy, attribute "autocomplete" "off", attribute "data-testid" "delete-account-phrase" ] []
                         , case model.deletionError of

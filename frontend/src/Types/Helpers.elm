@@ -1,6 +1,5 @@
 module Types.Helpers exposing (..)
 
-import Types.Core
 import Types.Ulik exposing (UlikHistoryEntry, UlikState(..), UlikWeselny)
 
 
