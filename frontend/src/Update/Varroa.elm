@@ -11,130 +11,131 @@ import Types.Note exposing (Note)
 import Types.User exposing (..)
 import Types.Helpers exposing (..)
 import Update.Hive exposing (refreshSpecialNotesForHive)
+import Update.Apiary exposing (initApiaryDraft)
+import Update.Harvest as UpdateHarvest
 import Pollen.Alert as PollenAlert
 import Update.Pollen as UpdatePollen
 import Varroa.Measurement as VarroaMeasurement
 import Varroa.TreatmentForm as VarroaTreatmentForm
 
 
+toggleCommercialSubView : String -> CommercialHiveSubView -> Model -> ( Model, Cmd Msg )
+toggleCommercialSubView apiaryId subView model =
+    let
+        draftMatches =
+            Maybe.map .id model.showEditApiaryModal == Just apiaryId
+
+        preserveDraft ( nextModel, cmd ) =
+            if draftMatches then
+                ( nextModel, cmd )
+
+            else
+                ( { nextModel | showEditApiaryModal = Nothing }, cmd )
+    in
+    case subView of
+        CHSubViewVarroa ->
+            preserveDraft
+                (if model.varroaLoadedApiaryId == Just apiaryId && model.varroaError == Nothing then
+                    ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }, Cmd.none )
+
+                 else
+                    let
+                        ( defaultFrom, defaultTo ) =
+                            defaultVarroaDateRange model.currentDate
+                    in
+                    ( { model
+                        | commercialHiveSubView = subView
+                        , varroaSelectedHiveId = Nothing
+                        , varroaChartDateFrom = defaultFrom
+                        , varroaChartDateTo = defaultTo
+                        , varroaChartMethod = Nothing
+                        , varroaLoadedApiaryId = Just apiaryId
+                        , varroaLoading = True
+                        , varroaError = Nothing
+                      }
+                    , jsLoadVarroaMeasurements { apiaryId = apiaryId }
+                    )
+                )
+
+        CHSubViewPollen ->
+            if not (PollenAlert.enabledForApiaryId model.apiaries apiaryId) then
+                preserveDraft ( { model | commercialHiveSubView = CHSubViewHives }, Cmd.none )
+            else
+                let
+                    ( seasonFrom, seasonTo ) =
+                        UpdatePollen.pollenSeasonRange model.currentDate
+
+                    alreadyLoaded =
+                        model.pollenLoadedApiaryId == Just apiaryId && model.pollenError == Nothing
+                in
+                preserveDraft
+                    ( { model
+                        | commercialHiveSubView = subView
+                        , pollenSelectedHiveId = Nothing
+                        , pollenChartDateFrom = seasonFrom
+                        , pollenChartDateTo = seasonTo
+                        , pollenLoadedApiaryId = Just apiaryId
+                        , pollenLoading = not alreadyLoaded
+                        , pollenError = Nothing
+                      }
+                    , if alreadyLoaded then
+                        Cmd.none
+
+                      else
+                        jsLoadPollenCollections { apiaryId = apiaryId }
+                    )
+
+        CHSubViewHives ->
+            preserveDraft
+                ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }, Cmd.none )
+
+        CHSubViewSettings ->
+            case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
+                Just apiary ->
+                    if draftMatches then
+                        ( { model | commercialHiveSubView = subView }, Cmd.none )
+
+                    else
+                        ( initApiaryDraft apiary { model | commercialHiveSubView = subView }, Cmd.none )
+
+                Nothing ->
+                    ( { model | commercialHiveSubView = CHSubViewHives }, Cmd.none )
+
+        CHSubViewZbor ->
+            let
+                ( seasonFrom, seasonTo ) =
+                    UpdateHarvest.harvestSeasonRange model.currentDate
+
+                alreadyLoaded =
+                    model.harvestLoadedApiaryId == Just apiaryId && model.harvestError == Nothing
+            in
+            preserveDraft
+                ( { model
+                    | commercialHiveSubView = subView
+                    , harvestSelectedHiveId = Nothing
+                    , harvestHiddenHiveIds = []
+                    , harvestChartDateFrom = seasonFrom
+                    , harvestChartDateTo = seasonTo
+                    , harvestLoadedApiaryId = Just apiaryId
+                    , harvestLoading = not alreadyLoaded
+                    , harvestError = Nothing
+                  }
+                , if alreadyLoaded then
+                    Cmd.none
+
+                  else
+                    jsLoadHarvestCollections { apiaryId = apiaryId }
+                )
+
+
 updateVarroa : Msg -> Model -> Maybe ( Model, Cmd Msg )
 updateVarroa msg model =
     case msg of
         ToggleVarroaSubView apiaryId subView ->
-            Just
-                (case subView of
-                    CHSubViewVarroa ->
-                        if model.varroaLoadedApiaryId == Just apiaryId && model.varroaError == Nothing then
-                            ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }, Cmd.none )
-
-                        else
-                            let
-                                ( defaultFrom, defaultTo ) =
-                                    defaultVarroaDateRange model.currentDate
-                            in
-                            ( { model
-                                | commercialHiveSubView = subView
-                                , varroaSelectedHiveId = Nothing
-                                , varroaChartDateFrom = defaultFrom
-                                , varroaChartDateTo = defaultTo
-                                , varroaChartMethod = Nothing
-                                , varroaLoadedApiaryId = Just apiaryId
-                                , varroaLoading = True
-                                , varroaError = Nothing
-                              }
-                            , jsLoadVarroaMeasurements { apiaryId = apiaryId }
-                            )
-
-                    CHSubViewPollen ->
-                        if not (PollenAlert.enabledForApiaryId model.apiaries apiaryId) then
-                            ( { model | commercialHiveSubView = CHSubViewHives }, Cmd.none )
-
-                        else
-                            let
-                                ( seasonFrom, seasonTo ) =
-                                    UpdatePollen.pollenSeasonRange model.currentDate
-
-                                alreadyLoaded =
-                                    model.pollenLoadedApiaryId == Just apiaryId && model.pollenError == Nothing
-                            in
-                            ( { model
-                                | commercialHiveSubView = subView
-                                , pollenSelectedHiveId = Nothing
-                                , pollenChartDateFrom = seasonFrom
-                                , pollenChartDateTo = seasonTo
-                                , pollenLoadedApiaryId = Just apiaryId
-                                , pollenLoading = not alreadyLoaded
-                                , pollenError = Nothing
-                              }
-                            , if alreadyLoaded then
-                                Cmd.none
-
-                              else
-                                jsLoadPollenCollections { apiaryId = apiaryId }
-                            )
-
-                    CHSubViewHives ->
-                        ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }, Cmd.none )
-
-                    CHSubViewSettings ->
-                        case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
-                            Just apiary ->
-                                ( { model
-                                    | commercialHiveSubView = subView
-                                    , showEditApiaryModal = Just apiary
-                                    , editApiaryNameInput = apiary.name
-                                    , editApiaryVarroaMethodInput =
-                                        if apiary.varroaMonitoringMethod == "na100pszczol" then
-                                            "na100pszczol"
-
-                                        else
-                                            "osyp"
-                                    , editApiaryPollenBottomInput = String.fromInt apiary.pollenBottomTrapIntervalDays
-                                    , editApiaryPollenTopInput = String.fromInt apiary.pollenTopTrapIntervalDays
-                                    , editApiaryPollenTrappingEnabled = apiary.pollenTrappingEnabled
-                                    , editApiaryPollenError = Nothing
-                                  }
-                                , Cmd.none )
-
-                            Nothing ->
-                                ( { model | commercialHiveSubView = CHSubViewHives }, Cmd.none )
-
-                    CHSubViewZbor ->
-                        ( { model | commercialHiveSubView = subView }, Cmd.none )
-                )
+            Just (toggleCommercialSubView apiaryId subView model)
 
         ToggleCommercialSubView apiaryId subView ->
-            Just
-                (case subView of
-                    CHSubViewSettings ->
-                        case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
-                            Just apiary ->
-                                ( { model
-                                    | commercialHiveSubView = subView
-                                    , showEditApiaryModal = Just apiary
-                                    , editApiaryNameInput = apiary.name
-                                    , editApiaryVarroaMethodInput =
-                                        if apiary.varroaMonitoringMethod == "na100pszczol" then
-                                            "na100pszczol"
-
-                                        else
-                                            "osyp"
-                                    , editApiaryPollenBottomInput = String.fromInt apiary.pollenBottomTrapIntervalDays
-                                    , editApiaryPollenTopInput = String.fromInt apiary.pollenTopTrapIntervalDays
-                                    , editApiaryPollenTrappingEnabled = apiary.pollenTrappingEnabled
-                                    , editApiaryPollenError = Nothing
-                                  }
-                                , Cmd.none )
-
-                            Nothing ->
-                                ( { model | commercialHiveSubView = CHSubViewHives }, Cmd.none )
-
-                    CHSubViewZbor ->
-                        ( { model | commercialHiveSubView = subView }, Cmd.none )
-
-                    _ ->
-                        ( { model | commercialHiveSubView = subView, showEditApiaryModal = Nothing }, Cmd.none )
-                )
+            Just (toggleCommercialSubView apiaryId subView model)
 
         VarroaLoadMeasurements ->
             Just

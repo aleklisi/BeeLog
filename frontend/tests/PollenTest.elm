@@ -30,7 +30,7 @@ baseHive =
     , superFrameCount = 0
     , maxSuperFrames = 18
     , nfcLink = ""
-    , queen = { hasOpalit = False, color = "biały", number = "" }
+    , queen = { hasOpalit = False, color = "biały", number = "", breedLine = "" }
     , pollenTrap = "dennicowy"
     , pollenTrapSince = "2026-06-01"
     , lastPollenCollectionDate = ""

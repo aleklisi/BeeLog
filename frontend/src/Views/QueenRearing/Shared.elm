@@ -1,4 +1,4 @@
-module Views.QueenRearing.Shared exposing (actionButton, breedingFrameLabel, activeQueens, availableFinishers, availableStarters, detailId, fieldStyles, filteredBatches, formValue, input, inputBg, inputBorder, inputColor, section, selectField, selectFieldWithDefault, sortedBatches, tr)
+module Views.QueenRearing.Shared exposing (breedingFrameLabel, activeQueens, availableFinishers, availableStarters, detailId, fieldStyles, filteredBatches, formValue, input, inputBg, inputBorder, inputColor, section, selectField, selectFieldWithDefault, sortedBatches, tr)
 
 import Dict
 import Html exposing (..)
@@ -9,6 +9,7 @@ import QueenRearing.Batches as Batches
 import QueenRearing.Occupancy as Occupancy
 import Types.Core exposing (..)
 import Types.QueenRearing as QueenRearing
+import Ui.Components as Ui
 
 
 tr : CommonTranslations -> String -> String -> String
@@ -79,25 +80,12 @@ selectFieldWithDefault model key defaultVal testId options =
     select ([ value currentVal, onInput (QueenRearingInput key), attribute "data-testid" testId ] ++ fieldStyles model) options
 
 
-actionButton : String -> Msg -> Html Msg
-actionButton label msg =
-    button [ onClick msg, style "padding" "8px 12px", style "margin" "4px", style "cursor" "pointer" ] [ text label ]
-
-
 section : Model -> String -> List (Html Msg) -> Html Msg
 section model title children =
-    div
-        [ class
-            ("mb-4 rounded-xl border p-4 shadow-sm "
-                ++ (if model.darkMode then
-                        "border-slate-700 bg-slate-900 text-slate-100"
-
-                    else
-                        "border-slate-200 bg-white text-slate-900"
-                   )
-            )
+    Ui.card [ class "mb-4" ]
+        [ Ui.sectionHeader [ h3 [ class "mb-4 mt-0 text-lg font-semibold" ] [ text title ] ] []
+        , div [] children
         ]
-        (h3 [ class "mb-4 mt-0 text-lg font-semibold" ] [ text title ] :: children)
 
 
 availableStarters : Model -> List QueenRearing.Colony

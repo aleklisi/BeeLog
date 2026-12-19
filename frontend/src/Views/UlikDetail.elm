@@ -1,4 +1,4 @@
-module Views.UlikDetail exposing (ulikDetailView, statusBadge, statusColors)
+module Views.UlikDetail exposing (ulikDetailView, statusBadge, statusColors, getActiveChamber)
 
 import Html exposing (..)
 import Html.Attributes exposing (..)
@@ -55,6 +55,7 @@ statusBadge localize state =
         , attribute "data-testid" "mating-hive-current-status"
         ]
         [ text (localize (ulikStateLabel state)) ]
+
 
 ulikTimelineView : UlikDetailTranslations -> Model -> UlikWeselny -> Html Msg
 ulikTimelineView t model ulik =
@@ -129,6 +130,276 @@ ulikTimelineView t model ulik =
             _ ->
                 text (t.localize "")
 
+
+ulikDetailTabsBar : UlikDetailTranslations -> Model -> Html Msg
+ulikDetailTabsBar t model =
+    let
+        isMain =
+            model.ulikDetailTab == UlikMainTab
+    in
+    div [ attribute "data-testid" "ulik-detail-tabs", class "flex flex-wrap gap-2", attribute "role" "tablist" ]
+        [ ulikDetailTabButton t model UlikMainTab isMain
+        , ulikDetailTabButton t model UlikSettingsTab (not isMain)
+        ]
+
+
+ulikChamberTabsBar : UlikDetailTranslations -> Model -> UlikWeselny -> Html Msg
+ulikChamberTabsBar t model ulik =
+    let
+        activeId =
+            model.activeUlikChamber |> Maybe.withDefault (List.head ulik.chambers |> Maybe.map .id |> Maybe.withDefault "")
+    in
+    if List.length ulik.chambers <= 1 then
+        text ""
+
+    else
+        div [ attribute "data-testid" "ulik-chamber-tabs", class "flex flex-wrap gap-2", attribute "role" "tablist", style "margin-bottom" "15px" ]
+            (List.map
+                (\chamber ->
+                    let
+                        isActive =
+                            chamber.id == activeId
+                    in
+                    button
+                        [ onClick (SetActiveUlikChamber (Just chamber.id))
+                        , attribute "data-testid" ("ulik-chamber-tab-" ++ chamber.label)
+                        , attribute "aria-selected" (if isActive then "true" else "false")
+                        , attribute "role" "tab"
+                        , type_ "button"
+                        , class
+                            ("ui-tab px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer min-h-11 "
+                                ++ (if isActive then
+                                        "bg-emerald-700 text-white shadow-sm"
+
+                                    else if model.darkMode then
+                                        "bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/50 border border-emerald-800"
+
+                                    else
+                                        "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300"
+                                   )
+                            )
+                        ]
+                        [ text chamber.label ]
+                )
+                ulik.chambers
+            )
+
+
+ulikDetailTabButton : UlikDetailTranslations -> Model -> UlikDetailTab -> Bool -> Html Msg
+ulikDetailTabButton t model tab isActive =
+    let
+        ( testId, label ) =
+            case tab of
+                UlikMainTab ->
+                    ( "ulik-detail-tab-main", t.ulikMainTab )
+
+                UlikSettingsTab ->
+                    ( "ulik-detail-tab-settings", t.ulikSettingsTab )
+    in
+    button
+        [ onClick (SetUlikDetailTab tab)
+        , attribute "data-testid" testId
+        , attribute "aria-selected"
+            (if isActive then
+                "true"
+
+             else
+                "false"
+            )
+        , attribute "role" "tab"
+        , type_ "button"
+        , class
+            ("ui-tab px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer min-h-11 "
+                ++ (if isActive then
+                        "bg-emerald-700 text-white shadow-sm"
+
+                    else if model.darkMode then
+                        "bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/50 border border-emerald-800"
+
+                    else
+                        "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300"
+                   )
+            )
+        ]
+        [ text label ]
+
+
+ulikSettingsView : UlikDetailTranslations -> Model -> UlikWeselny -> String -> String -> String -> String -> String -> Html Msg
+ulikSettingsView t model ulik actualApiaryId headingColor inputBg inputColor inputBorder =
+    div []
+        [ label [] [ text (t.localize "Nazwa / Numer uliku:") ]
+        , input [ type_ "text", value ulik.name, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "name" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
+        , label [] [ text (t.localize "Typ ula:") ]
+        , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hiveType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+            (List.map (\ut -> option [ value ut, selected (ulik.hiveType == ut) ] [ text ut ]) model.ulikTypes)
+        , label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
+        , input [ type_ "date", value ulik.expectedHatchDate, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "expectedHatchDate" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
+        , label [] [ text (t.localize "Spodziewany termin unasiennienia (+10 dni):") ]
+        , div [ style "display" "flex", style "align-items" "center", style "gap" "10px", style "margin-bottom" "10px", style "flex-wrap" "wrap" ]
+            [ input [ type_ "date", value ulik.expectedMatingDate, readonly True, style "flex" "1", style "min-width" "200px", style "padding" "10px", style "font-size" "16px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
+            , matingDateHint t model ulik
+            ]
+        , label [] [ text (t.localize "Data podłożenia matki:") ]
+        , div [ style "display" "flex", style "align-items" "center", style "gap" "8px", style "margin-bottom" "10px", style "flex-wrap" "wrap" ]
+            [ input
+                [ type_ "date"
+                , value (Maybe.withDefault "" ulik.queenIntroducedAt)
+                , onInput (\val -> UpdateUlikQueenIntroducedAt actualApiaryId ulik.id (if val == "" then Nothing else Just val))
+                , attribute "data-testid" "ulik-queen-introduced-at"
+                , if model.currentDate /= "" then Html.Attributes.max model.currentDate else class ""
+                , style "flex" "1"
+                , style "min-width" "180px"
+                , style "padding" "10px"
+                , style "font-size" "16px"
+                , style "background" inputBg
+                , style "color" inputColor
+                , style "border" inputBorder
+                , style "box-sizing" "border-box"
+                ]
+                []
+            , Ui.actionButton Ui.Secondary
+                [ attribute "data-testid" "set-intro-today-btn"
+                , onClick (UpdateUlikQueenIntroducedAt actualApiaryId ulik.id (if model.currentDate /= "" then Just model.currentDate else Nothing))
+                ]
+                [ text (t.localize "Ustaw na dzisiaj") ]
+            , if ulik.queenIntroducedAt /= Nothing then
+                Ui.actionButton Ui.Destructive
+                    [ attribute "data-testid" "clear-intro-date-btn"
+                    , onClick (UpdateUlikQueenIntroducedAt actualApiaryId ulik.id Nothing)
+                    ]
+                    [ text (t.localize "Wyczyść") ]
+              else
+                text ""
+            ]
+        , case model.ulikIntroDateError of
+            Just errMsg ->
+                p [ style "color" "#e74c3c", style "font-size" "13px", style "margin" "0 0 10px 0", attribute "data-testid" "intro-date-validation-error" ]
+                    [ text (t.localize errMsg) ]
+            Nothing ->
+                text ""
+        , label [] [ text (t.localize "Czy jest tam matka:") ]
+        , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hasQueen" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+            [ option [ value "true", selected ulik.hasQueen ] [ text (t.localize "Tak") ]
+            , option [ value "false", selected (not ulik.hasQueen) ] [ text (t.localize "Nie") ]
+            ]
+        , if ulik.hasQueen then
+            div []
+                [ label [] [ text (t.localize "Rasa i linia matki:") ]
+                , let
+                    allBreedLines =
+                        if List.member ulik.queen.breedLine model.breedLines || ulik.queen.breedLine == "" then
+                            model.breedLines
+                        else
+                            model.breedLines ++ [ ulik.queen.breedLine ]
+                  in
+                  select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.breedLine" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                    (List.map (\bl -> option [ value bl, selected (ulik.queen.breedLine == bl) ] [ text bl ]) allBreedLines)
+                , label [] [ text (t.localize "Obecność Opalitka:") ]
+                , select [ attribute "data-testid" "ulik-queen-has-opalit", onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.hasOpalit" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                    [ option [ value "true", selected ulik.queen.hasOpalit ] [ text (t.localize "Tak (Opalitka)") ]
+                    , option [ value "false", selected (not ulik.queen.hasOpalit) ] [ text (t.localize "Nie") ]
+                    ]
+                , queenOpalitView t ulik inputBg inputColor inputBorder actualApiaryId
+                ]
+          else
+            text (t.localize "")
+        , nfcLinkView t ulik inputBg inputColor inputBorder
+        ]
+
+
+matingDateHint : UlikDetailTranslations -> Model -> UlikWeselny -> Html Msg
+matingDateHint t model ulik =
+    if getUlikState ulik == MatkaWygryziona && ulik.expectedHatchDate /= "" && model.currentDate /= "" then
+        let
+            hatchParsed = parseDate ulik.expectedHatchDate
+            todayParsed = parseDate model.currentDate
+        in
+        case (hatchParsed, todayParsed) of
+            (Just (hy, hm, hd), Just (ty, tm, td)) ->
+                let
+                    hDays = dateToDays hy hm hd
+                    tDays = dateToDays ty tm td
+                    diff = tDays - hDays
+                in
+                if diff < 10 then
+                    span [ title (t.localize "Oczekiwanie na unasiennienie (przed terminem)"), style "font-size" "18px" ] [ text (t.localize "❓") ]
+                else if diff >= 10 && diff <= 21 then
+                    span [ style "background" "#27ae60", style "color" "white", style "padding" "4px 8px", style "border-radius" "4px", style "font-size" "12px", style "font-weight" "bold", title (t.localize "W terminie (10-21 dni od wygryzienia)") ] [ text (t.localize "✓ W terminie") ]
+                else
+                    span [ style "background" "#e74c3c", style "color" "white", style "padding" "4px 8px", style "border-radius" "4px", style "font-size" "12px", style "font-weight" "bold", title (t.localize "Przekroczono termin (>21 dni)") ] [ text (t.localize "✗ Przekroczony") ]
+            _ ->
+                text (t.localize "")
+    else
+        text (t.localize "")
+
+
+queenOpalitView : UlikDetailTranslations -> UlikWeselny -> String -> String -> String -> String -> Html Msg
+queenOpalitView t ulik inputBg inputColor inputBorder actualApiaryId =
+    if ulik.queen.hasOpalit then
+        div []
+            [ label [] [ text (t.localize "Kolor Opalitka:") ]
+            , select [ attribute "data-testid" "ulik-queen-color", onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.color" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+                [ option [ value "Biały", selected (ulik.queen.color == "Biały") ] [ text (t.localize "Biały") ]
+                , option [ value "Żółty", selected (ulik.queen.color == "Żółty") ] [ text (t.localize "Żółty") ]
+                , option [ value "Czerwony", selected (ulik.queen.color == "Czerwony") ] [ text (t.localize "Czerwony") ]
+                , option [ value "Zielony", selected (ulik.queen.color == "Zielony") ] [ text (t.localize "Zielony") ]
+                , option [ value "Niebieski", selected (ulik.queen.color == "Niebieski") ] [ text (t.localize "Niebieski") ]
+                , option [ value "Czarny", selected (ulik.queen.color == "Czarny") ] [ text (t.localize "Czarny") ]
+                ]
+            , label [] [ text (t.localize "Numer Opalitka:") ]
+            , input [ attribute "data-testid" "ulik-queen-number", type_ "text", value ulik.queen.number, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.number" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
+            ]
+    else
+        text (t.localize "")
+
+
+nfcLinkView : UlikDetailTranslations -> UlikWeselny -> String -> String -> String -> Html Msg
+nfcLinkView t ulik inputBg inputColor inputBorder =
+    div []
+        [ Ui.fieldLabel (t.localize "Link do NFC:")
+        , div [ class "ui-action-group", style "margin-bottom" "10px" ]
+            [ input [ class Ui.inputClass, type_ "text", value ulik.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
+            , Ui.actionButton Ui.Nfc [ onClick (CopyText ulik.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
+            ]
+        ]
+
+
+getActiveChamber : Maybe String -> UlikWeselny -> Chamber
+getActiveChamber maybeId ulik =
+    let
+        fallback =
+            { id = "chamber-0"
+            , label = "Komora A"
+            , state = ulik.state
+            , queen = ulik.queen
+            , expectedHatchDate = ulik.expectedHatchDate
+            , expectedMatingDate = ulik.expectedMatingDate
+            , history = ulik.history
+            }
+    in
+    case maybeId of
+        Just id ->
+            case List.filter (\c -> c.id == id) ulik.chambers of
+                c :: _ ->
+                    c
+
+                [] ->
+                    case List.head ulik.chambers of
+                        Just c ->
+                            c
+
+                        Nothing ->
+                            fallback
+
+        Nothing ->
+            case List.head ulik.chambers of
+                Just c ->
+                    c
+
+                Nothing ->
+                    fallback
+
+
 ulikDetailView : UlikDetailTranslations -> User -> { apiaryId : String, ulikId : String, ulikName : String } -> Model -> Html Msg
 ulikDetailView t user info model =
     let
@@ -140,8 +411,6 @@ ulikDetailView t user info model =
         apiaryName = case maybeApiary of
             Just a -> a.name
             Nothing -> "Trutowisko"
-        cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
-        textColor = if model.darkMode then "#e0e0e0" else "#333"
         headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
         inputBg = if model.darkMode then "#2a2a2a" else "white"
         inputColor = if model.darkMode then "#e0e0e0" else "#333"
@@ -152,205 +421,94 @@ ulikDetailView t user info model =
             Ui.card []
                 [ Ui.pageHeader
                     [ Ui.backButton [] (NavigateBack (UlikListView { apiaryId = actualApiaryId, apiaryName = apiaryName })) t.back
-                    , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text ("Ulik Weselny: " ++ ulik.name) ]
+                    , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text (t.localize "Karta ula: " ++ apiaryName ++ "/" ++ ulik.name) ]
                     ]
-                    [ Ui.actionButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", onClick (OpenMoveUlikModal actualApiaryId ulik) ] [ text ("🚚 " ++ t.moveMatingHive) ]
-                    ]
+                    [ Ui.actionButton (Ui.MatingState "m") [ attribute "data-testid" "MoveMatingHive", onClick (OpenMoveUlikModal actualApiaryId ulik) ] [ text ("🚚 " ++ t.moveMatingHive) ] ]
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", style "margin-bottom" "20px" ]
-                    [ ulikTimelineView t model ulik
-                    , Ui.collapsibleSection model.darkMode "ulik-section-settings" (t.localize "Ustawienia") (List.member "settings" model.expandedHiveSections) (ToggleHiveSection "settings")
-                        (List.concat
-                        [ [ div [] []
-                        , label [] [ text (t.localize "Nazwa / Numer uliku:") ]
-                        , input [ type_ "text", value ulik.name, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "name" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
-                        , label [] [ text (t.localize "Typ ula:") ]
-                        , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hiveType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                            (List.map (\ut -> option [ value ut, selected (ulik.hiveType == ut) ] [ text ut ]) model.ulikTypes)
-                        ]
-                        , [ label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
-                        , input [ type_ "date", value ulik.expectedHatchDate, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "expectedHatchDate" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
-                        , label [] [ text (t.localize "Spodziewany termin unasiennienia (+10 dni):") ]
-                        , div [ style "display" "flex", style "align-items" "center", style "gap" "10px", style "margin-bottom" "10px", style "flex-wrap" "wrap" ]
-                            [ input [ type_ "date", value ulik.expectedMatingDate, readonly True, style "flex" "1", style "min-width" "200px", style "padding" "10px", style "font-size" "16px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
-                            , if getUlikState ulik == MatkaWygryziona && ulik.expectedHatchDate /= "" && model.currentDate /= "" then
-                                let
-                                    hatchParsed = parseDate ulik.expectedHatchDate
-                                    todayParsed = parseDate model.currentDate
-                                in
-                                case (hatchParsed, todayParsed) of
-                                    (Just (hy, hm, hd), Just (ty, tm, td)) ->
-                                        let
-                                            hDays = dateToDays hy hm hd
-                                            tDays = dateToDays ty tm td
-                                            diff = tDays - hDays
-                                        in
-                                        if diff < 10 then
-                                            span [ title (t.localize "Oczekiwanie na unasiennienie (przed terminem)"), style "font-size" "18px" ] [ text (t.localize "❓") ]
-                                        else if diff >= 10 && diff <= 21 then
-                                            span [ style "background" "#27ae60", style "color" "white", style "padding" "4px 8px", style "border-radius" "4px", style "font-size" "12px", style "font-weight" "bold", title (t.localize "W terminie (10-21 dni od wygryzienia)") ] [ text (t.localize "✓ W terminie") ]
-                                        else
-                                            span [ style "background" "#e74c3c", style "color" "white", style "padding" "4px 8px", style "border-radius" "4px", style "font-size" "12px", style "font-weight" "bold", title (t.localize "Przekroczono termin (>21 dni)") ] [ text (t.localize "✗ Przekroczony") ]
-                                    _ ->
-                                        text (t.localize "")
-                              else
-                                text (t.localize "")
-                            ]
-                        , label [] [ text (t.localize "Data podłożenia matki:") ]
-                        , div [ style "display" "flex", style "align-items" "center", style "gap" "8px", style "margin-bottom" "10px", style "flex-wrap" "wrap" ]
-                            [ input
-                                [ type_ "date"
-                                , value (Maybe.withDefault "" ulik.queenIntroducedAt)
-                                , onInput (\val -> UpdateUlikQueenIntroducedAt actualApiaryId ulik.id (if val == "" then Nothing else Just val))
-                                , attribute "data-testid" "ulik-queen-introduced-at"
-                                , if model.currentDate /= "" then Html.Attributes.max model.currentDate else class ""
-                                , style "flex" "1"
-                                , style "min-width" "180px"
-                                , style "padding" "10px"
-                                , style "font-size" "16px"
-                                , style "background" inputBg
-                                , style "color" inputColor
-                                , style "border" inputBorder
-                                , style "box-sizing" "border-box"
-                                ]
-                                []
-                            , Ui.actionButton Ui.Secondary
-                                [ attribute "data-testid" "set-intro-today-btn"
-                                , onClick (UpdateUlikQueenIntroducedAt actualApiaryId ulik.id (if model.currentDate /= "" then Just model.currentDate else Nothing))
-                                ]
-                                [ text (t.localize "Ustaw na dzisiaj") ]
-                            , if ulik.queenIntroducedAt /= Nothing then
-                                Ui.actionButton Ui.Destructive
-                                    [ attribute "data-testid" "clear-intro-date-btn"
-                                    , onClick (UpdateUlikQueenIntroducedAt actualApiaryId ulik.id Nothing)
-                                    ]
-                                    [ text (t.localize "Wyczyść") ]
-                              else
-                                text ""
-                            ]
-                        , case model.ulikIntroDateError of
-                            Just errMsg ->
-                                p [ style "color" "#e74c3c", style "font-size" "13px", style "margin" "0 0 10px 0", attribute "data-testid" "intro-date-validation-error" ]
-                                    [ text (t.localize errMsg) ]
-                            Nothing ->
-                                text ""
-                        ]
-                        , [ label [] [ text (t.localize "Czy jest tam matka:") ]
-                        , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hasQueen" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                            [ option [ value "true", selected ulik.hasQueen ] [ text (t.localize "Tak") ]
-                            , option [ value "false", selected (not ulik.hasQueen) ] [ text (t.localize "Nie") ]
-                            ]
-                        , if ulik.hasQueen then
+                    [ ulikDetailTabsBar t model
+                    , ulikChamberTabsBar t model ulik
+                    , case model.ulikDetailTab of
+                        UlikMainTab ->
+                            let
+                                activeChamber =
+                                    getActiveChamber model.activeUlikChamber ulik
+                            in
                             div []
-                                [ label [] [ text (t.localize "Rasa i linia matki:") ]
-                                , let
-                                    allBreedLines =
-                                        if List.member ulik.queen.breedLine model.breedLines || ulik.queen.breedLine == "" then
-                                            model.breedLines
-                                        else
-                                            model.breedLines ++ [ ulik.queen.breedLine ]
-                                  in
-                                  select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.breedLine" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                    (List.map (\bl -> option [ value bl, selected (ulik.queen.breedLine == bl) ] [ text bl ]) allBreedLines)
-                                , label [] [ text (t.localize "Obecność Opalitka:") ]
-                                , select [ attribute "data-testid" "ulik-queen-has-opalit", onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.hasOpalit" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                    [ option [ value "true", selected ulik.queen.hasOpalit ] [ text (t.localize "Tak (Opalitka)") ]
-                                    , option [ value "false", selected (not ulik.queen.hasOpalit) ] [ text (t.localize "Nie") ]
+                                [ ulikTimelineView t model { ulik | state = activeChamber.state, expectedHatchDate = activeChamber.expectedHatchDate, expectedMatingDate = activeChamber.expectedMatingDate, queen = activeChamber.queen, queenIntroducedAt = ulik.queenIntroducedAt }
+                                , div [ attribute "data-testid" "ulik-operational-summary" ]
+                                    [ text (t.localize "Komora: " ++ activeChamber.label)
+                                    , br [] []
+                                    , text (t.localize "Data podłożenia matki: " ++ Maybe.withDefault (t.localize "brak danych") ulik.queenIntroducedAt)
+                                    , br [] []
+                                    , text (t.localize "Spodziewany termin wygryzienia: " ++ (if activeChamber.expectedHatchDate == "" then "-" else activeChamber.expectedHatchDate))
+                                    , br [] []
+                                    , text (t.localize "Spodziewany termin unasiennienia: " ++ (if activeChamber.expectedMatingDate == "" then "-" else activeChamber.expectedMatingDate))
+                                    , br [] []
+                                    , text (if activeChamber.queen.hasOpalit then (t.localize "Opalitek: " ++ t.localize activeChamber.queen.color ++ " #" ++ activeChamber.queen.number) else (t.localize "Brak opalitka"))
                                     ]
-                                , if ulik.queen.hasOpalit then
-                                    div []
-                                        [ label [] [ text (t.localize "Kolor Opalitka:") ]
-                                        , select [ attribute "data-testid" "ulik-queen-color", onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.color" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                            [ option [ value "Biały", selected (ulik.queen.color == "Biały") ] [ text (t.localize "Biały") ]
-                                            , option [ value "Żółty", selected (ulik.queen.color == "Żółty") ] [ text (t.localize "Żółty") ]
-                                            , option [ value "Czerwony", selected (ulik.queen.color == "Czerwony") ] [ text (t.localize "Czerwony") ]
-                                            , option [ value "Zielony", selected (ulik.queen.color == "Zielony") ] [ text (t.localize "Zielony") ]
-                                            , option [ value "Niebieski", selected (ulik.queen.color == "Niebieski") ] [ text (t.localize "Niebieski") ]
-                                            ]
-                                        , label [] [ text (t.localize "Numer Opalitka:") ]
-                                        , input [ attribute "data-testid" "ulik-queen-number", type_ "text", value ulik.queen.number, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.number" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
+                                , div [ style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
+                                    [ p [ style "font-weight" "bold" ]
+                                        [ text (t.localize "Aktualny stan: ")
+                                        , statusBadge t.localize (getUlikState { ulik | state = activeChamber.state, queen = activeChamber.queen })
                                         ]
-                                  else
-                                    text (t.localize "")
+                                    , div [ class "state-transition-buttons", style "display" "flex", style "flex-direction" "column", style "gap" "8px", style "margin-bottom" "15px" ]
+                                        (case getUlikState { ulik | state = activeChamber.state, queen = activeChamber.queen } of
+                                            Bezmatek ->
+                                                [ Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatecznik) ] [ text (t.localize "➕ Poddano matecznik (M)") ]
+                                                , Ui.actionButton (Ui.MatingState "n") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatkeNieunasiennioną) ] [ text (t.localize "➕ Poddano matkę nieunasiennioną (N)") ]
+                                                , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                                ]
+                                            ZMatecznikiem ->
+                                                [ Ui.actionButton (Ui.MatingState "n") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaWygryziona) ] [ text (t.localize "🦋 Matka się wygryzła (N)") ]
+                                                , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "❌ Matecznik się nie wygryzł (B)") ]
+                                                , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                                ]
+                                            MatkaWygryziona ->
+                                                [ Ui.actionButton (Ui.MatingState "unc") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaCzerwi) ] [ text (t.localize "👑 Matka się unasienniła (UNC)") ]
+                                                , if not activeChamber.queen.hasOpalit then
+                                                    Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
+                                                  else
+                                                    text (t.localize "")
+                                                , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "⚠️ Matka strutowiała / zniknęła (B)") ]
+                                                , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                                ]
+                                            MatkaCzerwi ->
+                                                [ span [ style "color" "#27ae60", style "font-style" "italic", style "display" "block", style "margin-bottom" "10px" ] [ text (t.localize "Matka unasienniona / czerwi (pełny sukces uliku weselnego)") ]
+                                                , if not activeChamber.queen.hasOpalit then
+                                                    Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
+                                                  else
+                                                    text (t.localize "")
+                                                , Ui.actionButton (Ui.MatingState "b") [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "zabieram matkę (B)") ]
+                                                , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                                ]
+                                            PotentiallyUnmated ->
+                                                [ Ui.actionButton (Ui.MatingState "n") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaWygryziona) ] [ text (t.localize "🦋 Potwierdź wygryzienie (N)") ]
+                                                , Ui.actionButton (Ui.MatingState "unc") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaCzerwi) ] [ text (t.localize "👑 Matka się unasienniła (UNC)") ]
+                                                , if not activeChamber.queen.hasOpalit then
+                                                    Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
+                                                  else
+                                                    text (t.localize "")
+                                                , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "⚠️ Matka strutowiała / zniknęła (B)") ]
+                                                , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                                ]
+                                            PotentiallyMatedLaying ->
+                                                [ Ui.actionButton (Ui.MatingState "unc") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaCzerwi) ] [ text (t.localize "👑 Potwierdź unasiennienie (UNC)") ]
+                                                , if not activeChamber.queen.hasOpalit then
+                                                    Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
+                                                  else
+                                                    text (t.localize "")
+                                                , Ui.actionButton (Ui.MatingState "b") [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "zabieram matkę (B)") ]
+                                                , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
+                                                ]
+                                            PustyUlik ->
+                                                [ Ui.actionButton (Ui.MatingState "b") [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "➕ Przejdź do Bezmatek (B)") ]
+                                                , Ui.actionButton (Ui.MatingState "n") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatkeNieunasiennioną) ] [ text (t.localize "➕ Poddano matkę nieunasiennioną (N)") ]
+                                                ]
+                                        )
+                                    ]
                                 ]
-                          else
-                            text (t.localize "")
-                        ]
-                        , [ Ui.fieldLabel (t.localize "Link do NFC:")
-                        , div [ class "ui-action-group", style "margin-bottom" "10px" ]
-                            [ input [ class Ui.inputClass, type_ "text", value ulik.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
-                            , Ui.actionButton Ui.Nfc [ onClick (CopyText ulik.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
-                            ]
-                        ]
-                        ])
-                    , div [ attribute "data-testid" "ulik-operational-summary" ]
-                        [ text (t.localize "Data podłożenia matki: " ++ Maybe.withDefault (t.localize "brak danych") ulik.queenIntroducedAt)
-                        , br [] []
-                        , text (t.localize "Spodziewany termin wygryzienia: " ++ (if ulik.expectedHatchDate == "" then "-" else ulik.expectedHatchDate))
-                        , br [] []
-                        , text (t.localize "Spodziewany termin unasiennienia: " ++ (if ulik.expectedMatingDate == "" then "-" else ulik.expectedMatingDate))
-                        , br [] []
-                        , text (if ulik.queen.hasOpalit then (t.localize "Opalitek: " ++ ulik.queen.color ++ " #" ++ ulik.queen.number) else (t.localize "Brak opalitka"))
-                        ]
-                    , div [ style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
-                        [ p [ style "font-weight" "bold" ]
-                            [ text (t.localize "Aktualny stan: ")
-                            , statusBadge t.localize (getUlikState ulik)
-                            ]
-                        , div [ class "state-transition-buttons", style "display" "flex", style "flex-direction" "column", style "gap" "8px", style "margin-bottom" "15px" ]
-                            (case getUlikState ulik of
-                                Bezmatek ->
-                                    [ Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatecznik) ] [ text (t.localize "➕ Poddano matecznik (M)") ]
-                                    , Ui.actionButton (Ui.MatingState "n") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatkeNieunasiennioną) ] [ text (t.localize "➕ Poddano matkę nieunasiennioną (N)") ]
-                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
-                                    ]
-                                ZMatecznikiem ->
-                                    [ Ui.actionButton (Ui.MatingState "n") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaWygryziona) ] [ text (t.localize "🦋 Matka się wygryzła (N)") ]
-                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "❌ Matecznik się nie wygryzł (B)") ]
-                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
-                                    ]
-                                MatkaWygryziona ->
-                                    [ Ui.actionButton (Ui.MatingState "unc") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaCzerwi) ] [ text (t.localize "👑 Matka się unasienniła (UNC)") ]
-                                    , if not ulik.queen.hasOpalit then
-                                        Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
-                                      else
-                                        text (t.localize "")
-                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "⚠️ Matka strutowiała / zniknęła (B)") ]
-                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
-                                    ]
-                                MatkaCzerwi ->
-                                    [ span [ style "color" "#27ae60", style "font-style" "italic", style "display" "block", style "margin-bottom" "10px" ] [ text (t.localize "Matka unasienniona / czerwi (pełny sukces uliku weselnego)") ]
-                                    , if not ulik.queen.hasOpalit then
-                                        Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
-                                      else
-                                        text (t.localize "")
-                                    , Ui.actionButton (Ui.MatingState "b") [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "zabieram matkę (B)") ]
-                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
-                                    ]
-                                PotentiallyUnmated ->
-                                    [ Ui.actionButton (Ui.MatingState "n") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaWygryziona) ] [ text (t.localize "🦋 Potwierdź wygryzienie (N)") ]
-                                    , Ui.actionButton (Ui.MatingState "unc") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaCzerwi) ] [ text (t.localize "👑 Matka się unasienniła (UNC)") ]
-                                    , if not ulik.queen.hasOpalit then
-                                        Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
-                                      else
-                                        text (t.localize "")
-                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "⚠️ Matka strutowiała / zniknęła (B)") ]
-                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
-                                    ]
-                                PotentiallyMatedLaying ->
-                                    [ Ui.actionButton (Ui.MatingState "unc") [ onClick (TransitionUlikState actualApiaryId ulik.id MatkaCzerwi) ] [ text (t.localize "👑 Potwierdź unasiennienie (UNC)") ]
-                                    , if not ulik.queen.hasOpalit then
-                                        Ui.actionButton (Ui.MatingState "m") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalZaopalitkuj) ] [ text (t.localize "🏷️ Zaopalitkuj") ]
-                                      else
-                                        text (t.localize "")
-                                    , Ui.actionButton (Ui.MatingState "b") [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "zabieram matkę (B)") ]
-                                    , Ui.actionButton Ui.Destructive [ onClick (TransitionUlikState actualApiaryId ulik.id PustyUlik) ] [ text (t.localize "🧹 Opróżnij ulik (P)") ]
-                                    ]
-                                PustyUlik ->
-                                    [ Ui.actionButton (Ui.MatingState "b") [ onClick (TransitionUlikState actualApiaryId ulik.id Bezmatek) ] [ text (t.localize "➕ Przejdź do Bezmatek (B)") ]
-                                    , Ui.actionButton (Ui.MatingState "n") [ onClick (OpenUlikModal actualApiaryId ulik.id ModalPoddajMatkeNieunasiennioną) ] [ text (t.localize "➕ Poddano matkę nieunasiennioną (N)") ]
-                                    ]
-                            )
-                        ]
+                        UlikSettingsTab ->
+                            ulikSettingsView t model ulik actualApiaryId headingColor inputBg inputColor inputBorder
                     ]
                 , div [ style "margin-top" "20px", style "border-top" ("1px solid " ++ (if model.darkMode then "#333" else "#eee")), style "padding-top" "15px" ]
                     [ h3 [ style "color" headingColor, style "margin-bottom" "10px" ] [ text (t.localize "Historia zmian uliku") ]
@@ -365,6 +523,7 @@ ulikDetailView t user info model =
         _ ->
             div [] [ text (if t.matingHives == "Mating hives" then "Loading mating hive..." else "Ładowanie uliku...") ]
 
+
 historyEntryView : UlikDetailTranslations -> Model -> UlikHistoryEntry -> Html Msg
 historyEntryView t model entry =
     let
@@ -375,7 +534,7 @@ historyEntryView t model entry =
         newLabel = ulikStateShortLabel entry.state
         matkaText =
             if entry.breedLine /= "" || entry.hasOpalit then
-                "Matka: " ++ (if entry.hasOpalit then "Opalit " ++ entry.color ++ " #" ++ entry.number else "") ++ (if entry.breedLine /= "" then (if entry.hasOpalit then " (" ++ entry.breedLine ++ ")" else entry.breedLine) else "")
+                "Matka: " ++ (if entry.hasOpalit then "Opalit " ++ t.localize entry.color ++ " #" ++ entry.number else "") ++ (if entry.breedLine /= "" then (if entry.hasOpalit then " (" ++ entry.breedLine ++ ")" else entry.breedLine) else "")
             else
                 ""
     in

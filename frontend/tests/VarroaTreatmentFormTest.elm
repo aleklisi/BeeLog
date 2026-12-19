@@ -45,7 +45,7 @@ baseHive =
     , superFrameCount = 0
     , maxSuperFrames = 10
     , nfcLink = ""
-    , queen = { hasOpalit = False, color = "", number = "" }
+    , queen = { hasOpalit = False, color = "", number = "", breedLine = "" }
     , pollenTrap = ""
     , pollenTrapSince = ""
     , lastPollenCollectionDate = ""

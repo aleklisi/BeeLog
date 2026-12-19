@@ -126,7 +126,7 @@ app.ports.jsSaveHiveOrders.subscribe(async ({ apiaryId, hives }) => {
     }
 });
 
-app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, broodFrameType, broodFrameCount, maxBroodFrames, hasSuper, superFrameType, superCount, superFrameCount, maxSuperFrames }) => {
+app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, broodFrameType, broodFrameCount, maxBroodFrames, hasSuper, superFrameType, superCount, superFrameCount, maxSuperFrames, breedLine }) => {
     const baseUrl = window.location.href.split('#')[0];
     const hType = hiveType || "korpusowy";
     const fType = frameType || "Wielkopolska";
@@ -138,6 +138,7 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
     const sCount = superCount !== undefined ? Math.max(0, Number(superCount)) : 1;
     const maxS = maxSuperFrames !== undefined ? Number(maxSuperFrames) : 18;
     const sFCount = superFrameCount !== undefined ? Math.min(Math.max(1, Number(superFrameCount)), maxS) : Math.min(10, maxS);
+    const breedLineValue = breedLine || "";
     const korpusyVal = hType === "korpusowy" ? [{ id: "1", hasQueen: false, hasExcluderAbove: false, hasFoilAbove: false, hasOpenEntrance: false }] : [];
     if (window.__E2E__) {
         const state = getE2EState();
@@ -159,7 +160,7 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             superFrameCount: sFCount,
             maxSuperFrames: maxS,
             nfcLink: nfcLink,
-            queen: { hasOpalit: false, color: "Biały", number: "" },
+            queen: { hasOpalit: false, color: "Biały", number: "", breedLine: breedLineValue },
             pollenTrap: "brak",
             order: state.hives[apiaryId].length,
             korpusy: korpusyVal,
@@ -196,7 +197,7 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             superFrameCount: sFCount,
             maxSuperFrames: maxS,
             nfcLink: baseUrl + '#hive/' + apiaryId + '/' + base.id,
-            queen: { hasOpalit: false, color: "biały", number: "" },
+            queen: { hasOpalit: false, color: "biały", number: "", breedLine: breedLineValue },
             pollenTrap: "brak",
             order: base.order,
             korpusy: korpusyVal,

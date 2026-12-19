@@ -148,7 +148,7 @@ test.describe('QueenRearingView (lista serii)', { annotation: [{ type: 'openspec
       // Verify English translations for alert
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-      await page.getByTestId('settings-section-toggle-ogolne').click();
+      await page.getByTestId('settings-tab-general').click();
       await page.getByTestId('language-select').selectOption('en');
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Queen rearing' }).click();
@@ -314,7 +314,7 @@ test.describe('QueenRearingView (lista serii)', { annotation: [{ type: 'openspec
       // Switch language to English and add a batch to test English filter labels and placeholders
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-      await page.getByTestId('settings-section-toggle-ogolne').click();
+      await page.getByTestId('settings-tab-general').click();
       await page.getByTestId('language-select').selectOption('en');
 
       await page.getByTestId('main-menu-toggle').click();

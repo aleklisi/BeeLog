@@ -8,6 +8,7 @@ import QueenRearing.Schedule as Schedule
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
 import Views.QueenRearing.Shared as Shared
+import Ui.Components as Ui
 
 
 calendarView : CommonTranslations -> Model -> Html Msg
@@ -58,17 +59,11 @@ calendarView t model =
                 _ ->
                     ""
 
-        navBtnStyle =
-            "qr-custom-btn px-3 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer "
-                ++ (if model.darkMode then
-                        "bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600"
+        navBtnClass =
+            "ui-btn ui-btn-secondary"
 
-                    else
-                        "bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 shadow-xs"
-                   )
-
-        todayBtnStyle =
-            "qr-custom-btn px-3 py-1.5 text-sm font-medium rounded-md transition-colors cursor-pointer bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+        todayBtnClass =
+            "ui-btn ui-btn-primary"
 
         renderEvent event =
             let
@@ -99,6 +94,7 @@ calendarView t model =
                             , badgeBg = "bg-red-600 text-white"
                             , badgeLabel = tr "Overdue" "Zaległe"
                             , timingTestId = "qr-event-overdue"
+                            , bgColor = if model.darkMode then "#7f1d1d" else "#fef2f2"
                             }
 
                         Schedule.EventToday ->
@@ -123,6 +119,7 @@ calendarView t model =
                             , badgeBg = "bg-amber-600 text-white"
                             , badgeLabel = tr "Today" "Dziś"
                             , timingTestId = "qr-event-today"
+                            , bgColor = if model.darkMode then "#78350f" else "#fffbeb"
                             }
 
                         Schedule.EventFuture ->
@@ -152,6 +149,7 @@ calendarView t model =
                                     "bg-slate-200 text-slate-700"
                             , badgeLabel = tr "Upcoming" "Planowane"
                             , timingTestId = "qr-event-future"
+                            , bgColor = if model.darkMode then "#1e293b" else "#f8fafc"
                             }
 
                 stage =
@@ -162,12 +160,15 @@ calendarView t model =
                 , type_ "button"
                 , attribute "data-testid" ("qr-calendar-event-" ++ event.batchId)
                 , attribute "data-timing" styleConfig.timingTestId
-                , class
-                    ("qr-custom-btn w-full text-left p-2.5 rounded-lg border text-sm cursor-pointer block hover:brightness-95 dark:hover:brightness-110 "
-                        ++ styleConfig.cardBg
-                        ++ " "
-                        ++ styleConfig.cardBorder
-                    )
+                , class "qr-calendar-event-btn"
+                , style "text-align" "left"
+                , style "width" "100%"
+                , style "min-height" "auto"
+                , style "padding" "0.625rem"
+                , style "background-color" styleConfig.bgColor
+                , style "border" "1px solid transparent"
+                , style "border-radius" "0.375rem"
+                , style "cursor" "pointer"
                 ]
                 [ div [ class "flex items-center justify-between gap-1 mb-1" ]
                     [ span [ class ("text-[10px] uppercase tracking-wider font-bold px-1.5 py-0.5 rounded " ++ styleConfig.badgeBg), attribute "data-testid" styleConfig.timingTestId ]
@@ -231,22 +232,19 @@ calendarView t model =
     section (tr "Queen Rearing Calendar" "Kalendarz prac w hodowli matek")
         [ div [ class "flex flex-wrap items-center justify-between gap-3 mb-4" ]
             [ div [ class "flex items-center gap-2" ]
-                [ button
+                [ Ui.actionButton Ui.Secondary
                     [ onClick (ChangeQueenRearingCalendarWeek -1)
                     , attribute "data-testid" "qr-calendar-prev-week"
-                    , class navBtnStyle
                     ]
                     [ text (tr "← Previous week" "← Poprzedni tydzień") ]
-                , button
+                , Ui.actionButton Ui.Primary
                     [ onClick ResetQueenRearingCalendarWeek
                     , attribute "data-testid" "qr-calendar-current-week"
-                    , class todayBtnStyle
                     ]
                     [ text (tr "Current week" "Bieżący tydzień") ]
-                , button
+                , Ui.actionButton Ui.Secondary
                     [ onClick (ChangeQueenRearingCalendarWeek 1)
                     , attribute "data-testid" "qr-calendar-next-week"
-                    , class navBtnStyle
                     ]
                     [ text (tr "Next week →" "Następny tydzień →") ]
                 ]

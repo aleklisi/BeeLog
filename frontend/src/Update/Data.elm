@@ -143,6 +143,7 @@ updateData msg model =
                                     , language = settings.language
                                     , hatchingToMatingDays = settings.hatchingToMatingDays
                                     , maxUlikHistoryLimit = settings.maxUlikHistoryLimit
+                                    , defaultUlikChambers = settings.defaultUlikChambers
                                     , enableTrutowiska = settings.enableTrutowiska
                                     , enablePasieczyskaTowarowe = settings.enablePasieczyskaTowarowe
                                     , enableQueenRearing = settings.enableQueenRearing

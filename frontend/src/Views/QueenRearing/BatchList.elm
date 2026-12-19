@@ -39,9 +39,6 @@ listView t model =
         input =
             Shared.input model
 
-        actionButton =
-            Shared.actionButton
-
         section =
             Shared.section model
 
@@ -50,7 +47,7 @@ listView t model =
     in
     div []
         [ section (tr "New batch" "Nowa seria")
-            [ actionButton (tr "Create planned batch" "Utwórz zaplanowaną serię") CreatePlannedRearingBatch ]
+            [ Ui.actionButton Ui.Primary [ onClick CreatePlannedRearingBatch ] [ text (tr "Create planned batch" "Utwórz zaplanowaną serię") ] ]
         , section (tr "Batches" "Serie hodowlane")
             [ if List.isEmpty model.queenRearingData.rearingBatches then
                 p [ attribute "data-testid" "qr-batches-empty" ] [ text (tr "No batches yet." "Brak serii.") ]
@@ -106,33 +103,10 @@ listView t model =
                                 , option [ value "W_CIEPLARCE" ] [ text (tr "In incubator" "W inkubatorze") ]
                                 , option [ value "ZAKONCZONA" ] [ text (tr "Completed" "Zakończona") ]
                                 ]
-                            , button
-                                [ type_ "button"
-                                , onClick ResetQueenRearingBatchFilters
+                            , Ui.actionButton Ui.Secondary
+                                [ onClick ResetQueenRearingBatchFilters
                                 , attribute "aria-label" (tr "Reset filters" "Resetuj filtry")
                                 , attribute "data-testid" "qr-batches-reset-btn"
-                                , class "qr-custom-btn px-3 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer"
-                                , style "background"
-                                    (if model.darkMode then
-                                        "#334155"
-
-                                     else
-                                        "#f1f5f9"
-                                    )
-                                , style "color"
-                                    (if model.darkMode then
-                                        "#e2e8f0"
-
-                                     else
-                                        "#334155"
-                                    )
-                                , style "border"
-                                    (if model.darkMode then
-                                        "1px solid #475569"
-
-                                     else
-                                        "1px solid #cbd5e1"
-                                    )
                                 ]
                                 [ text (tr "Reset filters" "Resetuj filtry") ]
                             ]
@@ -167,11 +141,9 @@ listView t model =
                                     )
                                 ]
                                 [ text (tr "No batches match the search criteria." "Brak serii spełniających kryteria.") ]
-                            , button
-                                [ type_ "button"
-                                , onClick ResetQueenRearingBatchFilters
+                            , Ui.actionButton Ui.Primary
+                                [ onClick ResetQueenRearingBatchFilters
                                 , attribute "data-testid" "qr-batches-no-results-reset"
-                                , class "qr-custom-btn px-4 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer bg-blue-600 hover:bg-blue-700 text-white"
                                 ]
                                 [ text (tr "Clear filters" "Wyczyść filtry") ]
                             ]

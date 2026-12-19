@@ -5,6 +5,7 @@ type alias Queen =
     { hasOpalit : Bool
     , color : String
     , number : String
+    , breedLine : String
     }
 
 

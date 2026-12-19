@@ -114,19 +114,19 @@ async function init(page, hives, notes, userSettings) {
 }
 
 async function openHive(page) {
-  const hiveHeading = page.getByRole('heading', { name: /Karta Ula: Ul Oceny/ });
+  const hiveHeading = page.getByRole('heading', { name: /Karta ula: Pasieka Oceny\/Ul Oceny/ });
   await expect(page.getByTestId('apiary-card').or(hiveHeading)).toBeVisible({ timeout: 5000 });
   if (await hiveHeading.isVisible()) return;
   await page.getByTestId('apiary-card').locator('h3').click();
   await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Oceny/ })).toBeVisible();
   await page.getByTestId('commercial-hive-card').locator('h3').click();
-  await expect(page.getByRole('heading', { name: /Karta Ula: Ul Oceny/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Karta ula: Pasieka Oceny\/Ul Oceny/ })).toBeVisible();
 }
 
 async function enableGlobalBreeding(page) {
   await page.getByTestId('main-menu-toggle').click();
   await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-  await page.getByTestId('settings-section-toggle-pasieczyska').click();
+  await page.getByTestId('settings-tab-commercial-apiaries').click();
   await page.getByTestId('breeding-evaluation-toggle').check();
   await page.getByRole('button', { name: 'Powrót' }).click();
 }
@@ -307,7 +307,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
 
       // Wejdź w kartę ula leżaka i sprawdź konfigurację
       await page.click('text=Ul Leżak 1');
-      await expect(page.locator('text=Karta Ula: Ul Leżak 1')).toBeVisible();
+      await expect(page.locator('text=Karta ula: Pasieka Leżakowa/Ul Leżak 1')).toBeVisible();
       await expect(page.locator('text=Konfiguracja Gniazda i Nadstawek')).toBeVisible();
       await expect(page.locator('text=Maks. pojemność: 24 ramek')).toBeVisible();
       await expect(page.locator('text=10 / 24')).toBeVisible();
@@ -342,7 +342,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
 
       // Wejdź w kartę ula kombinowanego i przetestuj przyciski nadstawek
       await page.click('text=Ul Kombinowany 1');
-      await expect(page.locator('text=Karta Ula: Ul Kombinowany 1')).toBeVisible();
+      await expect(page.locator('text=Karta ula: Pasieka Leżakowa/Ul Kombinowany 1')).toBeVisible();
       await expect(page.locator('text=Liczba nadstawek: 1')).toBeVisible();
 
       // Kliknij "Dodaj nadstawkę"
@@ -498,7 +498,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
 
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-    await page.getByTestId('settings-section-toggle-pasieczyska').click();
+    await page.getByTestId('settings-tab-commercial-apiaries').click();
     const exportButton = page.getByTestId('breeding-evaluation-export');
     await expect(exportButton).toBeEnabled();
     await exportButton.click();
@@ -554,7 +554,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     });
     await expect(page.getByTestId('google-signin-button')).toBeVisible();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'cold-hive-user', email: 'coldhive@beelog.test' }));
-    await expect(page.locator('text=Karta Ula: Ul Zimny')).toBeVisible();
+    await expect(page.locator('text=Karta ula: Pasieka Zimnego Linku/Ul Zimny')).toBeVisible();
   });
 
   test('page reload on hive detail falls back to the default view after sign-in (NEW-10)', async ({ page }) => {
@@ -568,10 +568,10 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     await openApiariesList(page);
     await page.getByText('Pasieka Reload').click();
     await page.getByText('Ul Reload').click();
-    await expect(page.locator('text=Karta Ula: Ul Reload')).toBeVisible();
+    await expect(page.locator('text=Karta ula: Pasieka Reload/Ul Reload')).toBeVisible();
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'reload-hive-user', email: 'reloadhive@beelog.test' }));
-    await expect(page.locator('text=Karta Ula: Ul Reload')).toBeHidden();
+    await expect(page.locator('text=Karta ula: Pasieka Reload/Ul Reload')).toBeHidden();
     await expect(page.getByTestId('todo-view').or(page.getByText('Twoje Pasieczyska'))).toBeVisible();
   });
 

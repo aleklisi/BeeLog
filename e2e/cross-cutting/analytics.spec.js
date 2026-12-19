@@ -122,7 +122,7 @@ test.describe('Firebase Usage Analytics (consent-gated, PII-free)', { annotation
     // Settings: switch language to EN -> app_language updates, then revoke consent -> stops logging
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-    await page.getByTestId('settings-section-toggle-ogolne').click();
+    await page.getByTestId('settings-tab-general').click();
     await page.getByTestId('language-select').selectOption('en');
     await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsUserProperties()?.app_language)).toBe('en');
 
@@ -150,7 +150,6 @@ test.describe('Firebase Usage Analytics (consent-gated, PII-free)', { annotation
     expect(serialized).not.toContain('jan.kowalski@beelog.test');
 
     // Revoke consent in Settings -> no more events emitted
-    await page.getByTestId('settings-section-toggle-prywatnosc').click();
     await page.getByTestId('analytics-toggle').click();
     await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsState?.collectionEnabled)).toBe(false);
     const countAfterRevoke = await page.evaluate(() => window.__beelogAnalyticsEvents.length);

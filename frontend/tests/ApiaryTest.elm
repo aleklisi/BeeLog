@@ -58,7 +58,7 @@ suite =
                 \() ->
                     case Decode.decodeString decodeQueen "{\"hasOpalit\": null, \"color\": null, \"number\": null}" of
                         Ok queen ->
-                            Expect.equal { hasOpalit = False, color = "", number = "" } queen
+                            Expect.equal { hasOpalit = False, color = "", number = "", breedLine = "" } queen
 
                         Err err ->
                             Expect.fail (Decode.errorToString err)
@@ -1036,6 +1036,7 @@ sampleUlik =
     , nfcLink = ""
     , order = 0
     , history = []
+    , chambers = []
     }
 
 

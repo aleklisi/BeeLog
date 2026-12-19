@@ -7,6 +7,7 @@ import I18n.Common exposing (CommonTranslations)
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
 import Views.QueenRearing.Shared as Shared
+import Ui.Components as Ui
 
 
 exportView : CommonTranslations -> Model -> Html Msg
@@ -32,9 +33,8 @@ exportView t model =
                     else
                         tr "No batches available to export." "Brak serii do eksportu."
               in
-              button
-                [ type_ "button"
-                , onClick ExportQueenRearingSeries
+              Ui.actionButton Ui.Primary
+                [ onClick ExportQueenRearingSeries
                 , disabled empty
                 , attribute "aria-disabled"
                     (if empty then
@@ -52,15 +52,6 @@ exportView t model =
                         tr "Export all batches" "Eksportuj wszystkie serie"
                     )
                 , attribute "data-testid" "qr-export-series"
-                , class
-                    ("qr-custom-btn min-h-11 rounded-md border px-4 py-2 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 "
-                        ++ (if model.darkMode then
-                                "border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700"
-
-                            else
-                                "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                           )
-                    )
                 ]
                 [ text (tr "Queen series CSV" "Serie matek CSV") ]
             , let
@@ -77,9 +68,8 @@ exportView t model =
                     else
                         tr "No breeding resources available to export." "Brak zasobów hodowlanych do eksportu."
               in
-              button
-                [ type_ "button"
-                , onClick ExportQueenRearingResources
+              Ui.actionButton Ui.Primary
+                [ onClick ExportQueenRearingResources
                 , disabled empty
                 , attribute "aria-disabled"
                     (if empty then
@@ -98,15 +88,6 @@ exportView t model =
                     )
                 , attribute "aria-label" (tr "Download breeding resources CSV" "Pobierz CSV z zasobami hodowlanymi")
                 , attribute "data-testid" "qr-export-resources"
-                , class
-                    ("qr-custom-btn min-h-11 rounded-md border px-4 py-2 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 "
-                        ++ (if model.darkMode then
-                                "border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700"
-
-                            else
-                                "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                           )
-                    )
                 ]
                 [ text (tr "Breeding resources CSV" "Zasoby hodowlane CSV") ]
             ]

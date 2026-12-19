@@ -269,7 +269,7 @@ ulikWithIntro : String -> String -> Maybe String -> List UlikHistoryEntry -> Uli
 ulikWithIntro id state introDate history =
     { id = id, apiaryId = "mating", name = id, hiveType = "Mini", hasQueen = False
     , queen = { breedLine = "", hasOpalit = False, color = "", number = "" }
-    , state = state, expectedHatchDate = "", expectedMatingDate = "", queenIntroducedAt = introDate, nfcLink = "", order = 0, history = history
+    , state = state, expectedHatchDate = "", expectedMatingDate = "", queenIntroducedAt = introDate, nfcLink = "", order = 0, history = history, chambers = []
     }
 
 

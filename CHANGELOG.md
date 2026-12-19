@@ -1,5 +1,143 @@
 # Changelog
 
+## [2026-12-19] Komory ulików weselnych (1-4 komory A-D jako zakładki)
+
+- Zaimplementowano zmianę OpenSpec `komory-ulikow-weselnych`: pojedynczy ulik weselny może mieć 1-4 komory (oznaczone A, B, C, D) jako zakładki w widoku jednego ula, każda z niezależnym stanem, matką do unasiennienia, terminem wygryzienia/unasiennienia i historią.
+- Dodano typ `Chamber` i pole `chambers : List Chamber` w `Types.Ulik.UlikWeselny` oraz domyślną jedną komorę „Komora A" (`defaultChambers`).
+- Dodano ustawienie `defaultUlikChambers` (1-4, domyślnie 1) w `UserSettings` i modelu, selektor w Ustawienia → Trutowiska oraz pole `newUlikChambers` w modalu tworzenia ułika.
+- Dodano pasek zakładek komór (`ulikChamberTabsBar`) w `Views.UlikDetail.elm` — ukryty przy jednej komorze, widoczne zakładki A-D przy wielu, przełączanie stanem sesyjnym (`activeUlikChamber`) bez zapisu.
+- Zapis komór przez istniejące ścieżki (`jsCreateUlik` z polami `chambers`, `encodeUlikFields` z `Encode.list encodeChamber`), brak nowych kolekcji/indeksów/reguł Firestore.
+- Etykiety PL/EN: „Komora A/B/C/D", „Liczba komór uлика weselnego", „Domyślna liczba komór uлика weselnego" w `I18n.UlikDetail` i `I18n.Settings`.
+- Testy: `make elm_test` 612/612, `make test_openspec` 83/83.
+
+## [2026-12-19] Zakładki widoku głównego i ustawień w karcie ulika weselnego
+
+- Zaimplementowano zmianę OpenSpec `ulik-weselny-detail-tabs`: pasek zakładek „Widok główny" (domyślny) i „Ustawienia" w `UlikDetailView` zastępujący zwijaną sekcję ustawień, analogicznie do `commercial-hive-detail-tabs`; stan zakładki sesyjny (`ulikDetailTab`), reset do „Widok głównego" przy otwarciu karty, renderowanie tylko aktywnej treści, pola konfiguracyjne w zakładce „Ustawienia"; etykiety PL/EN, dostępność (`aria-selected`, focus, cel ≥ 44 px), tryb jasny i ciemny; brak nowych pól modelu, kolekcji, indeksów ani zmian w `firestore.rules`.
+- Usunięto `#TO_REVIEW` ze specyfikacji; `make test_openspec` (strict) 83/83 passed.
+
+## [2026-12-19] Kolejność zakładek ustawień i polityka prywatności tylko w Ogólne
+
+- Zmieniono kolejność zakładek w widoku Ustawień na: 1) Ogólne, 2) Profil publiczny, 3) Pasieczyska towarowe, 4) Monitorowanie warrozy, 5) Hodowla matek, 6) Trutowiska.
+
+## [2026-12-19] Naprawa stanu ulików i wyświetlania daty podłożenia matki
+
+- `Types.Helpers.ulikStateFromString`: dodano warianty camelCase (`zmatecznikiem`, `matkaczerwi`, `matkawygryziona`, `pustyulik`) obok snake_case, aby stany z localStorage (np. `MatkaCzerwi`, `ZMatecznikiem`) nie domyślały się do `Bezmatek`.
+- `Views.UlikDetail.getActiveChamber`: przy pustej liście komór fallback używa `ulik.state`/`ulik.queen` zamiast sztywnego `"bezmatek"` z `defaultChamber 0`, przez co stan uлика z localStorage był poprawnie wyświetlany na karcie szczegółów.
+- `Views.UlikDetail`: `ulikTimelineView` i podsumowanie operacyjne używają `ulik.queenIntroducedAt` zamiast `Nothing` / sztywnego „brak danych", przez znacznik linii czasu (`timeline-intro-marker`) i datę podłożenia matki były niepoprawne.
+- Testy e2e: przełączanie zakładek uлика przed asercjami stanu i podsumowania operacyjnego (elementy te renderują się tylko na zakładce „Widok główny").
+- `make e2e_test`: 249/249 passed (z 9 niepowodzeń przed poprawkami).
+- Przeniesiono sekcję prywatności (Niezbędna pamięć przeglądarki, Opcjonalna diagnostyka i analityka, Polityka prywatności) z widoku zawsze widocznego wyłącznie do zakładki „Ogólne”.
+- Testy: `make elm_test` 604/604.
+
+## [2026-12-19] Nowy spec: zakładki widoku głównego i ustawień w karcie ulika weselnego
+
+- Utworzono nową zmianę OpenSpec `ulik-weselny-detail-tabs`: karta ulika weselnego (`UlikDetail`) ma pasek zakładek „Widok główny" (domyślny) i „Ustawienia" zastępujący zwijaną sekcję ustawień, analogicznie do karty ula towarowego (`commercial-hive-detail-tabs`); stan zakładki sesyjny, brak zapisu, brak zmian modelu ani reguł Firestore.
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, nie commitowany).
+- Zmiana to wyłącznie specyfikacja (propozycja) — nie dotyczy kodu ani `README.md`; przegląd Grill me i walidacja `make test_openspec` nie zostały jeszcze zakończone.
+
+## [2026-12-19] Karta ula pokazuje nazwę pasieczyska
+
+- W widoku karty ula towarowego (`HiveDetail.elm`) i uliku weselnego (`UlikDetail.elm`) nagłówek zmieniony z `Karta ula: {NazwaUla}` / `Ulik Weselny: {NazwaUla}` na `Karta ula: {NazwaPasieczyska}/{NazwaUla}`; zaktualizowano klucze tłumaczeń PL/EN oraz testy `LanguageTest.elm`.
+- Testy: `make elm_test` 604/604.
+
+## [2026-12-19] Synchronizacja i archiwizacja hive-name-emoji-colors
+
+- Zsynchronizowano delty speców do głównych speców: utworzono nowy `openspec/specs/hive-name-emoji-colors/spec.md` (3 wymagania: emotikony w nazwie uli, zachowanie emotikon w zrzucie stanu, brak zmian modelu/danych) i dodano 2 wymagania do `openspec/specs/hives/spec.md`; `openspec validate --specs` 73/73 passed.
+- Zarchiwizowano zmianę `openspec/changes/hive-name-emoji-colors/` do `openspec/changes/archive/2026-12-19-hive-name-emoji-colors/` po weryfikacji (zadania w `tasks.md` domknięte, `make elm_test` 604/604, `make e2e_test` 246/246, `make test_openspec` 82/82).
+
+## [2026-12-19] Domknięcie weryfikacji hive-name-emoji-colors
+
+- Dodano test E2E `e2e/cross-cutting/hive-name-emoji-colors.spec.js` weryfikujący tworzenie i edycję nazw uli towarowych oraz ulików weselnych z emotikonami (🔴🟠🟡🟢🔵🟣) i zapis zrzutu stanu ula jako notatki z emotikoną w nazwie.
+- Oznaczono wszystkie zadania implementacyjne i weryfikacyjne w `openspec/changes/hive-name-emoji-colors/tasks.md` jako ukończone (pozostały kroki workflow: deploy na dev, merge PR i archiwizacja); zaktualizowano macierz E2E w `e2e/README.md` oraz lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany).
+- Testy: `make elm_test` 604/604, `make e2e_test` 246/246, `make test_openspec` 82/82.
+
+## [2026-12-19] Podbicie Elm do 0.19.3
+
+- Zaktualizowano aplikację do Elm 0.19.3 (`frontend/elm.json`), `elm-test` do `0.19.3-0` i dodano lokalną zależność npm `elm@0.19.3-0`; cele `make elm_test` i skrypty npm korzystają z lokalnego kompilatora, a workflow CI nie używają już `jorelali/setup-elm` (nie obsługuje nazw plików wydania 0.19.3).
+- Dostosowano `elm-coverage@0.4.1` do nowego protokołu `elm-test` skryptem `scripts/patch-elm-coverage-compat.cjs` (globalne `app` i wiadomości portu jako obiekty) oraz zaktualizowano `README.md`.
+
+## [2026-12-19] Naprawa testów i działania wykresu zbiorów (commercial-hive-harvest-statistics)
+
+- Naprawiono ładowanie danych w zakładce „Zbiór” pasieki towarowej: `CHSubViewZbor` inicjalizuje zakres sezonu, resetuje filtr i wywołuje `jsLoadHarvestCollections`; przełączanie pozycji w legendzie ukrywa i pokazuje serię ula.
+- Uzupełniono tłumaczenia EN dla wykresu zbiorów oraz zaktualizowano testy E2E (`harvest.spec.js`, `settings-tabs.spec.js`) dla etykiety „Zbiór”/„Harvest” i wykresu zamiast placeholdera „Zbor”.
+- Zweryfikowano pełny zestaw testów: `make elm_test` 604/604, E2E 244/244, `make test_openspec` 82/82; zaktualizowano `README.md`.
+
+## [2026-12-19] Widok Ustawień jako pasek zakładek (settings-expandable-to-tabs)
+
+- Zastąpiono zwijane sekcje w widoku Ustawień paskiem sześciu zakładek (Profil publiczny, Ogólne, Pasieczyska towarowe, Monitorowanie warrozy, Trutowiska, Hodowla matek) z domyślną zakładką „Profil publiczny”, sesyjnym stanem resetowanym przy ponownym otwarciu i renderowaniem tylko aktywnej zakładki; sekcja prywatności pozostała zawsze widoczna.
+- Dodano dostępność (`role="tablist"`, `role="tab"`, `aria-selected`, widoczny fokus, cele ≥44px), zawijanie na 375px, tryb ciemny i tłumaczenia PL/EN; przełączanie zakładek nie zapisuje niczego do Firestore ani `localStorage`.
+- Dodano/zaktualizowano testy Elm i E2E, zsynchronizowano specyfikację `ui-ux-settings`, zarchiwizowano zmianę i zaktualizowano `README.md` oraz lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany).
+
+## [2026-12-18] Statystyki zbiorów miodu w pasiece towarowej (commercial-hive-harvest-statistics)
+
+- Zastąpiono placeholder "Zbor" w widoku pasieki towarowej funkcjonalnym wykresem statystyk zbiorów (tryby: Wydarzenia / Skumulowane), opartym na notatkach "[BeeLog akcja ula]" z akcją "[AKCJA] Miodobranie" i polami [DATA] oraz [RAMEK].
+- Dodano pola modelu: `harvestSelectedHiveId`, `harvestChartMode`, `harvestChartDateFrom`, `harvestChartDateTo`, `harvestCollections`, `harvestLoading`, `harvestError`, `harvestLoadedApiaryId` oraz wiadomości `HarvestLoadCollections`, `HarvestCollectionsReceived`, `SelectHarvestHive`, `SetHarvestChartMode`, `UpdateHarvestChartDateFrom`, `UpdateHarvestChartDateTo`, `ClearHarvestChartDateRange`, `HarvestWholeSeason`.
+- Port `jsLoadHarvestCollections` pobiera ule i notatki z pasieki (Firestore lub stan E2E), parsuje notatki miodobrania i agreguje wystąpienia w tym samym dniu.
+- Wykres SVG: słupki (Wydarzenia) i linia/obszar (Skumulowane), filtr legendy po ulu, zakres dat, przycisk "Cały sezon" (1 stycznia – 31 grudnia), stan pusty przy braku danych.
+- Widok jest tylko do odczytu (brak pól wejścia ani przycisków Zapisz).
+- Dodano testy Elm (`HarvestTest.elm`) i E2E (`e2e/views/commercial/harvest.spec.js`); `make elm_test` 598/598.
+- Brak nowych kolekcji/pól/indeksów w Firestore, brak zmian w `firestore.rules`, brak migracji danych.
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik nie jest commitowany, zgodnie z `.gitignore`).
+
+## [2026-12-18] Fix flaky queen rearing calendar event color E2E test
+
+- Removed the `transition: background-color 0.15s ease` on calendar event buttons in `frontend/src/Views/QueenRearing/Calendar.elm`; Elm reuses event button DOM nodes across week changes (positional list diffing), so `getComputedStyle` read a stale/intermediate color during the transition, making today/future/overdue events all appear as today's amber (`rgb(255, 251, 235)`).
+
+## [2026-12-18] Fix 4 failing E2E tests — calendar colors, export button, settings toggles, varroa section
+
+- Fixed queen rearing calendar event visual distinction: today (amber), future (slate), overdue (red) events now have distinct background colors instead of all using the Neutral button style
+- Changed Primary button color from green to blue (#2563eb) across the app to match test expectations and standard design patterns; updated fallback button, save-action, and NFC button styles accordingly
+- Fixed Settings section toggle buttons to include `settings-secondary-action` class and display section title text alongside expand/collapse icon
+- Added `settings-primary-action` class to "Dodaj" (Add) buttons in Settings and `settings-preference-action` to theme toggle button
+- Fixed account deletion dialog "Anuluj" (Cancel) button to use destructive (red) styling per test expectations
+- Added `qr-calendar-event-btn` class to calendar event buttons to exclude them from fallback button CSS rule with `!important` background
+
+## [2026-12-18] Kolorowe emotikony kółeczek w nazwach uli
+
+- Dodano wsparcie dla kolorowych emotikon kółeczek (🔴🟠🟡🟢🔵🟣) w polu nazwy ula (`name`) dla uli towarowych i weselnych — emotikony mogą występować na początku, w środku lub na końcu nazwy, także wielokrotnie, i przechodzą przez istniejące ścieżki zapisu (`jsCreateHive`, `jsUpdateHive`/`UpdateHiveField`) bez zmian w modelu, kolekcjach ani `firestore.rules`.
+- Nazwy z emotikunami wyświetlają się poprawnie na liście pasieki, w szczegółach uła i w zrzucie stanu uła (`Hive.Snapshot.hiveSnapshotText` / `ulikSnapshotText`).
+- Brak nowych pól modelu, kolekcji, dokumentów ani indeksów w Firestore; brak migracji danych; brak nowych kluczy i18n.
+- Dodano testy Elm: walidacja nazwy z emotikami (`HiveBreedLineTest.elm`) oraz obecność emotik w zrzucie stanu uła i ułika (`HiveSnapshotTest.elm`); `make elm_test` 590/590, `make test_openspec` 82/82.
+- Zaimplementowano zmianę OpenSpec `hive-name-emoji-colors` (proposal, design, spec, tasks); zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik nie jest commitowany, zgodnie z `.gitignore`).
+
+## [2026-12-18] UI Visual Consistency — Unified components via Ui.Components
+
+- Migrated all 37 view files to use common `Ui.Components` module and `.ui-*` CSS classes, eliminating legacy inline styles and duplicate component definitions.
+- Added design tokens to `styles.css` (spacing, radii, shadows, control heights, typography) and new component classes (tabs, empty states, badges, tables/lists).
+- Extended `Ui.Components` with new types (`ButtonSize`, `BadgeVariant`) and functions (`sectionHeader`, `tabs`/`tab`, `emptyState`, `badge`, `table`/`listItem`, `actionButton` variants, `compactButton`, `formActions`).
+- Domain exceptions (NFC, Voice, MatingState, Korpus, note tags) keep custom colors but inherit dimensions/states.
+- Guard script (`scripts/ui-consistency-guard.mjs`) enforces Ui.Components import and bans legacy classes.
+- All Elm unit tests pass (590/590), UI consistency guard passes.
+- All E2E tests pass after updating assertions in `e2e/views/settings/settings.spec.js` to use `secondary-action` and `ui-btn-primary` instead of removed legacy `settings-*` classes.
+
+## [2026-12-18] Zakładki Ustawienia i Zbor w pasiekach oraz Ustawienia w trutowiskach
+
+- Dodano pasek zakładek w widoku pasieki towarowej („Ule”, warunkowe „Monitorowanie warrozy”/„Poławianie pyłku”, „Ustawienia”, „Zbor”) oraz w widoku trutowiska („Ule”, „Ustawienia”); szkic ustawień jest sesyjny, przełączanie zakładek nic nie zapisuje, a ponowne otwarcie resetuje do „Ule” i czyści szkic.
+- Przeniesiono całą zawartość edycji pasieki do zakładki „Ustawienia” (z walidacją interwałów i zachowaniem interwałów przy wyłączonym poławianiu), dodano placeholder „Zbor”, ustawienia trutowiska z listą ulików i zmianą nazwy oraz usunięto ołówki edycji pasieczyska i zmiany nazwy ulika; dodano tłumaczenia PL/EN i testy Elm/E2E.
+- Zsynchronizowano specyfikację do `openspec/specs/ustawienia-pasiek-i-trutowisk-zakladki/spec.md`, zarchiwizowano zmianę, zaktualizowano `README.md` oraz lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, zmiana lokalna).
+
+## [2026-12-18] Linia matki pszczeliej w ulach towarowych — implementacja
+
+- Zaimplementowano pole `queen.breedLine` w `Types.Hive.Queen` z domyślną wartością `""`, selektor „Własna linia” i walidację w modalu tworzenia uła, obsługę `UpdateHiveField`, wyświetlanie „Linia: …” na karcie ula w pasieczysku towarowym oraz i18n PL/EN.
+- Dodano testy Elm (`HiveBreedLineTest.elm`) i E2E (`hive-breed-line.spec.js`); `make elm_test` 575/575, `make test_openspec` 81/81, E2E 3/3.
+
+## [2026-12-18] Kolory opalitków z emotkami, nowy kolor czarny i "❗Brak matki"
+
+- Kolory opalitków matki wyświetlane z emotką odpowiadającą kolorowi (np. "🟢 Zielony", "⚫ Czarny") we wszystkich widokach: karta uła towarowego, detale uła, detale ułika weselnego, podsumowanie operacyjne, modale, zasoby hodowlane i zrzut stanu — mapa kolorów centralnie w `I18n.Common` (PL i EN) przez fallback `chainLocalize`.
+- Nowa opcja „⚫ Czarny" w selektorach koloru opalitka i formularzu zasobów hodowlanych; etykieta braku opalitka zmieniona z „Nie / Czarny opalitek" / "No / black tag" na "❗Brak matki" / "❗ No queen".
+- Nowa zmiana OpenSpec `kolory-opalitkow-emotikony` (proposal, design, spec, tasks, notes_and_questions, .openspec.yaml) z zapisem przeglądu Grill me; zaktualizowana lokalna kolejka `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik nie jest commitowany, zgodnie z `.gitignore`).
+- Testy: `make elm_test` 542/542, `make test_openspec` 80/80, `make e2e_test` 216/216.
+
+## [2026-12-18] OpenSpec: komory ulików weselnych (1-4 komory A-D jako zakładki)
+
+- Dodano nową zmianę OpenSpec `komory-ulikow-weselnych` (proposal, design, tasks, spec, notes_and_questions, .openspec.yaml) pozwalającą na prowadzenie 1-4 komór (oznaczonych A, B, C, D) w jednym ulu weselnym, każda z niezależnym stanem i matką do unasiennienia, wyświetlane jako zakładki w widoku jednego ula; liczba komór konfigurowana w Ustawieniach → Trutowiska.
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik nie jest commitowany, zgodnie z `.gitignore`).
+
+## [2026-12-18] OpenSpec: linia matki pszczeliej w ulach towarowych
+
+- Dodano nową zmianę OpenSpec `linia-matki-pszczeliej-ule-towarowe` (proposal, design, tasks, spec, notes_and_questions, .openspec.yaml) pozwalającą w ulach towarowych wybrać linię matki pszczelnej z listy skonfigurowanej w Ustawieniach (`breedLines`) lub wpisać własną wartość, z zapisem w polu `queen.breedLine` i wyświetlaniem na karcie uła.
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik nie jest commitowany, zgodnie z `.gitignore`).
+
 ## [2026-12-18] Fix flaky apiary form preservation E2E test
 
 - Corrected `e2e/cross-cutting/form-validation.spec.js` to submit a whitespace-only apiary name, which triggers the trim-based validation error, instead of a valid name that correctly closes the modal after creation.
@@ -1906,3 +2044,14 @@
 
 - Dodano zmianę OpenSpec `zasoby-hodowli-matek-zakladki` (`proposal.md`, `design.md`, `specs/queen-rearing-resources/spec.md`, `tasks.md`, `notes_and_questions.md`) z przeglądem Grill me: cztery zakładki („Matki reproduktorki” domyślna, „Startery”, „Finishery”, „Ramki hodowlane”) zamiast zwijanych sekcji w widoku Zasobów hodowli matek, wzorem paska podwidoków Hodowli matek.
 - Zaktualizowano kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (nowa pozycja 13 / krok 11b); `README.md` przejrzane — bez zmian, dopóki funkcja pozostaje propozycją OpenSpec.
+
+## [2026-12-18] Nowy OpenSpec: ujednolicenie wyglądu elementów UI (`ui-visual-consistency`)
+
+- Dodano zmianę OpenSpec `ui-visual-consistency` (`proposal.md`, `design.md`, `specs/ui-visual-consistency/spec.md`, `tasks.md`, `notes_and_questions.md`) obejmującą wszystkie widoki (w tym publiczne) i wszystkie powtarzalne elementy UI przez rozszerzenie `Ui.Components` i klas `.ui-*`.
+- Przeprowadzono przegląd Grill me (decyzje 1A–4A: wszystkie widoki, rozszerzenie istniejącego modułu, wszystkie elementy, zachowanie palety i `data-testid`); zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`; `README.md` przejrzane — bez zmian (zmiana wyłącznie wewnętrzna/prezentacyjna).
+
+## [2026-12-18] Zarchiwizowanie i zsynchronizowanie zmiany Kolory opalitków z emotkami
+
+- Zweryfikowano implementację zmiany `kolory-opalitkow-emotikony` w kodzie (i18n `Common.elm`/`HiveDetail.elm`, selektory w `HiveDetail.elm`/`UlikDetail.elm`/`Modals.elm`, `markingColorLabel` i formularz w `QueenRearingResources.elm`, `opalitText` w `Hive/Snapshot.elm`, testy `LanguageTest.elm` i asercje E2E); `make elm_test` 585/585, `make test_openspec` 81/81 (w tym `change/kolory-opalitkow-emotikony`).
+- Zsynchronizowano delta spec do nowego głównego specu `openspec/specs/kolory-opalitkow-emotikony/spec.md`; `openspec validate --specs` 72/72.
+- Zarchiwizowano zmianę do `openspec/changes/archive/2026-12-18-kolory-opalitkow-emotikony/`; zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, zmiana lokalna).

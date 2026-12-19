@@ -51,6 +51,7 @@ import Update.System as UpdateSystem
 import Update.Trello as UpdateTrello
 import Update.Ulik as UpdateUlik
 import Update.BreedingEvaluation as UpdateBreedingEvaluation
+import Update.Harvest as UpdateHarvest
 import Update.Public as UpdatePublic
 import Update.QueenRearingFilters as UpdateQueenRearingFilters
 import Update.Varroa as UpdateVarroa
@@ -231,6 +232,7 @@ initWithKey flags url navKey =
       , newBreedLineInput = ""
       , hatchingToMatingDays = 12
       , maxUlikHistoryLimit = 40
+      , defaultUlikChambers = 1
       , enableTrutowiska = True
       , enablePasieczyskaTowarowe = True
       , enableQueenRearing = False
@@ -279,9 +281,11 @@ initWithKey flags url navKey =
       , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "breedingFrameId", "" ), ( "incubatorBar", "" ) ]
       , combinePopup = Nothing
       , editingQueenResource = Nothing
-      , expandedSettingsSections = []
+      , activeSettingsTab = TabPublicProfile
       , expandedHiveSections = []
       , hiveDetailTab = StateTab
+      , ulikDetailTab = UlikMainTab
+      , activeUlikChamber = Nothing
       , hiveSpecialNotesHiveId = ""
       , hiveSpecialNotesKind = Nothing
       , hiveSpecialNotesStatus = SpecialNotesNotLoaded
@@ -324,10 +328,13 @@ initWithKey flags url navKey =
       , newHiveSuperCount = 1
       , newHiveSuperFrameCount = 10
       , newHiveMaxSuperFrames = 18
+      , newHiveBreedLine = ""
+      , newHiveCustomBreedLine = ""
       , showNewUlikModal = False
       , newUlikName = ""
       , newUlikError = Nothing
       , newUlikHiveType = "Mini plus"
+      , newUlikChambers = 1
       , newNoteText = ""
       , noteTagFilter = Nothing
       , noteTagPickerNoteId = Nothing
@@ -398,6 +405,15 @@ initWithKey flags url navKey =
       , pollenLoading = False
       , pollenError = Nothing
       , pollenLoadedApiaryId = Nothing
+      , harvestSelectedHiveId = Nothing
+      , harvestHiddenHiveIds = []
+      , harvestChartMode = "Skumulowane"
+      , harvestChartDateFrom = ""
+      , harvestChartDateTo = ""
+      , harvestCollections = []
+      , harvestLoading = False
+      , harvestError = Nothing
+      , harvestLoadedApiaryId = Nothing
       , varroaThresholds = VarroaThresholds.defaults
       , varroaThresholdDraft = VarroaThresholds.draftFromThresholds False VarroaThresholds.defaults
       , varroaThresholdError = Nothing
@@ -502,6 +518,7 @@ updateModel msg model =
             , UpdateTrello.updateTrello
             , UpdateSystem.updateSystem
             , UpdateBreedingEvaluation.updateBreedingEvaluation
+            , UpdateHarvest.updateHarvest
             , UpdateVarroa.updateVarroa
             , UpdatePollen.updatePollen
             ]
@@ -543,6 +560,7 @@ subscriptions _ =
         , stripsRemovedSaved StripsRemovedSaved
         , pollenCollectionSaved PollenCollectionSaved
         , pollenCollectionsReceived (\val -> PollenCollectionsReceived (Result.mapError Decode.errorToString (Decode.decodeValue decodePollenCollectionsPayload val)))
+        , harvestCollectionsReceived (\val -> HarvestCollectionsReceived (Result.mapError Decode.errorToString (Decode.decodeValue decodeHarvestCollectionsPayload val)))
         , workFrameCutSaved WorkFrameCutSaved
         , breedingEvaluationSaved BreedingEvaluationSaved
         , breedingEvaluationNotesReceived

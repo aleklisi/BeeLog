@@ -1,11 +1,12 @@
-module Hive.Snapshot exposing (hiveSnapshotText, snapshotKorpusText, ulikSnapshotText, encodeUlikFields, encodeUlikHistoryEntry)
+module Hive.Snapshot exposing (hiveSnapshotText, snapshotKorpusText, ulikSnapshotText, encodeUlikFields, encodeUlikHistoryEntry, encodeChamber)
 
 import Json.Encode as Encode
 import List exposing (..)
 import Types.Core
 import Types.Hive exposing (Hive, Korpus)
-import Types.Ulik exposing (UlikWeselny, UlikHistoryEntry)
+import Types.Ulik exposing (Chamber, UlikWeselny, UlikHistoryEntry)
 import Types.Helpers exposing (ulikStateLabel, getUlikState)
+
 
 encodeUlikHistoryEntry : UlikHistoryEntry -> Encode.Value
 encodeUlikHistoryEntry h =
@@ -21,6 +22,68 @@ encodeUlikHistoryEntry h =
         , ( "color", Encode.string h.color )
         , ( "number", Encode.string h.number )
         ]
+
+
+encodeChamber : Chamber -> Encode.Value
+encodeChamber c =
+    Encode.object
+        [ ( "id", Encode.string c.id )
+        , ( "label", Encode.string c.label )
+        , ( "state", Encode.string c.state )
+        , ( "queen"
+          , Encode.object
+                [ ( "breedLine", Encode.string c.queen.breedLine )
+                , ( "hasOpalit", Encode.bool c.queen.hasOpalit )
+                , ( "color", Encode.string c.queen.color )
+                , ( "number", Encode.string c.queen.number )
+                ]
+          )
+        , ( "expectedHatchDate", Encode.string c.expectedHatchDate )
+        , ( "expectedMatingDate", Encode.string c.expectedMatingDate )
+        , ( "history", Encode.list encodeUlikHistoryEntry c.history )
+        ]
+
+opalitColorLabel : String -> String
+opalitColorLabel color =
+    case String.toLower color of
+        "blue" ->
+            "🔵 Niebieski"
+
+        "white" ->
+            "⚪ Biały"
+
+        "yellow" ->
+            "🟡 Żółty"
+
+        "red" ->
+            "🔴 Czerwony"
+
+        "green" ->
+            "🟢 Zielony"
+
+        "black" ->
+            "⚫ Czarny"
+
+        "zielony" ->
+            "🟢 Zielony"
+
+        "biały" ->
+            "⚪ Biały"
+
+        "żółty" ->
+            "🟡 Żółty"
+
+        "czerwony" ->
+            "🔴 Czerwony"
+
+        "niebieski" ->
+            "🔵 Niebieski"
+
+        "czarny" ->
+            "⚫ Czarny"
+
+        _ ->
+            color
 
 
 encodeUlikFields : UlikWeselny -> Encode.Value
@@ -47,6 +110,7 @@ encodeUlikFields u =
                     Encode.null
           )
         , ( "history", Encode.list encodeUlikHistoryEntry u.history )
+        , ( "chambers", Encode.list encodeChamber u.chambers )
         ]
 
 
@@ -59,7 +123,7 @@ ulikSnapshotText ulik =
                     ++ ulik.queen.breedLine
                     ++ ", Opalit: "
                     ++ (if ulik.queen.hasOpalit then
-                            ulik.queen.color ++ " #" ++ ulik.queen.number
+                            opalitColorLabel ulik.queen.color ++ " #" ++ ulik.queen.number
 
                         else
                             "Nie"
@@ -112,7 +176,7 @@ hiveSnapshotText hive =
     let
         opalitText =
             if hive.queen.hasOpalit then
-                "Tak (Kolor: " ++ hive.queen.color ++ ", Nr: " ++ hive.queen.number ++ ")"
+                "Tak (Kolor: " ++ opalitColorLabel hive.queen.color ++ ", Nr: " ++ hive.queen.number ++ ")"
 
             else
                 "Nie"

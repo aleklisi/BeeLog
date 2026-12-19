@@ -218,7 +218,7 @@ test.describe('QueenRearingView (kalendarz)', { annotation: [{ type: 'openspec',
       await expect(page.getByTestId('main-menu-toggle')).toBeVisible();
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-      await page.getByTestId('settings-section-toggle-queen-rearing').click();
+      await page.getByTestId('settings-tab-queen-rearing').click();
       await page.getByTestId('queen-rearing-toggle').check();
       await expect(page.getByTestId('queen-rearing-toggle')).toBeChecked();
       await expect(page.getByTestId('main-menu-toggle')).toBeVisible();

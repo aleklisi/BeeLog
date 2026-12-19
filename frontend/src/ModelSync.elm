@@ -44,6 +44,7 @@ saveSettings user model =
         , language = languageToString model.language
         , hatchingToMatingDays = model.hatchingToMatingDays
         , maxUlikHistoryLimit = model.maxUlikHistoryLimit
+        , defaultUlikChambers = model.defaultUlikChambers
         , enableTrutowiska = model.enableTrutowiska
         , enablePasieczyskaTowarowe = model.enablePasieczyskaTowarowe
         , enableQueenRearing = model.enableQueenRearing

@@ -58,7 +58,7 @@ baseHive id name =    { id = id
     , superFrameCount = 0
     , maxSuperFrames = 18
     , nfcLink = ""
-    , queen = { hasOpalit = False, color = "biały", number = "" }
+    , queen = { hasOpalit = False, color = "biały", number = "", breedLine = "" }
     , pollenTrap = "brak"
     , pollenTrapSince = ""
     , lastPollenCollectionDate = ""
@@ -88,6 +88,7 @@ baseUlik id name state =
     , nfcLink = ""
     , order = 0
     , history = []
+    , chambers = []
     }
 
 

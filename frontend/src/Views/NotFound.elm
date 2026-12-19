@@ -2,6 +2,7 @@ module Views.NotFound exposing (notFoundView)
 
 import Html exposing (Html, a, div, h1, p, text)
 import Html.Attributes exposing (class, href, style)
+import Ui.Components as Ui
 
 
 notFoundView : Bool -> Html msg

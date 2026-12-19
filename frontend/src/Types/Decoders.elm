@@ -42,7 +42,7 @@ encodeKorpusy ks =
 
 decodeQueen : Decode.Decoder Queen
 decodeQueen =
-    Decode.map3 Queen
+    Decode.map4 Queen
         (Decode.field "hasOpalit"
             (Decode.oneOf
                 [ Decode.bool
@@ -55,6 +55,7 @@ decodeQueen =
         )
         (Decode.field "color" (Decode.oneOf [ Decode.string, Decode.succeed "" ] |> Decode.nullable |> Decode.map (Maybe.withDefault "")))
         (Decode.field "number" (Decode.oneOf [ Decode.string, Decode.int |> Decode.map String.fromInt, Decode.succeed "" ] |> Decode.nullable |> Decode.map (Maybe.withDefault "")))
+        (Decode.oneOf [ Decode.field "breedLine" Decode.string, Decode.succeed "" ])
 
 decodeUlikQueen : Decode.Decoder UlikQueen
 decodeUlikQueen =
@@ -123,7 +124,7 @@ decodeHives =
             |> andMap (decodeIntField "superFrameCount" 10)
             |> andMap (decodeIntField "maxSuperFrames" 18)
             |> andMap (Decode.oneOf [ Decode.field "nfcLink" Decode.string, Decode.field "nfcTagId" Decode.string ] |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
-            |> andMap (Decode.field "queen" decodeQueen |> Decode.maybe |> Decode.map (Maybe.withDefault { hasOpalit = False, color = "", number = "" }))
+            |> andMap (Decode.field "queen" decodeQueen |> Decode.maybe |> Decode.map (Maybe.withDefault { hasOpalit = False, color = "", number = "", breedLine = "" }))
             |> andMap (Decode.field "pollenTrap" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault "brak"))
             |> andMap (Decode.field "pollenTrapSince" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             |> andMap (Decode.field "lastPollenCollectionDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
@@ -150,6 +151,18 @@ decodeUlikHistoryEntry =
         |> andMap (Decode.field "hasOpalit" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ] |> Decode.nullable |> Decode.map (Maybe.withDefault False)))
         |> andMap (Decode.field "color" (Decode.oneOf [ Decode.string, Decode.succeed "" ] |> Decode.nullable |> Decode.map (Maybe.withDefault "")))
         |> andMap (Decode.field "number" (Decode.oneOf [ Decode.string, Decode.succeed "" ] |> Decode.nullable |> Decode.map (Maybe.withDefault "")))
+
+
+decodeChamber : Decode.Decoder Chamber
+decodeChamber =
+    Decode.succeed Chamber
+        |> andMap (Decode.field "id" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+        |> andMap (Decode.field "label" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+        |> andMap (Decode.field "state" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault "bezmatek"))
+        |> andMap (Decode.field "queen" decodeUlikQueen |> Decode.maybe |> Decode.map (Maybe.withDefault { breedLine = "", hasOpalit = False, color = "", number = "" }))
+        |> andMap (Decode.field "expectedHatchDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+        |> andMap (Decode.field "expectedMatingDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
+        |> andMap (Decode.field "history" (Decode.list decodeUlikHistoryEntry) |> Decode.maybe |> Decode.map (Maybe.withDefault []))
 
 decodeOptionalDate : String -> Decode.Decoder (Maybe String)
 decodeOptionalDate fieldName =
@@ -184,6 +197,7 @@ decodeUliki =
             |> andMap (Decode.oneOf [ Decode.field "nfcLink" Decode.string, Decode.field "nfcTagId" Decode.string ] |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             |> andMap (Decode.field "order" Decode.int |> Decode.maybe |> Decode.map (Maybe.withDefault 0))
             |> andMap (Decode.field "history" (Decode.list decodeUlikHistoryEntry) |> Decode.maybe |> Decode.map (Maybe.withDefault []))
+            |> andMap (Decode.field "chambers" (Decode.list decodeChamber) |> Decode.maybe |> Decode.map (Maybe.withDefault []))
         )
 
 decodeApiaries : Decode.Decoder (List Apiary)
@@ -324,6 +338,26 @@ decodePollenCollectionsPayload =
         (Decode.field "ignoredCount" (Decode.int |> Decode.nullable |> Decode.map (Maybe.withDefault 0)))
 
 
+decodeHarvestCollectionsPayload : Decode.Decoder { apiaryId : String, hives : List { hiveId : String, hiveName : String, entries : List { date : String, frames : Int } }, ignoredCount : Int }
+decodeHarvestCollectionsPayload =
+    let
+        entryDecoder =
+            Decode.map2 (\date frames -> { date = date, frames = frames })
+                (Decode.field "date" Decode.string)
+                (Decode.field "frames" Decode.int)
+
+        hiveDecoder =
+            Decode.map3 (\hiveId hiveName entries -> { hiveId = hiveId, hiveName = hiveName, entries = entries })
+                (Decode.field "hiveId" Decode.string)
+                (Decode.field "hiveName" (Decode.string |> Decode.nullable |> Decode.map (Maybe.withDefault "")))
+                (Decode.field "entries" (Decode.list entryDecoder))
+    in
+    Decode.map3 (\apiaryId hives ignoredCount -> { apiaryId = apiaryId, hives = hives, ignoredCount = ignoredCount })
+        (Decode.field "apiaryId" Decode.string)
+        (Decode.field "hives" (Decode.list hiveDecoder))
+        (Decode.field "ignoredCount" (Decode.int |> Decode.nullable |> Decode.map (Maybe.withDefault 0)))
+
+
 decodeUserSettings : Decode.Decoder UserSettings
 decodeUserSettings =
     Decode.succeed UserSettings
@@ -333,6 +367,7 @@ decodeUserSettings =
         |> andMap (optionalSetting "darkMode" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
         |> andMap (optionalSetting "hatchingToMatingDays" Decode.int 12)
         |> andMap (optionalSetting "maxUlikHistoryLimit" Decode.int 40)
+        |> andMap (optionalSetting "defaultUlikChambers" Decode.int 1)
         |> andMap (optionalSetting "enableTrutowiska" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) True)
         |> andMap (optionalSetting "enablePasieczyskaTowarowe" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) True)
         |> andMap (optionalSetting "enableQueenRearing" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)

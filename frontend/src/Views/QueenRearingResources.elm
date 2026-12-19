@@ -1,4 +1,4 @@
-module Views.QueenRearingResources exposing (queenRearingResourcesView)
+module Views.QueenRearingResources exposing (queenRearingResourcesView, markingColorLabel)
 
 import Dict
 import Html exposing (..)
@@ -62,9 +62,8 @@ queenRearingResourcesView t model =
                   else
                     span [ class "text-sm" ] [ text details ]
                 , div [ class "flex flex-wrap gap-2" ]
-                    [ button
-                        [ class "destructive-action"
-                        , onClick (DeleteQueenResource kind identifier)
+                    [ Ui.compactButton Ui.Destructive
+                        [ onClick (DeleteQueenResource kind identifier)
                         , attribute "title" (tr "Delete" "Usuń")
                         , attribute "aria-label" (tr "Delete" "Usuń")
                         ]
@@ -104,7 +103,7 @@ queenRearingResourcesView t model =
                                         , select [ class inputClass, value (formValue kind "breedLine"), onInput (QueenRearingInput (kind ++ ".breedLine")), attribute "data-testid" "qr-input-breedLine" ]
                                             (option [ value "" ] [ text (tr "Choose a breed and line" "Wybierz rasę i linię") ] :: List.map (\line -> option [ value line ] [ text line ]) model.breedLines)
                                         ]
-                                    , label [ class "flex flex-col gap-1 text-sm font-medium" ] [ text (tr "Marking color" "Kolor opalitka"), select [ class inputClass, value (formValue kind "markingColor"), onInput (QueenRearingInput (kind ++ ".markingColor")), attribute "data-testid" "qr-input-markingColor" ] (option [ value "" ] [ text (tr "Choose color" "Wybierz kolor") ] :: List.map (\color -> option [ value color ] [ text (tr color (markingColorLabel color)) ]) [ "blue", "white", "yellow", "red", "green" ]) ]
+                                    , label [ class "flex flex-col gap-1 text-sm font-medium" ] [ text (tr "Marking color" "Kolor opalitka"), select [ class inputClass, value (formValue kind "markingColor"), onInput (QueenRearingInput (kind ++ ".markingColor")), attribute "data-testid" "qr-input-markingColor" ] (option [ value "" ] [ text (tr "Choose color" "Wybierz kolor") ] :: List.map (\color -> option [ value color ] [ text (tr color (markingColorLabel color)) ]) [ "blue", "white", "yellow", "red", "green", "black" ]) ]
                                     , field kind "markingCode" (tr "Marking number" "Numer na opalitku") "text"
                                     ]
 
@@ -113,7 +112,7 @@ queenRearingResourcesView t model =
                                )
 
                 save =
-                    button [ class "save-action", onClick (SaveQueenResource kind), attribute "data-testid" ("qr-resource-save-" ++ kind) ]
+                    Ui.actionButton Ui.Primary [ onClick (SaveQueenResource kind), attribute "data-testid" ("qr-resource-save-" ++ kind) ]
                         [ text
                             (if editing then
                                 tr "Save changes" "Zapisz zmiany"
@@ -207,7 +206,7 @@ queenRearingResourcesView t model =
                         "false"
                     )
                 , class
-                    ("qr-custom-btn inline-flex min-h-11 items-center gap-2 px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 "
+                    ("ui-tab inline-flex min-h-11 items-center gap-2 px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 "
                         ++ (if isActive then
                                 "bg-emerald-700 text-white shadow-sm"
 
@@ -498,6 +497,27 @@ markingColorLabel color =
 
         "green" ->
             "🟢 Zielony"
+
+        "black" ->
+            "⚫ Czarny"
+
+        "zielony" ->
+            "🟢 Zielony"
+
+        "biały" ->
+            "⚪ Biały"
+
+        "żółty" ->
+            "🟡 Żółty"
+
+        "czerwony" ->
+            "🔴 Czerwony"
+
+        "niebieski" ->
+            "🔵 Niebieski"
+
+        "czarny" ->
+            "⚫ Czarny"
 
         _ ->
             color

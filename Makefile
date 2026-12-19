@@ -18,7 +18,7 @@ FIREBASE_PROJECT := beelog-4ec14
 endif
 
 elm_test:
-	cd frontend && elm-test
+	npm run test:elm
 
 e2e_test:
 	npx playwright test $(PLAYWRIGHT_ARGS)

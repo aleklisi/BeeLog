@@ -59,10 +59,14 @@ test.describe('ApiariesView', { annotation: [{ type: 'openspec', description: 'o
       await page.click('button:has-text("Zapisz")');
       await expect(page.locator('text=Pasieka E2E Testowa')).toBeVisible();
 
-      // 3. Edycja pasieczyska
-      await page.click('button:has-text("✏️")');
-      await page.fill('div:has-text("Edytuj Nazwę Pasieczyska") input[type="text"]', 'Pasieka E2E Edytowana');
-      await page.click('button:has-text("Zapisz")');
+      // 3. Edycja pasieczyska (zakładka „Ustawienia” widoku pasieki towarowej)
+      await page.locator('[data-testid="apiary-card"] h3').click();
+      await expect(page.getByRole('heading', { name: /Pasieka: Pasieka E2E Testowa/ })).toBeVisible();
+      await page.getByTestId('commercial-hive-view-settings').click();
+      await page.getByLabel('Nazwa pasieczyska:').fill('Pasieka E2E Edytowana');
+      await page.getByRole('button', { name: 'Zapisz' }).click();
+      await expect(page.getByTestId('apiary-settings-view')).toBeVisible();
+      await page.getByRole('button', { name: '← Powrót' }).click();
       await expect(page.locator('text=Pasieka E2E Edytowana')).toBeVisible();
 
       // 4. Usunięcie pasieczyska
@@ -133,7 +137,7 @@ test.describe('ApiariesView', { annotation: [{ type: 'openspec', description: 'o
       await settingsBtn.click();
       await expect(page.locator('text=⚙️ Ustawienia')).toBeVisible();
       if (!(await page.getByTestId('commercial-apiaries-toggle').isVisible())) {
-        await page.getByTestId('settings-section-toggle-pasieczyska').click();
+        await page.getByTestId('settings-tab-commercial-apiaries').click();
       }
       await page.getByTestId('commercial-apiaries-toggle').uncheck();
       await page.click('button:has-text("← Powrót")');
@@ -146,10 +150,7 @@ test.describe('ApiariesView', { annotation: [{ type: 'openspec', description: 'o
         await page.getByTestId('main-menu-toggle').click();
       }
       await settingsBtn.click();
-      const commercialSettingsSection = page.getByTestId('settings-section-toggle-pasieczyska');
-      if ((await commercialSettingsSection.getAttribute('aria-expanded')) !== 'true') {
-        await commercialSettingsSection.click();
-      }
+      await page.getByTestId('settings-tab-commercial-apiaries').click();
       const commercialToggle = page.getByTestId('commercial-apiaries-toggle');
       await expect(commercialToggle).toBeVisible();
       await commercialToggle.evaluate(element => element.click());

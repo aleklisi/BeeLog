@@ -39,15 +39,19 @@ ulikStateFromString s =
         "p" -> PustyUlik
         "pusty" -> PustyUlik
         "pusty ulik" -> PustyUlik
+        "pustyulik" -> PustyUlik
         "z_matecznikiem" -> ZMatecznikiem
+        "zmatecznikiem" -> ZMatecznikiem
         "2" -> ZMatecznikiem
         "m" -> ZMatecznikiem
         "matecznik" -> ZMatecznikiem
         "matka_wygryziona" -> MatkaWygryziona
+        "matkawygryziona" -> MatkaWygryziona
         "3" -> MatkaWygryziona
         "n" -> MatkaWygryziona
         "matka nieunasienniona" -> MatkaWygryziona
         "matka_czerwi" -> MatkaCzerwi
+        "matkaczerwi" -> MatkaCzerwi
         "4" -> MatkaCzerwi
         "unc" -> MatkaCzerwi
         "matka unasienniona" -> MatkaCzerwi

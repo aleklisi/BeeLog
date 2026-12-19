@@ -5,6 +5,7 @@ import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import I18n.Common exposing (CommonTranslations)
 import Types.Core exposing (Model, Msg(..))
+import Ui.Components as Ui
 
 
 accessDeniedView : CommonTranslations -> Model -> Html Msg
@@ -94,11 +95,8 @@ accessScreen t model config =
             [ text (t.loggedInAs ++ " ")
             , strong [ attribute "data-testid" (config.testId ++ "-email") ] [ text model.accessEmail ]
             ]
-        , button
-            [ type_ "button"
-            , class "ui-btn ui-btn-secondary"
-            , attribute "data-testid" (config.testId ++ "-logout")
-            , style "margin-top" "24px"
+        , Ui.actionButton Ui.Secondary
+            [ attribute "data-testid" (config.testId ++ "-logout")
             , onClick ClickLogout
             ]
             [ text t.logout ]

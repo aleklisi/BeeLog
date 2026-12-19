@@ -58,6 +58,9 @@ localizeMatingApiary language value =
                 "Anuluj" -> "Cancel"
                 "Zapisz" -> "Save"
                 "Uliki weselne" -> "Mating hives"
+                "Ule" -> "Hives"
+                "Zakładki trutowiska" -> "Mating apiary tabs"
+                "Stan: " -> "State: "
                 "Brak danych trutowiska." -> "No mating apiary data."
                 "Stan:" -> "State:"
                 _ ->

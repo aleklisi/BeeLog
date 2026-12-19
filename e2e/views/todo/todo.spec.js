@@ -142,13 +142,13 @@ test.describe('TodoView', { annotation: [{ type: 'openspec', description: 'opens
     // Navigate to Hive via keyboard Enter and return to To-Do
     await hiveItem.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('heading', { name: /Karta Ula: Ul 1/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Karta ula: Pasieka Towarowa\/Ul 1/ })).toBeVisible();
     await page.getByRole('button', { name: '← Powrót' }).click();
     await expect(page.getByTestId('todo-view')).toBeVisible();
 
     // Navigate to Ulik and return to To-Do
     await page.getByTestId('todo-item-ulik:ulik-1:hatch-exceeded').click();
-    await expect(page.getByRole('heading', { name: /Ulik Weselny: Ulik 1/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Karta ula: Trutowisko Todo\/Ulik 1/ })).toBeVisible();
     await page.getByRole('button', { name: '← Powrót' }).click();
     await expect(page.getByTestId('todo-view')).toBeVisible();
 
@@ -164,7 +164,7 @@ test.describe('TodoView', { annotation: [{ type: 'openspec', description: 'opens
     await expect(page.getByRole('heading', { name: /Pasieczyska/ })).toBeVisible();
     await page.getByText('Pasieka Towarowa').click();
     await page.getByText('Ul 1').click();
-    await expect(page.getByRole('heading', { name: /Karta Ula: Ul 1/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Karta ula: Pasieka Towarowa\/Ul 1/ })).toBeVisible();
     await page.getByRole('button', { name: '← Powrót' }).click();
     await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Towarowa/ })).toBeVisible();
     await expect(page.getByTestId('todo-view')).toHaveCount(0);
@@ -181,7 +181,7 @@ test.describe('TodoView', { annotation: [{ type: 'openspec', description: 'opens
 
     const loadCount = await page.evaluate(() => performance.getEntriesByType('navigation').length);
     await page.getByTestId('todo-item-ulik:ulik-1:hatch-exceeded').click();
-    await expect(page.getByRole('heading', { name: /Ulik Weselny: Ulik 1/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Karta ula: Trutowisko Todo\/Ulik 1/ })).toBeVisible();
     await page.getByText('🦋 Potwierdź wygryzienie (N)').click();
     await expect(page.getByText('Aktualny stan: (N) Matka nieunasienniona')).toBeVisible();
 
@@ -301,7 +301,7 @@ test.describe('TodoView', { annotation: [{ type: 'openspec', description: 'opens
 
     // Kliknięcie w zadanie zaległe nawiguje do uлика
     await overdueItem.click();
-    await expect(page.getByRole('heading', { name: /Ulik Weselny: Ulik Zaległe/ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Karta ula: Trutowisko Czas\/Ulik Zaległe/ })).toBeVisible();
   });
 
 });

@@ -85,7 +85,7 @@ test.describe('PerformanceView', { annotation: [{ type: 'openspec', description:
     expect(overflow).toBe(false);
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Settings' }).click();
-    await page.getByTestId('settings-section-toggle-ogolne').click();
+    await page.getByTestId('settings-tab-general').click();
     await page.getByRole('button', { name: /dark mode/i }).click();
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: 'Performance' }).click();

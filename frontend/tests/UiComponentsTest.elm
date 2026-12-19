@@ -82,4 +82,96 @@ suite =
                             , Selector.attribute (Attr.attribute "aria-modal" "true")
                             ]
                         ]
+        , test "buttonSizeClass returns empty for Standard and ui-btn-sm for Compact" <|
+            \() ->
+                Expect.all
+                    [ \() -> Expect.equal "" (buttonSizeClass Standard)
+                    , \() -> Expect.equal " ui-btn-sm" (buttonSizeClass Compact)
+                    ]
+                    ()
+        , test "sectionHeader renders ui-section-header with title and actions" <|
+            \() ->
+                sectionHeader [ Html.text "Section Title" ] [ actionButton Primary [] [ Html.text "Action" ] ]
+                    |> Query.fromHtml
+                    |> Query.has
+                        [ Selector.class "ui-section-header"
+                        , Selector.containing [ Selector.text "Section Title" ]
+                        , Selector.containing [ Selector.class "ui-btn-primary" ]
+                        ]
+        , test "sectionHeader without actions renders only title group" <|
+            \() ->
+                sectionHeader [ Html.text "Title Only" ] []
+                    |> Query.fromHtml
+                    |> Query.has
+                        [ Selector.class "ui-section-header"
+                        , Selector.containing [ Selector.text "Title Only" ]
+                        ]
+        , test "tabs renders ui-tabs with tablist role" <|
+            \() ->
+                tabs [ tab True [] [ Html.text "Tab 1" ], tab False [] [ Html.text "Tab 2" ] ]
+                    |> Query.fromHtml
+                    |> Query.has
+                        [ Selector.class "ui-tabs"
+                        , Selector.attribute (Attr.attribute "role" "tablist")
+                        , Selector.containing [ Selector.class "ui-tab", Selector.attribute (Attr.attribute "aria-selected" "true") ]
+                        , Selector.containing [ Selector.class "ui-tab", Selector.attribute (Attr.attribute "aria-selected" "false") ]
+                        ]
+        , test "tab renders button with role tab and aria-selected" <|
+            \() ->
+                tab True [ Attr.attribute "data-testid" "tab1" ] [ Html.text "Active" ]
+                    |> Query.fromHtml
+                    |> Query.has
+                        [ Selector.class "ui-tab"
+                        , Selector.attribute (Attr.attribute "role" "tab")
+                        , Selector.attribute (Attr.attribute "aria-selected" "true")
+                        , Selector.attribute (Attr.attribute "aria-current" "page")
+                        , Selector.attribute (Attr.attribute "data-testid" "tab1")
+                        , Selector.text "Active"
+                        ]
+        , test "emptyState renders ui-empty-state with icon, title, and action" <|
+            \() ->
+                emptyState "📭" "No items" (Just [ actionButton Primary [] [ Html.text "Create" ] ])
+                    |> Query.fromHtml
+                    |> Query.has
+                        [ Selector.class "ui-empty-state"
+                        , Selector.containing [ Selector.class "ui-empty-state-icon", Selector.text "📭" ]
+                        , Selector.containing [ Selector.class "ui-empty-state-title", Selector.text "No items" ]
+                        , Selector.containing [ Selector.class "ui-empty-state-action", Selector.class "ui-btn-primary" ]
+                        ]
+        , test "emptyState without action renders without action area" <|
+            \() ->
+                emptyState "📭" "No items" Nothing
+                    |> Query.fromHtml
+                    |> Query.has
+                        [ Selector.class "ui-empty-state"
+                        , Selector.containing [ Selector.class "ui-empty-state-icon" ]
+                        , Selector.containing [ Selector.class "ui-empty-state-title" ]
+                        ]
+        , test "badge renders correct variant classes" <|
+            \() ->
+                Expect.all
+                    [ \() -> badge BadgeDefault "Default" |> Query.fromHtml |> Query.has [ Selector.class "ui-badge", Selector.text "Default" ]
+                    , \() -> badge BadgePrimary "Primary" |> Query.fromHtml |> Query.has [ Selector.class "ui-badge", Selector.class "ui-badge-primary", Selector.text "Primary" ]
+                    , \() -> badge BadgeDestructive "Error" |> Query.fromHtml |> Query.has [ Selector.class "ui-badge", Selector.class "ui-badge-destructive", Selector.text "Error" ]
+                    , \() -> badge BadgeWarning "Warning" |> Query.fromHtml |> Query.has [ Selector.class "ui-badge", Selector.class "ui-badge-warning", Selector.text "Warning" ]
+                    , \() -> badge BadgeInfo "Info" |> Query.fromHtml |> Query.has [ Selector.class "ui-badge", Selector.class "ui-badge-info", Selector.text "Info" ]
+                    ]
+                    ()
+        , test "table renders ui-table" <|
+            \() ->
+                table [] [ tableHeader [] [ tableRow [] [ tableCell [] [ Html.text "Header" ] ] ] ]
+                    |> Query.fromHtml
+                    |> Query.has [ Selector.class "ui-table" ]
+        , test "listItem renders ui-list-item with content and actions" <|
+            \() ->
+                listItem []
+                    [ listItemContent [] [ Html.text "Item content" ]
+                    , listItemActions [] [ actionButton Secondary [] [ Html.text "Edit" ] ]
+                    ]
+                    |> Query.fromHtml
+                    |> Query.has
+                        [ Selector.class "ui-list-item"
+                        , Selector.containing [ Selector.class "ui-list-item-content", Selector.text "Item content" ]
+                        , Selector.containing [ Selector.class "ui-list-item-actions", Selector.class "ui-btn-secondary" ]
+                        ]
         ]

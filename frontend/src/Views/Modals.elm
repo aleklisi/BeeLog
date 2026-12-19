@@ -5,8 +5,59 @@ import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import Json.Decode as Decode
 import I18n.Modals exposing (ModalsTranslations)
+import Hive.NewHiveValidation as NewHiveValidation
 import Ui.Components as Ui
 import Types.Core exposing (..)
+
+customBreedLineOption : ModalsTranslations -> Model -> List (Html Msg)
+customBreedLineOption t model =
+    [ option [ value NewHiveValidation.customBreedLineMarker, selected (model.newHiveBreedLine == NewHiveValidation.customBreedLineMarker) ] [ text (t.localize "Własna linia") ] ]
+
+
+newHiveBreedLineSection :
+    ModalsTranslations
+    -> Model
+    -> String
+    -> String
+    -> String
+    -> Html Msg
+newHiveBreedLineSection t model inputBg inputColor inputBorder =
+    let
+        options =
+            (option [ value "", selected (model.newHiveBreedLine == "") ] [ text (t.localize "Wybierz linię…") ]
+                :: List.map (\line -> option [ value line, selected (model.newHiveBreedLine == line) ] [ text line ]) model.breedLines
+            )
+                ++ customBreedLineOption t model
+        customInput =
+            if model.newHiveBreedLine == NewHiveValidation.customBreedLineMarker then
+                div []
+                    [ label [] [ text (t.localize "Wpisz własną linię:") ]
+                    , input [ attribute "data-testid" "new-hive-custom-breed-line", type_ "text", value model.newHiveCustomBreedLine, onInput UpdateNewHiveCustomBreedLine, placeholder (t.localize "np. Lokalna linia A"), style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
+                    ]
+
+            else
+                text ""
+
+        breedLineError =
+            NewHiveValidation.newHiveBreedLineError
+                { name = model.newHiveName
+                , breedLine = model.newHiveBreedLine
+                , customBreedLine = model.newHiveCustomBreedLine
+                }
+    in
+    div []
+        [ label [] [ text (t.localize "Linia matki pszczelnej:") ]
+        , select [ attribute "data-testid" "new-hive-breed-line", value model.newHiveBreedLine, onInput UpdateNewHiveBreedLine, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ]
+            options
+        , customInput
+        , case breedLineError of
+            Just err ->
+                div [ attribute "data-testid" "new-hive-breed-line-error", class "error-message", style "color" "var(--error-color, #dc3545)", style "font-size" "13px", style "margin-bottom" "10px" ] [ text (t.localize err) ]
+
+            Nothing ->
+                text ""
+        ]
+
 
 modalsView : ModalsTranslations -> Model -> Html Msg
 modalsView t model =
@@ -112,7 +163,16 @@ modalsView t model =
             text (t.localize "")
         , case model.showEditApiaryModal of
             Just apiary ->
-                if model.commercialHiveSubView == CHSubViewSettings || model.matingApiarySubView == MatingSubViewSettings then
+                if model.commercialHiveSubView == CHSubViewSettings || model.matingApiarySubView == MatingSubViewSettings || (case model.viewState of
+                        HiveListView _ ->
+                            True
+
+                        UlikListView _ ->
+                            True
+
+                        _ ->
+                            False
+                   ) then
                     text (t.localize "")
 
                 else
@@ -244,15 +304,13 @@ modalsView t model =
                                         , style "color" (if model.darkMode then "#e0e0e0" else "#333")
                                         , style "border" (if model.darkMode then "1px solid #444" else "1px solid #ccc")
                                         ]
-                                        [ option [ value "" ] [ text (t.localize "Wybierz…") ]
+                                        [ option [ attribute "value" "" ] [ text (t.localize "Wybierz…") ]
                                         , option [ value "powałkowy" ] [ text (t.localize "Powałkowy") ]
                                         , option [ value "dennicowy" ] [ text (t.localize "Dennicowy") ]
                                         , option [ value "brak" ] [ text (t.localize "Brak (wyłącz na całej pasiece)") ]
                                         ]
-                                    , button
-                                        [ type_ "button"
-                                        , class "ui-btn ui-btn-primary save-action"
-                                        , attribute "data-testid" "apiary-bulk-pollen-trap-apply"
+                                    , Ui.actionButton Ui.Primary
+                                        [ attribute "data-testid" "apiary-bulk-pollen-trap-apply"
                                         , attribute "aria-label" (t.localize "Zastosuj do wszystkich uli")
                                         , onClick OpenBulkPollenTrapConfirm
                                         , disabled bulkDisabled
@@ -260,14 +318,6 @@ modalsView t model =
                                         , style "display" "block"
                                         , style "width" "100%"
                                         , style "margin-top" "6px"
-                                        , style "min-height" "44px"
-                                        , style "padding" "8px 16px"
-                                        , style "background" (if model.darkMode then "#173b27" else "#059669")
-                                        , style "color" (if model.darkMode then "#dcfce7" else "#ffffff")
-                                        , style "border" "none"
-                                        , style "border-radius" "6px"
-                                        , style "cursor" (if bulkDisabled then "not-allowed" else "pointer")
-                                        , style "opacity" (if bulkDisabled then "0.5" else "1")
                                         ]
                                         [ text (t.localize "Zastosuj do wszystkich uli") ]
                                     , if bulkDisabled && apiary.hiveCount <= 0 then
@@ -385,7 +435,7 @@ modalsView t model =
                     , input [ type_ "text", placeholder (t.localize "np. Ul #04"), value model.newHiveName, onInput UpdateNewHiveName, style "width" "100%", style "padding" "8px", style "margin-bottom" "10px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
                     , case model.newHiveError of
                         Just err ->
-                            div [ class "error-message", style "color" "var(--error-color, #dc3545)", style "font-size" "13px", style "margin-bottom" "10px" ] [ text err ]
+                            div [ class "error-message", style "color" "var(--error-color, #dc3545)", style "font-size" "13px", style "margin-bottom" "10px" ] [ text (t.localize err) ]
 
                         Nothing ->
                             text ""
@@ -442,7 +492,8 @@ modalsView t model =
                                     (List.map (\ft -> option [ value ft, selected (model.newHiveSuperFrameType == ft) ] [ text ft ]) model.frameTypes)
                                 , label [] [ text (t.localize "Początkowa liczba nadstawek:") ]
                                 , input [ type_ "number", attribute "min" "0", value (String.fromInt model.newHiveSuperCount), onInput (\val -> UpdateNewHiveSuperCount (Basics.max 0 (Maybe.withDefault 0 (String.toInt val)))), style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "box-sizing" "border-box", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []
-                                ]
+                                 ]
+                    , newHiveBreedLineSection t model inputBg inputColor inputBorder
                     , Ui.formActions
                         [ Ui.actionButton Ui.Secondary [ onClick CloseNewHiveModal ] [ text (t.localize "Anuluj") ]
                         , case model.viewState of
@@ -471,6 +522,9 @@ modalsView t model =
                 , Ui.fieldLabel (t.localize "Typ ula:")
                 , select [ class Ui.selectClass, value model.newUlikHiveType, onInput UpdateNewUlikHiveType, style "margin-bottom" "15px" ]
                     (List.map (\ut -> option [ value ut, selected (model.newUlikHiveType == ut) ] [ text ut ]) model.ulikTypes)
+                , Ui.fieldLabel (t.localize "Liczba komór:")
+                , select [ class Ui.selectClass, value (String.fromInt model.newUlikChambers), onInput (\val -> UpdateNewUlikChambers (String.toInt val |> Maybe.withDefault 1)), style "margin-bottom" "15px" ]
+                    (List.map (\n -> option [ value (String.fromInt n), selected (model.newUlikChambers == n) ] [ text (String.fromInt n) ]) [ 1, 2, 3, 4 ])
                 , Ui.formActions
                     [ Ui.actionButton Ui.Secondary [ onClick CloseNewUlikModal ] [ text (t.localize "Anuluj") ]
                     , case model.viewState of
@@ -570,7 +624,7 @@ modalsView t model =
                         , Ui.formActions
                             [ Ui.actionButton Ui.Secondary [ onClick CloseMoveUlikModal ] [ text (t.localize "Anuluj") ]
                             , if not (List.isEmpty otherTrutowiska) then
-                                button [ class "ui-btn save-action move-action", attribute "data-testid" "submit-move-mating-hive", onClick (SubmitMoveUlik info.sourceApiaryId info.ulikId targetId) ] [ text (t.localize "Przenieś") ]
+                                Ui.actionButton Ui.Primary [ attribute "data-testid" "submit-move-mating-hive", onClick (SubmitMoveUlik info.sourceApiaryId info.ulikId targetId) ] [ text (t.localize "Przenieś") ]
 
                               else
                                 text (t.localize "")
@@ -636,6 +690,7 @@ modalsView t model =
                                     , option [ value "Czerwony", selected (model.modalOpalitColor == "Czerwony") ] [ text (t.localize "Czerwony") ]
                                     , option [ value "Zielony", selected (model.modalOpalitColor == "Zielony") ] [ text (t.localize "Zielony") ]
                                     , option [ value "Niebieski", selected (model.modalOpalitColor == "Niebieski") ] [ text (t.localize "Niebieski") ]
+                                    , option [ value "Czarny", selected (model.modalOpalitColor == "Czarny") ] [ text (t.localize "Czarny") ]
                                     ]
                                 , label [] [ text (t.localize "Numer Opalitka:") ]
                                 , input [ type_ "text", placeholder (t.localize "np. 42"), value model.modalOpalitNumber, onInput UpdateModalOpalitNumber, style "width" "100%", style "padding" "8px", style "margin-bottom" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder ] []

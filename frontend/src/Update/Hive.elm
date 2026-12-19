@@ -9,6 +9,7 @@ import Ports exposing (..)
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
 import Types.Note exposing (Note)
+import Hive.NewHiveValidation as NewHiveValidation
 
 
 updateHive : Msg -> Model -> Maybe ( Model, Cmd Msg )
@@ -30,17 +31,34 @@ updateHive msg model =
                     , newHiveSuperCount = 1
                     , newHiveSuperFrameCount = 10
                     , newHiveMaxSuperFrames = 18
+                    , newHiveBreedLine = List.head model.breedLines |> Maybe.withDefault ""
+                    , newHiveCustomBreedLine = ""
                   }
                 , Cmd.none
                 )
 
         CloseNewHiveModal ->
             Just
-                ( { model | showNewHiveModal = False, newHiveError = Nothing }, Cmd.none )
+                ( { model
+                    | showNewHiveModal = False
+                    , newHiveError = Nothing
+                    , newHiveBreedLine = ""
+                    , newHiveCustomBreedLine = ""
+                  }
+                , Cmd.none
+                )
 
         UpdateNewHiveName name ->
             Just
                 ( { model | newHiveName = name, newHiveError = Nothing }, Cmd.none )
+
+        UpdateNewHiveBreedLine value ->
+            Just
+                ( { model | newHiveBreedLine = value }, Cmd.none )
+
+        UpdateNewHiveCustomBreedLine value ->
+            Just
+                ( { model | newHiveCustomBreedLine = value }, Cmd.none )
 
         UpdateNewHiveType ht ->
             Just
@@ -83,31 +101,45 @@ updateHive msg model =
                 ( { model | newHiveMaxSuperFrames = msf }, Cmd.none )
 
         SubmitCreateHive apiaryId ->
-            Just
-                (if String.isEmpty (String.trim model.newHiveName) then
-                    ( { model | newHiveError = Just "Nazwa ula jest wymagana" }, Cmd.none )
+            let
+                newHive =
+                    NewHiveValidation.validateNewHive
+                        { name = model.newHiveName
+                        , breedLine = model.newHiveBreedLine
+                        , customBreedLine = model.newHiveCustomBreedLine
+                        }
+            in
+            case newHive of
+                Err error ->
+                    Just ( { model | newHiveError = Just error }, Cmd.none )
 
-                else
-                    ( { model | showNewHiveModal = False, newHiveError = Nothing }
-                    , Cmd.batch
-                        [ jsCreateHive
-                            { apiaryId = apiaryId
-                            , name = model.newHiveName
-                            , hiveType = model.newHiveType
-                            , frameType = model.newHiveFrameType
-                            , broodFrameType = model.newHiveBroodFrameType
-                            , broodFrameCount = model.newHiveBroodFrameCount
-                            , maxBroodFrames = model.newHiveMaxBroodFrames
-                            , hasSuper = model.newHiveHasSuper
-                            , superFrameType = model.newHiveSuperFrameType
-                            , superCount = Basics.max 0 model.newHiveSuperCount
-                            , superFrameCount = model.newHiveSuperFrameCount
-                            , maxSuperFrames = model.newHiveMaxSuperFrames
-                            }
-                        , trackFeatureUsedCmd "commercial_hives" "create_commercial_hive"
-                        ]
-                    )
-                )
+                Ok breedLine ->
+                    Just
+                        ( { model
+                            | showNewHiveModal = False
+                            , newHiveError = Nothing
+                            , newHiveBreedLine = ""
+                            , newHiveCustomBreedLine = ""
+                          }
+                        , Cmd.batch
+                            [ jsCreateHive
+                                { apiaryId = apiaryId
+                                , name = model.newHiveName
+                                , hiveType = model.newHiveType
+                                , frameType = model.newHiveFrameType
+                                , broodFrameType = model.newHiveBroodFrameType
+                                , broodFrameCount = model.newHiveBroodFrameCount
+                                , maxBroodFrames = model.newHiveMaxBroodFrames
+                                , hasSuper = model.newHiveHasSuper
+                                , superFrameType = model.newHiveSuperFrameType
+                                , superCount = Basics.max 0 model.newHiveSuperCount
+                                , superFrameCount = model.newHiveSuperFrameCount
+                                , maxSuperFrames = model.newHiveMaxSuperFrames
+                                , breedLine = breedLine
+                                }
+                            , trackFeatureUsedCmd "commercial_hives" "create_commercial_hive"
+                            ]
+                        )
 
         UpdateHiveField apiaryId hiveId field value ->
             Just
@@ -177,6 +209,13 @@ updateHive msg model =
                                             h.queen
                                     in
                                     { h | queen = { q | number = value } }
+
+                                "queen.breedLine" ->
+                                    let
+                                        q =
+                                            h.queen
+                                    in
+                                    { h | queen = { q | breedLine = value } }
 
                                 _ ->
                                     h

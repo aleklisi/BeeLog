@@ -9,6 +9,7 @@ import ApiaryMap
 import Types.Core exposing (..)
 import Types.Language exposing (..)
 import Types.User exposing (..)
+import Ui.Components as Ui
 
 publicProfileView : Model -> String -> Html Msg
 publicProfileView model slug =
@@ -35,7 +36,7 @@ publicProfileView model slug =
                 Just error ->
                     div [ attribute "role" "alert", class "rounded-lg bg-red-50 p-4 text-red-800 dark:bg-red-950 dark:text-red-200" ]
                         [ p [] [ text error ]
-                        , button [ class "min-h-11 rounded-md border px-4 py-2", onClick (NavigatePublicPath ("/" ++ slug)) ] [ text (if english then "Retry" else "Ponów") ]
+                        , Ui.actionButton Ui.Secondary [ onClick (NavigatePublicPath ("/" ++ slug)) ] [ text (if english then "Retry" else "Ponów") ]
                         ]
 
                 Nothing ->

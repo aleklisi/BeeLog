@@ -12,9 +12,6 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - uses: jorelali/setup-elm@v6
-        with:
-          elm-version: 0.19.1
       - uses: actions/cache@v5
         with:
           path: ~/.elm
@@ -22,12 +19,14 @@ jobs:
           restore-keys: ${{ runner.os }}-elm-
       - run: npm ci
       - name: Install Elm coverage tool
-        # elm-coverage 0.4.1 injects a fixture that relies on elm-test
-        # revision16 exposing `app` globally. Keep the elm-test devDependency
-        # pinned to 0.19.1-revision16 when upgrading either package.
-        run: npm install --global elm-coverage@0.4.1
+        # elm-coverage 0.4.1 predates elm-test 0.19.3; patch both packages so
+        # the fixture can access the test runner app and decoded messages.
+        run: |
+          npm install --global elm-coverage@0.4.1
+          node scripts/patch-elm-coverage-compat.cjs "$(npm root --global)/elm-coverage/bin/fake-elm"
       - name: Measure Elm expression coverage
         run: |
+          export PATH="$GITHUB_WORKSPACE/node_modules/.bin:$PATH"
           if ! elm-coverage src --elm-test "$GITHUB_WORKSPACE/node_modules/.bin/elm-test" --report json > ../coverage-report.json; then
             echo "elm-coverage failed; captured output follows:"
             cat ../coverage-report.json

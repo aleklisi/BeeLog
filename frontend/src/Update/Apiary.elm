@@ -1,4 +1,4 @@
-module Update.Apiary exposing (updateApiary)
+module Update.Apiary exposing (initApiaryDraft, updateApiary)
 
 import Analytics exposing (..)
 import Navigation exposing (NavigationHistoryMode(..), applyNavigation, navigateToView)
@@ -7,6 +7,26 @@ import Pollen.Bulk exposing (..)
 import Ports exposing (..)
 import Types.Core exposing (..)
 import Types.User exposing (..)
+
+
+initApiaryDraft : Apiary -> Model -> Model
+initApiaryDraft apiary model =
+    { model
+        | showEditApiaryModal = Just apiary
+        , editApiaryNameInput = apiary.name
+        , editApiaryVarroaMethodInput =
+            if apiary.varroaMonitoringMethod == "na100pszczol" then
+                "na100pszczol"
+
+            else
+                "osyp"
+        , editApiaryPollenBottomInput = String.fromInt apiary.pollenBottomTrapIntervalDays
+        , editApiaryPollenTopInput = String.fromInt apiary.pollenTopTrapIntervalDays
+        , editApiaryPollenTrappingEnabled = apiary.pollenTrappingEnabled
+        , editApiaryPollenError = Nothing
+        , editApiaryBulkPollenTrapInput = ""
+        , bulkPollenTrapConfirm = Nothing
+    }
 
 
 updateApiary : Msg -> Model -> Maybe ( Model, Cmd Msg )
@@ -92,38 +112,41 @@ updateApiary msg model =
 
         OpenEditApiaryModal apiary ->
             Just
-                ( { model
-                    | showEditApiaryModal = Just apiary
-                    , editApiaryNameInput = apiary.name
-                    , editApiaryVarroaMethodInput =
-                        if apiary.varroaMonitoringMethod == "na100pszczol" then
-                            "na100pszczol"
-
-                        else
-                            "osyp"
-                    , editApiaryPollenBottomInput = String.fromInt apiary.pollenBottomTrapIntervalDays
-                    , editApiaryPollenTopInput = String.fromInt apiary.pollenTopTrapIntervalDays
-                    , editApiaryPollenTrappingEnabled = apiary.pollenTrappingEnabled
-                    , editApiaryPollenError = Nothing
-                    , editApiaryBulkPollenTrapInput = ""
-                    , bulkPollenTrapConfirm = Nothing
-                  }
+                ( initApiaryDraft apiary model
                 , Cmd.none
                 )
 
         CloseEditApiaryModal ->
+            let
+                inSettingsTab =
+                    model.commercialHiveSubView == CHSubViewSettings || model.matingApiarySubView == MatingSubViewSettings
+
+                savedApiary =
+                    case model.showEditApiaryModal of
+                        Just apiary ->
+                            List.head (List.filter (\a -> a.id == apiary.id) model.apiaries)
+
+                        Nothing ->
+                            Nothing
+            in
             Just
-                ( { model
-                    | showEditApiaryModal = Nothing
-                    , editApiaryVarroaMethodInput = "osyp"
-                    , editApiaryPollenBottomInput = ""
-                    , editApiaryPollenTopInput = ""
-                    , editApiaryPollenTrappingEnabled = False
-                    , editApiaryPollenError = Nothing
-                    , editApiaryBulkPollenTrapInput = ""
-                    , bulkPollenTrapConfirm = Nothing
-                  }
-                , Cmd.none
+                (case ( inSettingsTab, savedApiary ) of
+                    ( True, Just apiary ) ->
+                        ( initApiaryDraft apiary model, Cmd.none )
+
+                    _ ->
+                        ( { model
+                            | showEditApiaryModal = Nothing
+                            , editApiaryVarroaMethodInput = "osyp"
+                            , editApiaryPollenBottomInput = ""
+                            , editApiaryPollenTopInput = ""
+                            , editApiaryPollenTrappingEnabled = False
+                            , editApiaryPollenError = Nothing
+                            , editApiaryBulkPollenTrapInput = ""
+                            , bulkPollenTrapConfirm = Nothing
+                          }
+                        , Cmd.none
+                        )
                 )
 
         UpdateEditApiaryNameInput name ->
@@ -286,50 +309,50 @@ updateApiary msg model =
                                     model.editApiaryPollenTrappingEnabled
 
                             maybeIntervals =
-                                if apiary.apiaryType == "trutowisko" then
+                                if apiary.apiaryType == "trutowisko" || not effectivePollenEnabled then
                                     Just ( apiary.pollenBottomTrapIntervalDays, apiary.pollenTopTrapIntervalDays )
 
                                 else
-                                    case Maybe.map2 Tuple.pair
+                                    Maybe.map2 Tuple.pair
                                         (parseInterval model.editApiaryPollenBottomInput)
                                         (parseInterval model.editApiaryPollenTopInput)
-                                    of
-                                        Just pair ->
-                                            Just pair
-
-                                        Nothing ->
-                                            if effectivePollenEnabled then
-                                                Nothing
-
-                                            else
-                                                Just ( apiary.pollenBottomTrapIntervalDays, apiary.pollenTopTrapIntervalDays )
                         in
                         case maybeIntervals of
                             Nothing ->
                                 ( { model | editApiaryPollenError = Just "Interwał opróżniania poławiacza musi być liczbą całkowitą większą lub równą 1." }, Cmd.none )
 
                             Just ( bottom, top ) ->
-                                ( { model
-                                    | showEditApiaryModal = Nothing
-                                    , editApiaryPollenError = Nothing
-                                    , errorMessage = Nothing
-                                    , successMessage = Nothing
-                                    , apiaries =
+                                let
+                                    updatedApiary =
+                                        { apiary
+                                            | name = model.editApiaryNameInput
+                                            , varroaMonitoringMethod = normalizedVarroaMethod
+                                            , pollenBottomTrapIntervalDays = bottom
+                                            , pollenTopTrapIntervalDays = top
+                                            , pollenTrappingEnabled = effectivePollenEnabled
+                                        }
+
+                                    updatedApiaries =
                                         List.map
                                             (\a ->
                                                 if a.id == apiary.id then
-                                                    { a
-                                                        | name = model.editApiaryNameInput
-                                                        , varroaMonitoringMethod = normalizedVarroaMethod
-                                                        , pollenBottomTrapIntervalDays = bottom
-                                                        , pollenTopTrapIntervalDays = top
-                                                        , pollenTrappingEnabled = effectivePollenEnabled
-                                                    }
+                                                    updatedApiary
 
                                                 else
                                                     a
                                             )
                                             model.apiaries
+                                in
+                                ( { model
+                                    | showEditApiaryModal = Just updatedApiary
+                                    , editApiaryVarroaMethodInput = normalizedVarroaMethod
+                                    , editApiaryPollenBottomInput = String.fromInt bottom
+                                    , editApiaryPollenTopInput = String.fromInt top
+                                    , editApiaryPollenTrappingEnabled = effectivePollenEnabled
+                                    , editApiaryPollenError = Nothing
+                                    , errorMessage = Nothing
+                                    , successMessage = Nothing
+                                    , apiaries = updatedApiaries
                                   }
                                 , jsUpdateApiary { apiaryId = apiary.id, name = model.editApiaryNameInput, varroaMonitoringMethod = normalizedVarroaMethod, pollenBottomTrapIntervalDays = bottom, pollenTopTrapIntervalDays = top, pollenTrappingEnabled = effectivePollenEnabled }
                                 )

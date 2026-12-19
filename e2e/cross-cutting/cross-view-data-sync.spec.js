@@ -67,7 +67,7 @@ test.describe('CrossViewDataSync', { annotation: [{ type: 'openspec', descriptio
     await page.getByRole('button', { name: 'Powrót' }).click();
 
     const editedHive = page.locator('[data-testid="commercial-hive-card"]', { hasText: 'Ul do edycji' });
-    await expect(editedHive).toContainText('Opalitek Żółty #17');
+    await expect(editedHive).toContainText('Opalitek 🟡 Żółty #17');
     await expect(page.locator('[data-testid="commercial-hive-card"]', { hasText: 'Drugi ul' })).toBeVisible();
   });
 
@@ -92,14 +92,14 @@ test.describe('CrossViewDataSync', { annotation: [{ type: 'openspec', descriptio
     await page.getByText('Trutowisko matki').click();
     await expect(page.getByRole('heading', { name: 'Trutowisko: Trutowisko matki' })).toBeVisible();
     await page.getByText('Ulik do edycji').click();
-    await page.getByTestId('ulik-section-toggle-settings').click();
+    await page.getByTestId('ulik-detail-tab-settings').click();
     await page.getByTestId('ulik-queen-has-opalit').selectOption('true');
     await page.getByTestId('ulik-queen-color').selectOption('Żółty');
     await page.getByTestId('ulik-queen-number').fill('23');
     await page.getByRole('button', { name: 'Powrót' }).click();
 
     const editedUlik = page.locator('[data-testid="mating-hive-card"]', { hasText: 'Ulik do edycji' });
-    await expect(editedUlik).toContainText('Opalit Żółty #23');
+    await expect(editedUlik).toContainText('Opalit 🟡 Żółty #23');
     await expect(page.locator('[data-testid="mating-hive-card"]', { hasText: 'Drugi ulik' })).toBeVisible();
   });
 

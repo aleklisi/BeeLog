@@ -244,7 +244,7 @@ test.describe('Mating apiaries list (Trutowiska / Zapotrzebowanie tabs)', { anno
     await expect(page.getByTestId('apiary-card')).toHaveCount(0);
 
     await results.getByTestId('zapotrzebowanie-result-item').filter({ hasText: 'Ulik PUNC' }).click();
-    await expect(page.getByRole('heading', { name: 'Ulik Weselny: Ulik PUNC' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Karta ula: Trutowisko zapotrzebowania/Ulik PUNC' })).toBeVisible();
     await page.getByRole('button', { name: '← Powrót' }).click();
     // Back returns to the previous view (the Mating Apiaries list), not the projection.
     await expect(page.getByRole('heading', { name: 'Trutowiska' })).toBeVisible();

@@ -68,7 +68,7 @@ for (const vp of VIEWPORTS) {
       await menuToggle.click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
       await expect(page.getByRole('heading', { name: /Ustawienia/ })).toBeVisible();
-      await page.getByTestId('settings-section-toggle-queen-rearing').click();
+      await page.getByTestId('settings-tab-queen-rearing').click();
       await expect(page.getByTestId('queen-rearing-schedule-timeline')).toBeVisible();
       await page.getByTestId('queen-rearing-toggle').check();
       await assertNoHorizontalOverflow(page, vp.width);

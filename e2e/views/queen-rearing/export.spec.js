@@ -112,7 +112,7 @@ test.describe('QueenRearingView (eksport)', { annotation: [{ type: 'openspec', d
     // Configure Queen Rearing & Trello in Settings
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-    await page.getByTestId('settings-section-toggle-queen-rearing').click();
+    await page.getByTestId('settings-tab-queen-rearing').click();
     await page.getByTestId('queen-rearing-toggle').check();
     await page.getByTestId('trello-api-key').fill('test-api-key');
     await page.getByTestId('trello-token').fill('test-token');

@@ -13,6 +13,7 @@ import QueenRearing.Schedule as Schedule
 import String
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
+import Views.QueenRearingResources exposing (markingColorLabel)
 import Types.QueenRearing as QueenRearing
 import Ui.Components as Ui
 import Views.QueenRearing.BatchTimeline exposing (batchTimeline, remainingText)
@@ -49,7 +50,7 @@ batchView t model batch =
             Shared.selectFieldWithDefault model
 
         actionButton =
-            Shared.actionButton
+            Ui.actionButton
 
         section =
             Shared.section model
@@ -343,7 +344,7 @@ batchView t model batch =
                             )
                         ]
                     , input "graftedAt" (tr "Graft date" "Data przekładania") "date"
-                    , actionButton (tr "Start batch" "Rozpocznij serię") (StartRearingBatch batch.id)
+                    , Ui.actionButton Ui.Primary [ onClick (StartRearingBatch batch.id) ] [ text (tr "Start batch" "Rozpocznij serię") ]
                     ]
 
                 Schedule.InStarter ->
@@ -399,21 +400,21 @@ batchView t model batch =
                                 model.queenRearingData.finisherColonies
                             )
                         ]
-                    , actionButton (tr "Move to finisher" "Przenieś do finishera") (TransitionRearingBatch batch.id "toFinisher")
+                    , Ui.actionButton Ui.Primary [ onClick (TransitionRearingBatch batch.id "toFinisher") ] [ text (tr "Move to finisher" "Przenieś do finishera") ]
                     , combineButton
-                    , actionButton (tr "Complete with zero accepted cells" "Zakończ bez przyjętych mateczników") (TransitionRearingBatch batch.id "zeroComplete")
+                    , Ui.actionButton Ui.Destructive [ onClick (TransitionRearingBatch batch.id "zeroComplete") ] [ text (tr "Complete with zero accepted cells" "Zakończ bez przyjętych mateczników") ]
                     ]
 
                 Schedule.InFinisher ->
                     [ input "incubatorBar" (tr "Incubator bar number" "Numer listwy inkubatorowej") "text"
-                    , actionButton (tr "Move to incubator" "Przenieś do inkubatora") (TransitionRearingBatch batch.id "toIncubator")
+                    , Ui.actionButton Ui.Primary [ onClick (TransitionRearingBatch batch.id "toIncubator") ] [ text (tr "Move to incubator" "Przenieś do inkubatora") ]
                     , input "count" (tr "Emerged queens (0 to accepted count)" "Wygryzione matki (0 do przyjętych)") "number"
-                    , actionButton (tr "Complete directly" "Zakończ bezpośrednio") (TransitionRearingBatch batch.id "completeDirect")
+                    , Ui.actionButton Ui.Primary [ onClick (TransitionRearingBatch batch.id "completeDirect") ] [ text (tr "Complete directly" "Zakończ bezpośrednio") ]
                     ]
 
                 Schedule.InIncubator ->
                     [ input "count" (tr "Emerged queens (0 to accepted count)" "Wygryzione matki (0 do przyjętych)") "number"
-                    , actionButton (tr "Complete batch" "Zakończ serię") (TransitionRearingBatch batch.id "completeIncubator")
+                    , Ui.actionButton Ui.Primary [ onClick (TransitionRearingBatch batch.id "completeIncubator") ] [ text (tr "Complete batch" "Zakończ serię") ]
                     ]
 
                 Schedule.Completed ->
@@ -430,7 +431,7 @@ batchView t model batch =
         )
         (if detailId == Just batch.id then
             [ batchHeader
-            , p [] [ text (tr "Breeder queen: " "Matka reprodukcyjna: " ++ (model.queenRearingData.breederQueens |> List.filter (\queen -> queen.id == batch.breederQueenId) |> List.head |> Maybe.map (\queen -> String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line ++ " · " ++ queen.markingColor ++ " " ++ queen.markingCode) |> Maybe.withDefault batch.breederQueenId)) ]
+            , p [] [ text (tr "Breeder queen: " "Matka reprodukcyjna: " ++ (model.queenRearingData.breederQueens |> List.filter (\queen -> queen.id == batch.breederQueenId) |> List.head |> Maybe.map (\queen -> String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line ++ " · " ++ markingColorLabel queen.markingColor ++ " " ++ queen.markingCode) |> Maybe.withDefault batch.breederQueenId)) ]
             , p [ attribute "data-testid" ("qr-batch-frame-" ++ batch.id) ] [ text (tr "Breeding frame: " "Ramka hodowlana: " ++ (batch.breedingFrameId |> Maybe.andThen (\identifier -> model.queenRearingData.breedingFrames |> List.filter (\frame -> frame.id == identifier) |> List.head) |> Maybe.map breedingFrameLabel |> Maybe.withDefault "—")) ]
             , p [] [ text (tr "Grafts: " "Przełożone larwy: " ++ String.fromInt batch.graftCount ++ tr " · Accepted: " " · Przyjęte: " ++ Maybe.withDefault "—" (Maybe.map String.fromInt batch.acceptedCount) ++ tr " · Emerged: " " · Wygryzione: " ++ Maybe.withDefault "—" (Maybe.map String.fromInt batch.emergedCount)) ]
             , p [] [ text (tr "Starter colony: " "Starter: " ++ (batch.starterColonyId |> Maybe.andThen (\identifier -> model.queenRearingData.starterColonies |> List.filter (\colony -> colony.id == identifier) |> List.head) |> Maybe.map (.hiveNumber >> String.fromInt) |> Maybe.withDefault "—") ++ tr " · Finisher colony: " " · Finisher: " ++ (batch.finisherColonyId |> Maybe.andThen (\identifier -> model.queenRearingData.finisherColonies |> List.filter (\colony -> colony.id == identifier) |> List.head) |> Maybe.map (.hiveNumber >> String.fromInt) |> Maybe.withDefault "—")) ]

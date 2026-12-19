@@ -41,15 +41,6 @@ queenRearingView t _ model =
                 _ ->
                     Nothing
 
-        actionButton =
-            Shared.actionButton
-
-        inputBg =
-            Shared.inputBg model
-
-        inputColor =
-            Shared.inputColor model
-
         inputBorder =
             Shared.inputBorder model
 
@@ -58,6 +49,12 @@ queenRearingView t _ model =
 
         input =
             Shared.input model
+
+        inputBg =
+            Shared.inputBg model
+
+        inputColor =
+            Shared.inputColor model
     in
     div [ attribute "data-testid" "queen-rearing-view" ]
         [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center" ]
@@ -70,7 +67,7 @@ queenRearingView t _ model =
                         "Hodowla matek"
                     )
                 ]
-            , actionButton (tr "Resources" "Zasoby") (NavigateTo QueenRearingResourcesView)
+            , Ui.actionButton Ui.Secondary [ onClick (NavigateTo QueenRearingResourcesView) ] [ text (tr "Resources" "Zasoby") ]
             ]
         , case detailId of
             Just identifier ->
@@ -87,89 +84,29 @@ queenRearingView t _ model =
             Nothing ->
                 div []
                     [ div [ attribute "data-testid" "qr-view-switcher", class "flex flex-wrap gap-2 mb-4" ]
-                        [ button
+                        [ Ui.tab (model.queenRearingSubView == QRSubViewList)
                             [ onClick (SetQueenRearingSubView QRSubViewList)
                             , attribute "data-testid" "qr-view-list"
-                            , class
-                                ("qr-custom-btn px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer "
-                                    ++ (if model.queenRearingSubView == QRSubViewList then
-                                            "bg-emerald-700 text-white shadow-sm"
-
-                                        else if model.darkMode then
-                                            "bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700"
-
-                                        else
-                                            "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300"
-                                       )
-                                )
                             ]
                             [ text (tr "Batch list" "Lista serii") ]
-                        , button
+                        , Ui.tab (model.queenRearingSubView == QRSubViewCalendar)
                             [ onClick (SetQueenRearingSubView QRSubViewCalendar)
                             , attribute "data-testid" "qr-view-calendar"
-                            , class
-                                ("qr-custom-btn px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer "
-                                    ++ (if model.queenRearingSubView == QRSubViewCalendar then
-                                            "bg-emerald-700 text-white shadow-sm"
-
-                                        else if model.darkMode then
-                                            "bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700"
-
-                                        else
-                                            "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300"
-                                       )
-                                )
                             ]
                             [ text (tr "Work calendar" "Kalendarz prac") ]
-                        , button
+                        , Ui.tab (model.queenRearingSubView == QRSubViewAnalytics)
                             [ onClick (SetQueenRearingSubView QRSubViewAnalytics)
                             , attribute "data-testid" "qr-view-analytics"
-                            , class
-                                ("qr-custom-btn px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer "
-                                    ++ (if model.queenRearingSubView == QRSubViewAnalytics then
-                                            "bg-emerald-700 text-white shadow-sm"
-
-                                        else if model.darkMode then
-                                            "bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700"
-
-                                        else
-                                            "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300"
-                                       )
-                                )
                             ]
                             [ text (tr "Analytics" "Zestawienia") ]
-                        , button
+                        , Ui.tab (model.queenRearingSubView == QRSubViewAvailability)
                             [ onClick (SetQueenRearingSubView QRSubViewAvailability)
                             , attribute "data-testid" "qr-view-availability"
-                            , class
-                                ("qr-custom-btn px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer "
-                                    ++ (if model.queenRearingSubView == QRSubViewAvailability then
-                                            "bg-emerald-700 text-white shadow-sm"
-
-                                        else if model.darkMode then
-                                            "bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700"
-
-                                        else
-                                            "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300"
-                                       )
-                                )
                             ]
                             [ text (tr "Queen availability" "Dostępność matek") ]
-                        , button
+                        , Ui.tab (model.queenRearingSubView == QRSubViewExport)
                             [ onClick (SetQueenRearingSubView QRSubViewExport)
                             , attribute "data-testid" "qr-view-export"
-                            , class
-                                ("qr-custom-btn px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer "
-                                    ++ (if model.queenRearingSubView == QRSubViewExport then
-                                            "bg-emerald-700 text-white shadow-sm"
-
-                                        else if model.darkMode then
-                                            "bg-slate-800 text-slate-300 hover:bg-slate-700 border border-slate-700"
-
-                                        else
-                                            "bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-300"
-                                       )
-                                )
                             ]
                             [ text (tr "Export" "Eksport") ]
                         ]

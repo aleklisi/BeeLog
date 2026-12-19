@@ -78,47 +78,53 @@ settingsView t user model =
                 , infoIcon explanation
                 ]
 
-        isExpanded section =
-            List.member section model.expandedSettingsSections
+        settingsTabBar : Html Msg
+        settingsTabBar =
+            div [ style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
+                [ div [ attribute "role" "tablist"
+                      , style "display" "flex"
+                      , style "flex-wrap" "wrap"
+                      , style "gap" "6px"
+                      , style "margin-bottom" "16px"
+                      , attribute "aria-label" t.settings
+                      ]
+                    [ settingsTabButton TabGeneral t.tabGeneral "settings-tab-general"
+                    , settingsTabButton TabPublicProfile t.tabPublicProfile "settings-tab-public-profile"
+                    , settingsTabButton TabCommercialApiaries t.tabCommercialApiaries "settings-tab-commercial-apiaries"
+                    , settingsTabButton TabVarroaMonitoring t.tabVarroaMonitoring "settings-tab-varroa-monitoring"
+                    , settingsTabButton TabQueenRearing t.tabQueenRearing "settings-tab-queen-rearing"
+                    , settingsTabButton TabMatingApiaries t.tabMatingApiaries "settings-tab-mating-apiaries"
+                    ]
+                ]
 
-        sectionToggleIcon section =
-            if isExpanded section then "∧" else "∨"
-
-        sectionHeader section emoji titleText testId =
+        settingsTabButton : SettingsTab -> String -> String -> Html Msg
+        settingsTabButton tab label testId =
             let
-                expanded = isExpanded section
+                active = model.activeSettingsTab == tab
             in
             button
-                [ class "settings-secondary-action settings-section-toggle"
-                , onClick (ToggleSettingsSection section)
-                , style "display" "flex"
-                , style "align-items" "center"
-                , style "justify-content" "space-between"
-                , style "width" "100%"
-                , style "border-bottom" ("2px solid " ++ sectionBorderColor)
-                , style "padding" "0 0 8px 0"
-                , style "margin-bottom" (if expanded then "16px" else "0")
-                , style "cursor" "pointer"
-                , style "text-align" "left"
+                [ type_ "button"
+                , attribute "role" "tab"
+                , attribute "aria-selected" (if active then "true" else "false")
                 , attribute "data-testid" testId
-                , attribute "aria-expanded" (if expanded then "true" else "false")
+                , class
+                    ((if active then
+                        "ui-btn ui-btn-primary"
+
+                      else
+                        "ui-btn ui-btn-neutral"
+                     )
+                        ++ " settings-tab min-h-11 inline-flex min-w-0 items-center justify-center text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    )
+                , style "padding" "8px 16px"
+                , style "font-size" "15px"
+                , style "cursor" "pointer"
+                , style "min-height" "44px"
+                , style "min-width" "0"
+                , onClick (SwitchSettingsTab tab)
                 ]
-                [ h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text (emoji ++ " " ++ titleText) ]
-                , span
-                    [ style "display" "inline-flex"
-                    , style "align-items" "center"
-                    , style "justify-content" "center"
-                    , style "width" "28px"
-                    , style "height" "28px"
-                    , style "border-radius" "50%"
-                    , style "border" ("1px solid " ++ sectionBorderColor)
-                    , style "font-size" "14px"
-                    , style "color" headingColor
-                    , style "flex-shrink" "0"
-                    , attribute "aria-hidden" "true"
-                    ]
-                    [ text (sectionToggleIcon section) ]
-                ]
+                [ text label ]
+
         profileField title field valueText inputType =
             label [ style "display" "flex", style "flex-direction" "column", style "gap" "5px", style "font-size" "14px" ]
                 [ text title
@@ -303,9 +309,8 @@ settingsView t user model =
                         ]
             in
             div [ style "border" ("1px solid " ++ sectionBorderColor), style "border-radius" "8px", style "overflow" "hidden" ]
-                [ button
+                [ Ui.actionButton Ui.Secondary
                     [ type_ "button"
-                    , class "settings-secondary-action"
                     , onClick (ToggleVarroaThresholdTable method_)
                     , attribute "data-testid" ("varroa-thresholds-toggle-" ++ testPrefix)
                     , attribute "aria-expanded" (if expanded then "true" else "false")
@@ -349,8 +354,8 @@ settingsView t user model =
                 , thresholdTable "osyp" "osyp" t.varroaThresholdOsyp
                 , thresholdTable "na100pszczol" "pudrowy" t.varroaThresholdPowder
                 , div [ class "ui-action-group" ]
-                    [ button [ type_ "button", class "settings-primary-action", onClick SaveVarroaThresholds, disabled thresholdEditorDisabled, attribute "data-testid" "varroa-thresholds-save" ] [ text t.varroaThresholdSave ]
-                    , button [ type_ "button", class "settings-secondary-action", onClick RestoreDefaultVarroaThresholds, disabled thresholdEditorDisabled, attribute "data-testid" "varroa-thresholds-reset" ] [ text t.varroaThresholdReset ]
+                    [ Ui.actionButton Ui.Primary [ onClick SaveVarroaThresholds, disabled thresholdEditorDisabled, attribute "data-testid" "varroa-thresholds-save" ] [ text t.varroaThresholdSave ]
+                    , Ui.actionButton Ui.Secondary [ onClick RestoreDefaultVarroaThresholds, disabled thresholdEditorDisabled, attribute "data-testid" "varroa-thresholds-reset" ] [ text t.varroaThresholdReset ]
                     ]
                 , case model.varroaThresholdError of
                     Just err ->
@@ -387,7 +392,7 @@ settingsView t user model =
                 , if model.publicProfilePhotoInput /= "" || (model.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault "") /= "" then
                     div [ class "flex items-center gap-3" ]
                         [ img [ src (if model.publicProfilePhotoInput /= "" then model.publicProfilePhotoInput else model.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""), alt t.photoPreview, class "size-20 rounded-lg object-cover" ] []
-                        , button [ class "settings-secondary-action", onClick (PublicProfilePhotoProcessed (Ok "")) ] [ text t.removePhoto ]
+                        , Ui.actionButton Ui.Secondary [ onClick (PublicProfilePhotoProcessed (Ok "")) ] [ text t.removePhoto ]
                         ]
                   else text ""
                 , label [ class "flex min-h-11 items-center gap-3" ]
@@ -405,15 +410,15 @@ settingsView t user model =
                 , if model.confirmPublicProfileSlugChange then
                     div [ attribute "role" "alertdialog", attribute "aria-label" t.confirmSlugChangeTitle, class "flex flex-col gap-2" ]
                         [ p [] [ text t.confirmSlugChangeText ]
-                        , button [ class "settings-primary-action", onClick ConfirmPublicProfileSlugChange ] [ text t.confirmSlugChangeButton ]
-                        , button [ class "settings-secondary-action", onClick CancelPublicProfileSlugChange ] [ text t.cancelButton ]
+                        , Ui.actionButton Ui.Primary [ onClick ConfirmPublicProfileSlugChange ] [ text t.confirmSlugChangeButton ]
+                        , Ui.actionButton Ui.Secondary [ onClick CancelPublicProfileSlugChange ] [ text t.cancelButton ]
                         ]
                   else
                     div [ class "flex flex-wrap gap-2" ]
-                        [ button [ class "settings-primary-action", onClick SavePublicProfile, disabled model.publicProfileLoading, attribute "data-testid" "save-public-profile" ] [ text (if model.publicProfileLoading then (if t.isEnglish then "Saving…" else "Zapisywanie…") else t.save) ]
-                        , button [ class "settings-secondary-action", onClick CopyPublicProfileLink ] [ text t.copyPublicLink ]
-                        , button [ class "settings-secondary-action", onClick (NavigatePublicPath ("/" ++ model.publicProfileSlugInput)), disabled (model.publicProfileSlugInput == "") ] [ text t.previewPublicPage ]
-                        , if model.publicProfile /= Nothing then button [ class "destructive-action", onClick DeletePublicProfile, disabled model.publicProfileLoading, attribute "data-testid" "delete-public-profile" ] [ text t.deleteProfile ] else text ""
+                        [ Ui.actionButton Ui.Primary [ onClick SavePublicProfile, disabled model.publicProfileLoading, attribute "data-testid" "save-public-profile" ] [ text (if model.publicProfileLoading then (if t.isEnglish then "Saving…" else "Zapisywanie…") else t.save) ]
+                        , Ui.actionButton Ui.Secondary [ onClick CopyPublicProfileLink ] [ text t.copyPublicLink ]
+                        , Ui.actionButton Ui.Secondary [ onClick (NavigatePublicPath ("/" ++ model.publicProfileSlugInput)), disabled (model.publicProfileSlugInput == "") ] [ text t.previewPublicPage ]
+                        , if model.publicProfile /= Nothing then Ui.actionButton Ui.Destructive [ onClick DeletePublicProfile, disabled model.publicProfileLoading, attribute "data-testid" "delete-public-profile" ] [ text t.deleteProfile ] else text ""
                         ]
                 ]
 
@@ -425,29 +430,23 @@ settingsView t user model =
             ]
             []
         , div [ style "display" "flex", style "flex-direction" "column", style "gap" "30px" ]
-            [ div [ style "display" "flex", style "flex-direction" "column" ]
-                [ sectionHeader SectionPublicProfile "🌟" t.publicProfile "settings-section-toggle-public-profile"
-                , if isExpanded SectionPublicProfile then
+            [ settingsTabBar
+            , case model.activeSettingsTab of
+                TabPublicProfile ->
                     div [ attribute "data-testid" "settings-section-public-profile" ] [ publicProfileSettings ]
 
-                  else
-                    text ""
-                ]
-            , -- Sekcja 1: Ogólne
-              div [ style "display" "flex", style "flex-direction" "column" ]
-                [ sectionHeader SectionOgolne "📂" t.general "settings-section-toggle-ogolne"
-                , if isExpanded SectionOgolne then
+                TabGeneral ->
                     div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", attribute "data-testid" "settings-section-ogolne" ]
                         [ div []
                             [ settingHeader t.account ""
                             , p [ style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#666"), style "margin" "0 0 8px 0" ] [ text t.signedInEmail ]
                             , div [ style "font-size" "16px", style "font-weight" "bold", style "color" headingColor, style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px", attribute "data-testid" "user-email" ]
                                 [ text user.email ]
-                            , button [ class "destructive-action", onClick OpenAccountDeletion, style "margin-top" "12px", style "padding" "9px 14px", attribute "data-testid" "delete-account" ] [ text (if t.isEnglish then "Delete account" else "Usuń konto") ]
+                            , Ui.actionButton Ui.Destructive [ onClick OpenAccountDeletion, style "margin-top" "12px", style "padding" "9px 14px", attribute "data-testid" "delete-account" ] [ text (if t.isEnglish then "Delete account" else "Usuń konto") ]
                             ]
                         , div []
                             [ settingHeader t.appearance ""
-                            , button [ class "settings-preference-action", onClick ToggleDarkMode, style "padding" "10px 16px", style "background-image" (if model.darkMode then "none" else "radial-gradient(circle at 12px 10px, #fff 1px, transparent 1.5px), radial-gradient(circle at 34px 22px, #dbeafe 1px, transparent 1.5px), radial-gradient(circle at 52px 8px, #fff 1px, transparent 1.5px)"), style "background-size" "60px 32px", style "margin-top" "10px" ]
+                            , Ui.actionButton Ui.Primary [ onClick ToggleDarkMode, style "padding" "10px 16px", style "background-image" (if model.darkMode then "none" else "radial-gradient(circle at 12px 10px, #fff 1px, transparent 1.5px), radial-gradient(circle at 34px 22px, #dbeafe 1px, transparent 1.5px), radial-gradient(circle at 52px 8px, #fff 1px, transparent 1.5px)"), style "background-size" "60px 32px", style "margin-top" "10px" ]
                                 [ text (if model.darkMode then t.lightMode else t.darkMode) ]
                             ]
                         , div []
@@ -462,15 +461,23 @@ settingsView t user model =
                                 , option [ value "en" ] [ text "English" ]
                                 ]
                             ]
+                        , div [ style "display" "flex", style "flex-direction" "column", style "gap" "12px", attribute "data-testid" "settings-section-prywatnosc" ]
+                            [ div [ style "display" "flex", style "flex-wrap" "wrap", style "justify-content" "space-between", style "gap" "12px", style "align-items" "center" ]
+                                [ div []
+                                    [ strong [] [ text (t.localize "Niezbędna pamięć przeglądarki") ]
+                                    , p [ style "margin" "4px 0", style "font-size" "14px" ] [ text (t.localize "Zawsze aktywna: logowanie Firebase, ustawienia interfejsu i zapis tej decyzji.") ]
+                                    ]
+                                , span [ attribute "aria-label" (t.localize "Zawsze aktywne"), style "white-space" "nowrap" ] [ text (t.localize "Zawsze aktywne") ]
+                                ]
+                            , label [ style "display" "flex", style "align-items" "center", style "gap" "10px", style "cursor" "pointer" ]
+                                [ input [ type_ "checkbox", checked model.consentAnalytics, onCheck (\_ -> ToggleConsentAnalytics), attribute "data-testid" "analytics-toggle" ] []
+                                , span [] [ text (t.localize "Opcjonalna diagnostyka i analityka") ]
+                                ]
+                            , p [ style "margin" "0", style "font-size" "14px" ] [ text (t.localize "Opcja jest domyślnie wyłączona. Zmiana zostaje zapisana w tej przeglądarce.") ]
+                            , Ui.actionButton Ui.Secondary [ onClick OpenPrivacyPolicy, attribute "data-testid" "open-privacy-policy", style "align-self" "flex-start" ] [ text (t.localize "Polityka prywatności") ]
+                            ]
                         ]
-                  else
-                    text ""
-                ]
-
-            -- Sekcja 2: Pasieczyska towarowe
-            , div [ style "display" "flex", style "flex-direction" "column" ]
-                [ sectionHeader SectionPasieczyskaTowarowe "🍯" t.sectionCommercial "settings-section-toggle-pasieczyska"
-                , if isExpanded SectionPasieczyskaTowarowe then
+                TabCommercialApiaries ->
                     div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", attribute "data-testid" "settings-section-pasieczyska" ]
                         [ div []
                             [ div [ class moduleToggleWithHelpClass ]
@@ -511,30 +518,24 @@ settingsView t user model =
                             ]
                         , div []
                             [ settingHeader t.frameTypes t.frameTypesHelp
-                            , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newFrameType, value model.newFrameTypeInput, onInput UpdateNewFrameTypeInput, style "flex" "1", style "min-width" "140px" ] []
-                                , button [ class "settings-primary-action", onClick (AddFrameType model.newFrameTypeInput) ] [ text t.add ]
-                                ]
+                        , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
+                            [ input [ class Ui.inputClass, type_ "text", placeholder t.newFrameType, value model.newFrameTypeInput, onInput UpdateNewFrameTypeInput, style "flex" "1", style "min-width" "140px" ] []
+                            , Ui.actionButton Ui.Primary [ onClick (AddFrameType model.newFrameTypeInput) ] [ text t.add ]
+                            ]
                             , ul [ style "list-style" "none", style "padding" "0", style "margin" "0", style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
                                 (List.map
                                     (\ft ->
                                         li [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "justify-content" "space-between", style "align-items" "center", style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px" ]
                                             [ span [ style "min-width" "0", style "overflow-wrap" "anywhere" ] [ text ft ]
-                                            , button [ class "settings-icon-destructive-action", onClick (RemoveFrameType ft), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
+                                            , Ui.compactButton Ui.Destructive [ onClick (RemoveFrameType ft), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
                                             ]
                                     )
                                     model.frameTypes
                                 )
                             ]
                         ]
-                  else
-                    text ""
-                ]
 
-            , -- Sekcja: Monitorowanie warrozy
-              div [ style "display" "flex", style "flex-direction" "column" ]
-                [ sectionHeader SectionMonitorowanieWarrozy "🔬" t.sectionVarroaMonitoring "settings-section-toggle-warroza"
-                , if isExpanded SectionMonitorowanieWarrozy then
+                TabVarroaMonitoring ->
                     div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", attribute "data-testid" "settings-section-warroza" ]
                         [ div []
                             [ div [ class (moduleToggleWithHelpClass ++ (if model.enablePasieczyskaTowarowe then "" else " opacity-60")) ]
@@ -548,14 +549,8 @@ settingsView t user model =
                             ]
                         , varroaThresholdsEditor
                         ]
-                  else
-                    text ""
-                ]
 
-            -- Sekcja 3: Trutowiska
-            , div [ style "display" "flex", style "flex-direction" "column" ]
-                [ sectionHeader SectionTrutowiska "👑" t.sectionMating "settings-section-toggle-trutowiska"
-                , if isExpanded SectionTrutowiska then
+                TabMatingApiaries ->
                     div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", attribute "data-testid" "settings-section-trutowiska" ]
                         [ div []
                             [ div [ class moduleToggleWithHelpClass ]
@@ -568,16 +563,16 @@ settingsView t user model =
                             ]
                         , div []
                             [ settingHeader t.ulikTypes t.ulikTypesHelp
-                            , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newUlikType, value model.newUlikTypeInput, onInput UpdateNewUlikTypeInput, style "flex" "1", style "min-width" "140px" ] []
-                                , button [ class "settings-primary-action", onClick (AddUlikType model.newUlikTypeInput) ] [ text t.add ]
-                                ]
+                        , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
+                            [ input [ class Ui.inputClass, type_ "text", placeholder t.newUlikType, value model.newUlikTypeInput, onInput UpdateNewUlikTypeInput, style "flex" "1", style "min-width" "140px" ] []
+                            , Ui.actionButton Ui.Primary [ onClick (AddUlikType model.newUlikTypeInput) ] [ text t.add ]
+                            ]
                             , ul [ style "list-style" "none", style "padding" "0", style "margin" "0", style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
                                 (List.map
                                     (\ut ->
                                         li [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "justify-content" "space-between", style "align-items" "center", style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px" ]
                                             [ span [ style "min-width" "0", style "overflow-wrap" "anywhere" ] [ text ut ]
-                                            , button [ class "settings-icon-destructive-action", onClick (RemoveUlikType ut), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
+                                            , Ui.compactButton Ui.Destructive [ onClick (RemoveUlikType ut), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
                                             ]
                                     )
                                     model.ulikTypes
@@ -585,16 +580,16 @@ settingsView t user model =
                             ]
                         , div []
                             [ settingHeader t.breedLines t.breedLinesHelp
-                            , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                                [ input [ class Ui.inputClass, type_ "text", placeholder t.newBreedLine, value model.newBreedLineInput, onInput UpdateNewBreedLineInput, style "flex" "1", style "min-width" "140px" ] []
-                                , button [ class "settings-primary-action", onClick (AddBreedLine model.newBreedLineInput) ] [ text t.add ]
-                                ]
+                        , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
+                            [ input [ class Ui.inputClass, type_ "text", placeholder t.newBreedLine, value model.newBreedLineInput, onInput UpdateNewBreedLineInput, style "flex" "1", style "min-width" "140px" ] []
+                            , Ui.actionButton Ui.Primary [ onClick (AddBreedLine model.newBreedLineInput) ] [ text t.add ]
+                            ]
                             , ul [ style "list-style" "none", style "padding" "0", style "margin" "0", style "display" "flex", style "flex-direction" "column", style "gap" "8px" ]
                                 (List.map
                                     (\bl ->
                                         li [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "justify-content" "space-between", style "align-items" "center", style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px" ]
                                             [ span [ style "min-width" "0", style "overflow-wrap" "anywhere" ] [ text bl ]
-                                            , button [ class "settings-icon-destructive-action", onClick (RemoveBreedLine bl), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
+                                            , Ui.compactButton Ui.Destructive [ onClick (RemoveBreedLine bl), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
                                             ]
                                     )
                                     model.breedLines
@@ -612,15 +607,16 @@ settingsView t user model =
                                 [ input [ type_ "number", Html.Attributes.min "10", Html.Attributes.max "60", value (String.fromInt model.maxUlikHistoryLimit), onInput UpdateMaxUlikHistoryLimitInput, class numericInputClass ] []
                                 ]
                             ]
+                        , div []
+                            [ settingHeader t.defaultUlikChambers t.defaultUlikChambersHelp
+                            , div [ style "display" "flex", style "gap" "10px", style "margin-bottom" "15px", style "margin-top" "10px" ]
+                                [ select [ onInput (\val -> UpdateDefaultUlikChambers (String.toInt val |> Maybe.withDefault 1)), style "flex" "1", style "min-width" "140px" ]
+                                    (List.map (\n -> option [ value (String.fromInt n), selected (model.defaultUlikChambers == n) ] [ text (String.fromInt n) ]) [ 1, 2, 3, 4 ])
+                                ]
+                            ]
                         ]
-                  else
-                    text ""
-                ]
 
-            -- Sekcja 4: Hodowla matek
-            , div [ style "display" "flex", style "flex-direction" "column" ]
-                [ sectionHeader SectionQueenRearing "🐝" t.queenRearing "settings-section-toggle-queen-rearing"
-                , if isExpanded SectionQueenRearing then
+                TabQueenRearing ->
                     div [ style "display" "flex", style "flex-direction" "column", style "gap" "14px", style "min-width" "0", attribute "data-testid" "settings-section-queen-rearing" ]
                         [ label [ class moduleToggleRowClass ]
                             [ input [ type_ "checkbox", checked model.enableQueenRearing, onCheck (\_ -> ToggleEnableQueenRearing), attribute "data-testid" "queen-rearing-toggle", class moduleToggleClass ] []
@@ -708,9 +704,8 @@ settingsView t user model =
                                     []
                                 ]
                             , div [ style "display" "flex", style "align-items" "center", style "gap" "10px", style "flex-wrap" "wrap" ]
-                                [ button
+                                [ Ui.actionButton Ui.Primary
                                     [ type_ "button"
-                                    , class "settings-primary-action"
                                     , onClick FetchTrelloBoards
                                     , disabled model.trelloBusy
                                     , attribute "data-testid" "trello-fetch-boards"
@@ -809,32 +804,8 @@ settingsView t user model =
                                 text ""
                             ]
                         ]
-                  else
-                    text ""
-                ]
-            , div [ style "display" "flex", style "flex-direction" "column" ]
-                [ sectionHeader SectionPrywatnosc "🔒" (t.localize "Prywatność i zgody") "settings-section-toggle-prywatnosc"
-                , if isExpanded SectionPrywatnosc then
-                    div [ style "display" "flex", style "flex-direction" "column", style "gap" "12px", attribute "data-testid" "settings-section-prywatnosc" ]
-                        [ div [ style "display" "flex", style "flex-wrap" "wrap", style "justify-content" "space-between", style "gap" "12px", style "align-items" "center" ]
-                            [ div []
-                                [ strong [] [ text (t.localize "Niezbędna pamięć przeglądarki") ]
-                                , p [ style "margin" "4px 0", style "font-size" "14px" ] [ text (t.localize "Zawsze aktywna: logowanie Firebase, ustawienia interfejsu i zapis tej decyzji.") ]
-                                ]
-                            , span [ attribute "aria-label" (t.localize "Zawsze aktywne"), style "white-space" "nowrap" ] [ text (t.localize "Zawsze aktywne") ]
-                            ]
-                        , label [ style "display" "flex", style "align-items" "center", style "gap" "10px", style "cursor" "pointer" ]
-                            [ input [ type_ "checkbox", checked model.consentAnalytics, onCheck (\_ -> ToggleConsentAnalytics), attribute "data-testid" "analytics-toggle" ] []
-                            , span [] [ text (t.localize "Opcjonalna diagnostyka i analityka") ]
-                            ]
-                        , p [ style "margin" "0", style "font-size" "14px" ] [ text (t.localize "Opcja jest domyślnie wyłączona. Zmiana zostaje zapisana w tej przeglądarce.") ]
-                        , Ui.actionButton Ui.Secondary [ onClick OpenPrivacyPolicy, attribute "data-testid" "open-privacy-policy", style "align-self" "flex-start" ] [ text (t.localize "Polityka prywatności") ]
-                        ]
-                  else
-                    text ""
-                ]
-            ]
         ]
+    ]
         |> (\page ->
             if model.showAccountDeletion then
                 div []
@@ -850,8 +821,8 @@ settingsView t user model =
                             Nothing ->
                                 text ""
                         , Ui.formActions
-                            [ button [ class "destructive-action", onClick CloseAccountDeletion, disabled model.deletionBusy ] [ text (if t.isEnglish then "Cancel" else "Anuluj") ]
-                            , button [ class "destructive-action", onClick SubmitAccountDeletion, disabled model.deletionBusy, attribute "data-testid" "confirm-delete-account" ] [ text (if model.deletionBusy then (if t.isEnglish then "Deleting…" else "Usuwanie…") else (if t.isEnglish then "Delete" else "Usuń")) ]
+                            [ Ui.actionButton Ui.Destructive [ onClick CloseAccountDeletion, disabled model.deletionBusy ] [ text (if t.isEnglish then "Cancel" else "Anuluj") ]
+                            , Ui.actionButton Ui.Destructive [ onClick SubmitAccountDeletion, disabled model.deletionBusy, attribute "data-testid" "confirm-delete-account" ] [ text (if model.deletionBusy then (if t.isEnglish then "Deleting…" else "Usuwanie…") else (if t.isEnglish then "Delete" else "Usuń")) ]
                             ]
                         ]
                     ]

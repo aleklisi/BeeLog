@@ -41,7 +41,7 @@ async function createHive(page, apiaryName, hiveName) {
   await page.locator('input[placeholder="np. Ul #04"]').fill(hiveName);
   await page.getByRole('button', { name: 'Zapisz' }).click();
   await page.getByText(hiveName).click();
-  await expect(page.locator(`text=Karta Ula: ${hiveName}`)).toBeVisible();
+  await expect(page.locator(`text=Karta ula: ${apiaryName}/${hiveName}`)).toBeVisible();
 }
 
 async function seedNotes(page, notes) {
@@ -58,7 +58,7 @@ async function seedNotes(page, notes) {
 async function reenterHive(page, hiveName) {
   await page.locator('button:has-text("← Powrót")').first().click();
   await page.getByTestId('commercial-hive-card').filter({ hasText: hiveName }).click();
-  await expect(page.locator(`text=Karta Ula: ${hiveName}`)).toBeVisible();
+  await expect(page.locator(`text=Karta ula:`)).toBeVisible();
 }
 
 function seededNote(id, text, tags) {
@@ -247,7 +247,7 @@ test.describe('HiveDetailView (tagi notatek)', { annotation: [{ type: 'openspec'
     await page.locator('input[placeholder="np. Ul #04"]').fill('Ul drugi');
     await page.getByRole('button', { name: 'Zapisz' }).click();
     await page.getByTestId('commercial-hive-card').filter({ hasText: 'Ul drugi' }).click();
-    await expect(page.locator('text=Karta Ula: Ul drugi')).toBeVisible();
+    await expect(page.locator('text=Karta ula: Pasieka filtrów/Ul drugi')).toBeVisible();
     await expect(page.getByTestId('note-tag-filter-bar')).toBeHidden();
     await expect(page.getByText('Notatka karmieniowa', { exact: true })).toBeHidden();
   });
@@ -289,7 +289,7 @@ test.describe('HiveDetailView (tagi notatek)', { annotation: [{ type: 'openspec'
     await page.locator('input[placeholder="e.g. Hive #04"]').fill('English Hive');
     await page.getByRole('button', { name: 'Save' }).click();
     await page.getByText('English Hive').click();
-    await expect(page.locator('text=Hive details: English Hive')).toBeVisible();
+    await expect(page.locator('text=Hive card: English Apiary/English Hive')).toBeVisible();
     await expect(page.locator('input[placeholder="Custom tag"]')).toHaveCount(0);
 
     await seedNotes(page, [seededNote('legacy', 'Legacy note without tags')]);

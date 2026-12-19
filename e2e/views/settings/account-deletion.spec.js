@@ -31,7 +31,7 @@ async function signInAndOpenDeletionDialog(page) {
   await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'validation-user', email: 'validation@beelog.test' }));
   await page.getByTestId('main-menu-toggle').click();
   await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-  await page.getByTestId('settings-section-toggle-ogolne').click();
+  await page.getByTestId('settings-tab-general').click();
   await page.getByTestId('delete-account').click();
   await expect(page.getByRole('heading', { name: 'Usuń konto' })).toBeVisible();
 }

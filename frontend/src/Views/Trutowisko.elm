@@ -194,19 +194,21 @@ ulikListView t user info model =
             , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text (t.localize "Trutowisko: " ++ info.apiaryName) ]
             ]
             [ Ui.actionButton Ui.Secondary [ onClick (OpenPerformance "apiaries" (Just info.apiaryId)) ] [ text (if model.language == EN then "Mating performance" else "Wydajność unasienniania") ] ]
-        , div [ style "display" "flex", style "gap" "8px", style "border-bottom" ("1px solid " ++ (if model.darkMode then "#333" else "#e5e7eb")), style "padding-bottom" "8px", style "margin-bottom" "16px", style "flex-wrap" "wrap" ]
+        , div [ style "display" "flex", style "gap" "8px", style "border-bottom" ("1px solid " ++ (if model.darkMode then "#333" else "#e5e7eb")), style "padding-bottom" "8px", style "margin-bottom" "16px", style "flex-wrap" "wrap", attribute "role" "tablist", attribute "aria-label" (t.localize "Zakładki trutowiska") ]
             [ button [ type_ "button"
                      , onClick (ToggleMatingSubView MatingSubViewUliki)
+                     , attribute "role" "tab"
                      , attribute "data-testid" "trutowisko-view-uliki"
                      , attribute "aria-selected" (if model.matingApiarySubView == MatingSubViewUliki then "true" else "false")
-                     , class (if model.matingApiarySubView == MatingSubViewUliki then "border-b-2 border-emerald-700 text-emerald-800 dark:border-emerald-500 dark:text-emerald-300" else "border-b-2 border-transparent text-slate-600 hover:text-slate-900")
+                     , class (("settings-tab min-h-11 inline-flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-600 " ++ (if model.matingApiarySubView == MatingSubViewUliki then "border-b-2 border-emerald-700 text-emerald-800 dark:border-emerald-500 dark:text-emerald-300" else "border-b-2 border-transparent text-slate-600 hover:text-slate-900")))
                      , style "padding" "8px 16px", style "font-size" "15px", style "cursor" "pointer", style "border" "none", style "background" "transparent"
                      ]                     [ text (t.localize "Ule") ]
             , button [ type_ "button"
                      , onClick (ToggleMatingSubView MatingSubViewSettings)
+                     , attribute "role" "tab"
                      , attribute "data-testid" "trutowisko-view-settings"
                      , attribute "aria-selected" (if model.matingApiarySubView == MatingSubViewSettings then "true" else "false")
-                     , class (if model.matingApiarySubView == MatingSubViewSettings then "border-b-2 border-emerald-700 text-emerald-800 dark:border-emerald-500 dark:text-emerald-300" else "border-b-2 border-transparent text-slate-600 hover:text-slate-900")
+                     , class (("settings-tab min-h-11 inline-flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-600 " ++ (if model.matingApiarySubView == MatingSubViewSettings then "border-b-2 border-emerald-700 text-emerald-800 dark:border-emerald-500 dark:text-emerald-300" else "border-b-2 border-transparent text-slate-600 hover:text-slate-900")))
                      , style "padding" "8px 16px", style "font-size" "15px", style "cursor" "pointer", style "border" "none", style "background" "transparent"
                      ] [ text t.settings ]
             ]
@@ -709,7 +711,7 @@ matingApiarySettingsView t info model =
     in
     case model.showEditApiaryModal of
         Just apiary ->
-            div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "color" textColor ]
+            div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "color" textColor, attribute "data-testid" "mating-apiary-settings-view" ]
                 [ h3 [ style "color" headingColor, style "margin" "0 0 16px 0" ] [ text (t.localize "Ustawienia trutowiska") ]
                 , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Nazwa trutowiska:") ]
                 , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, attribute "aria-label" (t.localize "Nazwa trutowiska:"), style "width" "100%", style "padding" "8px 12px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
@@ -757,7 +759,7 @@ matingUlikSettingsRow t apiaryId model ulik =
         headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
         metaBg = if model.darkMode then "#2d2d2d" else "#f1f2f6"
     in
-    div [ class ("ui-card ui-card-interactive"), style "background" cardBg, style "border-radius" "6px", style "padding" "12px", style "margin-bottom" "8px" ]
+    div [ class ("ui-card ui-card-interactive"), attribute "data-testid" "mating-hive-settings-row", style "background" cardBg, style "border-radius" "6px", style "padding" "12px", style "margin-bottom" "8px" ]
         [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "gap" "8px" ]
             [ h3 [ style "margin" "0", style "color" headingColor, style "flex" "1", style "min-width" "0" ] [ text ulik.name ]
             , div [ style "display" "flex", style "gap" "6px" ]

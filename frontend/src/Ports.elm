@@ -59,7 +59,7 @@ port jsDeleteApiary : { apiaryId : String } -> Cmd msg
 port jsLoadHives : { apiaryId : String, deepLinkId : String } -> Cmd msg
 
 
-port jsCreateHive : { apiaryId : String, name : String, hiveType : String, frameType : String, broodFrameType : String, broodFrameCount : Int, maxBroodFrames : Int, hasSuper : Bool, superFrameType : String, superCount : Int, superFrameCount : Int, maxSuperFrames : Int } -> Cmd msg
+port jsCreateHive : { apiaryId : String, name : String, hiveType : String, frameType : String, broodFrameType : String, broodFrameCount : Int, maxBroodFrames : Int, hasSuper : Bool, superFrameType : String, superCount : Int, superFrameCount : Int, maxSuperFrames : Int, breedLine : String } -> Cmd msg
 
 
 port jsUpdateHive : { apiaryId : String, hiveId : String, field : String, value : String } -> Cmd msg
@@ -71,7 +71,7 @@ port jsUpdateHiveFull : { apiaryId : String, hiveId : String, fields : Value } -
 port jsLoadUliki : { apiaryId : String, deepLinkId : String } -> Cmd msg
 
 
-port jsCreateUlik : { apiaryId : String, name : String, hiveType : String } -> Cmd msg
+port jsCreateUlik : { apiaryId : String, name : String, hiveType : String, chambers : List (Value) } -> Cmd msg
 
 
 port jsUpdateUlik : { apiaryId : String, ulikId : String, field : String, value : String } -> Cmd msg
@@ -144,6 +144,9 @@ port pollenCollectionSaved : ({ apiaryId : String, hiveId : String, date : Strin
 
 
 port jsLoadPollenCollections : { apiaryId : String } -> Cmd msg
+
+
+port jsLoadHarvestCollections : { apiaryId : String } -> Cmd msg
 
 
 port jsLoadVarroaTreatments : { apiaryId : String } -> Cmd msg
@@ -221,7 +224,7 @@ port jsDeletePublicProfile : { uid : String, slug : String } -> Cmd msg
 port jsRenderPublicMarkdown : String -> Cmd msg
 
 
-port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, enableBreedingEvaluation : Bool, enableVarroaMonitoring : Bool, enablePollenTrapping : Bool, varroaThresholds : Value, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
+port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, defaultUlikChambers : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, enableBreedingEvaluation : Bool, enableVarroaMonitoring : Bool, enablePollenTrapping : Bool, varroaThresholds : Value, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
 
 
 port jsFetchTrelloBoards : { apiKey : String, token : String } -> Cmd msg
@@ -328,6 +331,9 @@ port varroaMeasurementsReceived : (Value -> msg) -> Sub msg
 
 
 port pollenCollectionsReceived : (Value -> msg) -> Sub msg
+
+
+port harvestCollectionsReceived : (Value -> msg) -> Sub msg
 
 
 port varroaTreatmentsReceived : (Value -> msg) -> Sub msg

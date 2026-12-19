@@ -9,6 +9,7 @@ import String
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
 import Views.QueenRearing.Shared as Shared
+import Ui.Components as Ui
 
 
 analyticsView : CommonTranslations -> Model -> Html Msg
@@ -113,19 +114,13 @@ analyticsView t model =
                 graftDate =
                     String.left 10 (String.trim batch.graftedAt)
             in
-            button
-                [ type_ "button"
-                , onClick (NavigateTo (QueenRearingBatchView batch.id))
+            Ui.actionButton Ui.Neutral
+                [ onClick (NavigateTo (QueenRearingBatchView batch.id))
                 , attribute "data-testid" ("qr-analytics-batch-" ++ batch.id)
-                , class
-                    ("qr-custom-btn w-full text-left rounded-lg border p-3 transition-colors cursor-pointer flex flex-wrap items-center justify-between gap-2 "
-                        ++ (if model.darkMode then
-                                "border-slate-700 bg-slate-800/60 hover:bg-slate-800 text-slate-100"
-
-                            else
-                                "border-slate-200 bg-white hover:bg-slate-50 text-slate-900"
-                           )
-                    )
+                , style "text-align" "left"
+                , style "width" "100%"
+                , style "min-height" "auto"
+                , style "padding" "0.75rem"
                 ]
                 [ div []
                     [ div [ class "font-semibold text-sm" ]
@@ -230,32 +225,9 @@ analyticsView t model =
                             model.queenRearingData.breederQueens
                     )
                 ]
-            , button
-                [ type_ "button"
-                , onClick ResetQueenRearingAnalyticsFilters
+            , Ui.actionButton Ui.Secondary
+                [ onClick ResetQueenRearingAnalyticsFilters
                 , attribute "data-testid" "qr-analytics-reset-btn"
-                , class "qr-custom-btn px-3 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer"
-                , style "background"
-                    (if model.darkMode then
-                        "#334155"
-
-                     else
-                        "#f1f5f9"
-                    )
-                , style "color"
-                    (if model.darkMode then
-                        "#e2e8f0"
-
-                     else
-                        "#334155"
-                    )
-                , style "border"
-                    (if model.darkMode then
-                        "1px solid #475569"
-
-                     else
-                        "1px solid #cbd5e1"
-                    )
                 ]
                 [ text (tr "Reset filters" "Resetuj filtry") ]
             ]

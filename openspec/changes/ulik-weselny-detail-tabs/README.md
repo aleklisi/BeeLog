@@ -1,0 +1,3 @@
+# Zakładki widoku głównego i ustawień w karcie ulika weselnego (`ulik-weselny-detail-tabs`)
+
+Karta ulika weselnego (`UlikDetail`) ma pasek zakładek „Widok główny" (domyślny) i „Ustawienia", analogicznie do karty ula towarowego (`commercial-hive-detail-tabs`). Zakładka „Ustawienia" zastępuje dotychczasową zwijaną sekcję ustawień. Stan zakładki jest sesyjny i nie jest zapisywany. Zmiana zaimplementowana: pasek zakładek, stan `ulikDetailTab` w modelu, komunikat `SetUlikDetailTab`, renderowanie tylko aktywnej treści, etykiety PL/EN, dostępność (`aria-selected`, focus, cel ≥ 44 px), tryb jasny i ciemny; brak nowych pól modelu, kolekcji, indeksów ani zmian w `firestore.rules`.

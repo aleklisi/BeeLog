@@ -56,7 +56,7 @@ test.describe('HiveListView', { annotation: [{ type: 'openspec', description: 'o
 
       // Edytuj Ul 1 (kliknij w kafelek ula, aby wejść w kartę ula)
       await page.click('text=Ul 1');
-      await expect(page.locator('text=Karta Ula: Ul 1')).toBeVisible();
+      await expect(page.locator('text=Karta ula: Pasieka Ulowa/Ul 1')).toBeVisible();
       const stateTab = page.getByTestId('hive-detail-tab-state');
       const settingsTab = page.getByTestId('hive-detail-tab-settings');
       await expect(page.locator('[data-testid^="hive-section-toggle-"]')).toHaveCount(0);
@@ -87,7 +87,7 @@ test.describe('HiveListView', { annotation: [{ type: 'openspec', description: 'o
       await page.click('text=← Powrót');
       await expect(page.locator('text=Ul 1 Edytowany')).toBeVisible();
       await page.click('text=Ul 2');
-      await expect(page.locator('text=Karta Ula: Ul 2')).toBeVisible();
+      await expect(page.locator('text=Karta ula: Pasieka Ulowa/Ul 2')).toBeVisible();
       await expect(page.getByTestId('hive-detail-tab-state')).toHaveAttribute('aria-selected', 'true');
       await page.click('text=← Powrót');
 

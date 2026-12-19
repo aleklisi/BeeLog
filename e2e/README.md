@@ -43,7 +43,7 @@ Warianty świadome: `views/public/*` używa `beforeEach` bez wymuszania języka 
 - `views/settings/`: `settings.spec.js`, `public-profile.spec.js`, `account-deletion.spec.js`
 - `views/todo/`: `todo.spec.js`
 - `views/performance/`: `performance.spec.js`
-- `cross-cutting/`: `main-navigation.spec.js`, `cross-view-data-sync.spec.js`, `consent.spec.js`, `analytics.spec.js`, `component-standards.spec.js`, `branding.spec.js`, `responsive.spec.js`, `form-validation.spec.js`
+- `cross-cutting/`: `main-navigation.spec.js`, `cross-view-data-sync.spec.js`, `consent.spec.js`, `analytics.spec.js`, `component-standards.spec.js`, `branding.spec.js`, `responsive.spec.js`, `form-validation.spec.js`, `hive-name-emoji-colors.spec.js`
 
 ## Dodatkowe scenariusze (katalog z `openspec/changes/split-e2e-tests-by-view/design.md`)
 
@@ -206,6 +206,9 @@ Klasyfikacja per specyfikacja: `E2E` wskazuje plik(i) widoku ze scenariuszami po
 | grill-me-skill-for-openspec — Warunki zdjęcia znacznika przeglądu | ręczne | - | - | Proces OpenSpec (przegląd Grill-me); bez pokrycia automatycznego. |
 | grill-me-skill-for-openspec — Zakres zmiany ograniczony do procesu i dokumentacji | ręczne | - | - | Proces OpenSpec (przegląd Grill-me); bez pokrycia automatycznego. |
 | grill-me-skill-for-openspec — Spójność z istniejącymi regułami repozytorium | ręczne | - | - | Proces OpenSpec (przegląd Grill-me); bez pokrycia automatycznego. |
+| hive-name-emoji-colors — Emotikony kolorowe w nazwie uli | E2E + Elm | cross-cutting/hive-name-emoji-colors.spec.js | frontend/tests/HiveBreedLineTest.elm |  |
+| hive-name-emoji-colors — Zachowanie emotikon w zrzucie stanu ula | E2E + Elm | cross-cutting/hive-name-emoji-colors.spec.js | frontend/tests/HiveSnapshotTest.elm |  |
+| hive-name-emoji-colors — Brak zmian modelu i danych | E2E | cross-cutting/hive-name-emoji-colors.spec.js | - | Zapisy przez istniejące porty `jsCreateHive`/`jsUpdateHive`/`jsCreateUlik` w trybie E2E |
 | hive-note-tagging — Note Tag List | E2E + Elm | views/commercial/note-tagging.spec.js | frontend/tests/NoteTagsTest.elm |  |
 | hive-note-tagging — Predefined Tags With Colors | E2E + Elm | views/commercial/note-tagging.spec.js | frontend/tests/NoteTagsTest.elm |  |
 | hive-note-tagging — Adding Tags to an Existing Note | E2E + Elm | views/commercial/note-tagging.spec.js | frontend/tests/NoteTagsTest.elm |  |

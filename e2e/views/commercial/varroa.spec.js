@@ -160,7 +160,7 @@ async function openApiary(page) {
 
 async function openHive(page, name) {
   await page.getByTestId('commercial-hive-card').filter({ hasText: name }).locator('h3').click();
-  await expect(page.getByRole('heading', { name: new RegExp(`Karta Ula: ${name}`) })).toBeVisible();
+  await expect(page.getByRole('heading', { name: new RegExp(`Karta ula: Pasieka Warrozy\\/${name}`) })).toBeVisible();
 }
 
 test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', description: 'openspec/specs/varroa-monitoring/spec.md — Per-hive monitoring opt-in' }] }, () => {
@@ -402,7 +402,7 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
     await expect(page.getByTestId('varroa-legend-treatment-range')).toHaveCount(0);
   });
 
-  test('powder method can be selected in the apiary edit window and switches the hive form', async ({ page }) => {
+  test('powder method can be selected in the apiary settings tab and switches the hive form', async ({ page }) => {
     await init(page, [baseHive], {});
 
     await page.evaluate(() => {
@@ -421,23 +421,30 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
       window.app.ports.apiariesReceived.send(state.apiaries);
     });
     await expect(page.getByTestId('apiary-card').filter({ hasText: 'Trutowisko Testowe' })).toBeVisible();
-    await page.getByTestId('apiary-card').filter({ hasText: 'Trutowisko Testowe' }).getByRole('button', { name: 'Edytuj' }).click();
+    await page.getByTestId('apiary-card').filter({ hasText: 'Trutowisko Testowe' }).locator('h3').click();
+    await expect(page.getByRole('heading', { name: /Trutowisko: Trutowisko Testowe/ })).toBeVisible();
+    await page.getByTestId('trutowisko-view-settings').click();
+    await expect(page.getByTestId('mating-apiary-settings-view')).toBeVisible();
     await expect(page.getByTestId('apiary-varroa-method')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Anuluj' }).click();
+    await page.getByRole('button', { name: '← Powrót' }).click();
+    await expect(page.getByTestId('apiary-card').filter({ hasText: 'Pasieka Warrozy' })).toBeVisible();
 
-    await page.getByTestId('apiary-card').filter({ hasText: 'Pasieka Warrozy' }).getByRole('button', { name: 'Edytuj' }).click();
+    await page.getByTestId('apiary-card').filter({ hasText: 'Pasieka Warrozy' }).locator('h3').click();
+    await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Warrozy/ })).toBeVisible();
+    await page.getByTestId('commercial-hive-view-settings').click();
     const methodSelect = page.getByTestId('apiary-varroa-method');
     await expect(methodSelect).toBeVisible();
     await expect(methodSelect).toHaveValue('osyp');
     await methodSelect.selectOption('na100pszczol');
     await page.getByRole('button', { name: 'Zapisz' }).click();
-    await expect(methodSelect).toBeHidden();
+    await expect(page.getByTestId('commercial-hive-view-settings')).toHaveAttribute('aria-pressed', 'true');
+    await expect(methodSelect).toHaveValue('na100pszczol');
 
     const savedMethod = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).apiaries.find(a => a.id === 'apiary-varroa').varroaMonitoringMethod);
     expect(savedMethod).toBe('na100pszczol');
 
-    await page.getByTestId('apiary-card').filter({ hasText: 'Pasieka Warrozy' }).locator('h3').click();
-    await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Warrozy/ })).toBeVisible();
+    await page.getByTestId('commercial-hive-view-hives').click();
+    await expect(page.getByTestId('commercial-hive-card').filter({ hasText: 'Ul Warrozy' })).toBeVisible();
     await openHive(page, 'Ul Warrozy');
     await page.getByTestId('hive-detail-tab-varroa').click();
 

@@ -86,7 +86,7 @@ async function openHive(page) {
   await page.getByTestId('apiary-card').locator('h3').click();
   await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Ramka/ })).toBeVisible();
   await page.getByTestId('commercial-hive-card').locator('h3').click();
-  await expect(page.getByRole('heading', { name: /Karta Ula: Ul Ramka/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Karta ula: Pasieka Ramka\/Ul Ramka/ })).toBeVisible();
 }
 
 test.beforeEach(async ({ page }) => {

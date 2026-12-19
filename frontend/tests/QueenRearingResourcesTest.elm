@@ -118,7 +118,7 @@ suite =
                 in
                 Expect.all
                     [ \_ -> Expect.equal QRResourcesTabFinishers next.queenRearingResourcesTab
-                    , \_ -> Expect.equal model.expandedSettingsSections next.expandedSettingsSections
+                    , \_ -> Expect.equal model.activeSettingsTab next.activeSettingsTab
                     , \_ -> Expect.equal model.queenRearingForm next.queenRearingForm
                     , \_ -> Expect.equal model.queenRearingData next.queenRearingData
                     ]

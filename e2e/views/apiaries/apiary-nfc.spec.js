@@ -31,7 +31,10 @@ test.describe('ApiaryNfcView', { annotation: [{ type: 'openspec', description: '
       await openApiariesList(page);
 
       const first = page.locator('[data-testid="apiary-card"]', { hasText: 'NFC apiary one' });
-      await first.getByRole('button', { name: 'Edytuj' }).click();
+      await first.locator('h3').click();
+      await expect(page.getByRole('heading', { name: /Pasieka: NFC apiary one/ })).toBeVisible();
+      await page.getByTestId('commercial-hive-view-settings').click();
+      await expect(page.getByTestId('apiary-settings-view')).toBeVisible();
       const linkInput = page.getByRole('textbox', { name: 'Link NFC pasieczyska' });
       const apiaryId = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')).apiaries.find(a => a.name === 'NFC apiary one').id);
       await expect(linkInput).toHaveValue(new RegExp(`#apiary/${apiaryId}$`));

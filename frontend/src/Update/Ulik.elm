@@ -7,9 +7,11 @@ import ModelSync exposing (..)
 import Navigation exposing (NavigationHistoryMode(..), applyNavigation)
 import Ports exposing (..)
 import Types.Core exposing (..)
+import Update.Apiary exposing (initApiaryDraft)
 import Types.Language exposing (..)
 import Types.Helpers exposing (..)
 import Types.TrutowskZapotrzebowanie
+import Types.Ulik exposing (..)
 
 
 updateUlik : Msg -> Model -> Maybe ( Model, Cmd Msg )
@@ -22,6 +24,12 @@ updateUlik msg model =
         ToggleUlikActionRequiredOnly ->
             Just
                 ( { model | ulikActionRequiredOnly = not model.ulikActionRequiredOnly }, Cmd.none )
+
+        SetUlikDetailTab tab ->
+            Just ( { model | ulikDetailTab = tab }, Cmd.none )
+
+        SetActiveUlikChamber maybeChamber ->
+            Just ( { model | activeUlikChamber = maybeChamber }, Cmd.none )
 
         OpenNewUlikModal ->
             Just
@@ -39,6 +47,10 @@ updateUlik msg model =
             Just
                 ( { model | newUlikHiveType = ht }, Cmd.none )
 
+        UpdateNewUlikChambers n ->
+            Just
+                ( { model | newUlikChambers = n }, Cmd.none )
+
         SubmitCreateUlik apiaryId ->
             Just
                 (if String.isEmpty (String.trim model.newUlikName) then
@@ -47,7 +59,7 @@ updateUlik msg model =
                 else
                     ( { model | showNewUlikModal = False, newUlikError = Nothing }
                     , Cmd.batch
-                        [ jsCreateUlik { apiaryId = apiaryId, name = model.newUlikName, hiveType = model.newUlikHiveType }
+                        [ jsCreateUlik { apiaryId = apiaryId, name = model.newUlikName, hiveType = model.newUlikHiveType, chambers = List.map encodeChamber (defaultChambers model.newUlikChambers) }
                         , trackFeatureUsedCmd "mating_hives" "create_mating_hive"
                         ]
                     )
@@ -382,31 +394,40 @@ updateUlik msg model =
 
         ToggleMatingSubView subView ->
             Just
-                (case subView of
-                    MatingSubViewSettings ->
-                        let
-                            apiaryId =
-                                case model.viewState of
-                                    UlikListView info ->
-                                        info.apiaryId
+                (let
+                    apiaryId =
+                        case model.viewState of
+                            UlikListView info ->
+                                info.apiaryId
 
-                                    _ ->
-                                        ""
-                        in
+                            _ ->
+                                ""
+
+                    draftMatches =
+                        Maybe.map .id model.showEditApiaryModal == Just apiaryId
+                 in
+                 case subView of
+                    MatingSubViewSettings ->
                         case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
                             Just apiary ->
-                                ( { model
-                                    | matingApiarySubView = subView
-                                    , showEditApiaryModal = Just apiary
-                                    , editApiaryNameInput = apiary.name
-                                  }
-                                , Cmd.none )
+                                if draftMatches then
+                                    ( { model | matingApiarySubView = subView }, Cmd.none )
+
+                                else
+                                    ( initApiaryDraft apiary { model | matingApiarySubView = subView }, Cmd.none )
 
                             Nothing ->
                                 ( model, Cmd.none )
 
                     MatingSubViewUliki ->
-                        ( { model | matingApiarySubView = subView, showEditApiaryModal = Nothing }, Cmd.none )
+                        ( (if draftMatches then
+                            { model | matingApiarySubView = subView }
+
+                           else
+                            { model | matingApiarySubView = subView, showEditApiaryModal = Nothing }
+                          )
+                        , Cmd.none
+                        )
                 )
 
         SubmitUlikModal apiaryId ulikId modalType ->

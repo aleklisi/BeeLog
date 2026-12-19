@@ -34,12 +34,6 @@ test.describe('UlikDetailView', { annotation: [{ type: 'openspec', description: 
       // Wejdź do szczegółów uliku
       await page.click('text=Ulik Opalitkowy');
       await expect(page.locator('text=Aktualny stan: (B) Bezmatek')).toBeVisible();
-      const queenToggle = page.getByTestId('ulik-section-toggle-settings');
-      await expect(page.locator('[data-testid^="ulik-section-toggle-"]')).toHaveCount(1);
-      await expect(queenToggle).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.getByTestId('ulik-section-content-settings')).toBeHidden();
-      await queenToggle.click();
-      await expect(queenToggle).toHaveAttribute('aria-expanded', 'true');
 
       // Poddaj matkę nieunasiennioną z opalitkiem = Tak
       await page.click('text=➕ Poddano matkę nieunasiennioną (N)');
@@ -49,7 +43,7 @@ test.describe('UlikDetailView', { annotation: [{ type: 'openspec', description: 
       await page.click('button:has-text("Zapisz")');
 
       await expect(page.locator('text=Aktualny stan: (N) Matka nieunasienniona')).toBeVisible();
-      await expect(page.locator('text=Opalit Żółty #123')).toBeVisible();
+      await expect(page.locator('text=Opalit 🟡 Żółty #123')).toBeVisible();
     });
 
   test('11. Edytowalna lista ras i linii matek oraz wybór w uliku weselnym', async ({ page }) => {
@@ -67,7 +61,7 @@ test.describe('UlikDetailView', { annotation: [{ type: 'openspec', description: 
       await page.getByTestId('main-menu-toggle').click();
       await page.click('button:has-text("⚙️ Ustawienia")');
       await expect(page.locator('text=⚙️ Ustawienia')).toBeVisible();
-      await page.getByTestId('settings-section-toggle-trutowiska').click();
+      await page.getByTestId('settings-tab-mating-apiaries').click();
 
       // Dodaj nową rasę/linię matek
       await page.fill('input[placeholder="Nowa rasa/linia (np. car. Galicja)"]', 'car. Testowa Linia');
@@ -93,7 +87,7 @@ test.describe('UlikDetailView', { annotation: [{ type: 'openspec', description: 
 
       // Wejdź w ulik, zaznacz że jest matka i wybierz dodaną rasę
       await page.click('text=Ulik Wybór Rasy');
-      await page.getByTestId('ulik-section-toggle-settings').click();
+      await page.getByTestId('ulik-detail-tab-settings').click();
       await page.selectOption('select:has-text("Tak")', { value: 'true' });
       await page.selectOption('select:has-text("car. Galicja")', { value: 'car. Testowa Linia' });
       await expect(page.locator('select:has-text("car. Testowa Linia")')).toHaveValue('car. Testowa Linia');
@@ -133,7 +127,7 @@ test.describe('UlikDetailView', { annotation: [{ type: 'openspec', description: 
 
       // Wejdź w szczegóły uliku
       await page.click('text=Ulik Szczegóły Move');
-      await expect(page.locator('text=Ulik Weselny: Ulik Szczegóły Move')).toBeVisible();
+      await expect(page.locator('text=Karta ula: Trutowisko Src/Ulik Szczegóły Move')).toBeVisible();
 
       // Kliknij przycisk zmiany pasieczyska w szczegółach uliku
       await page.getByTestId('MoveMatingHive').click();
@@ -193,7 +187,7 @@ test.describe('UlikDetailView', { annotation: [{ type: 'openspec', description: 
 
       // Otwórz szczegóły uliku w Trutowisko Cel
       await page.click('text=Ulik Powrót Test');
-      await expect(page.locator('text=Ulik Weselny: Ulik Powrót Test')).toBeVisible();
+      await expect(page.locator('text=Karta ula: Trutowisko Cel/Ulik Powrót Test')).toBeVisible();
 
       // Kliknij przycisk "← Powrót" i sprawdź, czy wracamy do Trutowisko Cel (a nie Źródło)
       await page.click('button:has-text("← Powrót")');
@@ -330,18 +324,21 @@ test.describe('UlikDetailView', { annotation: [{ type: 'openspec', description: 
     await expect(page.getByTestId('timeline-intro-marker')).toBeVisible();
 
     // Walidacja daty w przyszłości
-    await page.getByTestId('ulik-section-toggle-settings').click();
+    await page.getByTestId('ulik-detail-tab-settings').click();
     await page.getByTestId('ulik-queen-introduced-at').fill('2026-06-20');
     await expect(page.getByTestId('intro-date-validation-error')).toBeVisible();
 
     // Szybkie ustawienie na dzisiaj
     await page.getByTestId('set-intro-today-btn').click();
     await expect(page.getByTestId('intro-date-validation-error')).toHaveCount(0);
+    await page.getByTestId('ulik-detail-tab-main').click();
     await expect(page.getByTestId('ulik-operational-summary')).toContainText('Data podłożenia matki: 2026-06-15');
     await expect(page.locator('text=Ustawiono datę podłożenia matki: 2026-06-15')).toBeVisible();
 
     // Wyczyszczenie daty
+    await page.getByTestId('ulik-detail-tab-settings').click();
     await page.getByTestId('clear-intro-date-btn').click();
+    await page.getByTestId('ulik-detail-tab-main').click();
     await expect(page.getByTestId('ulik-operational-summary')).toContainText('Data podłożenia matki: brak danych');
   });
 

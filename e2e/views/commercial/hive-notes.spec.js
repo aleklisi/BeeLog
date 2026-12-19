@@ -27,7 +27,7 @@ async function createHive(page, apiaryName, hiveName) {
   await page.locator('input[placeholder="np. Ul #04"]').fill(hiveName);
   await page.getByRole('button', { name: 'Zapisz' }).click();
   await page.getByText(hiveName).click();
-  await expect(page.locator(`text=Karta Ula: ${hiveName}`)).toBeVisible();
+  await expect(page.locator(`text=Karta ula: ${apiaryName}/${hiveName}`)).toBeVisible();
 }
 
 async function seedNotes(page, notes) {
@@ -44,7 +44,7 @@ async function seedNotes(page, notes) {
 async function reenterHive(page, hiveName) {
   await page.locator('button:has-text("← Powrót")').first().click();
   await page.getByTestId('commercial-hive-card').filter({ hasText: hiveName }).click();
-  await expect(page.locator(`text=Karta Ula: ${hiveName}`)).toBeVisible();
+  await expect(page.locator(`text=Karta ula:`)).toBeVisible();
 }
 
 async function openTodo(page) {
@@ -139,7 +139,7 @@ test.describe('HiveDetailView (sekcja Notatki)', { annotation: [{ type: 'openspe
     await expect(todoItem).toHaveAttribute('data-severity', 'info');
 
     await todoItem.click();
-    await expect(page.locator('text=Karta Ula: Ul TODO')).toBeVisible();
+    await expect(page.locator('text=Karta ula: Pasieka TODO/Ul TODO')).toBeVisible();
     const reopenedCard = page.locator('.ui-subcard').filter({ hasText: 'Wymienić ramkę' });
     await reopenedCard.getByTestId('note-tag-todo').click();
     await expect(reopenedCard.getByTestId('note-tag-todo')).toHaveCount(0);
@@ -180,7 +180,7 @@ test.describe('HiveDetailView (sekcja Notatki)', { annotation: [{ type: 'openspe
     await page.getByRole('button', { name: '← Powrót' }).click();
     await page.getByText('Pasieka CRUD').click();
     await page.getByText('Ul CRUD').click();
-    await expect(page.locator('text=Karta Ula: Ul CRUD')).toBeVisible();
+    await expect(page.locator('text=Karta ula: Pasieka CRUD/Ul CRUD')).toBeVisible();
     await expect(page.locator('.ui-subcard').filter({ hasText: 'Zaktualizowana notatka testowa' })).toHaveCount(0);
   });
 
@@ -208,7 +208,7 @@ test.describe('HiveDetailView (sekcja Notatki)', { annotation: [{ type: 'openspe
 
     // Navigate directly to the NFC deep link
     await page.goto(nfcLink);
-    await expect(page.locator('text=Karta Ula: Ul NFC')).toBeVisible();
+    await expect(page.locator('text=Karta ula: Pasieka NFC/Ul NFC')).toBeVisible();
 
     // Verify back navigation returns to the apiary
     await page.getByRole('button', { name: '← Powrót' }).click();

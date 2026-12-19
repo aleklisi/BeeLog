@@ -25,9 +25,9 @@ test.describe('MainNavigation', { annotation: [{ type: 'openspec', description: 
       await page.getByRole('button', { name: '🏢 Pasieczyska towarowe' }).click();
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-      await page.getByTestId('settings-section-toggle-trutowiska').click();
+      await page.getByTestId('settings-tab-mating-apiaries').click();
       await page.getByTestId('mating-apiaries-toggle').click({ noWaitAfter: true });
-      await expect(page.getByRole('heading', { name: 'Pasieczyska towarowe' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: '⚙️ Ustawienia' })).toBeVisible();
       await page.getByTestId('main-menu-toggle').click();
       await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).not.toContainText('Trutowiska');
       await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).toContainText('Pasieczyska towarowe');
@@ -40,10 +40,7 @@ test.describe('MainNavigation', { annotation: [{ type: 'openspec', description: 
         await page.getByTestId('main-menu-toggle').click();
       }
       await settingsBtn.click();
-      const matingSettingsSection = page.getByTestId('settings-section-toggle-trutowiska');
-      if ((await matingSettingsSection.getAttribute('aria-expanded')) !== 'true') {
-        await matingSettingsSection.click();
-      }
+      await page.getByTestId('settings-tab-mating-apiaries').click();
       const matingToggle = page.getByTestId('mating-apiaries-toggle');
       await expect(matingToggle).toBeVisible();
       await matingToggle.evaluate(element => element.click());
@@ -64,9 +61,9 @@ test.describe('MainNavigation', { annotation: [{ type: 'openspec', description: 
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
 
-      await page.getByTestId('settings-section-toggle-queen-rearing').click();
+      await page.getByTestId('settings-tab-queen-rearing').click();
       await page.getByTestId('queen-rearing-toggle').check();
-      await page.getByTestId('settings-section-toggle-trutowiska').click();
+      await page.getByTestId('settings-tab-mating-apiaries').click();
       await page.getByTestId('mating-apiaries-toggle').click();
       await expect(page.getByRole('heading', { name: 'Pasieczyska towarowe' })).toBeVisible();
 
@@ -75,11 +72,11 @@ test.describe('MainNavigation', { annotation: [{ type: 'openspec', description: 
       await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'settings-test-user', email: 'settings@beelog.test' }));
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-      await page.getByTestId('settings-section-toggle-queen-rearing').click();
+      await page.getByTestId('settings-tab-queen-rearing').click();
       await expect(page.getByTestId('queen-rearing-toggle')).toBeChecked();
-      await page.getByTestId('settings-section-toggle-trutowiska').click();
+      await page.getByTestId('settings-tab-mating-apiaries').click();
       await expect(page.getByTestId('mating-apiaries-toggle')).not.toBeChecked();
-      await page.getByTestId('settings-section-toggle-pasieczyska').click();
+      await page.getByTestId('settings-tab-commercial-apiaries').click();
       await expect(page.getByTestId('commercial-apiaries-toggle')).toBeChecked();
 
       await page.getByTestId('main-menu-toggle').click();
@@ -107,7 +104,7 @@ test.describe('MainNavigation', { annotation: [{ type: 'openspec', description: 
       expect(itemBoxes.every((y, index) => index === 0 || y > itemBoxes[index - 1])).toBe(true);
 
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-      await page.getByTestId('settings-section-toggle-queen-rearing').click();
+      await page.getByTestId('settings-tab-queen-rearing').click();
       await page.getByTestId('queen-rearing-toggle').check();
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '👑 Hodowla matek' }).click();
@@ -121,7 +118,7 @@ test.describe('MainNavigation', { annotation: [{ type: 'openspec', description: 
 
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-      await page.getByTestId('settings-section-toggle-ogolne').click();
+      await page.getByTestId('settings-tab-general').click();
       await page.getByTestId('language-select').selectOption('en');
       await page.getByTestId('main-menu-toggle').click();
 

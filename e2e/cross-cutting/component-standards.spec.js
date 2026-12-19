@@ -40,12 +40,11 @@ test.describe('Unified component and button standards', { annotation: [{ type: '
     await expect(page.locator('text=Pasieka Standard')).toBeVisible();
 
     const card = page.getByTestId('apiary-card').filter({ hasText: 'Pasieka Standard' });
-    const editBtn = card.locator('button[title="Edytuj"]');
     const deleteBtn = card.locator('button[title="Usuń"]');
-    await expect(editBtn).toHaveClass(/ui-btn-primary/);
     await expect(deleteBtn).toHaveClass(/ui-btn-destructive/);
 
-    await editBtn.click();
+    await card.locator('h3').click();
+    await page.getByTestId('commercial-hive-view-settings').click();
     await page.evaluate(() => {
       window.app.ports.webNfcSupportReceived.send(true);
       window.app.ports.nfcOperationReceived.send('writing');
@@ -55,7 +54,10 @@ test.describe('Unified component and button standards', { annotation: [{ type: '
     await expect(nfcWrite).toContainText(/Zapisuję|Writing/);
     await expect(nfcWrite).toHaveAttribute('aria-disabled', 'true');
     await expect(nfcWrite).toHaveAttribute('aria-busy', 'true');
-    await page.getByRole('button', { name: 'Anuluj' }).click();
+    const settingsSaveBtn = page.getByTestId('apiary-settings-view').getByRole('button', { name: 'Zapisz' });
+    await expect(settingsSaveBtn).toHaveClass(/save-action/);
+    await page.getByTestId('apiary-settings-view').getByRole('button', { name: 'Anuluj' }).click();
+    await page.getByRole('button', { name: '← Powrót' }).click();
 
     await deleteBtn.click();
     const confirmDelete = page.getByRole('button', { name: 'Potwierdź usunięcie' });

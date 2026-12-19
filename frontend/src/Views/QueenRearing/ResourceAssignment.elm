@@ -12,6 +12,7 @@ import String
 import Types.Core exposing (..)
 import Types.QueenRearing as QueenRearing
 import Views.QueenRearing.Shared as Shared
+import Ui.Components as Ui
 
 
 resourceAssignmentSectionView : CommonTranslations -> Model -> QueenRearing.RepeatingBatch -> Html Msg
@@ -217,13 +218,9 @@ resourceAssignmentSectionView t model batch =
 
           else
             text ""
-        , button
-            [ type_ "button"
-            , onClick (AssignRearingBatchResources batch.id)
+        , Ui.actionButton Ui.Primary
+            [ onClick (AssignRearingBatchResources batch.id)
             , attribute "data-testid" ("qr-save-resources-" ++ batch.id)
-            , style "padding" "8px 12px"
-            , style "margin" "4px 0"
-            , style "cursor" "pointer"
             ]
             [ text (tr "Save resource assignment" "Zapisz przypisanie zasobów") ]
         ]

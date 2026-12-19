@@ -38,14 +38,15 @@ test.describe('UlikListView', { annotation: [{ type: 'openspec', description: 'o
 
       // Wejdź do szczegółów uliku
       await page.click('text=Ulik 1');
-      await expect(page.locator('text=Ulik Weselny: Ulik 1')).toBeVisible();
-      await page.getByTestId('ulik-section-toggle-settings').click();
+      await expect(page.locator('text=Karta ula: Trutowisko Testowe/Ulik 1')).toBeVisible();
+      await page.getByTestId('ulik-detail-tab-settings').click();
 
       // Test dat spodziewanego wygryzienia i unasiennienia (+12 dni)
       await page.fill('input[type="date"]', '2026-11-01');
       await expect(page.locator('input[type="date"]').nth(1)).toHaveValue('2026-11-13');
 
       // Test przejść stanów
+      await page.getByTestId('ulik-detail-tab-main').click();
       await expect(page.locator('text=Aktualny stan: (B) Bezmatek')).toBeVisible();
       await expect(page.getByTestId('mating-hive-current-status')).toHaveCSS('background-color', 'rgb(231, 76, 60)');
       await page.click('text=➕ Poddano matecznik (M)');
@@ -218,7 +219,7 @@ test.describe('UlikListView', { annotation: [{ type: 'openspec', description: 'o
 
       // 6. Nawigacja do uliku i powrót (brak modyfikacji danych)
       await page.getByText('Ulik PNU Deadline').click();
-      await expect(page.getByText('Ulik Weselny: Ulik PNU Deadline')).toBeVisible();
+      await expect(page.getByText('Karta ula: Trutowisko Filtr Akcji/Ulik PNU Deadline')).toBeVisible();
       await page.getByRole('button', { name: '← Powrót' }).click();
       await expect(page.getByText('Trutowisko: Trutowisko Filtr Akcji')).toBeVisible();
 
@@ -324,7 +325,7 @@ test.describe('UlikListView', { annotation: [{ type: 'openspec', description: 'o
 
       // Wejdź w szczegóły uliku żeby pobrać NFC link
       await page.click('text=Ulik do Przeniesienia');
-      await page.getByTestId('ulik-section-toggle-settings').click();
+      await page.getByTestId('ulik-detail-tab-settings').click();
       const nfcInput = page.locator('label:has-text("Link do NFC:") + div input[readonly]');
       await expect(nfcInput).toBeVisible();
       const originalNfcLink = await nfcInput.inputValue();
@@ -355,7 +356,7 @@ test.describe('UlikListView', { annotation: [{ type: 'openspec', description: 'o
 
       // Wejdź w szczegóły ulika w nowym trutowisku i zweryfikuj, że link NFC nie uległ zmianie
       await page.click('text=Ulik do Przeniesienia');
-      await page.getByTestId('ulik-section-toggle-settings').click();
+      await page.getByTestId('ulik-detail-tab-settings').click();
       await expect(nfcInput).toBeVisible();
       const movedNfcLink = await nfcInput.inputValue();
       expect(movedNfcLink).toEqual(originalNfcLink);

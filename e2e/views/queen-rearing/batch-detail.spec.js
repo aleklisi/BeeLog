@@ -14,7 +14,7 @@ test.describe('QueenRearingBatchView', { annotation: [{ type: 'openspec', descri
 
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-      await page.getByTestId('settings-section-toggle-queen-rearing').click();
+      await page.getByTestId('settings-tab-queen-rearing').click();
       await page.getByTestId('queen-rearing-toggle').check();
       await page.getByTestId('main-menu-toggle').click();
       await expect(page.getByRole('navigation', { name: 'Nawigacja główna' })).toContainText('Hodowla matek');
@@ -148,7 +148,7 @@ test.describe('QueenRearingBatchView', { annotation: [{ type: 'openspec', descri
 
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-    await page.getByTestId('settings-section-toggle-queen-rearing').click();
+    await page.getByTestId('settings-tab-queen-rearing').click();
     await page.getByTestId('queen-rearing-toggle').check();
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();

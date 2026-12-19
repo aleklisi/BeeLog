@@ -17,26 +17,100 @@ body {
 }
 
 /* ==========================================================================
+   Design Tokens (CSS Custom Properties)
+   ========================================================================== */
+
+:root {
+    /* Spacing scale */
+    --space-xs: 0.25rem;     /* 4px */
+    --space-sm: 0.375rem;    /* 6px */
+    --space-md: 0.5rem;      /* 8px */
+    --space-lg: 0.625rem;    /* 10px */
+    --space-xl: 0.75rem;     /* 12px */
+    --space-2xl: 1rem;       /* 16px */
+    --space-3xl: 1.25rem;    /* 20px */
+    --space-4xl: 1.5rem;     /* 24px */
+    --space-5xl: 2rem;       /* 32px */
+
+    /* Border radius */
+    --radius-sm: 0.25rem;    /* 4px */
+    --radius-md: 0.375rem;   /* 6px */
+    --radius-lg: 0.5rem;     /* 8px */
+    --radius-xl: 0.75rem;    /* 12px */
+    --radius-full: 9999px;
+
+    /* Shadows */
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.08);
+    --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.12);
+    --shadow-xl: 0 10px 25px rgba(0, 0, 0, 0.2);
+
+    /* Control heights */
+    --control-height-sm: 36px;   /* compact buttons */
+    --control-height-md: 44px;   /* standard buttons, inputs */
+    --control-height-lg: 48px;   /* large buttons, mating state buttons */
+
+    /* Typography */
+    --text-xs: 0.75rem;      /* 12px */
+    --text-sm: 0.875rem;     /* 14px */
+    --text-base: 1rem;       /* 16px */
+    --text-lg: 1.125rem;     /* 18px */
+    --text-xl: 1.25rem;      /* 20px */
+    --text-2xl: 1.5rem;      /* 24px */
+
+    --font-weight-normal: 400;
+    --font-weight-medium: 500;
+    --font-weight-semibold: 600;
+    --font-weight-bold: 700;
+
+    /* Focus ring */
+    --focus-ring-color: #84cc16;
+    --focus-ring-width: 3px;
+    --focus-ring-offset: 2px;
+
+    /* Transitions */
+    --transition-fast: 0.15s ease;
+    --transition-normal: 0.2s ease;
+
+    /* Z-index layers */
+    --z-dropdown: 100;
+    --z-sticky: 200;
+    --z-fixed: 300;
+    --z-modal-backdrop: 1000;
+    --z-modal: 1001;
+    --z-popover: 1100;
+    --z-tooltip: 1200;
+}
+
+/* Dark mode adjustments for tokens that need it */
+.dark {
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+    --shadow-md: 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 4px 12px rgba(0, 0, 0, 0.4);
+    --shadow-xl: 0 10px 25px rgba(0, 0, 0, 0.5);
+}
+
+/* ==========================================================================
    Unified Component & Button Standards
    ========================================================================== */
 
 /* Base button layout and accessible focus treatment */
 .ui-btn,
-button:not(.korpus-action):not(.note-tag-chip):not(.note-tag-add-btn):not(.note-tag-picker-close):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
+button:not(.korpus-action):not(.note-tag-chip):not(.note-tag-add-btn):not(.note-tag-picker-close):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]):not(.qr-calendar-event-btn) {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-transparent px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
     cursor: pointer;
 }
 
 /* Fallback primary green for plain <button> without explicit role class */
-button:not(.korpus-action):not(.note-tag-chip):not(.note-tag-add-btn):not(.note-tag-picker-close):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
-    background-color: #166534 !important;
-    border-color: #14532d !important;
+button:not(.korpus-action):not(.note-tag-chip):not(.note-tag-add-btn):not(.note-tag-picker-close):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]):not(.qr-calendar-event-btn) {
+    background-color: #2563eb !important;
+    border-color: #1d4ed8 !important;
     color: #ffffff !important;
 }
 
-.dark button:not(.korpus-action):not(.note-tag-chip):not(.note-tag-add-btn):not(.note-tag-picker-close):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]) {
-    background-color: #15803d !important;
-    border-color: #4ade80 !important;
+.dark button:not(.korpus-action):not(.note-tag-chip):not(.note-tag-add-btn):not(.note-tag-picker-close):not(.secondary-action):not(.destructive-action):not(.settings-primary-action):not(.settings-secondary-action):not(.settings-preference-action):not(.settings-icon-destructive-action):not(.qr-custom-btn):not(.ui-btn-primary):not(.save-action):not(.ui-btn-secondary):not(.ui-btn-neutral):not(.ui-btn-destructive):not(.ui-btn-nfc):not(.ui-btn-voice):not(.ui-btn-menu-item):not(.ui-btn-link):not([data-testid="delete-account"]):not([class*="mating-state-"]):not([style*="background" i][style*="none"]):not(.qr-calendar-event-btn) {
+    background-color: #3b82f6 !important;
+    border-color: #60a5fa !important;
     color: #ffffff !important;
 }
 
@@ -45,8 +119,8 @@ button.ui-btn-primary,
 button.settings-primary-action,
 button.settings-preference-action {
     @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-md border px-4 py-2.5 text-sm font-semibold shadow-sm transition-all focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50;
-    background-color: #166534 !important;
-    border-color: #14532d !important;
+    background-color: #2563eb !important;
+    border-color: #1d4ed8 !important;
     color: #ffffff !important;
     cursor: pointer;
 }
@@ -54,27 +128,27 @@ button.settings-preference-action {
 .dark button.ui-btn-primary,
 .dark button.settings-primary-action,
 .dark button.settings-preference-action {
-    background-color: #15803d !important;
-    border-color: #4ade80 !important;
+    background-color: #3b82f6 !important;
+    border-color: #60a5fa !important;
     color: #ffffff !important;
 }
 
 /* Save and submit actions: visually prominent commit role */
 button.save-action {
     min-height: 3rem !important;
-    border: 2px solid #14532d !important;
+    border: 2px solid #1d4ed8 !important;
     padding: 0.75rem 1.25rem !important;
     font-size: 1rem !important;
     font-weight: 700 !important;
-    box-shadow: 0 4px 10px rgb(20 83 45 / 28%) !important;
-    background-color: #15803d !important;
+    box-shadow: 0 4px 10px rgb(29 78 216 / 28%) !important;
+    background-color: #2563eb !important;
     color: #ffffff !important;
 }
 
 .dark button.save-action {
-    background-color: #16a34a !important;
-    border-color: #4ade80 !important;
-    color: #052e16 !important;
+    background-color: #3b82f6 !important;
+    border-color: #60a5fa !important;
+    color: #ffffff !important;
 }
 
 button.save-action.move-action,
@@ -524,20 +598,284 @@ textarea {
     border-color: #166534;
 }
 
-.loading-spinner {
-    display: inline-block;
-    width: 22px;
-    height: 22px;
-    border: 3px solid rgba(128, 128, 128, 0.25);
-    border-top-color: #2e8b57;
-    border-radius: 50%;
-    animation: loading-spinner-rotate 0.7s linear infinite;
+/* ==========================================================================
+   New Unified Components: Tabs, Empty States, Badges, Tables/Lists
+   ========================================================================== */
+
+/* Tabs */
+.ui-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    border-bottom: 1px solid #d1d5db;
+    margin-bottom: 1.25rem;
+    overflow-x: auto;
+    scrollbar-gutter: stable;
 }
 
-@keyframes loading-spinner-rotate {
-    to {
-        transform: rotate(360deg);
-    }
+.dark .ui-tabs {
+    border-bottom-color: #374151;
+}
+
+.ui-tab {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #6b7280;
+    background-color: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+    cursor: pointer;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+    white-space: nowrap;
+}
+
+.ui-tab:hover:not(:disabled) {
+    color: #15803d;
+    background-color: #f0fdf4;
+}
+
+.dark .ui-tab:hover:not(:disabled) {
+    color: #86efac;
+    background-color: #17231b;
+}
+
+.ui-tab:focus-visible {
+    outline: 3px solid #84cc16;
+    outline-offset: 2px;
+    border-radius: 0.375rem 0.375rem 0 0;
+    z-index: 1;
+}
+
+.ui-tab[aria-selected="true"],
+.ui-tab[aria-current="page"] {
+    color: #15803d;
+    border-bottom-color: #15803d;
+}
+
+.dark .ui-tab[aria-selected="true"],
+.dark .ui-tab[aria-current="page"] {
+    color: #86efac;
+    border-bottom-color: #86efac;
+}
+
+.ui-tab:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Empty State */
+.ui-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1.5rem;
+    text-align: center;
+    color: #6b7280;
+}
+
+.dark .ui-empty-state {
+    color: #9ca3af;
+}
+
+.ui-empty-state-icon {
+    font-size: 3rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+.ui-empty-state-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    color: #1f2937;
+    margin-bottom: 0.5rem;
+}
+
+.dark .ui-empty-state-title {
+    color: #f1f5f9;
+}
+
+.ui-empty-state-description {
+    font-size: 0.875rem;
+    max-width: 20rem;
+    margin-bottom: 1.5rem;
+    line-height: 1.5;
+}
+
+.ui-empty-state-action {
+    margin-top: 0.5rem;
+}
+
+/* Badge */
+.ui-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    padding: 0.125rem 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    border-radius: 9999px;
+    background-color: #ecfccb;
+    color: #14532d;
+    border: 1px solid #bef264;
+    line-height: 1;
+    white-space: nowrap;
+}
+
+.dark .ui-badge {
+    background-color: #1f3326;
+    color: #dcfce7;
+    border-color: #365314;
+}
+
+.ui-badge-primary {
+    background-color: #dbeafe;
+    color: #1e40af;
+    border-color: #93c5fd;
+}
+
+.dark .ui-badge-primary {
+    background-color: #1e3a5f;
+    color: #93c5fd;
+    border-color: #3b82f6;
+}
+
+.ui-badge-destructive {
+    background-color: #fee2e2;
+    color: #991b1b;
+    border-color: #fca5a5;
+}
+
+.dark .ui-badge-destructive {
+    background-color: #450a0a;
+    color: #fecaca;
+    border-color: #991b1b;
+}
+
+.ui-badge-warning {
+    background-color: #fef3c7;
+    color: #92400e;
+    border-color: #fde68a;
+}
+
+.dark .ui-badge-warning {
+    background-color: #451a03;
+    color: #fde68a;
+    border-color: #f59e0b;
+}
+
+.ui-badge-info {
+    background-color: #e0e7ff;
+    color: #3730a3;
+    border-color: #c7d2fe;
+}
+
+.dark .ui-badge-info {
+    background-color: #312e81;
+    color: #c7d2fe;
+    border-color: #6366f1;
+}
+
+/* Table */
+.ui-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.ui-table th,
+.ui-table td {
+    padding: 0.75rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.dark .ui-table th,
+.dark .ui-table td {
+    border-bottom-color: #374151;
+}
+
+.ui-table th {
+    font-weight: 600;
+    color: #374151;
+    background-color: #f9fafb;
+}
+
+.dark .ui-table th {
+    color: #e2e8f0;
+    background-color: #1e293b;
+}
+
+.ui-table tbody tr:hover {
+    background-color: #f0fdf4;
+}
+
+.dark .ui-table tbody tr:hover {
+    background-color: #17231b;
+}
+
+/* List */
+.ui-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.ui-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    background-color: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    border-radius: 0.5rem;
+}
+
+.dark .ui-list-item {
+    background-color: #17231b;
+    border-color: #26402e;
+}
+
+.ui-list-item-content {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    flex: 1;
+}
+
+.ui-list-item-title {
+    font-weight: 600;
+    color: #1f2937;
+}
+
+.dark .ui-list-item-title {
+    color: #f1f5f9;
+}
+
+.ui-list-item-subtitle {
+    font-size: 0.875rem;
+    color: #6b7280;
+}
+
+.dark .ui-list-item-subtitle {
+    color: #9ca3af;
+}
+
+.ui-list-item-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
 }
 
 /* ==========================================================================

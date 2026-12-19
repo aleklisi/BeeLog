@@ -23,6 +23,7 @@ makeUlik id name state expectedHatchDate expectedMatingDate =
     , nfcLink = ""
     , order = 0
     , history = []
+    , chambers = []
     }
 
 
@@ -41,6 +42,7 @@ makeUlikWithLine id name state expectedHatchDate expectedMatingDate breedLine =
     , nfcLink = ""
     , order = 0
     , history = []
+    , chambers = []
     }
 
 

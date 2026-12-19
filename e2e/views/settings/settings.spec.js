@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'openspec/specs/settings-and-user/spec.md — Sectioned Settings and Feature Toggles' }] }, () => {
-  test('settings actions keep semantic colors and keyboard focus in both themes', async ({ page }) => {
+  test('settings tabs, actions, and keyboard focus keep semantic colors in both themes', async ({ page }) => {
       await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
       await page.reload();
       await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'settings-colors-user', email: 'colors@beelog.test' }));
@@ -16,38 +16,52 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
 
       const backButton = page.getByRole('button', { name: '← Powrót' });
       await expect(backButton).toHaveClass(/ui-btn-secondary/);
-      const generalToggle = page.getByTestId('settings-section-toggle-ogolne');
-      await expect(generalToggle).toHaveClass(/settings-secondary-action/);
-      // Section toggle must have a lime (light-green) surface in light mode
-      const lightBg = await generalToggle.evaluate(el => getComputedStyle(el).backgroundColor);
-      expect(lightBg).not.toBe('rgba(0, 0, 0, 0)');
-      expect(lightBg).not.toBe('transparent');
-      // The public-profile form precedes the collapsible sections in tab order (expand it first; collapsed by default).
-      await page.getByTestId('settings-section-toggle-public-profile').click();
-      await expect(page.getByTestId('settings-section-public-profile')).toBeVisible();
-      await page.getByRole('button', { name: 'Kopiuj link publiczny' }).focus();
-      await page.keyboard.press('Tab');
-      await expect(generalToggle).toBeFocused();
-      expect(await generalToggle.evaluate(element => getComputedStyle(element).outlineStyle)).toBe('solid');
 
-      await generalToggle.click();
+      const profileTab = page.getByTestId('settings-tab-public-profile');
+      const generalTab = page.getByTestId('settings-tab-general');
+      const commercialTab = page.getByTestId('settings-tab-commercial-apiaries');
+      await expect(profileTab).toHaveAttribute('role', 'tab');
+      await expect(profileTab).toHaveAttribute('aria-selected', 'true');
+      await expect(generalTab).toHaveAttribute('role', 'tab');
+      await expect(generalTab).toHaveAttribute('aria-selected', 'false');
+      await expect(profileTab).toHaveClass(/ui-btn-primary/);
+      await expect(generalTab).toHaveClass(/ui-btn-neutral/);
+      await expect(page.getByTestId('settings-section-public-profile')).toBeVisible();
+      await expect(page.getByTestId('settings-section-ogolne')).toHaveCount(0);
+
+      await generalTab.focus();
+      await page.keyboard.press('Tab');
+      await expect(profileTab).toBeFocused();
+      expect(await profileTab.evaluate(element => getComputedStyle(element).outlineStyle)).toBe('solid');
+
+      await generalTab.click();
+      await expect(generalTab).toHaveAttribute('aria-selected', 'true');
+      await expect(profileTab).toHaveAttribute('aria-selected', 'false');
+      await expect(page.getByTestId('settings-section-ogolne')).toBeVisible();
+      await expect(page.getByTestId('settings-section-public-profile')).toHaveCount(0);
       const themeButton = page.getByRole('button', { name: '✨ Zmień na tryb ciemny' });
-      await expect(themeButton).toHaveClass(/settings-preference-action/);
-      await page.getByTestId('settings-section-toggle-pasieczyska').click();
+      await expect(themeButton).toHaveClass(/ui-btn-primary/);
+
+      await commercialTab.click();
+      await expect(commercialTab).toHaveAttribute('aria-selected', 'true');
       const addButton = page.getByRole('button', { name: 'Dodaj' }).first();
-      await expect(addButton).toHaveClass(/settings-primary-action/);
+      await expect(addButton).toHaveClass(/ui-btn-primary/);
 
       for (const darkMode of [false, true]) {
         if (darkMode) {
-          await themeButton.click();
+          await generalTab.click();
+          await page.getByRole('button', { name: '✨ Zmień na tryb ciemny' }).click();
           await expect(page.getByRole('button', { name: '☀️ Zmień na tryb jasny' })).toBeVisible();
           await expect(page.locator('html')).toHaveClass(/dark/);
+          await commercialTab.click();
         }
         expect(await addButton.evaluate(element => getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
-        // Section toggle must have a non-transparent lime surface in both themes
-        const sectionToggleBg = await generalToggle.evaluate(el => getComputedStyle(el).backgroundColor);
-        expect(sectionToggleBg).not.toBe('rgba(0, 0, 0, 0)');
-        expect(sectionToggleBg).not.toBe('transparent');
+        const activeTabBg = await commercialTab.evaluate(el => getComputedStyle(el).backgroundColor);
+        expect(activeTabBg).not.toBe('rgba(0, 0, 0, 0)');
+        expect(activeTabBg).not.toBe('transparent');
+        const inactiveTabBg = await generalTab.evaluate(el => getComputedStyle(el).backgroundColor);
+        expect(inactiveTabBg).not.toBe('rgba(0, 0, 0, 0)');
+        expect(inactiveTabBg).not.toBe('transparent');
         const frameTypeInput = page.getByPlaceholder('Nowy rodzaj ramki (np. Dadant)');
         await frameTypeInput.focus();
         await page.keyboard.press('Tab');
@@ -59,6 +73,7 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
           await expect(page.locator('html')).not.toHaveClass(/dark/);
         }
 
+        await generalTab.click();
         await page.getByTestId('delete-account').click();
         const cancelButton = page.getByRole('button', { name: 'Anuluj' });
         await expect(cancelButton).toHaveClass(/destructive-action/);
@@ -73,7 +88,7 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
       await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'language-persistence-user', email: 'language@beelog.test' }));
       await page.getByTestId('main-menu-toggle').click();
       await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-      await page.getByTestId('settings-section-toggle-ogolne').click();
+      await page.getByTestId('settings-tab-general').click();
       await page.getByTestId('language-select').selectOption('en');
       await expect(page.getByRole('heading', { name: '⚙️ Settings' })).toBeVisible();
       await page.evaluate(() => {
@@ -105,7 +120,7 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
       await page.getByTestId('main-menu-toggle').click();
       await page.click('button:has-text("⚙️ Ustawienia")');
       await expect(page.locator('text=⚙️ Ustawienia')).toBeVisible();
-      await page.getByTestId('settings-section-toggle-ogolne').click();
+      await page.getByTestId('settings-tab-general').click();
       await expect(page.locator('[data-testid="user-email"]')).toHaveText('e2e@beelog.test');
 
       // Włącz tryb ciemny
@@ -125,74 +140,44 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
       await page.getByTestId('main-menu-toggle').click();
       await page.click('button:has-text("⚙️ Ustawienia")');
       await expect(page.locator('text=⚙️ Ustawienia')).toBeVisible();
-      await page.getByTestId('settings-section-toggle-ogolne').click();
+      await page.getByTestId('settings-tab-general').click();
       await expect(page.locator('button:has-text("☀️ Zmień na tryb jasny")')).toBeVisible();
     });
 
-  test('Collapsible Settings — domyślnie wszystkie sekcje zwinięte', async ({ page }) => {
+  test('Settings tabs — domyślna zakładka Profil publiczny i przełączanie treści', async ({ page }) => {
       await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
       await page.reload();
-      await page.evaluate(() => {
-        if (window.app && window.app.ports && window.app.ports.authStateChanged) {
-          window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
-        }
-      });
-
-      await openApiariesList(page);
-
-      // Przejdź do ustawień
-      await page.getByTestId('main-menu-toggle').click();
-      await page.click('text=⚙️ Ustawienia');
-      // Wszystkie sekcje powinny być domyślnie zwinięte
-      await expect(page.locator('[data-testid="settings-section-public-profile"]')).not.toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-ogolne"]')).not.toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-pasieczyska"]')).not.toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-warroza"]')).not.toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-trutowiska"]')).not.toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-queen-rearing"]')).not.toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-prywatnosc"]')).not.toBeVisible();
-
-      // Przyciski nagłówków mają aria-expanded="false"
-      await expect(page.locator('[data-testid="settings-section-toggle-public-profile"]')).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('[data-testid="settings-section-toggle-ogolne"]')).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('[data-testid="settings-section-toggle-pasieczyska"]')).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('[data-testid="settings-section-toggle-warroza"]')).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('[data-testid="settings-section-toggle-trutowiska"]')).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('[data-testid="settings-section-toggle-queen-rearing"]')).toHaveAttribute('aria-expanded', 'false');
-      await expect(page.locator('[data-testid="settings-section-toggle-prywatnosc"]')).toHaveAttribute('aria-expanded', 'false');
-    });
-
-  test('Collapsible Settings — zwijanie i rozwijanie sekcji', async ({ page }) => {
-      await page.evaluate(() => localStorage.removeItem('__E2E_STATE__'));
-      await page.reload();
-      await page.evaluate(() => {
-        if (window.app && window.app.ports && window.app.ports.authStateChanged) {
-          window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
-        }
-      });
-
+      await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' }));
       await openApiariesList(page);
 
       await page.getByTestId('main-menu-toggle').click();
       await page.click('text=⚙️ Ustawienia');
 
-      // Rozwiń sekcję Ogólne
-      await page.click('[data-testid="settings-section-toggle-ogolne"]');
-      await expect(page.locator('[data-testid="settings-section-ogolne"]')).toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-toggle-ogolne"]')).toHaveAttribute('aria-expanded', 'true');
-      // Ikona ∧ powinna być widoczna w rozwiniętym nagłówku
-      await expect(page.locator('[data-testid="settings-section-toggle-ogolne"]')).toContainText('∧');
+      const tabs = page.locator('[role="tablist"] [role="tab"]');
+      await expect(tabs).toHaveCount(6);
+      await expect(tabs).toHaveText(['Ogólne', 'Profil publiczny', 'Pasieczyska towarowe', 'Monitorowanie warrozy', 'Hodowla matek', 'Trutowiska']);
+      await expect(page.getByTestId('settings-tab-public-profile')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByTestId('settings-tab-general')).toHaveAttribute('aria-selected', 'false');
+      await expect(page.getByTestId('settings-section-public-profile')).toBeVisible();
+      await expect(page.getByTestId('settings-section-ogolne')).toHaveCount(0);
 
-      // Rozwiń sekcję Trutowiska bez wpływu na pozostałe sekcje
-      await page.click('[data-testid="settings-section-toggle-trutowiska"]');
-      await expect(page.locator('[data-testid="settings-section-trutowiska"]')).toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-pasieczyska"]')).not.toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-ogolne"]')).toBeVisible();
-      // Zwiń sekcję Trutowiska
-      await page.click('[data-testid="settings-section-toggle-trutowiska"]');
-      await expect(page.locator('[data-testid="settings-section-trutowiska"]')).not.toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-pasieczyska"]')).not.toBeVisible();
-      await expect(page.locator('[data-testid="settings-section-ogolne"]')).toBeVisible();
+      await page.getByTestId('settings-tab-general').click();
+      await expect(page.getByTestId('settings-tab-general')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByTestId('settings-tab-public-profile')).toHaveAttribute('aria-selected', 'false');
+      await expect(page.getByTestId('settings-section-ogolne')).toBeVisible();
+      await expect(page.getByTestId('settings-section-public-profile')).toHaveCount(0);
+      await expect(page.getByTestId('settings-section-prywatnosc')).toBeVisible();
+
+      await page.getByTestId('settings-tab-varroa-monitoring').click();
+      await expect(page.getByTestId('settings-section-warroza')).toBeVisible();
+      await expect(page.getByTestId('settings-section-ogolne')).toHaveCount(0);
+
+      // Powrót do listy i ponowne otwarcie ustawień resetuje zakładkę do Profilu publicznego.
+      await page.getByRole('button', { name: '← Powrót' }).click();
+      await page.getByTestId('main-menu-toggle').click();
+      await page.click('text=⚙️ Ustawienia');
+      await expect(page.getByTestId('settings-tab-public-profile')).toHaveAttribute('aria-selected', 'true');
+      await expect(page.getByTestId('settings-section-public-profile')).toBeVisible();
     });
 
   test('hatching-to-mating threshold from settings propagates to transition dates (NEW-07)', async ({ page }) => {
@@ -206,7 +191,7 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'threshold-user', email: 'threshold@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-    await page.getByTestId('settings-section-toggle-trutowiska').click();
+    await page.getByTestId('settings-tab-mating-apiaries').click();
     const hatchInput = page.locator('xpath=//h3[contains(.,"Liczba dni od spodziewanego wygryzienia")]/following::input[@type="number"][1]');
     await expect(hatchInput).toHaveValue('20');
     await page.getByTestId('main-menu-toggle').click();
@@ -230,7 +215,7 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'frames-user', email: 'frames@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-    await page.getByTestId('settings-section-toggle-pasieczyska').click();
+    await page.getByTestId('settings-tab-commercial-apiaries').click();
     await page.locator('input[placeholder="Nowy rodzaj ramki (np. Dadant)"]').fill('Ramka NEW09');
     await page.getByRole('button', { name: 'Dodaj', exact: true }).click();
     await expect(page.getByText('Ramka NEW09')).toBeVisible();
@@ -252,21 +237,21 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
 
-    const varroaToggleHeader = page.getByTestId('settings-section-toggle-warroza');
-    await expect(varroaToggleHeader).toContainText('Monitorowanie warrozy');
-    await expect(varroaToggleHeader).toHaveAttribute('aria-expanded', 'false');
+    const varroaTab = page.getByTestId('settings-tab-varroa-monitoring');
+    await expect(varroaTab).toContainText('Monitorowanie warrozy');
+    await expect(varroaTab).toHaveAttribute('aria-selected', 'false');
     await expect(page.getByTestId('settings-section-warroza')).toHaveCount(0);
     await expect(page.getByTestId('varroa-monitoring-toggle')).toHaveCount(0);
 
-    // Rozwinięcie sekcji pasieczysk towarowych nie pokazuje przełącznika warrozy.
-    await page.getByTestId('settings-section-toggle-pasieczyska').click();
+    // Zakładka pasieczysk towarowych nie pokazuje przełącznika warrozy.
+    await page.getByTestId('settings-tab-commercial-apiaries').click();
     await expect(page.getByTestId('settings-section-pasieczyska')).toBeVisible();
     await expect(page.getByTestId('varroa-monitoring-toggle')).toHaveCount(0);
 
-    // Dopiero własna sekcja zawiera przełącznik.
-    await varroaToggleHeader.click();
+    // Dopiero własna zakładka zawiera przełącznik.
+    await varroaTab.click();
     await expect(page.getByTestId('settings-section-warroza')).toBeVisible();
-    await expect(varroaToggleHeader).toHaveAttribute('aria-expanded', 'true');
+    await expect(varroaTab).toHaveAttribute('aria-selected', 'true');
     const toggle = page.getByTestId('varroa-monitoring-toggle');
     await expect(toggle).not.toBeChecked();
     await expect(toggle).toBeEnabled();
@@ -296,7 +281,7 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'thresholds-user', email: 'thresholds@beelog.test' }));
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: language === 'en' ? '⚙️ Settings' : '⚙️ Ustawienia' }).click();
-    await page.getByTestId('settings-section-toggle-warroza').click();
+    await page.getByTestId('settings-tab-varroa-monitoring').click();
     await expect(page.getByTestId('varroa-thresholds-editor')).toBeVisible();
   }
 
@@ -322,7 +307,7 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
     await openApiariesList(page);
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-    await page.getByTestId('settings-section-toggle-warroza').click();
+    await page.getByTestId('settings-tab-varroa-monitoring').click();
     await page.getByTestId('varroa-thresholds-toggle-osyp').click();
     await expect(page.getByTestId('varroa-threshold-input-osyp-safe-6')).toHaveValue('2,7');
   });

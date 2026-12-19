@@ -6,6 +6,7 @@ import Html.Events exposing (..)
 import I18n.Common exposing (CommonTranslations)
 import Types.Core exposing (..)
 import Types.Language exposing (..)
+import Ui.Components as Ui
 
 publicHeaderView : CommonTranslations -> Model -> Html Msg
 publicHeaderView t model =
@@ -95,5 +96,5 @@ publicHeaderView t model =
             text ""
 
           else
-            a [ href "/login", attribute "data-public-path" "/login", style "display" "inline-flex", style "align-items" "center", style "justify-content" "center", style "min-height" "44px", style "min-width" "44px", style "padding" "0 16px", style "border-radius" "6px", style "font-weight" "600", style "font-size" "0.875rem", style "text-decoration" "none", style "color" "#ffffff", style "background-color" loginButtonBg, style "white-space" "nowrap", attribute "data-testid" "public-login-button" ] [ text (if english then "Sign in" else "Zaloguj się") ]
+            a [ href "/login", attribute "data-public-path" "/login", class "ui-btn ui-btn-primary", attribute "data-testid" "public-login-button" ] [ text (if english then "Sign in" else "Zaloguj się") ]
         ]

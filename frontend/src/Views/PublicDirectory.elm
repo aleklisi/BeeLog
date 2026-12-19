@@ -7,6 +7,7 @@ import I18n.Common exposing (CommonTranslations)
 import ApiaryMap
 import Types.Core exposing (..)
 import Types.Language exposing (..)
+import Ui.Components as Ui
 
 publicDirectoryView : Model -> Html Msg
 publicDirectoryView model =
@@ -33,7 +34,7 @@ publicDirectoryView model =
             p [ attribute "role" "status", attribute "aria-live" "polite" ] [ text (if english then "Loading apiaries…" else "Ładowanie pasiek…") ]
 
         errorContent error =
-            div [ attribute "role" "alert" ] [ p [] [ text error ], button [ class "min-h-11 rounded-md border px-4 py-2", onClick (NavigatePublicPath "/nasze-pasieki") ] [ text (if english then "Retry" else "Ponów") ] ]
+            div [ attribute "role" "alert" ] [ p [] [ text error ], Ui.actionButton Ui.Secondary [ onClick (NavigatePublicPath "/nasze-pasieki") ] [ text (if english then "Retry" else "Ponów") ] ]
 
         emptyContent =
             p [ class "rounded-lg bg-slate-100 p-6 text-center dark:bg-slate-800", attribute "data-testid" "public-directory-empty" ] [ text (if english then "No published apiary profiles yet. Please check back later." else "Nie ma jeszcze opublikowanych profili. Zajrzyj ponownie później.") ]

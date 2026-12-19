@@ -86,13 +86,7 @@ queenAvailabilityView t model =
                    )
 
         secondaryBtnClass =
-            "qr-custom-btn min-h-10 px-3 py-2 text-sm font-medium rounded-md border transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 "
-                ++ (if model.darkMode then
-                        "border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700 focus-visible:outline-emerald-400"
-
-                    else
-                        "border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 focus-visible:outline-emerald-700"
-                   )
+            "ui-btn ui-btn-secondary"
 
         statusLabel status =
             case status of
@@ -214,7 +208,7 @@ queenAvailabilityView t model =
                 , td [ class "px-3 py-2.5 text-right font-mono text-sm font-semibold" ]
                     [ text (String.fromInt row.totalCount) ]
                 , td [ class "px-3 py-2.5 text-right whitespace-nowrap" ]
-                    [ button
+                    [ Ui.compactButton Ui.Secondary
                         [ type_ "button"
                         , onClick (ToggleQueenRearingAvailabilityRow rKey)
                         , attribute "aria-expanded"
@@ -225,15 +219,6 @@ queenAvailabilityView t model =
                                 "false"
                             )
                         , attribute "data-testid" "qr-availability-row-toggle"
-                        , class
-                            ("qr-custom-btn min-h-9 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 "
-                                ++ (if model.darkMode then
-                                        "border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700 focus-visible:outline-emerald-400"
-
-                                    else
-                                        "border-slate-300 bg-white text-slate-700 hover:bg-slate-100 focus-visible:outline-emerald-700"
-                                   )
-                            )
                         ]
                         [ text
                             (if isExpanded then
@@ -325,11 +310,9 @@ queenAvailabilityView t model =
                     [ text titleText ]
                 , p [ class (mutedTextClass ++ " mb-3") ] [ text bodyText ]
                 , if showClearLines then
-                    button
-                        [ type_ "button"
-                        , onClick ClearQueenRearingAvailabilityLines
+                    Ui.actionButton Ui.Primary
+                        [ onClick ClearQueenRearingAvailabilityLines
                         , attribute "data-testid" "qr-availability-empty-clear-lines"
-                        , class "qr-custom-btn min-h-10 px-4 py-2 text-sm font-medium rounded-md transition-colors cursor-pointer bg-emerald-700 hover:bg-emerald-800 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                         ]
                         [ text (tText "Show all lines" "Pokaż wszystkie linie") ]
 
@@ -360,9 +343,8 @@ queenAvailabilityView t model =
                     [ attribute "data-testid" "qr-availability-back" ]
                     (SetQueenRearingSubView QRSubViewList)
                     (tText "← Batch list" "← Lista serii")
-                , button
-                    [ type_ "button"
-                    , onClick ExportQueenRearingAvailability
+                , Ui.actionButton Ui.Primary
+                    [ onClick ExportQueenRearingAvailability
                     , disabled exportEmpty
                     , attribute "aria-disabled"
                         (if exportEmpty then
@@ -379,15 +361,6 @@ queenAvailabilityView t model =
                             tText "Export visible availability to CSV" "Eksportuj widoczną dostępność do CSV"
                         )
                     , attribute "data-testid" "qr-availability-export-csv"
-                    , class
-                        ("qr-custom-btn min-h-10 rounded-md border px-3 py-2 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60 "
-                            ++ (if model.darkMode then
-                                    "border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700"
-
-                                else
-                                    "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                               )
-                        )
                     ]
                     [ text (tText "Export CSV" "Eksportuj CSV") ]
                 ]
@@ -426,11 +399,9 @@ queenAvailabilityView t model =
                     )
                     []
                 ]
-            , button
-                [ type_ "button"
-                , onClick ResetQueenRearingAvailabilityFilters
+            , Ui.actionButton Ui.Secondary
+                [ onClick ResetQueenRearingAvailabilityFilters
                 , attribute "data-testid" "qr-availability-reset-btn"
-                , class secondaryBtnClass
                 ]
                 [ text (tText "Reset (30 days)" "Resetuj (30 dni)") ]
             ]
@@ -503,15 +474,12 @@ queenAvailabilityView t model =
                                 , attribute "data-testid" "qr-availability-line-chip"
                                 , attribute "data-line" line
                                 , class
-                                    ("qr-custom-btn min-h-10 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 "
+                                    ("ui-btn ui-btn-sm "
                                         ++ (if selected then
-                                                "border-emerald-700 bg-emerald-700 text-white"
-
-                                            else if model.darkMode then
-                                                "border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700"
+                                                "ui-btn-primary"
 
                                             else
-                                                "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                                                "ui-btn-secondary"
                                            )
                                     )
                                 ]

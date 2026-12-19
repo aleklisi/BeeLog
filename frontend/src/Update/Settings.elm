@@ -304,31 +304,9 @@ updateSettings msg model =
             Just
                 ( { model | menuExpanded = not model.menuExpanded }, Cmd.none )
 
-        ToggleSettingsSection section ->
+        SwitchSettingsTab tab ->
             Just
-                (let
-                    newExpanded =
-                        if List.member section model.expandedSettingsSections then
-                            List.filter (\s -> s /= section) model.expandedSettingsSections
-
-                        else
-                            section :: model.expandedSettingsSections
-
-                    collapsingVarroa =
-                        section == SectionMonitorowanieWarrozy && List.member section model.expandedSettingsSections
-                in
-                ( { model
-                    | expandedSettingsSections = newExpanded
-                    , varroaThresholdTablesExpanded =
-                        if collapsingVarroa then
-                            []
-
-                        else
-                            model.varroaThresholdTablesExpanded
-                  }
-                , Cmd.none
-                )
-                )
+                ( { model | activeSettingsTab = tab }, Cmd.none )
 
         ToggleHiveSection section ->
             Just
@@ -732,6 +710,33 @@ updateSettings msg model =
 
                     newModel =
                         { model | maxUlikHistoryLimit = val }
+
+                    cmd =
+                        case model.authState of
+                            LoggedIn user ->
+                                saveSettings user newModel
+
+                            _ ->
+                                Cmd.none
+                 in
+                 ( newModel, cmd )
+                )
+
+        UpdateDefaultUlikChambers n ->
+            Just
+                (let
+                    val =
+                        if n < 1 then
+                            1
+
+                        else if n > 4 then
+                            4
+
+                        else
+                            n
+
+                    newModel =
+                        { model | defaultUlikChambers = val }
 
                     cmd =
                         case model.authState of

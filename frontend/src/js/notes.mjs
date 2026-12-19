@@ -663,7 +663,110 @@ app.ports.jsLoadPollenCollections.subscribe(async ({ apiaryId }) => {
     }
 });
 
+function parseHarvestNoteText(text) {
+    // Minimal parser for [BeeLog akcja ula] notes with [AKCJA] Miodobranie
+    // Returns { date, frames } or null
+    const lines = String(text || '').split('\n');
+    if (!lines.some(l => l.trim() === '[BeeLog akcja ula]')) return null;
+    if (!lines.some(l => l.trim() === '[AKCJA] Miodobranie' || l.trim() === '[AKCJA] Honey harvest')) return null;
+    let date = null;
+    let frames = null;
+    for (const line of lines) {
+        const trimmed = line.trim();
+        const d = trimmed.match(/^\[DATA\]\s+(.+)$/);
+        if (d) {
+            const match = d[1].match(/(\d{4}-\d{2}-\d{2})/);
+            if (match) date = match[1];
+        }
+        const f = trimmed.match(/^\[RAMEK\]\s+(.+)$/);
+        if (f) {
+            const match = f[1].trim().match(/(\d+)/);
+            if (match) frames = parseInt(match[1], 10);
+        }
+    }
+    if (date && frames !== null && !isNaN(frames)) {
+        return { date: date, frames: frames };
+    }
+    return null;
+}
+
+
 const loadedVarroaTreatmentsApiaries = new Set();
+
+
+app.ports.jsLoadHarvestCollections.subscribe(async ({ apiaryId }) => {
+    if (window.__E2E__) {
+        const state = getE2EState();
+        const hives = state.hives && state.hives[apiaryId] ? state.hives[apiaryId] : [];
+        const resultHives = [];
+        let ignoredCount = 0;
+        for (const hive of hives) {
+            const hiveNotes = state.notes && state.notes[hive.id] ? state.notes[hive.id] : [];
+            const harvestNotes = hiveNotes.filter(n => typeof n.text === 'string' && n.text.includes('[BeeLog akcja ula]') && (n.text.includes('[AKCJA] Miodobranie') || n.text.includes('[AKCJA] Honey harvest')));
+            const entries = [];
+            for (const note of harvestNotes) {
+                const parsed = parseHarvestNoteText(note.text);
+                if (parsed) {
+                    entries.push({ date: parsed.date, frames: parsed.frames });
+                } else {
+                    ignoredCount++;
+                }
+            }
+            // Aggregate multiple entries per day
+            const byDate = {};
+            for (const entry of entries) {
+                if (byDate[entry.date]) {
+                    byDate[entry.date] += entry.frames;
+                } else {
+                    byDate[entry.date] = entry.frames;
+                }
+            }
+            const aggregatedEntries = Object.keys(byDate).map(date => ({ date, frames: byDate[date] }));
+            resultHives.push({ hiveId: hive.id, hiveName: hive.name, entries: aggregatedEntries });
+        }
+        app.ports.harvestCollectionsReceived.send({ apiaryId, hives: resultHives, ignoredCount: ignoredCount });
+        return;
+    }
+    try {
+        const hivesSnap = await getDocs(query(collection(db, "hives"), where("apiaryId", "==", apiaryId)));
+        trackReads(hivesSnap.size);
+        const apiaryHives = [];
+        hivesSnap.forEach((docSnap) => {
+            const data = docSnap.data();
+            apiaryHives.push({ id: docSnap.id, name: data.name || "" });
+        });
+        const resultHives = [];
+        let ignoredCount = 0;
+        for (const hive of apiaryHives) {
+            const notesSnap = await getDocs(collection(db, "hives", hive.id, "notes"));
+            trackReads(notesSnap.size);
+            const entries = [];
+            notesSnap.forEach((noteSnap) => {
+                const data = noteSnap.data();
+                const parsed = parseHarvestNoteText(data.text || "");
+                if (parsed) {
+                    entries.push({ date: parsed.date, frames: parsed.frames });
+                } else {
+                    ignoredCount++;
+                }
+            });
+            // Aggregate multiple entries per day
+            const byDate = {};
+            for (const entry of entries) {
+                if (byDate[entry.date]) {
+                    byDate[entry.date] += entry.frames;
+                } else {
+                    byDate[entry.date] = entry.frames;
+                }
+            }
+            const aggregatedEntries = Object.keys(byDate).map(date => ({ date, frames: byDate[date] }));
+            resultHives.push({ hiveId: hive.id, hiveName: hive.name, entries: aggregatedEntries });
+        }
+        app.ports.harvestCollectionsReceived.send({ apiaryId, hives: resultHives, ignoredCount: ignoredCount });
+    } catch (error) {
+        app.ports.operationError.send(error.message);
+    }
+});
 
 if (app.ports?.jsLoadVarroaTreatments) {
     app.ports.jsLoadVarroaTreatments.subscribe(async ({ apiaryId }) => {

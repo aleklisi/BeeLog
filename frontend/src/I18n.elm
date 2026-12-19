@@ -54,7 +54,7 @@ translationsFor language =
         wrapUlikDetail raw =
             { raw | localize = chainLocalize language raw.localize commonRaw.localize, back = commonRaw.back, moveMatingHive = commonRaw.moveMatingHive }
         wrapMatingApiary raw =
-            { raw | localize = chainLocalize language raw.localize commonRaw.localize, back = commonRaw.back, delete = commonRaw.delete, edit = commonRaw.edit, moveMatingHive = commonRaw.moveMatingHive }
+            { raw | localize = chainLocalize language raw.localize commonRaw.localize, back = commonRaw.back, delete = commonRaw.delete, moveMatingHive = commonRaw.moveMatingHive }
         wrapCommercialHives raw =
             { raw | localize = chainLocalize language raw.localize commonRaw.localize, back = commonRaw.back, delete = commonRaw.delete, frameType = commonRaw.frameType }
         wrapSettings raw =

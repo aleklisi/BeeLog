@@ -59,7 +59,17 @@ localizeCommon : Language -> String -> String
 localizeCommon language value =
     case language of
         PL ->
-            value
+            case value of
+                "Biały opalitek" -> "⚪ Biały opalitek"
+                "Biały" -> "⚪ Biały"
+                "Żółty" -> "🟡 Żółty"
+                "Czerwony" -> "🔴 Czerwony"
+                "Zielony" -> "🟢 Zielony"
+                "Niebieski" -> "🔵 Niebieski"
+                "Czarny" -> "⚫ Czarny"
+                "Nie / Czarny opalitek" -> "❗Brak matki"
+                _ ->
+                    value
 
         EN ->
             case value of
@@ -79,6 +89,8 @@ localizeCommon language value =
                 "Czerwony" -> "🔴 Red"
                 "Zielony" -> "🟢 Green"
                 "Niebieski" -> "🔵 Blue"
+                "Czarny" -> "⚫ Black"
+                "Nie / Czarny opalitek" -> "❗ No queen"
                 "Stan: " -> "Status: "
                 "Teraz: " -> "Now: "
                 "Wygryz.: " -> "Emergence: "

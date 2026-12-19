@@ -57,6 +57,7 @@ baseUlik =
     , nfcLink = ""
     , order = 0
     , history = []
+    , chambers = []
     }
 
 

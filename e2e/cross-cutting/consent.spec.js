@@ -106,7 +106,7 @@ test.describe('PrivacyAndConsent', { annotation: [{ type: 'openspec', descriptio
     await openApiariesList(page);
     await page.getByTestId('main-menu-toggle').click();
     await page.getByText('⚙️ Ustawienia').click();
-    await page.getByTestId('settings-section-toggle-prywatnosc').click();
+    await page.getByTestId('settings-tab-general').click();
     await expect(page.getByTestId('settings-section-prywatnosc')).toBeVisible();
   });
 
@@ -127,7 +127,7 @@ test.describe('PrivacyAndConsent', { annotation: [{ type: 'openspec', descriptio
     await openApiariesList(page);
     await page.getByTestId('main-menu-toggle').click();
     await page.getByText('⚙️ Ustawienia').click();
-    await page.getByTestId('settings-section-toggle-prywatnosc').click();
+    await page.getByTestId('settings-tab-general').click();
     await page.getByTestId('open-privacy-policy').click();
     await expect(page.getByTestId('privacy-policy-modal')).toBeVisible();
     await page.getByTestId('close-privacy-policy-btn').click();
@@ -151,7 +151,7 @@ test.describe('PrivacyAndConsent', { annotation: [{ type: 'openspec', descriptio
     await openApiariesList(page);
     await page.getByTestId('main-menu-toggle').click();
     await page.getByText('⚙️ Ustawienia').click();
-    await page.getByTestId('settings-section-toggle-prywatnosc').click();
+    await page.getByTestId('settings-tab-general').click();
     const toggle = page.getByTestId('analytics-toggle');
     await expect(toggle).not.toBeChecked();
     await toggle.click();
@@ -214,7 +214,7 @@ test.describe('PrivacyAndConsent', { annotation: [{ type: 'openspec', descriptio
     await openApiariesList(page);
     await page.getByTestId('main-menu-toggle').click();
     await page.getByText('⚙️ Ustawienia').click();
-    await page.getByTestId('settings-section-toggle-prywatnosc').click();
+    await page.getByTestId('settings-tab-general').click();
 
     await expect.poll(async () => page.evaluate(() => window.__beelogAnalyticsState)).toEqual({
       initialized: false,

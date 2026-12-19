@@ -5,16 +5,17 @@ import Expect
 import Html.Attributes as Attr
 import I18n exposing (translationsFor)
 import Main exposing (Flags, init, update)
+import Navigation exposing (navigateToView)
 import Test exposing (..)
 import Test.Html.Query as Query
 import Test.Html.Selector as Selector
 import Types.Core exposing (..)
 import Types.Language exposing (Language(..))
-import Types.Ulik exposing (UlikWeselny)
 import Types.User exposing (AuthState(..), User)
 import Url
 import Views.ApiaryList exposing (apiariesView)
 import Views.PasieczyskoTowarowe exposing (hiveListView)
+import Views.Settings exposing (settingsView)
 import Views.Trutowisko exposing (ulikListView)
 
 
@@ -72,16 +73,32 @@ baseMatingApiary =
     , apiaryType = "trutowisko"
     , adminId = "user-1"
     , nfcLink = ""
-    , order = 0
+    , order = 1
     , hiveCount = 0
     , ulikCount = 1
     , ulikStateCounts = Dict.empty
     , frameTypeCounts = Dict.empty
-    , uliki = [ { id = "ulik-1", apiaryId = "apiary-2", name = "Ulik 1", hiveType = "Mini plus", hasQueen = False, queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, state = "bezmatek", expectedHatchDate = "", expectedMatingDate = "", queenIntroducedAt = Nothing, nfcLink = "", order = 0, history = [] } ]
+    , uliki =
+        [ { id = "ulik-1"
+          , apiaryId = "apiary-2"
+          , name = "Ulik 1"
+          , hiveType = "Mini plus"
+          , hasQueen = False
+          , queen = { breedLine = "", hasOpalit = False, color = "", number = "" }
+          , state = "bezmatek"
+          , expectedHatchDate = ""
+          , expectedMatingDate = ""
+          , queenIntroducedAt = Nothing
+          , nfcLink = ""
+          , order = 0
+          , history = []
+          , chambers = []
+          }
+        ]
     , hives = []
-    , varroaMonitoringMethod = ""
-    , pollenBottomTrapIntervalDays = 0
-    , pollenTopTrapIntervalDays = 0
+    , varroaMonitoringMethod = "osyp"
+    , pollenBottomTrapIntervalDays = 2
+    , pollenTopTrapIntervalDays = 7
     , pollenTrappingEnabled = False
     }
 
@@ -94,6 +111,7 @@ baseModel =
     in
     { model
         | authState = LoggedIn baseUser
+        , viewState = HiveListView { apiaryId = "apiary-1", apiaryName = "Pasieka 1" }
         , language = PL
         , apiaries = [ baseCommercialApiary, baseMatingApiary ]
         , uliki = baseMatingApiary.uliki
@@ -107,6 +125,23 @@ baseModel =
     }
 
 
+baseMatingModel : Model
+baseMatingModel =
+    { baseModel
+        | viewState = UlikListView { apiaryId = "apiary-2", apiaryName = "Trutowisko 1" }
+    }
+
+
+renderSettings : Model -> Query.Single Msg
+renderSettings model =
+    renderSettingsWith PL model
+
+
+renderSettingsWith : Language -> Model -> Query.Single Msg
+renderSettingsWith language model =
+    settingsView (translationsFor language).settings baseUser model |> Query.fromHtml
+
+
 testId : String -> Selector.Selector
 testId id =
     Selector.attribute (Attr.attribute "data-testid" id)
@@ -114,7 +149,12 @@ testId id =
 
 renderHiveList : Model -> Query.Single Msg
 renderHiveList model =
-    hiveListView (translationsFor PL).commercialHives baseUser { apiaryId = "apiary-1", apiaryName = "Pasieka 1" } model |> Query.fromHtml
+    renderHiveListWith PL model
+
+
+renderHiveListWith : Language -> Model -> Query.Single Msg
+renderHiveListWith language model =
+    hiveListView (translationsFor language).commercialHives baseUser { apiaryId = "apiary-1", apiaryName = "Pasieka 1" } model |> Query.fromHtml
 
 
 renderApiaryList : Model -> Query.Single Msg
@@ -124,7 +164,98 @@ renderApiaryList model =
 
 renderMatingHiveList : Model -> Query.Single Msg
 renderMatingHiveList model =
-    ulikListView (translationsFor PL).matingApiary baseUser { apiaryId = "apiary-2", apiaryName = "Trutowisko 1" } model |> Query.fromHtml
+    renderMatingHiveListWith PL model
+
+
+renderMatingHiveListWith : Language -> Model -> Query.Single Msg
+renderMatingHiveListWith language model =
+    ulikListView (translationsFor language).matingApiary baseUser { apiaryId = "apiary-2", apiaryName = "Trutowisko 1" } model |> Query.fromHtml
+
+
+tabButtons : Query.Single Msg -> Query.Multiple Msg
+tabButtons q =
+    Query.findAll [ Selector.class "settings-tab" ] q
+
+
+settingsTabButtons : Query.Single Msg -> Query.Multiple Msg
+settingsTabButtons q =
+    Query.findAll [ Selector.attribute (Attr.attribute "role" "tab") ] q
+
+
+expectTabAt : Int -> String -> Query.Single Msg -> Expect.Expectation
+expectTabAt index id q =
+    tabButtons q |> Query.index index |> Query.has [ testId id ]
+
+
+expectTabCount : Int -> Query.Single Msg -> Expect.Expectation
+expectTabCount expected q =
+    tabButtons q |> Query.count (Expect.equal expected)
+
+
+expectTabLabel : String -> String -> Query.Single Msg -> Expect.Expectation
+expectTabLabel id expectedText q =
+    q |> Query.find [ testId id ] |> Query.has [ Selector.text expectedText ]
+
+
+expectSettingsTabAt : Int -> String -> Query.Single Msg -> Expect.Expectation
+expectSettingsTabAt index id q =
+    settingsTabButtons q |> Query.index index |> Query.has [ testId id ]
+
+
+expectSettingsTabCount : Int -> Query.Single Msg -> Expect.Expectation
+expectSettingsTabCount expected q =
+    settingsTabButtons q |> Query.count (Expect.equal expected)
+
+
+expectSettingsTabLabel : String -> String -> Query.Single Msg -> Expect.Expectation
+expectSettingsTabLabel id expectedText q =
+    q |> Query.find [ testId id ] |> Query.has [ Selector.text expectedText ]
+
+
+applyMsg : Msg -> Model -> Model
+applyMsg msg model =
+    Tuple.first (update msg model)
+
+
+openCommercialSettings : Model -> Model
+openCommercialSettings model =
+    applyMsg (ToggleCommercialSubView "apiary-1" CHSubViewSettings) model
+
+
+openMatingSettings : Model -> Model
+openMatingSettings model =
+    applyMsg (ToggleMatingSubView MatingSubViewSettings) model
+
+
+commercialApiaryIn : Model -> Maybe Apiary
+commercialApiaryIn model =
+    List.head (List.filter (\a -> a.id == "apiary-1") model.apiaries)
+
+
+matingApiaryIn : Model -> Maybe Apiary
+matingApiaryIn model =
+    List.head (List.filter (\a -> a.id == "apiary-2") model.apiaries)
+
+
+withCommercialPollen : Bool -> Model -> Model
+withCommercialPollen enabled model =
+    { model
+        | apiaries =
+            List.map
+                (\a ->
+                    if a.id == "apiary-1" then
+                        { a | pollenTrappingEnabled = enabled }
+
+                    else
+                        a
+                )
+                model.apiaries
+    }
+
+
+errorMessage : String
+errorMessage =
+    "Interwał opróżniania poławiacza musi być liczbą całkowitą większą lub równą 1."
 
 
 suite : Test
@@ -135,128 +266,713 @@ suite =
                 \_ ->
                     renderHiveList baseModel
                         |> Expect.all
-                            [ \q -> Query.has [ testId "commercial-hive-view-hives", Selector.attribute (Attr.attribute "aria-pressed" "true") ] q
-                            , \q -> Query.has [ testId "commercial-hive-view-settings", Selector.attribute (Attr.attribute "aria-pressed" "false") ] q
-                            , \q -> Query.has [ testId "commercial-hive-view-zbor", Selector.attribute (Attr.attribute "aria-pressed" "false") ] q
+                            [ \q -> q |> Query.find [ testId "commercial-hive-view-hives" ] |> Query.has [ Selector.attribute (Attr.attribute "aria-pressed" "true") ]
+                            , \q -> q |> Query.find [ testId "commercial-hive-view-varroa" ] |> Query.has [ Selector.attribute (Attr.attribute "aria-pressed" "false") ]
+                            , \q -> q |> Query.find [ testId "commercial-hive-view-pollen" ] |> Query.has [ Selector.attribute (Attr.attribute "aria-pressed" "false") ]
+                            , \q -> q |> Query.find [ testId "commercial-hive-view-settings" ] |> Query.has [ Selector.attribute (Attr.attribute "aria-pressed" "false") ]
+                            , \q -> q |> Query.find [ testId "commercial-hive-view-zbor" ] |> Query.has [ Selector.attribute (Attr.attribute "aria-pressed" "false") ]
                             ]
             , test "tab order is Ule, Monitorowanie warrozy, Poławianie pyłku, Ustawienia, Zbor" <|
                 \_ ->
                     renderHiveList baseModel
                         |> Expect.all
-                            [ \q -> Query.has [ testId "commercial-hive-view-hives" ] q
-                            , \q -> Query.has [ testId "commercial-hive-view-varroa" ] q
+                            [ \q -> expectTabCount 5 q
+                            , \q -> expectTabAt 0 "commercial-hive-view-hives" q
+                            , \q -> expectTabAt 1 "commercial-hive-view-varroa" q
+                            , \q -> expectTabAt 2 "commercial-hive-view-pollen" q
+                            , \q -> expectTabAt 3 "commercial-hive-view-settings" q
+                            , \q -> expectTabAt 4 "commercial-hive-view-zbor" q
+                            ]
+            , test "tab labels are Polish" <|
+                \_ ->
+                    renderHiveList baseModel
+                        |> Expect.all
+                            [ \q -> expectTabLabel "commercial-hive-view-hives" "Ule" q
+                            , \q -> expectTabLabel "commercial-hive-view-varroa" "Monitorowanie warrozy" q
+                            , \q -> expectTabLabel "commercial-hive-view-pollen" "Poławianie pyłku" q
+                            , \q -> expectTabLabel "commercial-hive-view-settings" "Ustawienia" q
+                            , \q -> expectTabLabel "commercial-hive-view-zbor" "Zbiór" q
+                            ]
+            , test "hides varroa tab when global monitoring is off while Settings and Zbor stay visible" <|
+                \_ ->
+                    let
+                        model = { baseModel | enableVarroaMonitoring = False }
+                    in
+                    renderHiveList model
+                        |> Expect.all
+                            [ \q -> expectTabCount 4 q
+                            , \q -> Query.hasNot [ testId "commercial-hive-view-varroa" ] q
                             , \q -> Query.has [ testId "commercial-hive-view-pollen" ] q
                             , \q -> Query.has [ testId "commercial-hive-view-settings" ] q
                             , \q -> Query.has [ testId "commercial-hive-view-zbor" ] q
                             ]
-            , test "settings tab is always visible" <|
+            , test "hides pollen tab when pollen trapping is disabled while Settings and Zbor stay visible" <|
                 \_ ->
-                    renderHiveList baseModel
+                    withCommercialPollen False baseModel
+                        |> renderHiveList
                         |> Expect.all
-                            [ \q -> Query.has [ testId "commercial-hive-view-settings" ] q
+                            [ \q -> expectTabCount 4 q
+                            , \q -> Query.has [ testId "commercial-hive-view-varroa" ] q
+                            , \q -> Query.hasNot [ testId "commercial-hive-view-pollen" ] q
+                            , \q -> Query.has [ testId "commercial-hive-view-settings" ] q
                             , \q -> Query.has [ testId "commercial-hive-view-zbor" ] q
                             ]
-            ]
-        , describe "Zbor placeholder"
-            [ test "Zbor tab shows placeholder message" <|
+            , test "hides both conditional tabs when both features are disabled" <|
                 \_ ->
                     let
-                        model = { baseModel | commercialHiveSubView = CHSubViewZbor }
+                        model =
+                            withCommercialPollen False { baseModel | enableVarroaMonitoring = False }
                     in
                     renderHiveList model
                         |> Expect.all
-                            [ \q -> Query.has [ Selector.text "Funkcja w przygotowaniu" ] q
-                            , \q -> Query.hasNot [ testId "apiary-pollen-bottom-interval" ] q
+                            [ \q -> expectTabCount 3 q
+                            , \q -> expectTabAt 0 "commercial-hive-view-hives" q
+                            , \q -> expectTabAt 1 "commercial-hive-view-settings" q
+                            , \q -> expectTabAt 2 "commercial-hive-view-zbor" q
                             ]
-            , test "Zbor placeholder does not contain form or save button" <|
+            , test "English labels are rendered for all tabs" <|
                 \_ ->
                     let
-                        model = { baseModel | commercialHiveSubView = CHSubViewZbor }
+                        model = { baseModel | language = EN }
                     in
-                    renderHiveList model
+                    renderHiveListWith EN model
                         |> Expect.all
-                            [ \q -> Query.hasNot [ Selector.attribute (Attr.attribute "type" "submit") ] q
-                            , \q -> Query.hasNot [ Selector.attribute (Attr.attribute "aria-label" "Zapisz") ] q
+                            [ \q -> expectTabCount 5 q
+                            , \q -> expectTabLabel "commercial-hive-view-hives" "Hives" q
+                            , \q -> expectTabLabel "commercial-hive-view-varroa" "Varroa monitoring" q
+                            , \q -> expectTabLabel "commercial-hive-view-pollen" "Pollen collection" q
+                            , \q -> expectTabLabel "commercial-hive-view-settings" "Settings" q
+                            , \q -> expectTabLabel "commercial-hive-view-zbor" "Harvest" q
                             ]
             ]
         , describe "commercial apiary settings tab"
-            [ test "settings tab shows name, varroa method, pollen toggle, NFC, Cancel/Save" <|
+            [ test "clicking Settings initializes draft from saved apiary without saving" <|
+                \_ ->
+                    let
+                        model = openCommercialSettings baseModel
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal CHSubViewSettings m.commercialHiveSubView
+                        , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.showEditApiaryModal)
+                        , \m -> Expect.equal "Pasieka 1" m.editApiaryNameInput
+                        , \m -> Expect.equal "osyp" m.editApiaryVarroaMethodInput
+                        , \m -> Expect.equal "7" m.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "14" m.editApiaryPollenTopInput
+                        , \m -> Expect.equal True m.editApiaryPollenTrappingEnabled
+                        , \m -> Expect.equal Nothing m.editApiaryPollenError
+                        , \m -> Expect.equal baseModel.apiaries m.apiaries
+                        ]
+                        model
+            , test "settings tab renders full form with intervals, NFC and actions" <|
+                \_ ->
+                    openCommercialSettings baseModel
+                        |> renderHiveList
+                        |> Expect.all
+                            [ \q -> Query.has [ testId "apiary-settings-view" ] q
+                            , \q -> Query.has [ Selector.text "Ustawienia pasieczyska" ] q
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Nazwa pasieczyska:") ] q
+                            , \q -> Query.has [ testId "apiary-varroa-method" ] q
+                            , \q -> q |> Query.find [ testId "apiary-pollen-trapping-toggle" ] |> Query.has [ Selector.checked True ]
+                            , \q -> Query.has [ testId "apiary-pollen-bottom-interval" ] q
+                            , \q -> Query.has [ testId "apiary-pollen-top-interval" ] q
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Link NFC pasieczyska") ] q
+                            , \q -> Query.has [ Selector.text "Anuluj" ] q
+                            , \q -> Query.has [ Selector.text "Zapisz" ] q
+                            , \q -> Query.hasNot [ testId "commercial-hive-view-hives", Selector.class "ui-card" ] q
+                            ]
+            , test "settings tab hides interval fields when pollen trapping is disabled" <|
                 \_ ->
                     let
                         model =
-                            { baseModel
-                                | commercialHiveSubView = CHSubViewSettings
-                                , showEditApiaryModal = Just baseCommercialApiary
-                                , editApiaryNameInput = "Pasieka 1"
-                                , editApiaryVarroaMethodInput = "osyp"
-                                , editApiaryPollenTrappingEnabled = True
+                            applyMsg (UpdateEditApiaryPollenTrappingEnabled False) (openCommercialSettings baseModel)
+                    in
+                    renderHiveList model
+                        |> Expect.all
+                            [ \q -> q |> Query.find [ testId "apiary-pollen-trapping-toggle" ] |> Query.has [ Selector.checked False ]
+                            , \q -> Query.hasNot [ testId "apiary-pollen-bottom-interval" ] q
+                            , \q -> Query.hasNot [ testId "apiary-pollen-top-interval" ] q
+                            , \q -> Query.has [ testId "apiary-settings-view" ] q
+                            ]
+            , test "settings tab renders translated English labels" <|
+                \_ ->
+                    let
+                        model =
+                            openCommercialSettings { baseModel | language = EN }
+                    in
+                    renderHiveListWith EN model
+                        |> Expect.all
+                            [ \q -> Query.has [ Selector.text "Apiary settings" ] q
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Apiary name:") ] q
+                            , \q -> Query.has [ Selector.text "Varroa measurement method" ] q
+                            , \q -> Query.has [ Selector.text "Enable pollen trapping" ] q
+                            , \q -> Query.has [ Selector.text "How often to empty the bottom-mounted pollen trap (days)" ] q
+                            , \q -> Query.has [ Selector.text "How often to empty the top-mounted pollen trap (days)" ] q
+                            , \q -> Query.has [ Selector.text "Cancel" ] q
+                            , \q -> Query.has [ Selector.text "Save" ] q
+                            ]
+            , test "invalid interval on enabled pollen shows validation error and does not save" <|
+                \_ ->
+                    let
+                        checkInvalid value =
+                            let
+                                model =
+                                    applyMsg SubmitUpdateApiary
+                                        (applyMsg (UpdateEditApiaryPollenBottomInput value)
+                                            (openCommercialSettings baseModel)
+                                        )
+                            in
+                            Expect.all
+                                [ \m -> Expect.equal (Just errorMessage) m.editApiaryPollenError
+                                , \m -> Expect.equal baseModel.apiaries m.apiaries
+                                , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.showEditApiaryModal)
+                                , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id (commercialApiaryIn m))
+                                , \m -> Expect.equal value m.editApiaryPollenBottomInput
+                                , \m -> Expect.equal CHSubViewSettings m.commercialHiveSubView
+                                ]
+                                model
+                    in
+                    Expect.all (List.map (\value () -> checkInvalid value) [ "", "0", "-2", "1.5", "abc" ]) ()
+            , test "saving settings updates apiary fields and stays on settings tab" <|
+                \_ ->
+                    let
+                        model =
+                            openCommercialSettings baseModel
+                                |> applyMsg (UpdateEditApiaryNameInput "Pasieka Nowa")
+                                |> applyMsg (UpdateEditApiaryVarroaMethodInput "na100pszczol")
+                                |> applyMsg (UpdateEditApiaryPollenBottomInput "3")
+                                |> applyMsg (UpdateEditApiaryPollenTopInput "10")
+                                |> applyMsg SubmitUpdateApiary
+
+                        savedApiary =
+                            commercialApiaryIn model
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal CHSubViewSettings m.commercialHiveSubView
+                        , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.showEditApiaryModal)
+                        , \m -> Expect.equal Nothing m.editApiaryPollenError
+                        , \m -> Expect.equal (Just "Pasieka Nowa") (Maybe.map .name savedApiary)
+                        , \m -> Expect.equal (Just "na100pszczol") (Maybe.map .varroaMonitoringMethod savedApiary)
+                        , \m -> Expect.equal (Just 3) (Maybe.map .pollenBottomTrapIntervalDays savedApiary)
+                        , \m -> Expect.equal (Just 10) (Maybe.map .pollenTopTrapIntervalDays savedApiary)
+                        , \m -> Expect.equal (Just True) (Maybe.map .pollenTrappingEnabled savedApiary)
+                        , \m -> Expect.equal "3" m.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "10" m.editApiaryPollenTopInput
+                        ]
+                        model
+            , test "saving with pollen disabled preserves intervals without validating hidden inputs" <|
+                \_ ->
+                    let
+                        model =
+                            openCommercialSettings baseModel
+                                |> applyMsg (UpdateEditApiaryPollenTrappingEnabled False)
+                                |> applyMsg (UpdateEditApiaryPollenBottomInput "abc")
+                                |> applyMsg (UpdateEditApiaryPollenTopInput "")
+                                |> applyMsg SubmitUpdateApiary
+
+                        savedApiary =
+                            commercialApiaryIn model
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal Nothing m.editApiaryPollenError
+                        , \m -> Expect.equal (Just False) (Maybe.map .pollenTrappingEnabled savedApiary)
+                        , \m -> Expect.equal (Just 7) (Maybe.map .pollenBottomTrapIntervalDays savedApiary)
+                        , \m -> Expect.equal (Just 14) (Maybe.map .pollenTopTrapIntervalDays savedApiary)
+                        , \m -> Expect.equal "7" m.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "14" m.editApiaryPollenTopInput
+                        , \m -> Expect.equal CHSubViewSettings m.commercialHiveSubView
+                        ]
+                        model
+            , test "validation error is rendered in the settings tab" <|
+                \_ ->
+                    let
+                        model =
+                            openCommercialSettings baseModel
+                                |> applyMsg (UpdateEditApiaryPollenBottomInput "0")
+                                |> applyMsg SubmitUpdateApiary
+                    in
+                    renderHiveList model
+                        |> Expect.all
+                            [ \q -> Query.has [ testId "apiary-pollen-interval-error" ] q
+                            , \q -> Query.has [ Selector.text errorMessage ] q
+                            ]
+            , test "cancel reloads saved values and does not change apiary data" <|
+                \_ ->
+                    let
+                        model =
+                            openCommercialSettings baseModel
+                                |> applyMsg (UpdateEditApiaryNameInput "Szkic")
+                                |> applyMsg (UpdateEditApiaryPollenBottomInput "9")
+                                |> applyMsg (UpdateEditApiaryPollenTrappingEnabled False)
+                                |> applyMsg CloseEditApiaryModal
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal baseModel.apiaries m.apiaries
+                        , \m -> Expect.equal CHSubViewSettings m.commercialHiveSubView
+                        , \m -> Expect.equal (Just "Pasieka 1") (Maybe.map .name m.showEditApiaryModal)
+                        , \m -> Expect.equal "Pasieka 1" m.editApiaryNameInput
+                        , \m -> Expect.equal "7" m.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "14" m.editApiaryPollenTopInput
+                        , \m -> Expect.equal True m.editApiaryPollenTrappingEnabled
+                        , \m -> Expect.equal Nothing m.editApiaryPollenError
+                        ]
+                        model
+            , test "switching tabs preserves draft and does not modify apiary data" <|
+                \_ ->
+                    let
+                        withDraft =
+                            openCommercialSettings baseModel
+                                |> applyMsg (UpdateEditApiaryNameInput "Szkic")
+                                |> applyMsg (UpdateEditApiaryPollenBottomInput "9")
+                                |> applyMsg (UpdateEditApiaryPollenTrappingEnabled True)
+
+                        onZbor =
+                            applyMsg (ToggleCommercialSubView "apiary-1" CHSubViewZbor) withDraft
+
+                        onHives =
+                            applyMsg (ToggleCommercialSubView "apiary-1" CHSubViewHives) onZbor
+
+                        onSettings =
+                            applyMsg (ToggleCommercialSubView "apiary-1" CHSubViewSettings) onHives
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal CHSubViewZbor m.commercialHiveSubView
+                        , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.showEditApiaryModal)
+                        , \m -> Expect.equal "Szkic" m.editApiaryNameInput
+                        , \m -> Expect.equal "9" m.editApiaryPollenBottomInput
+                        , \m -> Expect.equal baseModel.apiaries m.apiaries
+                        ]
+                        onZbor
+                        |> Expect.all
+                            [ \_ -> Expect.equal CHSubViewHives onHives.commercialHiveSubView
+                            , \_ -> Expect.equal "Szkic" onHives.editApiaryNameInput
+                            , \_ -> Expect.equal "9" onHives.editApiaryPollenBottomInput
+                            , \_ -> Expect.equal baseModel.apiaries onHives.apiaries
+                            , \_ -> Expect.equal CHSubViewSettings onSettings.commercialHiveSubView
+                            , \_ -> Expect.equal "Szkic" onSettings.editApiaryNameInput
+                            , \_ -> Expect.equal "9" onSettings.editApiaryPollenBottomInput
+                            , \_ -> Expect.equal baseModel.apiaries onSettings.apiaries
+                            ]
+            , test "reopening HiveListView resets to Ule and clears draft" <|
+                \_ ->
+                    let
+                        withDraft =
+                            openCommercialSettings baseModel
+                                |> applyMsg (UpdateEditApiaryNameInput "Szkic")
+                                |> applyMsg (UpdateEditApiaryPollenBottomInput "0")
+                                |> applyMsg (UpdateEditApiaryPollenTopInput "0")
+                                |> applyMsg (UpdateEditApiaryPollenTrappingEnabled False)
+
+                        ( reset, _ ) =
+                            navigateToView (HiveListView { apiaryId = "apiary-1", apiaryName = "Pasieka 1" }) withDraft
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal CHSubViewHives m.commercialHiveSubView
+                        , \m -> Expect.equal Nothing m.showEditApiaryModal
+                        , \m -> Expect.equal "" m.editApiaryNameInput
+                        , \m -> Expect.equal "osyp" m.editApiaryVarroaMethodInput
+                        , \m -> Expect.equal "" m.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "" m.editApiaryPollenTopInput
+                        , \m -> Expect.equal False m.editApiaryPollenTrappingEnabled
+                        , \m -> Expect.equal Nothing m.editApiaryPollenError
+                        , \m -> Expect.equal "" m.editApiaryBulkPollenTrapInput
+                        , \m -> Expect.equal Nothing m.bulkPollenTrapConfirm
+                        ]
+                        reset
+            ]
+        , describe "commercial Zbor harvest tab"
+            [ test "Zbor tab shows harvest chart view" <|
+                \_ ->
+                    let
+                        model =
+                            withCommercialPollen False
+                                { baseModel
+                                    | enableVarroaMonitoring = False
+                                    , commercialHiveSubView = CHSubViewZbor
                                 }
                     in
                     renderHiveList model
                         |> Expect.all
-                            [ \q -> Query.has [ Selector.text "Pasieka 1" ] q
-                            , \q -> Query.has [ testId "apiary-pollen-trapping-toggle" ] q
-                            , \q -> Query.has [ testId "apiary-pollen-bottom-interval" ] q
-                            , \q -> Query.has [ testId "apiary-pollen-top-interval" ] q
+                            [ \q -> expectTabAt 2 "commercial-hive-view-zbor" q
+                            , \q -> q |> Query.find [ testId "commercial-hive-view-zbor" ] |> Query.has [ Selector.attribute (Attr.attribute "aria-pressed" "true") ]
+                            , \q -> Query.has [ testId "harvest-chart-view" ] q
+                            , \q -> Query.has [ Selector.text "Zbiór" ] q
+                            , \q -> Query.hasNot [ Selector.text "Funkcja w przygotowaniu" ] q
+                            , \q -> Query.hasNot [ testId "apiary-settings-view" ] q
+                            , \q -> Query.hasNot [ testId "apiary-pollen-bottom-interval" ] q
+                            , \q -> Query.hasNot [ testId "apiary-pollen-top-interval" ] q
+                            , \q -> Query.hasNot [ Selector.text "Zapisz" ] q
+                            ]
+            , test "English harvest tab label" <|
+                \_ ->
+                    let
+                        model =
+                            { baseModel
+                                | language = EN
+                                , commercialHiveSubView = CHSubViewZbor
+                            }
+                    in
+                    renderHiveListWith EN model
+                        |> Expect.all
+                            [ \q -> Query.has [ Selector.text "Harvest" ] q
+                            , \q -> Query.hasNot [ Selector.text "Feature coming soon" ] q
+                            ]
+            , test "opening Zbor without a draft clears the legacy edit modal and does not change apiary data" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsg (ToggleCommercialSubView "apiary-1" CHSubViewZbor) baseModel
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal CHSubViewZbor m.commercialHiveSubView
+                        , \m -> Expect.equal Nothing m.showEditApiaryModal
+                        , \m -> Expect.equal baseModel.apiaries m.apiaries
+                        ]
+                        model
+            ]
+        , describe "mating apiary tab bar"
+            [ test "defaults to Ule and shows only Ule and Settings" <|
+                \_ ->
+                    renderMatingHiveList baseMatingModel
+                        |> Expect.all
+                            [ \q -> expectTabCount 2 q
+                            , \q -> expectTabAt 0 "trutowisko-view-uliki" q
+                            , \q -> expectTabAt 1 "trutowisko-view-settings" q
+                            , \q -> expectTabLabel "trutowisko-view-uliki" "Ule" q
+                            , \q -> expectTabLabel "trutowisko-view-settings" "Ustawienia" q
+                            , \q -> q |> Query.find [ testId "trutowisko-view-uliki" ] |> Query.has [ Selector.attribute (Attr.attribute "role" "tab"), Selector.attribute (Attr.attribute "aria-selected" "true") ]
+                            , \q -> q |> Query.find [ testId "trutowisko-view-settings" ] |> Query.has [ Selector.attribute (Attr.attribute "role" "tab"), Selector.attribute (Attr.attribute "aria-selected" "false") ]
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "role" "tablist") ] q
+                            , \q -> Query.has [ testId "ulik-state-filter-bar" ] q
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "id" "filter-action-required") ] q
+                            ]
+            , test "no Zbor tab or Harvest label in mating apiary" <|
+                \_ ->
+                    Expect.all
+                        [ \_ ->
+                            renderMatingHiveList baseMatingModel
+                                |> Expect.all
+                                    [ \q -> Query.hasNot [ testId "commercial-hive-view-zbor" ] q
+                                    , \q -> Query.hasNot [ Selector.text "Zbor" ] q
+                                    , \q -> expectTabCount 2 q
+                                    ]
+                        , \_ ->
+                            renderMatingHiveListWith EN { baseMatingModel | language = EN }
+                                |> Expect.all
+                                    [ \q -> Query.hasNot [ Selector.text "Harvest" ] q
+                                    , \q -> Query.hasNot [ testId "commercial-hive-view-zbor" ] q
+                                    , \q -> expectTabCount 2 q
+                                    , \q -> expectTabLabel "trutowisko-view-uliki" "Hives" q
+                                    , \q -> expectTabLabel "trutowisko-view-settings" "Settings" q
+                                    ]
+                        ]
+                        ()
+            ]
+        , describe "mating apiary settings tab"
+            [ test "initializes draft and renders name, NFC, ulik list with rename and no varroa or pollen sections" <|
+                \_ ->
+                    let
+                        model = openMatingSettings baseMatingModel
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal MatingSubViewSettings m.matingApiarySubView
+                        , \m -> Expect.equal (Just "apiary-2") (Maybe.map .id m.showEditApiaryModal)
+                        , \m -> Expect.equal "Trutowisko 1" m.editApiaryNameInput
+                        , \m -> Expect.equal baseMatingModel.apiaries m.apiaries
+                        ]
+                        model
+                        |> ( \_ ->
+                                renderMatingHiveList model
+                                    |> Expect.all
+                                        [ \q -> Query.has [ testId "mating-apiary-settings-view" ] q
+                                        , \q -> Query.has [ Selector.text "Ustawienia trutowiska" ] q
+                                        , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Nazwa trutowiska:") ] q
+                                        , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Link do NFC:") ] q
+                                        , \q -> Query.has [ Selector.text "Uliki weselne" ] q
+                                        , \q -> Query.has [ Selector.text "Ulik 1" ] q
+                                        , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Zmień nazwę"), Selector.text "✏️" ] q
+                                        , \q -> Query.has [ Selector.text "Anuluj" ] q
+                                        , \q -> Query.has [ Selector.text "Zapisz" ] q
+                                        , \q -> Query.hasNot [ testId "apiary-varroa-method" ] q
+                                        , \q -> Query.hasNot [ testId "apiary-pollen-trapping-toggle" ] q
+                                        , \q -> Query.hasNot [ testId "apiary-pollen-bottom-interval" ] q
+                                        , \q -> Query.hasNot [ Selector.text "Monitorowanie warrozy" ] q
+                                        , \q -> Query.hasNot [ Selector.text "Poławianie pyłku" ] q
+                                        ]
+                           )
+            , test "empty ulik list shows message and no rename action" <|
+                \_ ->
+                    let
+                        emptyApiary = { baseMatingApiary | uliki = [], ulikCount = 0 }
+                        model =
+                            { baseMatingModel
+                                | apiaries = [ baseCommercialApiary, emptyApiary ]
+                                , uliki = []
+                            }
+                                |> openMatingSettings
+                    in
+                    renderMatingHiveList model
+                        |> Expect.all
+                            [ \q -> Query.has [ Selector.text "Brak ulików w tym trutowisku." ] q
+                            , \q -> Query.hasNot [ Selector.attribute (Attr.attribute "aria-label" "Zmień nazwę") ] q
                             , \q -> Query.has [ Selector.text "Anuluj" ] q
                             , \q -> Query.has [ Selector.text "Zapisz" ] q
                             ]
-            , test "pollen intervals hidden when trapping disabled" <|
+            , test "English mating settings labels" <|
                 \_ ->
                     let
                         model =
-                            { baseModel
-                                | commercialHiveSubView = CHSubViewSettings
-                                , showEditApiaryModal = Just baseCommercialApiary
-                                , editApiaryNameInput = "Pasieka 1"
-                                , editApiaryPollenTrappingEnabled = False
-                                }
+                            openMatingSettings { baseMatingModel | language = EN }
                     in
-                    renderHiveList model
+                    renderMatingHiveListWith EN model
                         |> Expect.all
-                            [ \q -> Query.hasNot [ testId "apiary-pollen-bottom-interval" ] q
-                            , \q -> Query.hasNot [ testId "apiary-pollen-top-interval" ] q
+                            [ \q -> Query.has [ Selector.text "Mating apiary settings" ] q
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Mating apiary name:") ] q
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "NFC link:") ] q
+                            , \q -> Query.has [ Selector.text "Mating hives" ] q
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Rename"), Selector.text "✏️" ] q
+                            , \q -> Query.has [ Selector.text "Cancel" ] q
+                            , \q -> Query.has [ Selector.text "Save" ] q
                             ]
-            ]
-        , describe "mating apiary tab bar"
-            [ test "default tab is Ule" <|
-                \_ ->
-                    let
-                        model = { baseModel | matingApiarySubView = MatingSubViewUliki }
-                    in
-                    renderMatingHiveList model
-                        |> Expect.all
-                            [ \q -> Query.has [ testId "trutowisko-view-uliki" ] q
-                            , \q -> Query.has [ testId "trutowisko-view-settings" ] q
-                            ]
-            , test "no Zbor tab in mating apiary" <|
-                \_ ->
-                    renderApiaryList baseModel
-                        |> Query.hasNot [ testId "commercial-hive-view-zbor" ]
-            ]
-        , describe "mating apiary settings tab"
-            [ test "settings tab shows name, NFC, uliki list, no varroa/pollen" <|
+            , test "saving mating apiary name updates only the name" <|
                 \_ ->
                     let
                         model =
-                            { baseModel
-                                | matingApiarySubView = MatingSubViewSettings
-                                , showEditApiaryModal = Just baseMatingApiary
-                                , editApiaryNameInput = "Trutowisko 1"
-                                }
+                            openMatingSettings baseMatingModel
+                                |> applyMsg (UpdateEditApiaryNameInput "Nowe Trutowisko")
+                                |> applyMsg SubmitUpdateApiary
+
+                        savedApiary =
+                            matingApiaryIn model
                     in
-                    renderMatingHiveList model
-                        |> Expect.all
-                            [ \q -> Query.has [ Selector.text "Trutowisko 1" ] q
-                            , \q -> Query.has [ Selector.text "Ulik 1" ] q
-                            , \q -> Query.has [ Selector.text "✏️" ] q
-                            , \q -> Query.hasNot [ testId "apiary-pollen-trapping-toggle" ] q
-                            ]
+                    Expect.all
+                        [ \m -> Expect.equal MatingSubViewSettings m.matingApiarySubView
+                        , \m -> Expect.equal (Just "apiary-2") (Maybe.map .id m.showEditApiaryModal)
+                        , \m -> Expect.equal "Nowe Trutowisko" m.editApiaryNameInput
+                        , \m -> Expect.equal (Just "Nowe Trutowisko") (Maybe.map .name savedApiary)
+                        , \m -> Expect.equal (Just "osyp") (Maybe.map .varroaMonitoringMethod savedApiary)
+                        , \m -> Expect.equal (Just 2) (Maybe.map .pollenBottomTrapIntervalDays savedApiary)
+                        , \m -> Expect.equal (Just 7) (Maybe.map .pollenTopTrapIntervalDays savedApiary)
+                        , \m -> Expect.equal (Just False) (Maybe.map .pollenTrappingEnabled savedApiary)
+                        , \m -> Expect.equal (Just baseMatingApiary.uliki) (Maybe.map .uliki savedApiary)
+                        , \m -> Expect.equal baseMatingModel.uliki m.uliki
+                        ]
+                        model
+            , test "cancel mating settings discards draft and restores saved name" <|
+                \_ ->
+                    let
+                        model =
+                            openMatingSettings baseMatingModel
+                                |> applyMsg (UpdateEditApiaryNameInput "Szkic")
+                                |> applyMsg CloseEditApiaryModal
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal baseMatingModel.apiaries m.apiaries
+                        , \m -> Expect.equal MatingSubViewSettings m.matingApiarySubView
+                        , \m -> Expect.equal (Just "Trutowisko 1") (Maybe.map .name m.showEditApiaryModal)
+                        , \m -> Expect.equal "Trutowisko 1" m.editApiaryNameInput
+                        ]
+                        model
+            , test "switching mating tabs preserves draft" <|
+                \_ ->
+                    let
+                        withDraft =
+                            openMatingSettings baseMatingModel
+                                |> applyMsg (UpdateEditApiaryNameInput "Szkic")
+
+                        onUliki =
+                            applyMsg (ToggleMatingSubView MatingSubViewUliki) withDraft
+
+                        backOnSettings =
+                            applyMsg (ToggleMatingSubView MatingSubViewSettings) onUliki
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal MatingSubViewUliki m.matingApiarySubView
+                        , \m -> Expect.equal (Just "apiary-2") (Maybe.map .id m.showEditApiaryModal)
+                        , \m -> Expect.equal "Szkic" m.editApiaryNameInput
+                        , \m -> Expect.equal baseMatingModel.apiaries m.apiaries
+                        , \m -> Expect.equal MatingSubViewSettings backOnSettings.matingApiarySubView
+                        , \m -> Expect.equal "Szkic" backOnSettings.editApiaryNameInput
+                        , \m -> Expect.equal baseMatingModel.apiaries backOnSettings.apiaries
+                        ]
+                        onUliki
+            , test "reopening UlikListView resets to Ule and clears draft" <|
+                \_ ->
+                    let
+                        withDraft =
+                            openMatingSettings baseMatingModel
+                                |> applyMsg (UpdateEditApiaryNameInput "Szkic")
+
+                        ( reset, _ ) =
+                            navigateToView (UlikListView { apiaryId = "apiary-2", apiaryName = "Trutowisko 1" }) withDraft
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal MatingSubViewUliki m.matingApiarySubView
+                        , \m -> Expect.equal Nothing m.showEditApiaryModal
+                        , \m -> Expect.equal "" m.editApiaryNameInput
+                        , \m -> Expect.equal "osyp" m.editApiaryVarroaMethodInput
+                        , \m -> Expect.equal "" m.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "" m.editApiaryPollenTopInput
+                        , \m -> Expect.equal False m.editApiaryPollenTrappingEnabled
+                        , \m -> Expect.equal Nothing m.editApiaryPollenError
+                        , \m -> Expect.equal CHSubViewHives m.commercialHiveSubView
+                        ]
+                        reset
+            , test "rename action from settings opens existing rename dialog" <|
+                \_ ->
+                    let
+                        model = openMatingSettings baseMatingModel
+                        afterOpen =
+                            applyMsg (OpenRenameUlikModal "apiary-2" (List.head baseMatingApiary.uliki |> Maybe.withDefault { id = "", apiaryId = "", name = "", hiveType = "", hasQueen = False, queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, state = "", expectedHatchDate = "", expectedMatingDate = "", queenIntroducedAt = Nothing, nfcLink = "", order = 0, history = [], chambers = [] })) model
+                        afterCancel =
+                            applyMsg CloseRenameUlikModal afterOpen
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal (Just { apiaryId = "apiary-2", ulikId = "ulik-1", ulikName = "Ulik 1" }) m.showRenameUlikModal
+                        , \m -> Expect.equal "Ulik 1" m.renameUlikInput
+                        , \m -> Expect.equal Nothing afterCancel.showRenameUlikModal
+                        , \m -> Expect.equal "" afterCancel.renameUlikInput
+                        , \m -> Expect.equal baseMatingModel.uliki afterCancel.uliki
+                        ]
+                        afterOpen
             ]
-        , describe "pencil removal"
-            [ test "no rename pencil on ulik card" <|
+        , describe "pencil removal and preserved actions"
+            [ test "no edit pencil on apiary card while delete remains" <|
                 \_ ->
                     renderApiaryList baseModel
-                        |> Query.hasNot [ Selector.attribute (Attr.attribute "aria-label" "Zmień nazwę") ]
+                        |> Expect.all
+                            [ \q -> Query.has [ testId "apiary-card" ] q
+                            , \q -> Query.hasNot [ testId "apiary-edit" ] q
+                            , \q -> Query.hasNot [ Selector.text "✏️" ] q
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Usuń") ] q
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "draggable" "true") ] q
+                            , \q -> Query.has [ Selector.attribute (Attr.attribute "data-order-id" "apiary-1") ] q
+                            ]
+            , test "no rename pencil on ulik card in mating Ule tab" <|
+                \_ ->
+                    renderMatingHiveList baseMatingModel
+                        |> Expect.all
+                            [ \q -> Query.has [ testId "mating-hive-card" ] q
+                            , \q -> Query.hasNot [ Selector.text "✏️" ] q
+                            , \q -> Query.hasNot [ Selector.attribute (Attr.attribute "aria-label" "Zmień nazwę") ] q
+                            , \q -> Query.has [ testId "MoveMatingHive" ] q
+                            , \q -> Query.has [ testId "delete-ulik-trigger" ] q
+                            , \q -> Query.has [ Selector.text "🚚" ] q
+                            , \q -> Query.has [ Selector.text "🗑️" ] q
+                            , \q -> Query.has [ Selector.text "!" ] q
+                            ]
+            , test "rename action remains accessible in mating Settings tab" <|
+                \_ ->
+                    openMatingSettings baseMatingModel
+                        |> renderMatingHiveList
+                        |> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Zmień nazwę"), Selector.text "✏️" ]
+            ]
+        , describe "main settings tabs"
+            [ test "defaults to Public Profile tab with six tabs in order and aria state" <|
+                \_ ->
+                    let
+                        initModel =
+                            Tuple.first (init baseFlags rootUrl)
+                    in
+                    Expect.all
+                        [ \m -> Expect.equal TabPublicProfile m.activeSettingsTab
+                        , \_ ->
+                            renderSettings { baseModel | activeSettingsTab = initModel.activeSettingsTab }
+                                |> Expect.all
+                                    [ \q -> expectSettingsTabCount 6 q
+                                    , \q -> expectSettingsTabAt 0 "settings-tab-general" q
+                                    , \q -> expectSettingsTabAt 1 "settings-tab-public-profile" q
+                                    , \q -> expectSettingsTabAt 2 "settings-tab-commercial-apiaries" q
+                                    , \q -> expectSettingsTabAt 3 "settings-tab-varroa-monitoring" q
+                                    , \q -> expectSettingsTabAt 4 "settings-tab-queen-rearing" q
+                                    , \q -> expectSettingsTabAt 5 "settings-tab-mating-apiaries" q
+                                    , \q -> expectSettingsTabLabel "settings-tab-general" "Ogólne" q
+                                    , \q -> expectSettingsTabLabel "settings-tab-public-profile" "Profil publiczny" q
+                                    , \q -> expectSettingsTabLabel "settings-tab-commercial-apiaries" "Pasieczyska towarowe" q
+                                    , \q -> expectSettingsTabLabel "settings-tab-varroa-monitoring" "Monitorowanie warrozy" q
+                                    , \q -> expectSettingsTabLabel "settings-tab-queen-rearing" "Hodowla matek" q
+                                    , \q -> expectSettingsTabLabel "settings-tab-mating-apiaries" "Trutowiska" q
+                                    , \q ->
+                                        q
+                                            |> Query.find [ testId "settings-tab-public-profile" ]
+                                            |> Query.has [ Selector.class "min-h-11", Selector.attribute (Attr.attribute "role" "tab"), Selector.attribute (Attr.attribute "aria-selected" "true") ]
+                                    , \q ->
+                                        q
+                                            |> Query.find [ testId "settings-tab-general" ]
+                                            |> Query.has [ Selector.attribute (Attr.attribute "aria-selected" "false") ]
+                                    , \q -> Query.has [ Selector.attribute (Attr.attribute "role" "tablist") ] q
+                                    , \q -> Query.has [ testId "settings-section-public-profile" ] q
+                                    , \q -> Query.hasNot [ testId "settings-section-ogolne" ] q
+                                    , \q -> Query.hasNot [ testId "settings-section-pasieczyska" ] q
+                                    , \q -> Query.hasNot [ testId "settings-section-warroza" ] q
+                                    , \q -> Query.hasNot [ testId "settings-section-trutowiska" ] q
+                                    , \q -> Query.hasNot [ testId "settings-section-queen-rearing" ] q
+                                    ]
+                        ]
+                        initModel
+            , test "switching to Commercial Apiaries renders only that content" <|
+                \_ ->
+                    let
+                        model =
+                            applyMsg (SwitchSettingsTab TabCommercialApiaries) baseModel
+                    in
+                    Expect.equal TabCommercialApiaries model.activeSettingsTab
+                        |> (\_ ->
+                                renderSettings model
+                                    |> Expect.all
+                                        [ \q -> q |> Query.find [ testId "settings-tab-commercial-apiaries" ] |> Query.has [ Selector.attribute (Attr.attribute "aria-selected" "true") ]
+                                        , \q -> q |> Query.find [ testId "settings-tab-public-profile" ] |> Query.has [ Selector.attribute (Attr.attribute "aria-selected" "false") ]
+                                        , \q -> Query.has [ testId "settings-section-pasieczyska" ] q
+                                        , \q -> Query.hasNot [ testId "settings-section-public-profile" ] q
+                                        , \q -> Query.hasNot [ testId "settings-section-ogolne" ] q
+                                        , \q -> Query.hasNot [ testId "settings-section-warroza" ] q
+                                        , \q -> Query.hasNot [ testId "settings-section-trutowiska" ] q
+                                        , \q -> Query.hasNot [ testId "settings-section-queen-rearing" ] q
+                                        ]
+                           )
+            , test "switching tabs changes only the active tab" <|
+                \_ ->
+                    let
+                        next =
+                            applyMsg (SwitchSettingsTab TabQueenRearing) baseModel
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal TabQueenRearing next.activeSettingsTab
+                        , \_ -> Expect.equal { baseModel | activeSettingsTab = TabQueenRearing } next
+                        ]
+                        ()
+            , test "English tab labels are rendered" <|
+                \_ ->
+                    renderSettingsWith EN { baseModel | language = EN }
+                        |> Expect.all
+                            [ \q -> expectSettingsTabLabel "settings-tab-general" "General" q
+                            , \q -> expectSettingsTabLabel "settings-tab-public-profile" "Public Profile" q
+                            , \q -> expectSettingsTabLabel "settings-tab-commercial-apiaries" "Commercial Apiaries" q
+                            , \q -> expectSettingsTabLabel "settings-tab-varroa-monitoring" "Varroa Monitoring" q
+                            , \q -> expectSettingsTabLabel "settings-tab-queen-rearing" "Queen Rearing" q
+                            , \q -> expectSettingsTabLabel "settings-tab-mating-apiaries" "Mating Apiaries" q
+                            ]
+            , test "re-entering Settings resets the active tab to Public Profile" <|
+                \_ ->
+                    let
+                        model =
+                            { baseModel | activeSettingsTab = TabVarroaMonitoring }
+
+                        ( reset, _ ) =
+                            navigateToView SettingsView model
+                    in
+                    Expect.equal TabPublicProfile reset.activeSettingsTab
+            , test "tabs are 44px touch targets and the tablist wraps" <|
+                \_ ->
+                    renderSettings { baseModel | activeSettingsTab = TabPublicProfile }
+                        |> Expect.all
+                            [ \q -> q |> Query.find [ Selector.attribute (Attr.attribute "role" "tablist") ] |> Query.has [ Selector.style "flex-wrap" "wrap" ]
+                            , \q ->
+                                settingsTabButtons q
+                                    |> Query.each
+                                        (\buttonQuery ->
+                                            buttonQuery
+                                                |> Query.has [ Selector.class "min-h-11", Selector.attribute (Attr.attribute "role" "tab") ]
+                                        )
+                            ]
             ]
         ]

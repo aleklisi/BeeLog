@@ -114,7 +114,7 @@ hiveDetailView t a user info model =
             Ui.card []
                 [ Ui.pageHeader
                     [ Ui.backButton [] (NavigateBack (HiveListView { apiaryId = actualApiaryId, apiaryName = apiaryName })) t.back
-                    , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text (t.localize "Karta Ula: " ++ hive.name) ]
+                    , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text (t.localize "Karta ula: " ++ apiaryName ++ "/" ++ hive.name) ]
                     ]
                     []
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px" ]
@@ -225,7 +225,7 @@ hiveDetailTabButton t model activeTab tab =
             )
         , type_ "button"
         , class
-            ("qr-custom-btn px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer min-h-11 "
+            ("ui-tab px-4 py-2 font-medium rounded-lg text-sm transition-colors cursor-pointer min-h-11 "
                 ++ (if isActive then
                         "bg-emerald-700 text-white shadow-sm"
 
@@ -240,8 +240,31 @@ hiveDetailTabButton t model activeTab tab =
         [ text (t.localize labelKey) ]
 
 
+customBreedLineOption : HiveDetailTranslations -> Model -> Hive -> List (Html msg)
+customBreedLineOption t model hive =
+    if String.trim hive.queen.breedLine /= "" && not (List.member hive.queen.breedLine model.breedLines) then
+        [ option [ value hive.queen.breedLine, selected True ] [ text hive.queen.breedLine ] ]
+
+    else
+        []
+
+
+breedLineSelectOptions : HiveDetailTranslations -> Model -> Hive -> List (Html msg)
+breedLineSelectOptions t model hive =
+    let
+        base =
+            option [ value "", selected (hive.queen.breedLine == "") ] [ text (t.localize "Brak linii") ]
+                :: List.map (\line -> option [ value line, selected (hive.queen.breedLine == line) ] [ text line ]) model.breedLines
+    in
+    base ++ customBreedLineOption t model hive
+
+
 queenView : HiveDetailTranslations -> Model -> Hive -> String -> String -> String -> String -> String -> Html Msg
 queenView t model hive actualApiaryId headingColor inputBg inputColor inputBorder =
+    let
+        selectOptions =
+            breedLineSelectOptions t model hive
+    in
     div []
         [ h3 [ style "color" headingColor ] [ text (t.localize "Matka Pszczela") ]
         , label [] [ text (t.localize "Obecność Opalitka:") ]
@@ -249,6 +272,9 @@ queenView t model hive actualApiaryId headingColor inputBg inputColor inputBorde
             [ option [ value "true", selected hive.queen.hasOpalit ] [ text (t.localize "Tak (Opalitka)") ]
             , option [ value "false", selected (not hive.queen.hasOpalit) ] [ text (t.localize "Nie / Czarny opalitek") ]
             ]
+        , label [] [ text (t.localize "Linia matki pszczelnej:") ]
+        , select [ attribute "data-testid" "hive-queen-breed-line", value hive.queen.breedLine, onInput (\val -> UpdateHiveField actualApiaryId hive.id "queen.breedLine" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
+            selectOptions
         , if hive.queen.hasOpalit then
             div []
                 [ label [] [ text (t.localize "Kolor Opalitka:") ]
@@ -258,6 +284,7 @@ queenView t model hive actualApiaryId headingColor inputBg inputColor inputBorde
                     , option [ value "Czerwony", selected (hive.queen.color == "Czerwony") ] [ text (t.localize "Czerwony") ]
                     , option [ value "Zielony", selected (hive.queen.color == "Zielony") ] [ text (t.localize "Zielony") ]
                     , option [ value "Niebieski", selected (hive.queen.color == "Niebieski") ] [ text (t.localize "Niebieski") ]
+                    , option [ value "Czarny", selected (hive.queen.color == "Czarny") ] [ text (t.localize "Czarny") ]
                     ]
                 , label [] [ text (t.localize "Numer Opalitka:") ]
                 , input [ attribute "data-testid" "hive-queen-number", type_ "text", value hive.queen.number, onInput (\val -> UpdateHiveField actualApiaryId hive.id "queen.number" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []

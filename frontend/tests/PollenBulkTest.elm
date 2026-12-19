@@ -22,7 +22,7 @@ hive id apiaryId trap since =
     , superFrameCount = 0
     , maxSuperFrames = 18
     , nfcLink = ""
-    , queen = { hasOpalit = False, color = "biały", number = "" }
+    , queen = { hasOpalit = False, color = "biały", number = "", breedLine = "" }
     , pollenTrap = trap
     , pollenTrapSince = since
     , lastPollenCollectionDate = ""

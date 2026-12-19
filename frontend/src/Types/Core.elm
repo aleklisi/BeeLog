@@ -47,6 +47,7 @@ type alias UserSettings =
     , darkMode : Bool
     , hatchingToMatingDays : Int
     , maxUlikHistoryLimit : Int
+    , defaultUlikChambers : Int
     , enableTrutowiska : Bool
     , enablePasieczyskaTowarowe : Bool
     , enableQueenRearing : Bool
@@ -132,6 +133,10 @@ type HiveDetailTab
     | PollenTab
     | SettingsTab
 
+type UlikDetailTab
+    = UlikMainTab
+    | UlikSettingsTab
+
 type HiveSpecialNotesStatus
     = SpecialNotesNotLoaded
     | SpecialNotesLoading
@@ -149,18 +154,13 @@ type PendingDeepLink
     | PendingApiary String
     | PendingBreedingFrame String
 
-type SettingsSection
-    = SectionPublicProfile
-    | SectionOgolne
-    | SectionPasieczyskaTowarowe
-    | SectionMonitorowanieWarrozy
-    | SectionTrutowiska
-    | SectionQueenRearing
-    | SectionBreederQueens
-    | SectionStarters
-    | SectionFinishers
-    | SectionBreedingFrames
-    | SectionPrywatnosc
+type SettingsTab
+    = TabPublicProfile
+    | TabGeneral
+    | TabCommercialApiaries
+    | TabVarroaMonitoring
+    | TabMatingApiaries
+    | TabQueenRearing
 
 type alias Model =
     { authState : AuthState
@@ -240,10 +240,14 @@ type alias Model =
     , newHiveSuperCount : Int
     , newHiveSuperFrameCount : Int
     , newHiveMaxSuperFrames : Int
+    , newHiveBreedLine : String
+    , newHiveCustomBreedLine : String
     , showNewUlikModal : Bool
     , newUlikName : String
     , newUlikError : Maybe String
     , newUlikHiveType : String
+    , newUlikChambers : Int
+    , defaultUlikChambers : Int
     , newNoteText : String
     , noteTagFilter : Maybe String
     , noteTagPickerNoteId : Maybe String
@@ -328,9 +332,11 @@ type alias Model =
     , breedingExportBusy : Bool
     , combinePopup : Maybe CombinePopupState
     , editingQueenResource : Maybe { kind : String, id : String }
-    , expandedSettingsSections : List SettingsSection
+    , activeSettingsTab : SettingsTab
     , expandedHiveSections : List String
     , hiveDetailTab : HiveDetailTab
+    , ulikDetailTab : UlikDetailTab
+    , activeUlikChamber : Maybe String
     , hiveSpecialNotesHiveId : String
     , hiveSpecialNotesKind : Maybe HiveDetailTab
     , hiveSpecialNotesStatus : HiveSpecialNotesStatus
@@ -390,6 +396,15 @@ type alias Model =
     , pollenLoading : Bool
     , pollenError : Maybe String
     , pollenLoadedApiaryId : Maybe String
+    , harvestSelectedHiveId : Maybe String
+    , harvestHiddenHiveIds : List String
+    , harvestChartMode : String
+    , harvestChartDateFrom : String
+    , harvestChartDateTo : String
+    , harvestCollections : List { hiveId : String, hiveName : String, entries : List { date : String, frames : Int } }
+    , harvestLoading : Bool
+    , harvestError : Maybe String
+    , harvestLoadedApiaryId : Maybe String
     , varroaThresholds : VarroaThresholds.Thresholds
     , varroaThresholdDraft : List VarroaThresholds.DraftRow
     , varroaThresholdError : Maybe String
@@ -571,9 +586,11 @@ type Msg
     | ClearQueenRearingAvailabilityLines
     | ResetQueenRearingAvailabilityFilters
     | ToggleQueenRearingAvailabilityRow String
-    | ToggleSettingsSection SettingsSection
+    | SwitchSettingsTab SettingsTab
     | ToggleHiveSection String
     | SetHiveDetailTab HiveDetailTab
+    | SetUlikDetailTab UlikDetailTab
+    | SetActiveUlikChamber (Maybe String)
     | RetryHiveSpecialNotes
     | HiveSpecialNotesReceived (Result String { hiveId : String, kind : String, notes : List Note, error : Maybe String })
     | OpenPrivacyPolicy
@@ -646,6 +663,7 @@ type Msg
     | RemoveBreedLine String
     | UpdateHatchingToMatingDaysInput String
     | UpdateMaxUlikHistoryLimitInput String
+    | UpdateDefaultUlikChambers Int
     | HivesDecoded (Result String (List Hive))
     | OpenNewHiveModal
     | CloseNewHiveModal
@@ -660,6 +678,8 @@ type Msg
     | UpdateNewHiveSuperCount Int
     | UpdateNewHiveSuperFrameCount Int
     | UpdateNewHiveMaxSuperFrames Int
+    | UpdateNewHiveBreedLine String
+    | UpdateNewHiveCustomBreedLine String
     | SubmitCreateHive String
     | UpdateHiveField String String String String
     | AddKorpusAbove String String String
@@ -689,6 +709,7 @@ type Msg
     | CloseNewUlikModal
     | UpdateNewUlikName String
     | UpdateNewUlikHiveType String
+    | UpdateNewUlikChambers Int
     | SubmitCreateUlik String
     | UpdateUlikField String String String String
     | UpdateUlikQueenIntroducedAt String String (Maybe String)
@@ -807,6 +828,15 @@ type Msg
     | UpdatePollenChartDateTo String
     | ClearPollenChartDateRange
     | PollenWholeSeason
+    | HarvestLoadCollections
+    | HarvestCollectionsReceived (Result String { apiaryId : String, hives : List { hiveId : String, hiveName : String, entries : List { date : String, frames : Int } }, ignoredCount : Int })
+    | SelectHarvestHive (Maybe String)
+    | ToggleHarvestHive String
+    | SetHarvestChartMode String
+    | UpdateHarvestChartDateFrom String
+    | UpdateHarvestChartDateTo String
+    | ClearHarvestChartDateRange
+    | HarvestWholeSeason
     | OpenActionPopup HiveAction (Maybe String)
     | CloseActionPopup
     | UpdateFrameCount String

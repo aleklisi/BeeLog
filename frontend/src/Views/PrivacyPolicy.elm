@@ -5,6 +5,7 @@ import Html.Attributes exposing (..)
 import Html.Events exposing (..)
 import I18n.Common exposing (CommonTranslations)
 import Types.Core exposing (Model, Msg(..))
+import Ui.Components as Ui
 
 privacyPolicyView : CommonTranslations -> Model -> Html Msg
 privacyPolicyView t model =
@@ -68,9 +69,8 @@ privacyPolicyView t model =
                 , style "max-height" "88vh"
                 , style "overflow-y" "auto"
                 ]
-                [ button
-                    [ class "secondary-action"
-                    , onClick ClosePrivacyPolicy
+                [ Ui.compactButton Ui.Secondary
+                    [ onClick ClosePrivacyPolicy
                     , attribute "data-testid" "close-privacy-policy"
                     , attribute "aria-label"
                         (if t.isEnglish then
@@ -79,7 +79,6 @@ privacyPolicyView t model =
                          else
                             "Zamknij politykę"
                         )
-                    , style "float" "right"
                     ]
                     [ text "✕" ]
                 , h2 [ id "privacy-policy-title", class "text-2xl font-bold" ] [ text titleText ]
@@ -93,7 +92,7 @@ privacyPolicyView t model =
                         )
                     ]
                 , div [] (List.map renderSection sections)
-                , button [ class "secondary-action", onClick ClosePrivacyPolicy, attribute "data-testid" "close-privacy-policy-btn" ]
+                , Ui.actionButton Ui.Secondary [ onClick ClosePrivacyPolicy, attribute "data-testid" "close-privacy-policy-btn" ]
                     [ text
                         (if t.isEnglish then
                             "Close"

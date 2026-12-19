@@ -129,9 +129,15 @@ async function openApiary(page) {
   await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Pyłkowa/ })).toBeVisible();
 }
 
+async function openApiarySettings(page) {
+  await openApiary(page);
+  await page.getByTestId('commercial-hive-view-settings').click();
+  await expect(page.getByTestId('apiary-settings-view')).toBeVisible();
+}
+
 async function openHive(page, name) {
   await page.getByTestId('commercial-hive-card').filter({ hasText: name }).locator('h3').click();
-  await expect(page.getByRole('heading', { name: new RegExp(`Karta Ula: ${name}`) })).toBeVisible();
+  await expect(page.getByRole('heading', { name: new RegExp(`Karta ula: Pasieka Pyłkowa\\/${name}`) })).toBeVisible();
 }
 
 async function getE2ENotes(page, hiveId) {
@@ -204,21 +210,23 @@ test.describe('Poławianie pyłku w ulu towarowym (polawianie-pylku-ule-towarowe
 
   test('apiary edit defaults intervals to 2/7, validates >= 1 and saves new values', async ({ page }) => {
     await init(page, [baseHive], {});
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
+    const settings = page.getByTestId('apiary-settings-view');
     await expect(page.getByTestId('apiary-pollen-bottom-interval')).toHaveValue('2');
     await expect(page.getByTestId('apiary-pollen-top-interval')).toHaveValue('7');
 
     await page.getByTestId('apiary-pollen-bottom-interval').fill('0');
-    await dialog.getByRole('button', { name: 'Zapisz' }).click();
+    await settings.getByRole('button', { name: 'Zapisz' }).click();
     await expect(page.getByTestId('apiary-pollen-interval-error')).toBeVisible();
     await expect(page.getByTestId('apiary-pollen-bottom-interval')).toBeVisible();
 
     await page.getByTestId('apiary-pollen-bottom-interval').fill('3');
     await page.getByTestId('apiary-pollen-top-interval').fill('9');
-    await dialog.getByRole('button', { name: 'Zapisz' }).click();
-    await expect(page.getByTestId('apiary-pollen-bottom-interval')).toHaveCount(0);
+    await settings.getByRole('button', { name: 'Zapisz' }).click();
+    await expect(page.getByTestId('commercial-hive-view-settings')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('apiary-pollen-bottom-interval')).toHaveValue('3');
+    await expect(page.getByTestId('apiary-pollen-top-interval')).toHaveValue('9');
 
     const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
     expect(state.apiaries[0].pollenBottomTrapIntervalDays).toBe(3);
@@ -294,8 +302,8 @@ test.describe('Poławianie pyłku w ulu towarowym (polawianie-pylku-ule-towarowe
       localStorage.setItem('__E2E_STATE__', JSON.stringify(state));
     });
 
-    // Edit modal: toggle unchecked, interval fields hidden; checking reveals them with defaults.
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    // Settings tab: toggle unchecked, interval fields hidden; checking reveals them with defaults.
+    await openApiarySettings(page);
     const toggle = page.getByTestId('apiary-pollen-trapping-toggle');
     await expect(toggle).not.toBeChecked();
     await expect(page.getByTestId('apiary-pollen-bottom-interval')).toHaveCount(0);
@@ -306,12 +314,12 @@ test.describe('Poławianie pyłku w ulu towarowym (polawianie-pylku-ule-towarowe
     // Uncheck again before saving: fields hide immediately, validation does not block.
     await toggle.uncheck();
     await expect(page.getByTestId('apiary-pollen-bottom-interval')).toHaveCount(0);
-    await page.getByRole('dialog').getByRole('button', { name: 'Zapisz' }).click();
-    await expect(toggle).toHaveCount(0);
+    await page.getByTestId('apiary-settings-view').getByRole('button', { name: 'Zapisz' }).click();
+    await expect(page.getByTestId('commercial-hive-view-settings')).toHaveAttribute('aria-pressed', 'true');
 
     // All pollen surfaces hidden despite the trap being set and overdue.
-    await openApiary(page);
     await expect(page.getByTestId('commercial-hive-view-pollen')).toHaveCount(0);
+    await page.getByTestId('commercial-hive-view-hives').click();
     await expect(page.getByTestId('commercial-hive-pollen-alert')).toHaveCount(0);
     await openHive(page, 'Ul Pyłkowy');
     await expect(page.getByTestId('hive-detail-tab-pollen')).toHaveCount(0);
@@ -327,15 +335,15 @@ test.describe('Poławianie pyłku w ulu towarowym (polawianie-pylku-ule-towarowe
     await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Pyłkowa/ })).toBeVisible();
     await page.getByRole('button', { name: '← Powrót' }).click();
     await expect(page.getByTestId('apiary-card')).toBeVisible();
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
     await page.getByTestId('apiary-pollen-trapping-toggle').check();
-    await page.getByRole('dialog').getByRole('button', { name: 'Zapisz' }).click();
+    await page.getByTestId('apiary-settings-view').getByRole('button', { name: 'Zapisz' }).click();
 
     const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
     expect(state.apiaries[0].pollenTrappingEnabled).toBe(true);
 
-    await openApiary(page);
     await expect(page.getByTestId('commercial-hive-view-pollen')).toBeVisible();
+    await page.getByTestId('commercial-hive-view-hives').click();
     await expect(page.getByTestId('commercial-hive-pollen-alert')).toBeVisible();
     await page.getByTestId('commercial-hive-view-pollen').click();
     await expect(page.getByTestId('pollen-chart-svg')).toBeVisible();
@@ -354,13 +362,15 @@ test.describe('Poławianie pyłku w ulu towarowym (polawianie-pylku-ule-towarowe
       pollenTopTrapIntervalDays: 5
     });
 
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
     await expect(page.getByTestId('apiary-pollen-trapping-toggle')).toBeChecked();
     await expect(page.getByTestId('apiary-pollen-bottom-interval')).toHaveValue('3');
     await expect(page.getByTestId('apiary-pollen-top-interval')).toHaveValue('5');
 
     await page.getByTestId('apiary-pollen-trapping-toggle').uncheck();
-    await page.getByRole('dialog').getByRole('button', { name: 'Zapisz' }).click();
+    await page.getByTestId('apiary-settings-view').getByRole('button', { name: 'Zapisz' }).click();
+    await expect(page.getByTestId('commercial-hive-view-settings')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('apiary-pollen-trapping-toggle')).not.toBeChecked();
 
     let state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
     expect(state.apiaries[0].pollenTrappingEnabled).toBe(false);
@@ -368,7 +378,9 @@ test.describe('Poławianie pyłku w ulu towarowym (polawianie-pylku-ule-towarowe
     expect(state.apiaries[0].pollenTopTrapIntervalDays).toBe(5);
 
     // Re-opening and re-enabling shows the preserved intervals again.
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await page.getByRole('button', { name: '← Powrót' }).click();
+    await expect(page.getByTestId('apiary-card')).toBeVisible();
+    await openApiarySettings(page);
     await expect(page.getByTestId('apiary-pollen-trapping-toggle')).not.toBeChecked();
     await page.getByTestId('apiary-pollen-trapping-toggle').check();
     await expect(page.getByTestId('apiary-pollen-bottom-interval')).toHaveValue('3');
@@ -380,9 +392,13 @@ test.describe('Poławianie pyłku w ulu towarowym (polawianie-pylku-ule-towarowe
   test('toggle (wlaczanie-polawiania-pylku): no toggle for trutowisko nor in the create-apiary modal', async ({ page }) => {
     await init(page, [baseHive], {}, { apiaryType: 'trutowisko' });
 
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await page.getByTestId('apiary-card').locator('h3').click();
+    await expect(page.getByRole('heading', { name: /Trutowisko: Pasieka Pyłkowa/ })).toBeVisible();
+    await page.getByTestId('trutowisko-view-settings').click();
+    await expect(page.getByTestId('mating-apiary-settings-view')).toBeVisible();
     await expect(page.getByTestId('apiary-pollen-trapping-toggle')).toHaveCount(0);
-    await page.getByRole('dialog').getByRole('button', { name: 'Anuluj' }).click();
+    await page.getByRole('button', { name: '← Powrót' }).click();
+    await expect(page.getByTestId('apiary-card')).toBeVisible();
 
     await page.getByRole('button', { name: '+ Dodaj Pasieczysko' }).click();
     await expect(page.getByTestId('apiary-pollen-trapping-toggle')).toHaveCount(0);
@@ -393,20 +409,23 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
 
   test('pusty selektor i nieaktywny przycisk przy otwarciu edycji pasieki towarowej', async ({ page }) => {
     await init(page, [baseHive, secondHive], {}, { hiveCount: 2 });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-select')).toHaveValue('');
-    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toBeDisabled();
+    const settings = page.getByTestId('apiary-settings-view');
+    await expect(settings.getByTestId('apiary-bulk-pollen-trap-select')).toHaveValue('');
+    await expect(settings.getByTestId('apiary-bulk-pollen-trap-apply')).toBeDisabled();
   });
 
   test('brak sekcji zbiorczej w trutowisku', async ({ page }) => {
     await init(page, [baseHive], {}, { apiaryType: 'trutowisko', hiveCount: 1 });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await page.getByTestId('apiary-card').locator('h3').click();
+    await expect(page.getByRole('heading', { name: /Trutowisko: Pasieka Pyłkowa/ })).toBeVisible();
+    await page.getByTestId('trutowisko-view-settings').click();
 
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-select')).toHaveCount(0);
-    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toHaveCount(0);
+    const settings = page.getByTestId('mating-apiary-settings-view');
+    await expect(settings).toBeVisible();
+    await expect(settings.getByTestId('apiary-bulk-pollen-trap-select')).toHaveCount(0);
+    await expect(settings.getByTestId('apiary-bulk-pollen-trap-apply')).toHaveCount(0);
   });
 
   test('brak sekcji zbiorczej w modalu tworzenia pasieki', async ({ page }) => {
@@ -416,27 +435,27 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByTestId('apiary-bulk-pollen-trap-select')).toHaveCount(0);
     await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toHaveCount(0);
-    await page.getByRole('dialog').getByRole('button', { name: 'Anuluj' }).click();
+    await dialog.getByRole('button', { name: 'Anuluj' }).click();
   });
 
   test('pusta pasieka (hiveCount = 0) — przycisk nieaktywny z komunikatem', async ({ page }) => {
     await init(page, [], {}, { hiveCount: 0 });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-select')).toHaveValue('');
-    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toBeDisabled();
-    await expect(dialog.getByText('Pasieka nie ma jeszcze uli.')).toBeVisible();
+    const settings = page.getByTestId('apiary-settings-view');
+    await expect(settings.getByTestId('apiary-bulk-pollen-trap-select')).toHaveValue('');
+    await expect(settings.getByTestId('apiary-bulk-pollen-trap-apply')).toBeDisabled();
+    await expect(settings.getByText('Pasieka nie ma jeszcze uli.')).toBeVisible();
   });
 
   test('Dennicowy → dialog z liczbą uli → potwierdzenie → wszystkie ule dennicowy, daty ustawione, pollenTrappingEnabled = true', async ({ page }) => {
     await init(page, [baseHive, { ...secondHive, pollenTrap: 'brak' }], {}, { hiveCount: 2 });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
-    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).not.toBeDisabled();
-    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+    const settings = page.getByTestId('apiary-settings-view');
+    await settings.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
+    await expect(settings.getByTestId('apiary-bulk-pollen-trap-apply')).not.toBeDisabled();
+    await settings.getByTestId('apiary-bulk-pollen-trap-apply').click();
 
     const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
     await expect(confirm).toBeVisible();
@@ -459,11 +478,11 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
 
   test('ten sam typ nie resetuje dat (idempotencja)', async ({ page }) => {
     await init(page, [{ ...baseHive, pollenTrap: 'dennicowy', pollenTrapSince: '2026-06-01' }], {}, { hiveCount: 1 });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+    const settings = page.getByTestId('apiary-settings-view');
+    await settings.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
+    await settings.getByTestId('apiary-bulk-pollen-trap-apply').click();
 
     const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
     await confirm.getByRole('button', { name: 'Zastosuj' }).click();
@@ -476,11 +495,11 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
 
   test('zmieniony typ resetuje pollenTrapSince i czyści lastPollenCollectionDate', async ({ page }) => {
     await init(page, [{ ...baseHive, pollenTrap: 'dennicowy', pollenTrapSince: '2026-06-01', lastPollenCollectionDate: '2026-06-05' }], {}, { hiveCount: 1 });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+    const settings = page.getByTestId('apiary-settings-view');
+    await settings.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
+    await settings.getByTestId('apiary-bulk-pollen-trap-apply').click();
 
     const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
     await confirm.getByRole('button', { name: 'Zastosuj' }).click();
@@ -494,12 +513,12 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
 
   test('Brak → wszystkie ule wyczyszczone, pollenTrappingEnabled = false', async ({ page }) => {
     await init(page, [{ ...baseHive, pollenTrap: 'dennicowy', pollenTrapSince: '2026-06-01', lastPollenCollectionDate: '2026-06-05' }], {}, { hiveCount: 1 });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('brak');
-    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).not.toBeDisabled();
-    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+    const settings = page.getByTestId('apiary-settings-view');
+    await settings.getByTestId('apiary-bulk-pollen-trap-select').selectOption('brak');
+    await expect(settings.getByTestId('apiary-bulk-pollen-trap-apply')).not.toBeDisabled();
+    await settings.getByTestId('apiary-bulk-pollen-trap-apply').click();
 
     const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
     await expect(confirm).toContainText('Poławiacz: Brak (wyłącz na całej pasiece)');
@@ -515,16 +534,16 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
 
   test('Anulowanie w dialogu nie zmienia stanu', async ({ page }) => {
     await init(page, [baseHive], {}, { hiveCount: 1 });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+    const settings = page.getByTestId('apiary-settings-view');
+    await settings.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
+    await settings.getByTestId('apiary-bulk-pollen-trap-apply').click();
 
     const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
     await confirm.getByRole('button', { name: 'Anuluj' }).click();
     await expect(confirm).toHaveCount(0);
-    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toBeFocused();
+    await expect(settings.getByTestId('apiary-bulk-pollen-trap-apply')).toBeFocused();
 
     const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
     expect(state.apiaries[0].pollenTrappingEnabled).toBe(true);
@@ -533,11 +552,11 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
 
   test('Escape zamyka dialog bez zapisu i przywraca fokus', async ({ page }) => {
     await init(page, [baseHive], {}, { hiveCount: 1 });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+    const settings = page.getByTestId('apiary-settings-view');
+    await settings.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
+    await settings.getByTestId('apiary-bulk-pollen-trap-apply').click();
 
     const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
     await expect(confirm).toBeVisible();
@@ -547,7 +566,7 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
     });
     await page.keyboard.press('Escape');
     await expect(confirm).toHaveCount(0);
-    await expect(dialog.getByTestId('apiary-bulk-pollen-trap-apply')).toBeFocused();
+    await expect(settings.getByTestId('apiary-bulk-pollen-trap-apply')).toBeFocused();
 
     const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
     expect(state.apiaries[0].pollenTrappingEnabled).toBe(true);
@@ -566,11 +585,11 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
       }))
     ];
     await init(page, hives, {}, { hiveCount: 51 });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+    const settings = page.getByTestId('apiary-settings-view');
+    await settings.getByTestId('apiary-bulk-pollen-trap-select').selectOption('powałkowy');
+    await settings.getByTestId('apiary-bulk-pollen-trap-apply').click();
 
     const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
     await expect(confirm).toContainText('Liczba uli: 51');
@@ -606,10 +625,12 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
     }, { ...baseHive, pollenTrap: 'powałkowy', pollenTrapSince: '2026-06-01' });
     await expect(page.getByTestId('apiary-card')).toHaveCount(2);
 
-    await page.getByTestId('apiary-card').filter({ hasText: 'Pasieka Pyłkowa' }).getByRole('button', { name: 'Edytuj' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+    await page.getByTestId('apiary-card').filter({ hasText: 'Pasieka Pyłkowa' }).locator('h3').click();
+    await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Pyłkowa/ })).toBeVisible();
+    await page.getByTestId('commercial-hive-view-settings').click();
+    const settings = page.getByTestId('apiary-settings-view');
+    await settings.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
+    await settings.getByTestId('apiary-bulk-pollen-trap-apply').click();
     await page.getByTestId('apiary-bulk-pollen-trap-confirm').click();
 
     const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
@@ -623,21 +644,22 @@ test.describe('Zbiorcze włączanie poławiania pyłku w pasiece towarowej (zbio
 
   test('synchronizacja checkboxa po zastosowaniu — późniejszy „Zapisz” nie cofa bramki', async ({ page }) => {
     await init(page, [baseHive], {}, { hiveCount: 1, pollenTrappingEnabled: false });
-    await page.getByTestId('apiary-card').getByRole('button', { name: 'Edytuj' }).click();
+    await openApiarySettings(page);
 
-    const dialog = page.getByRole('dialog');
-    await expect(dialog.getByTestId('apiary-pollen-trapping-toggle')).not.toBeChecked();
+    const settings = page.getByTestId('apiary-settings-view');
+    await expect(settings.getByTestId('apiary-pollen-trapping-toggle')).not.toBeChecked();
 
-    await dialog.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
-    await dialog.getByTestId('apiary-bulk-pollen-trap-apply').click();
+    await settings.getByTestId('apiary-bulk-pollen-trap-select').selectOption('dennicowy');
+    await settings.getByTestId('apiary-bulk-pollen-trap-apply').click();
 
     const confirm = page.getByTestId('apiary-bulk-pollen-trap-confirm-dialog');
     await confirm.getByRole('button', { name: 'Zastosuj' }).click();
 
-    await expect(dialog.getByTestId('apiary-pollen-trapping-toggle')).toBeChecked();
+    await expect(settings.getByTestId('apiary-pollen-trapping-toggle')).toBeChecked();
 
-    await dialog.getByRole('button', { name: 'Zapisz' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await settings.getByRole('button', { name: 'Zapisz' }).click();
+    await expect(page.getByTestId('commercial-hive-view-settings')).toHaveAttribute('aria-pressed', 'true');
+    await expect(settings.getByTestId('apiary-pollen-trapping-toggle')).toBeChecked();
 
     const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
     expect(state.apiaries[0].pollenTrappingEnabled).toBe(true);

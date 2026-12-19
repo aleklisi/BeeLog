@@ -130,7 +130,7 @@ test.describe('LoginView', { annotation: [{ type: 'openspec', description: 'open
     // Change thresholds in settings to make the measurement exceed alarm level
     await page.getByTestId('main-menu-toggle').click();
     await page.getByRole('button', { name: '⚙️ Ustawienia' }).click();
-    await page.getByTestId('settings-section-toggle-warroza').click();
+    await page.getByTestId('settings-tab-varroa-monitoring').click();
     await page.getByTestId('varroa-thresholds-toggle-osyp').click();
     // Change June thresholds (keeping safe <= alarm) so the measurement exceeds the alarm level
     const juneSafe = page.getByTestId('varroa-threshold-input-osyp-safe-6');

@@ -8,6 +8,7 @@ import QueenRearing.Schedule as Schedule
 import String
 import Types.Core exposing (..)
 import Types.QueenRearing as QueenRearing
+import Ui.Components as Ui
 
 
 batchTimeline : Bool -> String -> QueenRearing.RepeatingBatch -> String -> String -> String -> String -> Html Msg

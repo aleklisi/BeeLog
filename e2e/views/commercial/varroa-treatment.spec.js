@@ -104,7 +104,7 @@ async function openApiaryAndHive(page) {
   await page.getByTestId('apiary-card').locator('h3').click();
   await expect(page.getByRole('heading', { name: /Pasieka: Pasieka Leczenia/ })).toBeVisible();
   await page.getByTestId('commercial-hive-card').filter({ hasText: 'Ul Leczenia' }).locator('h3').click();
-  await expect(page.getByRole('heading', { name: /Karta Ula: Ul Leczenia/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Karta ula: Pasieka Leczenia\/Ul Leczenia/ })).toBeVisible();
   await expect(page.getByTestId('hive-detail-tabs')).toBeVisible();
 }
 

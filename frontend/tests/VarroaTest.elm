@@ -64,7 +64,7 @@ baseHive =
     , superFrameCount = 0
     , maxSuperFrames = 18
     , nfcLink = ""
-    , queen = { hasOpalit = False, color = "biały", number = "" }
+    , queen = { hasOpalit = False, color = "biały", number = "", breedLine = "" }
     , pollenTrap = "brak"
     , pollenTrapSince = ""
     , lastPollenCollectionDate = ""
@@ -721,18 +721,18 @@ suite =
                         , \_ -> Expect.equal (Just "2") (List.head june |> Maybe.map .osypSafe)
                         ]
                         model
-            , test "threshold tables are collapsed again after collapsing the settings section" <|
+            , test "switching settings tabs preserves expanded threshold tables" <|
                 \_ ->
                     let
                         model =
                             applyMsgs
-                                [ ToggleSettingsSection SectionMonitorowanieWarrozy
+                                [ SwitchSettingsTab TabVarroaMonitoring
                                 , ToggleVarroaThresholdTable "osyp"
-                                , ToggleSettingsSection SectionMonitorowanieWarrozy
+                                , SwitchSettingsTab TabGeneral
                                 ]
                                 (baseModel "osyp")
                     in
-                    Expect.equal [] model.varroaThresholdTablesExpanded
+                    Expect.equal [ "osyp" ] model.varroaThresholdTablesExpanded
             , test "draft cannot be edited while varroa monitoring is disabled" <|
                 \_ ->
                     let
