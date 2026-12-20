@@ -668,7 +668,7 @@ suite =
                         ()
             ]
         , describe "mating apiary settings tab"
-            [ test "initializes draft and renders name, NFC, ulik list with rename and no varroa or pollen sections" <|
+            [ test "initializes draft and renders name and NFC without duplicating the ulik preview" <|
                 \_ ->
                     let
                         model = openMatingSettings baseMatingModel
@@ -687,9 +687,9 @@ suite =
                                         , \q -> Query.has [ Selector.text "Ustawienia trutowiska" ] q
                                         , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Nazwa trutowiska:") ] q
                                         , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Link do NFC:") ] q
-                                        , \q -> Query.has [ Selector.text "Uliki weselne" ] q
-                                        , \q -> Query.has [ Selector.text "Ulik 1" ] q
-                                        , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Zmień nazwę"), Selector.text "✏️" ] q
+                                        , \q -> Query.hasNot [ Selector.text "Uliki weselne" ] q
+                                        , \q -> Query.hasNot [ testId "mating-hive-settings-row" ] q
+                                        , \q -> Query.hasNot [ Selector.text "Ulik 1" ] q
                                         , \q -> Query.has [ Selector.text "Anuluj" ] q
                                         , \q -> Query.has [ Selector.text "Zapisz" ] q
                                         , \q -> Query.hasNot [ testId "apiary-varroa-method" ] q
@@ -699,7 +699,7 @@ suite =
                                         , \q -> Query.hasNot [ Selector.text "Poławianie pyłku" ] q
                                         ]
                            )
-            , test "empty ulik list shows message and no rename action" <|
+            , test "empty ulik list does not show a duplicate empty state in settings" <|
                 \_ ->
                     let
                         emptyApiary = { baseMatingApiary | uliki = [], ulikCount = 0 }
@@ -712,8 +712,8 @@ suite =
                     in
                     renderMatingHiveList model
                         |> Expect.all
-                            [ \q -> Query.has [ Selector.text "Brak ulików w tym trutowisku." ] q
-                            , \q -> Query.hasNot [ Selector.attribute (Attr.attribute "aria-label" "Zmień nazwę") ] q
+                            [ \q -> Query.hasNot [ Selector.text "Brak ulików w tym trutowisku." ] q
+                            , \q -> Query.hasNot [ testId "mating-hive-settings-row" ] q
                             , \q -> Query.has [ Selector.text "Anuluj" ] q
                             , \q -> Query.has [ Selector.text "Zapisz" ] q
                             ]
@@ -728,8 +728,8 @@ suite =
                             [ \q -> Query.has [ Selector.text "Mating apiary settings" ] q
                             , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Mating apiary name:") ] q
                             , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "NFC link:") ] q
-                            , \q -> Query.has [ Selector.text "Mating hives" ] q
-                            , \q -> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Rename"), Selector.text "✏️" ] q
+                            , \q -> Query.hasNot [ Selector.text "Mating hives" ] q
+                            , \q -> Query.hasNot [ testId "mating-hive-settings-row" ] q
                             , \q -> Query.has [ Selector.text "Cancel" ] q
                             , \q -> Query.has [ Selector.text "Save" ] q
                             ]
@@ -860,11 +860,14 @@ suite =
                             , \q -> Query.has [ Selector.text "🗑️" ] q
                             , \q -> Query.has [ Selector.text "!" ] q
                             ]
-            , test "rename action remains accessible in mating Settings tab" <|
+            , test "rename action is not duplicated in mating Settings tab" <|
                 \_ ->
                     openMatingSettings baseMatingModel
                         |> renderMatingHiveList
-                        |> Query.has [ Selector.attribute (Attr.attribute "aria-label" "Zmień nazwę"), Selector.text "✏️" ]
+                        |> Expect.all
+                            [ Query.hasNot [ Selector.attribute (Attr.attribute "aria-label" "Zmień nazwę") ]
+                            , Query.hasNot [ Selector.text "✏️" ]
+                            ]
             ]
         , describe "main settings tabs"
             [ test "defaults to Public Profile tab with six tabs in order and aria state" <|

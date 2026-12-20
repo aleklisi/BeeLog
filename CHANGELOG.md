@@ -1,5 +1,9 @@
 # Changelog
 
+## [2026-12-20] Usunięcie podglądu ulików z ustawień trutowiska
+
+- Zakładka „Ustawienia” trutowiska pokazuje teraz tylko ustawienia pasieczyska; podgląd ulików pozostaje w zakładce „Ule”. Zaktualizowano testy Elm dla widoku z ulikami i pustego stanu.
+
 ## [2026-12-20] Jawna reguła listowania współdzielonych pasieczysk
 
 - Rozdzielono reguły Firestore `get` i `list`; reguła `list` bezpośrednio dopasowuje e-mail z tokena do `memberEmails`, aby zapytania `array-contains` mogły zostać autoryzowane.

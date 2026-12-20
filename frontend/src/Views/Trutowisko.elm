@@ -257,7 +257,7 @@ ulikListView t user info model =
                         text ""
                     ]
             MatingSubViewSettings ->
-                matingApiarySettingsView t info model
+                matingApiarySettingsView t model
         ]
 
 ulikTimelineView : MatingApiaryTranslations -> Model -> UlikWeselny -> Html Msg
@@ -778,8 +778,8 @@ zapotrzebowanieSection t model =
         content
 
 
-matingApiarySettingsView : MatingApiaryTranslations -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
-matingApiarySettingsView t info model =
+matingApiarySettingsView : MatingApiaryTranslations -> Model -> Html Msg
+matingApiarySettingsView t model =
     let
         inputBg = if model.darkMode then "#2a2a2a" else "white"
         inputColor = if model.darkMode then "#e0e0e0" else "#333"
@@ -787,8 +787,6 @@ matingApiarySettingsView t info model =
         headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
         textColor = if model.darkMode then "#e0e0e0" else "#333"
         cardBg = if model.darkMode then "#1e1e1e" else "white"
-        apiaryId = info.apiaryId
-        matingUliki = List.filter (\u -> u.apiaryId == apiaryId) model.uliki
     in
     case model.showEditApiaryModal of
         Just apiary ->
@@ -819,37 +817,7 @@ matingApiarySettingsView t info model =
                     [ Ui.actionButton Ui.Secondary [ onClick CloseEditApiaryModal ] [ text (t.localize "Anuluj") ]
                     , Ui.actionButton Ui.Save [ onClick SubmitUpdateApiary ] [ text (t.localize "Zapisz") ]
                     ]
-                , h3 [ style "color" headingColor, style "margin" "24px 0 12px 0" ] [ text (t.localize "Uliki weselne") ]
-                , if List.isEmpty matingUliki then
-                    div [ style "padding" "32px 16px", style "text-align" "center", style "background" cardBg, style "border-radius" "8px", style "border" ("1px dashed " ++ (if model.darkMode then "#333" else "#eee")), style "color" textColor ]
-                        [ p [ style "margin" "0", style "font-size" "15px" ] [ text (t.localize "Brak ulików w tym trutowisku.") ] ]
-                  else
-                    div [ style "display" "flex", style "flex-direction" "column", style "gap" "12px" ]
-                        (List.map (\ulik -> matingUlikSettingsRow t apiaryId model ulik) matingUliki)
                 ]
         Nothing ->
             div [ style "padding" "32px 16px", style "text-align" "center" ]
                 [ p [ style "font-size" "15px", style "color" textColor ] [ text (t.localize "Brak danych trutowiska.") ] ]
-
-
-matingUlikSettingsRow : MatingApiaryTranslations -> String -> Model -> UlikWeselny -> Html Msg
-matingUlikSettingsRow t apiaryId model ulik =
-    let
-        cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
-        textColor = if model.darkMode then "#e0e0e0" else "#333"
-        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
-        metaBg = if model.darkMode then "#2d2d2d" else "#f1f2f6"
-    in
-    div [ class ("ui-card ui-card-interactive"), attribute "data-testid" "mating-hive-settings-row", attribute "data-ulik-id" ulik.id, style "background" cardBg, style "border-radius" "6px", style "padding" "12px", style "margin-bottom" "8px" ]
-        [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "gap" "8px" ]
-            [ h3 [ style "margin" "0", style "color" headingColor, style "flex" "1", style "min-width" "0" ] [ text ulik.name ]
-            , div [ style "display" "flex", style "gap" "6px" ]
-                [ Ui.compactButton Ui.Secondary [ onClick (OpenRenameUlikModal apiaryId ulik), title t.edit, attribute "aria-label" t.edit ] [ text "✏️" ]
-                ]
-            ]
-        , if List.length ulik.chambers > 1 then
-            div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
-                (List.indexedMap (ulikChamberGroup t model ulik) ulik.chambers)
-          else
-            ulikSingleStateView textColor t ulik
-        ]
