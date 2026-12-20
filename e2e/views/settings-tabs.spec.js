@@ -864,7 +864,7 @@ test.describe('Settings tabs - main settings view', { annotation: [{ type: 'open
     for (const tab of mainSettingsTabs) {
       await page.getByTestId(tab.id).click();
     }
-    await expect(page.getByTestId('settings-tab-queen-rearing')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('settings-tab-mating-apiaries')).toHaveAttribute('aria-selected', 'true');
     expect(await getState(page)).toEqual(initialState);
     expect(await getStorageWrites(page)).toEqual([]);
 
