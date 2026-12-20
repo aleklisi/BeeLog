@@ -44,33 +44,33 @@ landingView english darkMode =
                 "#15803d"
 
         featuresPl =
-            [ "Pasieki i ule – ewidencja uli, korpusów, matek, trutowisk i ulików weselnych"
-            , "Trutowiska – zarządzanie matkami, stanami ulików, planowanie unoszeń"
-            , "Hodowla matek – serie hodowlane, ramki hodowlane, startery, finiszerzy, kalendarz"
-            , "Praca w terenie / NFC – szybkie wpisy z telefonu, tagi NFC na ulu"
-            , "Wydajność – raporty zbiorów miodu, analiza efektywności pasieczysk"
-            , "Publiczne profile – prezentacja pasieki w katalogu, mapa pasiek"
-            , "Ustawienia i konto – motywy, język, typy ramek, linie hodowlane, Trello"
+            [ "Pasieki towarowe – ewidencja uli, korpusów, matek, prac, leczenia warrozy i zbiorów"
+            , "Trutowiska – ewidencja matek i ulików weselnych oraz planowanie unasienniania"
+            , "Hodowla matek – serie i kalendarz, przydział zasobów, ocena hodowlana i integracja z Trello"
+            , "Praca w terenie – szybkie wpisy i obsługa tagów NFC przy ulach"
+            , "Analiza pasieki – raporty zbiorów miodu, wykresy i monitoring warrozy"
+            , "Publiczny katalog – profile pszczelarzy i pasiek, mapa oraz lista opublikowanych pasiek"
+            , "Ustawienia – język i motyw, konfiguracja pasiek, hodowli i powiadomień"
             ]
 
         featuresEn =
-            [ "Apiaries & hives – hive records, boxes, queens, mating hives and mating nucs"
-            , "Mating hives – queen management, nuc states, mating scheduling"
-            , "Queen rearing – rearing series, grafting frames, starters, finishers, calendar"
-            , "Field work / NFC – quick mobile entries, NFC tags on hives"
-            , "Performance – honey harvest reports, apiary efficiency analysis"
-            , "Public profiles – showcase your apiary in the directory, apiary map"
-            , "Settings & account – themes, language, frame types, breeder lines, Trello"
+            [ "Production apiaries – records for hives, boxes, queens, work, varroa treatment and harvests"
+            , "Mating apiaries – queen and mating nuc records, plus mating schedules"
+            , "Queen rearing – batches and calendar, resource assignment, breeding evaluation and Trello integration"
+            , "Field work – quick entries and NFC tag support at hives"
+            , "Apiary analysis – honey harvest reports, charts and varroa monitoring"
+            , "Public directory – beekeeper and apiary profiles, with a map and published apiary list"
+            , "Settings – language and theme, apiary, rearing and notification options"
             ]
 
         features =
             if english then featuresEn else featuresPl
 
         descriptionPl =
-            "BeeLog to aplikacja do zarządzania pasieką. Umożliwia prowadzenie ewidencji uli, trutowisk i ulików weselnych, planowanie hodowli matek, rejestrowanie prac w terenie oraz analizę wydajności zbiorów. Publiczny katalog pasiek pozwala na prezentację swojego pasieczyska."
+            "BeeLog pomaga prowadzić dokumentację pasiek i planować prace pszczelarskie. Łączy ewidencję uli i trutowisk, hodowlę matek, wpisy z pracy w terenie oraz analizę zbiorów i monitorowanie warrozy. Publiczny katalog pozwala pszczelarzom zaprezentować opublikowane pasieki."
 
         descriptionEn =
-            "BeeLog is a beekeeping management app. It lets you track hives, mating hives and mating nucs, plan queen rearing, log field work, and analyze harvest performance. The public apiary directory lets you showcase your apiary."
+            "BeeLog helps beekeepers keep apiary records and plan their work. It brings together hive and mating apiary records, queen rearing, field notes, harvest analysis and varroa monitoring. The public directory lets beekeepers showcase their published apiaries."
 
         description =
             if english then descriptionEn else descriptionPl

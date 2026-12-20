@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026-12-21] Aktualizacja strony „O projekcie”
+
+- Odświeżono polski i angielski opis BeeLog oraz listę dostępnych funkcji, uwzględniając bieżące narzędzia pasieczne, analizę i katalog publiczny.
+
+## [2026-12-21] Usuń zbędne wymagane variables dev w workflow
+
+- Workflow deployu dev korzysta z istniejących fallbacków Firebase i Google Client ID, więc nie wymaga konfiguracji repo variables.
+
 ## [2026-12-21] Automatyczny deploy Firebase dev
 
 - Po pushu na `main` workflow wdraża aplikację do Firebase Hosting projektu dev; pull requesty otrzymują preview tego projektu.
@@ -2220,3 +2228,7 @@
 
 - Zaktualizowano artefakty `ui-visual-consistency`, by odzwierciedlały wdrożone API komponentów, aliasy CSS i testy.
 - Zweryfikowano testy Elm i E2E przez Make.
+
+## [2026-12-21] Uodpornienie testu strony startowej na zmiany treści
+
+- Test landingu sprawdza nagłówki sekcji zamiast konkretnego przykładu funkcji, który może zmieniać się wraz z opisem.

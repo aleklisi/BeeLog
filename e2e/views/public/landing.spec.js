@@ -13,7 +13,8 @@ test.beforeEach(async ({ page }) => {
 test.describe('PublicLandingView', { annotation: [{ type: 'openspec', description: 'openspec/specs/public-landing-page/spec.md — Public landing page shows project information' }] }, () => {
   test('landing page shows project sections and the login entry (NEW-04)', async ({ page }) => {
     await expect(page.getByTestId('public-login-button')).toBeVisible();
-    await expect(page.getByText(/Pasieki i ule/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'O projekcie' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Dostępne funkcje' })).toBeVisible();
   });
 
   test('unknown public slug shows not-found instead of a blank page (NEW-04)', async ({ page }) => {
