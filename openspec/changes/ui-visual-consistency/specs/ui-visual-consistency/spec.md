@@ -82,12 +82,12 @@ Ujednolicenie MUST zachować obecną paletę kolorów i role zdefiniowane w `ui-
 - **THEN** wszystkie wspólne komponenty mają spójne i czytelne kolory w obu motywach
 
 ### Requirement: Zachowanie funkcjonalności i kontraktów testowych
-Ujednolicenie wyglądu MUST NOT zmieniać zachowania aplikacji: zdarzeń, walidacji, przepływów, routingu, komunikatów i18n ani atrybutów `data-testid`. Istniejące testy Elm, E2E i OpenSpec MUST nadal przechodzić.
+Ujednolicenie wyglądu MUST NOT zmieniać zachowania aplikacji: zdarzeń, walidacji, przepływów, routingu ani komunikatów i18n. Atrybuty `data-testid` MUST pozostać na elementach, które zachowują tę samą rolę; przy usunięciu redundantnego elementu jego test ID MAY zostać usunięty, a testy MUST sprawdzać nowy wzorzec interakcji. Istniejące testy Elm, E2E i OpenSpec MUST nadal przechodzić.
 
-#### Scenario: Zachowane data-testid i etykiety
-- **WHEN** użytkownik lub test korzysta z elementu, który istniał przed zmianą
-- **THEN** element nadal ma ten sam `data-testid`, tę samą etykietę i to samo działanie
-- **AND** istniejące testy E2E i Elm przechodzą bez zmian asercji funkcjonalnych
+#### Scenario: Zachowane data-testid i etykiety istniejących akcji
+- **WHEN** użytkownik lub test korzysta z akcji, która zachowuje tę samą rolę po zmianie
+- **THEN** akcja nadal ma ten sam `data-testid`, tę samą etykietę i to samo działanie
+- **AND** testy aktualizują selektory wyłącznie dla usuniętych elementów i potwierdzają nowy wzorzec interakcji
 
 #### Scenario: Brak zmian w danych i uprawnieniach
 - **WHEN** porównano zmiany w repozytorium
@@ -123,3 +123,32 @@ Zmiana MUST zawierać testy weryfikujące wspólne komponenty i brak regresji: t
 #### Scenario: Pełna walidacja
 - **WHEN** uruchomiono `make test_openspec`
 - **THEN** walidacja OpenSpec w trybie strict przechodzi
+
+### Requirement: Spójne przeciąganie kart pasieczysk i uli
+Zmiana kolejności pasieczysk i uli towarowych SHALL działać przez przeciąganie całej karty, bez osobnego widocznego uchwytu z sześcioma kropkami. Karta ula SHALL zachować obsługę klawiatury strzałkami oraz widoczny fokus, a jej pozostałe akcje (np. usuwanie i otwarcie szczegółów) SHALL nadal działać niezależnie od przeciągania.
+
+#### Scenario: Przeciąganie ula towarowego
+- **WHEN** użytkownik przeciąga kartę ula nad inną kartę w tej samej pasiece
+- **THEN** kolejność uli zmienia się zgodnie z pozycją upuszczenia, tak jak na liście pasieczysk
+- **AND** na karcie nie ma osobnego przycisku/uchwytu z sześcioma kropkami
+
+#### Scenario: Reorder ula klawiaturą
+- **WHEN** użytkownik ustawia fokus na karcie ula i naciska strzałkę w górę lub w dół
+- **THEN** ul zmienia pozycję o jedno miejsce w odpowiednim kierunku
+- **AND** fokus pozostaje widoczny, a akcje karty nadal są dostępne
+
+#### Scenario: Akcje karty pozostają niezależne
+- **WHEN** użytkownik aktywuje przycisk usuwania albo otwiera kartę ula
+- **THEN** akcja nie rozpoczyna przeciągania ani nie wywołuje zmiany kolejności
+
+### Requirement: Spójne układy i wspólne komponenty widoków
+Powtarzające się komponenty i układy aplikacji SHALL korzystać ze wspólnych klas i komponentów `Ui.Components`, zachowując istniejący podział widoków, dostępność, treść, test IDs i zachowanie domenowe.
+
+#### Scenario: Wspólny wzorzec komponentu na różnych widokach
+- **WHEN** użytkownik przechodzi między widokami wykorzystującymi ten sam rodzaj akcji, karty, zakładki lub nagłówka
+- **THEN** wspólny element zachowuje spójne wymiary, odstępy, role kolorów i stany interakcji
+- **AND** widok nadal zachowuje swoje treści i akcje właściwe dla domeny
+
+#### Scenario: Responsywność i ciemny motyw
+- **WHEN** wspólny komponent jest wyświetlany na telefonie lub komputerze, w jasnym albo ciemnym motywie
+- **THEN** treść mieści się w układzie widoku, fokus jest widoczny, a tekst i stany akcji pozostają czytelne

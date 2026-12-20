@@ -456,6 +456,11 @@ textarea {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
 }
 
+.ui-card-interactive:focus-visible {
+    outline: 3px solid #84cc22;
+    outline-offset: 3px;
+}
+
 .ui-card-dragging {
     opacity: 0.65;
     transform: scale(1.01);

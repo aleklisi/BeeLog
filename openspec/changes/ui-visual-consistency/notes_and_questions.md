@@ -1,5 +1,11 @@
 # Notes and questions
 
+## Potwierdzone decyzje — konsolidacja interakcji
+
+5. **Podział ekranów i nawigacja pozostają bez zmian.** Użytkownik potwierdził 2026-12-20, że konsolidacja dotyczy wspólnych komponentów i układów na istniejących widokach.
+6. **Zmiana kolejności uli towarowych.** Karta ula ma być przeciągana bez widocznego uchwytu z sześcioma kropkami, zgodnie ze wzorcem karty pasieczyska. Zachowujemy klawiaturowe strzałki oraz niezależne akcje karty.
+7. **Zakres bezpieczeństwa.** Reorder nie zmienia danych ani trasy; kolejność nadal zapisuje istniejąca ścieżka. Usuwanie i otwieranie szczegółów muszą pozostać niezależne od przeciągania.
+
 ## Przegląd Grill me (2026-12-18)
 
 ### Status

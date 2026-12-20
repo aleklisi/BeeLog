@@ -33,3 +33,7 @@
 - Przyciski, pola, karty, nagłówki, zakładki, modale, puste stany i badge mają wspólne klasy i spójne wymiary/odstępy/stany w obu motywach.
 - Paleta i role kolorów oraz wszystkie `data-testid`, etykiety i zachowania są zachowane.
 - `make test_all` przechodzi.
+
+## Uzupełnienie konsolidacji interakcji
+- [x] 5.1 Ujednolicić reorder kart pasieczysk i uli: przeciąganie całej karty bez osobnego uchwytu; zachować reorder klawiaturą, fokus, usuwanie i otwieranie szczegółów.
+- [x] 5.2 Zweryfikować scenariusze przeciągania, sterowania klawiaturą i akcji karty przez `make e2e_test` oraz walidację OpenSpec.

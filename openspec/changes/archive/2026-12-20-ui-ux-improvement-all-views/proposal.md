@@ -2,7 +2,7 @@
 
 ## Why
 
-BeeLog ma obecnie 12 widoków Elm (plus publiczny katalog i profile w `PublicProfile.elm`) oraz rozproszone style w `frontend/src/styles.css` i inline `style` w widokach. Widoki działają, ale nie mają spójnej analizy UI/UX per ekran, a na ekranach telefonów niektóre formularze, tabele i modale są nieoptymalne (wąskie pola, pequeno cele dotykowe, nakładanie się nagłówków, brak ergonomicznego wykorzystania miejsca na laptopie). Celem tej zmiany jest przygotowanie serii OpenSpeców — jeden na każdy widok — z analizą tego, co można poprawić w UI i UX na danym ekranie, uwzględniając zarówno laptopy/komputery, jak i telefony.
+Repozytorium zawiera 37 modułów widoków Elm (stan na 2026-12-20), w tym widoki główne, ich podwidoki oraz wspólne powierzchnie UI. Istniejące specy obejmują 14 obszarów, ale audyt kodu wykazał nowe przepływy i rozbieżności opisane w `specs/index.md` oraz `notes_and_questions.md`. Celem zmiany jest utrzymanie kompletnego, aktualnego przeglądu UI/UX dla wszystkich widoków, z konkretnymi poprawkami dla telefonu i komputera.
 
 ## What Changes
 

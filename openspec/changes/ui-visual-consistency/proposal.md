@@ -43,6 +43,7 @@ Efektem są różnice w wysokości i promieniu przycisków, odstępach sekcji, w
 2. **Podejście techniczne (2A):** rozszerzyć istniejący `Ui.Components` i klasy `.ui-*`/`styles.css` o tokeny i warianty, a następnie zmigrować widoki do wspólnych komponentów; bez nowej biblioteki ani nowego design-systemu.
 3. **Zakres elementów (3A):** wszystkie powtarzające się elementy — przyciski, pola formularzy (input/select/textarea/label), karty i sekcje, nagłówki stron, zakładki, paski akcji, modale, tabele/listy, komunikaty pustych stanów i badge; realizacja etapami według priorytetów w `tasks.md`.
 4. **Granice zmian wizualnych (4A):** zachować obecną paletę i role kolorów (`ui-theme-colors`, kolory stanów ulików, branding, kolory przycisków pasiek/uli) oraz wszystkie `data-testid` i zachowanie; ujednolicić wymiary, odstępy, typografię, promienie, cienie, strukturę komponentów i stany `hover`/`focus`/`disabled`/`active`.
+5. **Konsolidacja widoków (5A):** zachować istniejący podział ekranów i nawigację; ujednolicać wspólne komponenty, układy i wzorce interakcji. Reorder kart pasieczysk i uli używa przeciągania całej karty bez osobnego widocznego uchwytu; obsługa klawiaturą pozostaje dostępna.
 
 ## Notes
 

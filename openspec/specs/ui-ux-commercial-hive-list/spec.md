@@ -8,8 +8,8 @@ Widok uli w pasiece towarowej (`PasieczyskoTowarowe`) — lista uli jako karty z
 
 - Nagłówek: przycisk powrotu, tytuł pasieki, przycisk „Dodaj ula” — na wąskim ekranie może być ciasno.
 - Karty uli w jednej kolumnie z `gap-15px` — dobrze na telefonie, rzadko na laptopie.
-- Uchwyt przeciągania („⠿”) i przycisk usuwania („🗑️”) to małe przyciski kompaktowe — poniżej 44px celu dotykowego, trudne w obsłudze palcem.
-- Reorder klawiaturowy (ArrowUp/Down) działa na całej karcie — dobre dla accessibility, ale niewidoczne dla użytkownika bez etykiety.
+- Cała karta jest obszarem przeciągania, ale dodatkowy widoczny uchwyt („⠿”) powiela tę interakcję i odstaje od listy pasieczysk.
+- Reorder klawiaturowy (ArrowUp/Down) jest dostępny po ustawieniu fokusu na karcie; karta musi mieć widoczny fokus i instrukcję dostępną dla czytnika ekranu.
 - Przycisk „Pokaż więcej” wyśrodkowany, sekundarny — na telefonie mógłby być szerszy.
 - Brak widocznego stanu pustego dla pasieki bez uli (poza ogólnym stanem listy pasieczysk).
 
@@ -17,7 +17,7 @@ Widok uli w pasiece towarowej (`PasieczyskoTowarowe`) — lista uli jako karty z
 
 ### Telefon
 - Karty uli na pełną szerokość, jedna kolumna.
-- Uchwyt przeciągania i przycisk usuwania jako wyraźne przycinki ≥ 44px z etykietami lub dobrze widocznymi ikonami.
+- Przeciąganie całej karty, tak jak na liście pasieczysk; bez osobnego uchwytu z sześcioma kropkami. Fokusowalna karta zachowuje reorder strzałkami, a usuwanie pozostaje osobną akcją.
 - Przycisk „Pokaż więcej” na pełną szerokość karty.
 - Dodatkowa informacja o dostępnym reorderze klawiaturowym (etykieta aria istnieje, warto widoczny skrót).
 
@@ -40,13 +40,18 @@ Karty uli MUST układać się w jednej kolumnie na telefonie i w siatce wielokol
 - **WHEN** użytkownik otwiera widok uli na ekranie 1280px
 - **THEN** karty układają się w siatkę wielokolumnową z wyraźnymi odstępami
 
-### Requirement: Akcje na karcie uła wygodne w dotyku
-Uchwyt zmiany kolejności i przycisk usuwania na karcie uła MUST mieć cel dotykowy co najmniej 44px na telefonie i być wizualnie odróżnialne.
+### Requirement: Reorder i akcje na karcie ula
+Karta ula MUST umożliwiać zmianę kolejności przez przeciąganie całej karty, bez dodatkowego widocznego uchwytu z sześcioma kropkami. Klawiaturowe strzałki góra/dół MUST pozostać dostępne po ustawieniu fokusu na karcie, a przycisk usuwania MUST pozostać osobną akcją z celem dotykowym co najmniej 44px na telefonie.
 
-#### Scenario: Uchwyt przeciągania na telefonie
-- **WHEN** użytkownik dotyka uchwytu przeciągania („⠿”) na karcie uła na ekranie 375px
-- **THEN** karta jest gotowa do przestawienia (lub uruchamia się tryb przeciągania)
-- **AND** uchwyt ma co najmniej 44px wysokości i wyraźny stan fokusu
+#### Scenario: Przeciąganie całej karty ula
+- **WHEN** użytkownik przeciąga kartę ula nad inną kartę w tej samej pasiece
+- **THEN** kolejność uli zmienia się zgodnie z pozycją upuszczenia, analogicznie do kart pasieczysk
+- **AND** karta nie pokazuje osobnego uchwytu z sześcioma kropkami
+
+#### Scenario: Reorder karty ula klawiaturą
+- **WHEN** użytkownik ustawia fokus na karcie ula i naciska strzałkę w górę lub w dół
+- **THEN** ul zmienia pozycję o jedno miejsce w danym kierunku
+- **AND** fokus karty jest wyraźnie widoczny, a przycisk usuwania działa niezależnie
 
 #### Scenario: Przycisk usuwania uła na telefonie
 - **WHEN** użytkownik dotyka przycisku usuwania uła na ekranie 375px

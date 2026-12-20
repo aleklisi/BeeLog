@@ -597,11 +597,9 @@ test.describe('Settings tabs - mating apiary', { annotation: [{ type: 'openspec'
     await expect(settings).toContainText('Mating apiary settings');
     await expect(page.getByLabel('Mating apiary name:')).toHaveValue('Trutowisko Test');
     await expect(page.getByLabel('NFC link:')).toBeVisible();
-    await expect(settings).toContainText('Mating hives');
-    await expect(settings).toContainText('Ulik 1');
-    const renameButton = settings.getByRole('button', { name: 'Rename' });
-    await expect(renameButton).toBeVisible();
-    await expect(renameButton).toContainText('✏️');
+    await expect(settings).not.toContainText('Mating hives');
+    await expect(settings).not.toContainText('Ulik 1');
+    await expect(settings.getByRole('button', { name: 'Rename' })).toHaveCount(0);
     await expect(settings.getByRole('button', { name: 'Cancel', exact: true })).toBeVisible();
     await expect(settings.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
     await expect(settings.getByText('Varroa monitoring')).toHaveCount(0);
@@ -620,11 +618,9 @@ test.describe('Settings tabs - mating apiary', { annotation: [{ type: 'openspec'
     await expect(nfcInput).toHaveValue(/#apiary\/apiary-2$/);
     await expect(nfcInput).toHaveAttribute('readonly', '');
     await expect(settings.getByRole('button', { name: '📋 Kopiuj link do NFC' })).toBeVisible();
-    await expect(settings).toContainText('Uliki weselne');
-    await expect(settings).toContainText('Ulik 1');
-    const renameButton = settings.getByRole('button', { name: 'Zmień nazwę' });
-    await expect(renameButton).toBeVisible();
-    await expect(renameButton).toContainText('✏️');
+    await expect(settings).not.toContainText('Uliki weselne');
+    await expect(settings).not.toContainText('Ulik 1');
+    await expect(settings.getByRole('button', { name: 'Zmień nazwę' })).toHaveCount(0);
     await expect(settings.getByRole('button', { name: 'Anuluj', exact: true })).toBeVisible();
     await expect(settings.getByRole('button', { name: 'Zapisz', exact: true })).toBeVisible();
     await expect(settings.getByTestId('apiary-varroa-method')).toHaveCount(0);
@@ -635,12 +631,12 @@ test.describe('Settings tabs - mating apiary', { annotation: [{ type: 'openspec'
     await expect(settings.getByText('Poławianie pyłku')).toHaveCount(0);
   });
 
-  test('empty uliki list shows a message and no rename action or error', async ({ page }) => {
+  test('settings omit the mating-hive list when the apiary has no uliki', async ({ page }) => {
     await bootMating(page, { withUlik: false });
     await page.getByTestId('trutowisko-view-settings').click();
 
     const settings = page.getByTestId('mating-apiary-settings-view');
-    await expect(settings).toContainText('Brak ulików w tym trutowisku.');
+    await expect(settings).not.toContainText('Brak ulików w tym trutowisku.');
     await expect(settings.getByRole('button', { name: 'Zmień nazwę' })).toHaveCount(0);
     await expect(settings).toContainText('Anuluj');
     await expect(settings).toContainText('Zapisz');
@@ -689,31 +685,12 @@ test.describe('Settings tabs - mating apiary', { annotation: [{ type: 'openspec'
     expect(savedState.notes).toEqual(initialState.notes);
   });
 
-  test('rename flow from settings updates the ulik and Ule tab shows the new name', async ({ page }) => {
+  test('settings do not expose mating-hive rename action', async ({ page }) => {
     await bootMating(page);
     await page.getByTestId('trutowisko-view-settings').click();
     const settings = page.getByTestId('mating-apiary-settings-view');
-    await settings.getByRole('button', { name: 'Zmień nazwę' }).click();
-
-    const dialog = page.getByRole('dialog');
-    await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('heading', { name: 'Zmień nazwę uliku' })).toBeVisible();
-    const dialogInput = dialog.getByRole('textbox');
-    await expect(dialogInput).toHaveValue('Ulik 1');
-    await dialogInput.fill('Ulik Weselny Nowy');
-    await dialog.getByRole('button', { name: 'Zapisz' }).click();
-    await expect(dialog).toHaveCount(0);
-
-    await expect(settings).toContainText('Ulik Weselny Nowy');
-    const savedState = await getState(page);
-    expect(savedState.uliki['apiary-2'][0].name).toBe('Ulik Weselny Nowy');
-    expect(savedState.apiaries.find((a) => a.id === 'apiary-2').name).toBe('Trutowisko Test');
-    expect(savedState.notes).toEqual({});
-
-    await page.getByTestId('trutowisko-view-uliki').click();
-    const card = page.getByTestId('mating-hive-card');
-    await expect(card).toContainText('Ulik Weselny Nowy');
-    await expect(card).not.toContainText('Ulik 1');
+    await expect(settings.getByRole('button', { name: 'Zmień nazwę' })).toHaveCount(0);
+    await expect(settings.getByTestId('mating-hive-settings-row')).toHaveCount(0);
   });
 
   test('no rename pencil or edit pencil on mating-hive card while move, delete and alert remain', async ({ page }) => {

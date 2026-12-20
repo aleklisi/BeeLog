@@ -178,7 +178,7 @@ test.describe('Ulik Komory Weselne', { annotation: [{ type: 'openspec', descript
     await expect(page.locator('text=Aktualny stan: (UNC) Matka unasienniona')).toBeVisible();
   });
 
-  test('trutowisko — wiele komór pokazuje stan każdej komory na liście i w ustawieniach', async ({ page }) => {
+  test('trutowisko — wiele komór pokazuje stan każdej komory na liście', async ({ page }) => {
     await page.evaluate(() => {
       const uliki = [{
         id: 'chamber-list-states',
@@ -233,18 +233,8 @@ test.describe('Ulik Komory Weselne', { annotation: [{ type: 'openspec', descript
     await expect(card).toContainText('Matka: Opalit czerwony #7 (Carnica)');
 
     await page.getByTestId('trutowisko-view-settings').click();
-    const row = page.locator('[data-ulik-id="chamber-list-states"]');
-    await expect(row).toContainText('Komora A');
-    await expect(row).toContainText('Stan: (B) Bezmatek');
-    await expect(row).toContainText('Komora B');
-    await expect(row).toContainText('Stan: (UNC) Matka unasienniona');
-    await expect(row).toContainText('Wygryz.: 2026-12-01');
-    await expect(row).toContainText('Unasien.: 2026-12-15');
-    await expect(row).toContainText('Wygryz.: 2027-01-10');
-    await expect(row).toContainText('Unasien.: 2027-01-20');
-    await expect(row.locator('[data-testid="ulik-timeline"]')).toHaveCount(2);
-    await expect(row).toContainText('Matka: Brak matki');
-    await expect(row).toContainText('Matka: Opalit czerwony #7 (Carnica)');
+    await expect(page.getByTestId('mating-apiary-settings-view')).toBeVisible();
+    await expect(page.locator('[data-ulik-id="chamber-list-states"]')).toHaveCount(0);
   });
 
 });

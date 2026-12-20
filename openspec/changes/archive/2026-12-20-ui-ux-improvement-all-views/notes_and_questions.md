@@ -1,5 +1,17 @@
 # Grill me — notatki i pytania (serie UI/UX per widok)
 
+## Audyt aktualności (2026-12-20)
+
+## Potwierdzona decyzja UI (2026-12-20)
+
+- Podział widoków i nawigacja zostają bez zmian. Wspólne komponenty/układy mają być ujednolicane w istniejących ekranach; lista uli towarowych stosuje cały-card drag jak lista pasieczysk, bez widocznego uchwytu z sześcioma kropkami, z zachowaniem strzałek klawiatury i osobnej akcji usuwania. Potwierdzenie użytkownika zapisano także w `ui-visual-consistency/notes_and_questions.md`.
+
+- Fakty sprawdzone w repozytorium: 37 modułów `frontend/src/Views/`; istniejące 14 speców per widok; README opisuje m.in. pięć podwidoków pasieki towarowej, zakładki ustawień, zakładki ulika i komory A–D. Źródła: `frontend/src/Views/`, `README.md`, `openspec/specs/ui-ux-*/spec.md`.
+- Główne luki: nowe i warunkowe zakładki, komory ulików, stany pustych danych/błędów, utrata szkicu przy nawigacji, zachowanie klawiatury/fokusu, oraz brakujące zachowanie mapy i publicznego profilu przy błędnych lub nieobecnych danych. Konkretna macierz jest w `specs/index.md`.
+- Zakres tej aktualizacji: analiza oraz uzupełnienie change; nie wdrożono UI ani nie zmieniono głównych speców produktu. Wiersze audytu są rekomendacjami do dalszej aktualizacji wymagań, nie zatwierdzonymi decyzjami produktowymi.
+- Grill me: obszary UI, responsywność, dostępność, błędy/puste stany i testowalność oceniono. Model/Firestore, bezpieczeństwo oraz koszty nie zmieniają się w tym audycie; nowe odczyty i zmiany uprawnień są poza zakresem.
+- Pytania o priorytet konkretnych ulepszeń i zakres E2E pozostają nieblokujące; właściciel: zespół przy implementacji. Nie blokują samej analizy i pozostawienia `#TO_REVIEW` w nieukończonych specach.
+
 ## Decyzje (potwierdzone)
 
 1. **Jeden widok, nie dwie wersje.** Każdy widok jest jedną implementacją Elm; telefon i laptop obsługiwane przez Tailwind (modyfikatory `sm:`/`md:`/`lg:`) oraz istniejące media queries w `styles.css`. Nie tworzymy osobnych widoków ani osobnych arkuszy CSS per urządzenie — zgodnie z `openspec/specs/ui-responsive-layout/spec.md` („bez utrzymywania osobnych wersji widoków”).

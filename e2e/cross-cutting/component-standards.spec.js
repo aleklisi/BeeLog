@@ -66,7 +66,7 @@ test.describe('Unified component and button standards', { annotation: [{ type: '
     await expect(card).toBeVisible();
   });
 
-  test('commercial hive reorder handle supports keyboard and deletion cancel preserves the hive', async ({ page }) => {
+  test('commercial hive card supports keyboard reorder without a drag handle and deletion cancel preserves the hive', async ({ page }) => {
     await page.getByRole('button', { name: '+ Dodaj Pasieczysko' }).click();
     await page.fill('input[placeholder="Nazwa pasieczyska"]', 'Pasieka Kolejność');
     await page.getByRole('button', { name: 'Zapisz' }).click();
@@ -79,12 +79,13 @@ test.describe('Unified component and button standards', { annotation: [{ type: '
     }
 
     const cards = page.getByTestId('commercial-hive-card');
-    const dragHandle = page.getByTestId('commercial-hive-drag-handle').nth(1);
-    await expect(dragHandle).toHaveClass(/ui-btn-neutral/);
-    await expect(dragHandle).toHaveAttribute('aria-label', /Użyj strzałek/);
-    await dragHandle.focus();
-    await expect(dragHandle).toBeFocused();
-    await expect.poll(() => dragHandle.evaluate((el) => getComputedStyle(el).outlineWidth)).not.toBe('0px');
+    const reorderedCard = cards.nth(1);
+    await expect(page.getByTestId('commercial-hive-drag-handle')).toHaveCount(0);
+    await expect(reorderedCard).toHaveAttribute('tabindex', '0');
+    await expect(reorderedCard).toHaveAttribute('aria-label', /Użyj strzałek/);
+    await reorderedCard.focus();
+    await expect(reorderedCard).toBeFocused();
+    await expect.poll(() => reorderedCard.evaluate((el) => getComputedStyle(el).outlineWidth)).not.toBe('0px');
     await page.keyboard.press('ArrowUp');
     await expect(cards.nth(0)).toContainText('Ul Drugi');
 

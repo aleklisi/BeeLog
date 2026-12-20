@@ -372,11 +372,22 @@ hiveCardView t apiaryId model hive =
         cardOpacity = if hive.isActive then "1" else "0.6"
     in
     div [ class ("ui-card ui-card-interactive" ++ (if isDragging then " ui-card-dragging" else ""))
+        , tabindex 0
+        , attribute "role" "group"
+        , attribute "aria-label"
+            ((if t.isEnglish then
+                "Hive " ++ hive.name ++ ". Use the up or down arrow keys to change its position."
+
+              else
+                "Ul " ++ hive.name ++ ". Użyj strzałek w górę lub w dół, aby zmienić kolejność."
+             )
+            )
         , style "opacity" cardOpacity
         , draggable "true"
         , on "dragstart" (Decode.succeed (StartOrderDrag CommercialHives apiaryId hive.id))
         , preventDefaultOn "dragover" (Decode.succeed ( OrderDragOver CommercialHives apiaryId hive.id, True ))
         , on "dragend" (Decode.succeed EndOrderDrag)
+        , keyboardReorder apiaryId hive.id
         , attribute "data-testid" "commercial-hive-card"
         , attribute "data-hive-id" hive.id
         , attribute "data-order-collection" "commercial-hives"
@@ -426,20 +437,7 @@ hiveCardView t apiaryId model hive =
                     text ""
                 ]
             , div [ class "flex items-center gap-2" ]
-                [ button
-                    [ type_ "button"
-                    , class "ui-btn ui-btn-neutral ui-btn-sm cursor-grab active:cursor-grabbing"
-                    , attribute "data-testid" "commercial-hive-drag-handle"
-                    , attribute "aria-label" (t.localize "Zmień kolejność ula. Użyj strzałek w górę lub w dół.")
-                    , title (t.localize "Przeciągnij, aby zmienić kolejność ula.")
-                    , draggable "true"
-                    , on "dragstart" (Decode.succeed (StartOrderDrag CommercialHives apiaryId hive.id))
-                    , on "dragend" (Decode.succeed EndOrderDrag)
-                    , stopPropagationOn "click" (Decode.succeed ( NoOp, True ))
-                    , keyboardReorder apiaryId hive.id
-                    ]
-                    [ text "⠿" ]
-                , Ui.compactButton Ui.Destructive [ attribute "data-testid" "delete-hive-trigger", stopPropagationOn "click" (Decode.succeed (OpenDeleteHiveModal apiaryId hive, True)), title t.delete, attribute "aria-label" t.delete ] [ text (t.localize "🗑️") ]
+                [ Ui.compactButton Ui.Destructive [ attribute "data-testid" "delete-hive-trigger", stopPropagationOn "click" (Decode.succeed (OpenDeleteHiveModal apiaryId hive, True)), title t.delete, attribute "aria-label" t.delete ] [ text (t.localize "🗑️") ]
                 ]
             ]
         , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.frameType ++ " " ++ hive.frameType) ]

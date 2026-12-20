@@ -1,5 +1,23 @@
 # Changelog
 
+## [2026-12-20] Spójna zmiana kolejności uli towarowych
+
+- Usunięto uchwyt z sześcioma kropkami z kart uli towarowych; cała karta przeciąga się tak jak karta pasieczyska. Zachowano reorder klawiaturą strzałkami, widoczny fokus, otwieranie szczegółów i usuwanie.
+- Zaktualizowano OpenSpec `ui-visual-consistency` i `ui-ux-commercial-hive-list`, README i lokalną kolejkę. Testy: `make elm_test` (626/626), `make e2e_test` (254/254), `make test_openspec` (81/81).
+
+## [2026-12-20] Audyt UI/UX wszystkich widoków OpenSpec
+
+- Porównano 14 istniejących speców UI/UX z 37 modułami widoków i README; dodano macierz braków pokrycia dla list, kart, ustawień, podwidoków, stanów błędów/pustych danych oraz dostępności.
+- Doprecyzowano zakres change, notatki Grill me, zadania i lokalną kolejkę implementacji. README przejrzano; nie wymagał aktualizacji, bo nie zmieniono zachowania aplikacji ani konfiguracji.
+
+## [2026-12-20] Archiwizacja niezaimplementowanych change OpenSpec
+
+- `comprehensive-test-scenarios` i `database-schema-optimization-and-load-testing` nie są implementowane, więc oba change zarchiwizowano w `openspec/changes/archive/` (dla schematu DB bez synchronizacji speców, które pozostają w archiwum). Zaktualizowano `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik kolejki jest w `.gitignore` i zmieniony tylko lokalnie).
+
+## [2026-12-20] Aktualizacja testów ustawień trutowiska
+
+- Dostosowano testy E2E do ustawień trutowiska bez listy ulików i zmiany ich nazw; sprawdzenie komór pozostawiono na widoku listy.
+
 ## [2026-12-20] Usunięcie podglądu ulików z ustawień trutowiska
 
 - Zakładka „Ustawienia” trutowiska pokazuje teraz tylko ustawienia pasieczyska; podgląd ulików pozostaje w zakładce „Ule”. Zaktualizowano testy Elm dla widoku z ulikami i pustego stanu.
