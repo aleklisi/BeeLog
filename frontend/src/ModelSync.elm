@@ -1,5 +1,6 @@
 module ModelSync exposing (isPublicView, savePublicProfile, syncApiaryContents, refreshTodo, applyUlikStateDelta, applyHiveFrameTypeDelta, evaluateModelUliki, openApiaryDeepLink, saveSettings)
 
+import ModelUpdate
 import Basics exposing (max)
 import Dict exposing (..)
 import Json.Encode as Encode
@@ -47,33 +48,33 @@ saveSettings user model =
     jsSaveUserSettings
         { uid = user.uid
         , email = user.email
-        , frameTypes = model.frameTypes
-        , ulikTypes = Encode.list encodeUlikType model.ulikTypes
-        , breedLines = model.breedLines
-        , darkMode = model.darkMode
-        , language = languageToString model.language
-        , hatchingToMatingDays = model.hatchingToMatingDays
-        , maxUlikHistoryLimit = model.maxUlikHistoryLimit
-        , enableTrutowiska = model.enableTrutowiska
-        , enablePasieczyskaTowarowe = model.enablePasieczyskaTowarowe
-        , enableQueenRearing = model.enableQueenRearing
-        , enableBreedingEvaluation = model.enableBreedingEvaluation
-        , enableVarroaMonitoring = model.enableVarroaMonitoring
-        , enablePollenTrapping = model.enablePollenTrapping
-        , varroaThresholds = VarroaThresholds.encode model.varroaThresholds
-        , defaultGraftCount = model.defaultGraftCount
-        , starterDurationDays = model.starterDurationDays
-        , isolationDay = model.isolationDay
-        , emergenceDay = model.emergenceDay
-        , trelloApiKey = model.trelloApiKey
-        , trelloToken = model.trelloToken
-        , trelloBoardUrl = model.trelloBoardUrl
-        , trelloBoardId = model.trelloBoardId
-        , trelloListId = model.trelloListId
-        , trelloListStarterId = model.trelloListStarterId
-        , trelloListFinisherId = model.trelloListFinisherId
-        , trelloListIncubatorId = model.trelloListIncubatorId
-        , trelloListCompletedId = model.trelloListCompletedId
+        , frameTypes = model.config.frameTypes
+        , ulikTypes = Encode.list encodeUlikType model.config.ulikTypes
+        , breedLines = model.config.breedLines
+        , darkMode = model.shell.darkMode
+        , language = languageToString model.shell.language
+        , hatchingToMatingDays = model.config.hatchingToMatingDays
+        , maxUlikHistoryLimit = model.config.maxUlikHistoryLimit
+        , enableTrutowiska = model.config.enableTrutowiska
+        , enablePasieczyskaTowarowe = model.config.enablePasieczyskaTowarowe
+        , enableQueenRearing = model.config.enableQueenRearing
+        , enableBreedingEvaluation = model.config.enableBreedingEvaluation
+        , enableVarroaMonitoring = model.config.enableVarroaMonitoring
+        , enablePollenTrapping = model.config.enablePollenTrapping
+        , varroaThresholds = VarroaThresholds.encode model.config.varroaThresholds
+        , defaultGraftCount = model.config.defaultGraftCount
+        , starterDurationDays = model.config.starterDurationDays
+        , isolationDay = model.config.isolationDay
+        , emergenceDay = model.config.emergenceDay
+        , trelloApiKey = model.config.trelloApiKey
+        , trelloToken = model.config.trelloToken
+        , trelloBoardUrl = model.config.trelloBoardUrl
+        , trelloBoardId = model.config.trelloBoardId
+        , trelloListId = model.config.trelloListId
+        , trelloListStarterId = model.config.trelloListStarterId
+        , trelloListFinisherId = model.config.trelloListFinisherId
+        , trelloListIncubatorId = model.config.trelloListIncubatorId
+        , trelloListCompletedId = model.config.trelloListCompletedId
         }
 
 
@@ -81,43 +82,43 @@ savePublicProfile : Model -> Bool -> ( Model, Cmd Msg )
 savePublicProfile model confirmedSlugChange =
     let
         oldSlug =
-            model.publicProfile |> Maybe.map .slug |> Maybe.withDefault ""
+            model.publicProfile.publicProfile |> Maybe.map .slug |> Maybe.withDefault ""
 
         slug =
-            String.trim model.publicProfileSlugInput
+            String.trim model.publicProfile.publicProfileSlugInput
 
         error text =
-            ( { model | publicProfileError = Just text, confirmPublicProfileSlugChange = False }, Cmd.none )
+            ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate9 -> { slicePublicProfileUpdate9 | publicProfileError = Just text, confirmPublicProfileSlugChange = False }) (model)), Cmd.none )
 
         english =
-            model.language == EN
+            model.shell.language == EN
     in
     if oldSlug /= "" && oldSlug /= slug && not confirmedSlugChange then
-        ( { model | confirmPublicProfileSlugChange = True, publicProfileError = Nothing }, Cmd.none )
+        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate8 -> { slicePublicProfileUpdate8 | confirmPublicProfileSlugChange = True, publicProfileError = Nothing }) (model)), Cmd.none )
 
     else if not (validSlug slug) then
         error (if english then "Use 3–40 lowercase letters, numbers, or single hyphens. This address is reserved or invalid." else "Użyj 3–40 małych liter, cyfr lub pojedynczych myślników. Ten adres jest zarezerwowany albo nieprawidłowy.")
 
-    else if model.publicProfilePublishedInput && String.trim model.publicProfileNameInput == "" then
+    else if model.publicProfile.publicProfilePublishedInput && String.trim model.publicProfile.publicProfileNameInput == "" then
         error (if english then "A display name is required to publish." else "Nazwa wyświetlana jest wymagana do publikacji.")
 
-    else if String.length model.publicProfileDescriptionInput > 2000 then
+    else if String.length model.publicProfile.publicProfileDescriptionInput > 2000 then
         error (if english then "The description may contain at most 2,000 characters." else "Opis może mieć maksymalnie 2000 znaków.")
 
     else
-        case model.authState of
+        case model.shell.authState of
             LoggedIn user ->
-                ( { model | publicProfileLoading = True, publicProfileError = Nothing, confirmPublicProfileSlugChange = False }
+                ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate6 -> { slicePublicProfileUpdate6 | publicProfileLoading = True, publicProfileError = Nothing, confirmPublicProfileSlugChange = False }) (model))
                 , jsSavePublicProfile
                     { uid = user.uid
                     , oldSlug = oldSlug
                     , slug = slug
-                    , displayName = String.trim model.publicProfileNameInput
-                    , descriptionMarkdown = model.publicProfileDescriptionInput
-                    , photoDataUrl = if model.publicProfilePhotoChanged then model.publicProfilePhotoInput else model.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""
-                    , addressText = String.trim model.publicProfileAddressInput
-                    , phone = String.trim model.publicProfilePhoneInput
-                    , published = model.publicProfilePublishedInput
+                    , displayName = String.trim model.publicProfile.publicProfileNameInput
+                    , descriptionMarkdown = model.publicProfile.publicProfileDescriptionInput
+                    , photoDataUrl = if model.publicProfile.publicProfilePhotoChanged then model.publicProfile.publicProfilePhotoInput else model.publicProfile.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""
+                    , addressText = String.trim model.publicProfile.publicProfileAddressInput
+                    , phone = String.trim model.publicProfile.publicProfilePhoneInput
+                    , published = model.publicProfile.publicProfilePublishedInput
                     }
                 )
 
@@ -127,7 +128,7 @@ savePublicProfile model confirmedSlugChange =
 
 openApiaryDeepLink : String -> Model -> ( Model, Cmd Msg )
 openApiaryDeepLink apiaryId model =
-    case List.filter (\apiary -> apiary.id == apiaryId) model.apiaries |> List.head of
+    case List.filter (\apiary -> apiary.id == apiaryId) model.data.apiaries |> List.head of
         Just apiary ->
             let
                 nextView =
@@ -138,15 +139,7 @@ openApiaryDeepLink apiaryId model =
                         HiveListView { apiaryId = apiary.id, apiaryName = apiary.name }
 
                 nextModel =
-                    { model
-                        | pendingDeepLink = Nothing
-                        , viewState = nextView
-                        , hives = if apiary.apiaryType == "trutowisko" then [] else apiary.hives
-                        , uliki = if apiary.apiaryType == "trutowisko" then apiary.uliki else []
-                        , hivesHasMore = False
-                        , ulikiHasMore = False
-                        , errorMessage = Nothing
-                    }
+                    (ModelUpdate.updateData (\sliceDataUpdate7 -> { sliceDataUpdate7 | hives = if apiary.apiaryType == "trutowisko" then [] else apiary.hives, uliki = if apiary.apiaryType == "trutowisko" then apiary.uliki else [], hivesHasMore = False, ulikiHasMore = False }) (ModelUpdate.updateShell (\sliceShellUpdate7 -> { sliceShellUpdate7 | pendingDeepLink = Nothing, viewState = nextView, errorMessage = Nothing }) (model)))
 
                 ( activeKeys, loadCmd ) =
                     if apiary.apiaryType == "trutowisko" then
@@ -160,7 +153,7 @@ openApiaryDeepLink apiaryId model =
             )
 
         Nothing ->
-            ( { model | pendingDeepLink = Nothing, errorMessage = Just (if model.language == EN then "Apiary not found." else "Nie znaleziono pasieczyska.") }, Cmd.none )
+            ( (ModelUpdate.updateShell (\sliceShellUpdate6 -> { sliceShellUpdate6 | pendingDeepLink = Nothing, errorMessage = Just (if model.shell.language == EN then "Apiary not found." else "Nie znaleziono pasieczyska.") }) (model)), Cmd.none )
 
 
 syncUlikChambers : Maybe String -> UlikWeselny -> UlikWeselny
@@ -196,7 +189,7 @@ syncUlikChambers maybeActiveId u =
 
 evaluateModelUliki : Model -> ( Model, Cmd Msg )
 evaluateModelUliki model =
-    if model.currentDate == "" then
+    if model.shell.currentDate == "" then
         ( model, Cmd.none )
 
     else
@@ -206,7 +199,7 @@ evaluateModelUliki model =
                     u.apiaryId
 
                 else
-                    case model.viewState of
+                    case model.shell.viewState of
                         UlikListView info ->
                             info.apiaryId
 
@@ -217,14 +210,14 @@ evaluateModelUliki model =
                             ""
 
             results =
-                List.map (\u -> evaluateUlikDateTransitions model.currentDate model.maxUlikHistoryLimit u) model.uliki
+                List.map (\u -> evaluateUlikDateTransitions model.shell.currentDate model.config.maxUlikHistoryLimit u) model.data.uliki
 
             syncedResults =
                 List.map
                     (\( u, changed ) ->
                         let
                             syncedU =
-                                syncUlikChambers model.activeUlikChamber u
+                                syncUlikChambers model.ulikDetail.activeUlikChamber u
                         in
                         ( syncedU, changed || syncedU /= u )
                     )
@@ -254,12 +247,12 @@ evaluateModelUliki model =
         if anyChanged then
             let
                 nextModel =
-                    { model | uliki = evaluatedUliki }
+                    (ModelUpdate.updateData (\sliceDataUpdate5 -> { sliceDataUpdate5 | uliki = evaluatedUliki }) (model))
 
                 updatedApiaries =
                     syncApiaryContents nextModel
             in
-            ( { nextModel | apiaries = updatedApiaries }, Cmd.batch persistCmds )
+            ( (ModelUpdate.updateData (\sliceDataUpdate3 -> { sliceDataUpdate3 | apiaries = updatedApiaries }) (nextModel)), Cmd.batch persistCmds )
 
         else
             ( model, Cmd.none )
@@ -318,22 +311,17 @@ refreshTodo model =
     let
         res =
             TodoRules.todoResult
-                { apiaries = model.apiaries
-                , hives = model.hives
-                , notesByHive = model.notesByHive
-                , uliki = model.uliki
-                , currentDate = model.currentDate
-                , currentEpoch = model.currentEpoch
-                , queenRearingData = model.queenRearingData
-                , language = model.language
+                { apiaries = model.data.apiaries
+                , hives = model.data.hives
+                , notesByHive = model.data.notesByHive
+                , uliki = model.data.uliki
+                , currentDate = model.shell.currentDate
+                , currentEpoch = model.shell.currentEpoch
+                , queenRearingData = model.data.queenRearingData
+                , language = model.shell.language
                 }
     in
-    { model
-        | todoItems = res.items
-        , todoTotalCount = res.totalCount
-        , todoUrgentCount = res.urgentCount
-        , todoLoaded = True
-    }
+    (ModelUpdate.updateTodo (\sliceTodoUpdate1 -> { sliceTodoUpdate1 | todoItems = res.items, todoTotalCount = res.totalCount, todoUrgentCount = res.urgentCount, todoLoaded = True }) (model))
 
 
 syncApiaryContents : Model -> List Apiary
@@ -376,61 +364,61 @@ syncApiaryContents model =
         syncAllHives apiaries =
             List.map
                 (\apiary ->
-                    { apiary | hives = mergeHives apiary.hives model.hives }
+                    { apiary | hives = mergeHives apiary.hives model.data.hives }
                 )
                 apiaries
 
         syncAllUliki apiaries =
             List.map
                 (\apiary ->
-                    { apiary | uliki = mergeUliki apiary.uliki model.uliki }
+                    { apiary | uliki = mergeUliki apiary.uliki model.data.uliki }
                 )
                 apiaries
     in
-    case model.viewState of
+    case model.shell.viewState of
         HiveListView info ->
             List.map
                 (\apiary ->
                     if apiary.id == info.apiaryId then
-                        { apiary | hives = model.hives }
+                        { apiary | hives = model.data.hives }
 
                     else
                         apiary
                 )
-                model.apiaries
+                model.data.apiaries
 
         HiveDetailView info ->
             List.map
                 (\apiary ->
                     if apiary.id == info.apiaryId then
-                        { apiary | hives = mergeHives apiary.hives model.hives }
+                        { apiary | hives = mergeHives apiary.hives model.data.hives }
 
                     else
                         apiary
                 )
-                model.apiaries
+                model.data.apiaries
 
         UlikListView info ->
             List.map
                 (\apiary ->
                     if apiary.id == info.apiaryId then
-                        { apiary | uliki = model.uliki }
+                        { apiary | uliki = model.data.uliki }
 
                     else
                         apiary
                 )
-                model.apiaries
+                model.data.apiaries
 
         UlikDetailView info ->
             List.map
                 (\apiary ->
                     if apiary.id == info.apiaryId then
-                        { apiary | uliki = mergeUliki apiary.uliki model.uliki }
+                        { apiary | uliki = mergeUliki apiary.uliki model.data.uliki }
 
                     else
                         apiary
                 )
-                model.apiaries
+                model.data.apiaries
 
         _ ->
-            syncAllUliki (syncAllHives model.apiaries)
+            syncAllUliki (syncAllHives model.data.apiaries)

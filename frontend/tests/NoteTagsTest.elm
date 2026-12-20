@@ -1,5 +1,6 @@
 module NoteTagsTest exposing (suite)
 
+import ModelUpdate
 import Expect
 import Json.Decode as Decode
 import Main exposing (Flags, init, update)
@@ -56,7 +57,7 @@ baseModel =
 
 modelWithNotes : List Note -> Model
 modelWithNotes notes =
-    { baseModel | notes = notes }
+    (ModelUpdate.updateData (\sliceDataUpdate425 -> { sliceDataUpdate425 | notes = notes }) (baseModel))
 
 
 applyTo : Model -> List Msg -> Model
@@ -267,14 +268,14 @@ suite =
                             applyTo switched [ ToggleNoteTagPicker "n2" ]
                     in
                     Expect.all
-                        [ \m -> m.noteTagPickerNoteId |> Expect.equal (Just "n1")
+                        [ \m -> m.hiveDetail.noteTagPickerNoteId |> Expect.equal (Just "n1")
                         ]
                         opened
                         |> (\_ ->
                                 Expect.all
-                                    [ \m -> m.noteTagPickerNoteId |> Expect.equal (Just "n2") ]
+                                    [ \m -> m.hiveDetail.noteTagPickerNoteId |> Expect.equal (Just "n2") ]
                                     switched
-                                    |> (\_ -> Expect.equal Nothing closed.noteTagPickerNoteId)
+                                    |> (\_ -> Expect.equal Nothing closed.hiveDetail.noteTagPickerNoteId)
                            )
             , test "add tag to existing note updates its tag list" <|
                 \_ ->
@@ -286,8 +287,8 @@ suite =
                             applyTo model [ ToggleNoteTagPicker "n1", AddTagToNote "a1" "h1" "n1" "warroza" ]
                     in
                     Expect.all
-                        [ \m -> List.map .tags m.notes |> Expect.equal [ [ "warroza", "karmienie" ] ]
-                        , \m -> m.noteTagPickerNoteId |> Expect.equal (Just "n1")
+                        [ \m -> List.map .tags m.data.notes |> Expect.equal [ [ "warroza", "karmienie" ] ]
+                        , \m -> m.hiveDetail.noteTagPickerNoteId |> Expect.equal (Just "n1")
                         ]
                         updated
             , test "add unknown or duplicate tag leaves the note unchanged" <|
@@ -303,7 +304,7 @@ suite =
                                 , AddTagToNote "a1" "h1" "missing" "warroza"
                                 ]
                     in
-                    List.map .tags updated.notes
+                    List.map .tags updated.data.notes
                         |> Expect.equal [ [ "karmienie" ] ]
             , test "remove tag from note by key and by label" <|
                 \_ ->
@@ -318,9 +319,9 @@ suite =
                             applyTo model [ RemoveTagFromNote "a1" "h1" "n1" "Varroa" ]
                     in
                     Expect.all
-                        [ \m -> List.map .tags m.notes |> Expect.equal [ [ "warroza", "Wiosna" ] ] ]
+                        [ \m -> List.map .tags m.data.notes |> Expect.equal [ [ "warroza", "Wiosna" ] ] ]
                         byKey
-                        |> (\_ -> List.map .tags byLabel.notes |> Expect.equal [ [ "karmienie", "Wiosna" ] ])
+                        |> (\_ -> List.map .tags byLabel.data.notes |> Expect.equal [ [ "karmienie", "Wiosna" ] ])
             , test "start edit does not change note tags and closes picker" <|
                 \_ ->
                     let
@@ -337,16 +338,16 @@ suite =
                             applyTo editing [ CancelEditNote ]
                     in
                     Expect.all
-                        [ \m -> m.editingNoteId |> Expect.equal (Just "n1")
-                        , \m -> m.noteTagPickerNoteId |> Expect.equal Nothing
-                        , \m -> m.notes |> Expect.equal [ note ]
+                        [ \m -> m.hiveDetail.editingNoteId |> Expect.equal (Just "n1")
+                        , \m -> m.hiveDetail.noteTagPickerNoteId |> Expect.equal Nothing
+                        , \m -> m.data.notes |> Expect.equal [ note ]
                         ]
                         editing
                         |> (\_ ->
                                 Expect.all
-                                    [ \m -> m.editingNoteId |> Expect.equal Nothing
-                                    , \m -> m.editNoteText |> Expect.equal ""
-                                    , \m -> m.notes |> Expect.equal [ note ]
+                                    [ \m -> m.hiveDetail.editingNoteId |> Expect.equal Nothing
+                                    , \m -> m.hiveDetail.editNoteText |> Expect.equal ""
+                                    , \m -> m.data.notes |> Expect.equal [ note ]
                                     ]
                                     cancelled
                            )
@@ -359,7 +360,7 @@ suite =
                         saved =
                             Tuple.first (update (SubmitSaveNote "a1" "h1" "treść" "user-1" "user@example.test") filled)
                     in
-                    saved.newNoteText
+                    saved.hiveDetail.newNoteText
                         |> Expect.equal ""
             , test "tag filter and picker reset when navigating to another hive" <|
                 \_ ->
@@ -368,7 +369,7 @@ suite =
                         , ToggleNoteTagPicker "n1"
                         , NavigateTo (HiveDetailView { apiaryId = "a1", hiveId = "h2", hiveName = "Ul 2" })
                         ]
-                        |> (\m -> ( m.noteTagFilter, m.noteTagPickerNoteId ))
+                        |> (\m -> ( m.hiveDetail.noteTagFilter, m.hiveDetail.noteTagPickerNoteId ))
                         |> Expect.equal ( Nothing, Nothing )
             ]
         ]

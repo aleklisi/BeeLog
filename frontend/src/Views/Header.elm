@@ -25,7 +25,7 @@ headerView t model =
             div ([ style "display" "flex", style "align-items" "center", style "gap" "12px" ] ++ attrs) children
     in
     div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "border-bottom" "1px solid #ddd", style "padding-bottom" "10px", style "margin-bottom" "20px" ]
-        [ case model.authState of
+        [ case model.shell.authState of
             LoggedIn user ->
                 topRow []
                     [ div [ style "position" "relative" ]
@@ -33,7 +33,7 @@ headerView t model =
                             [ onClick ToggleMainMenu
                             , attribute "aria-label" t.menu
                             , attribute "aria-expanded"
-                                (if model.menuExpanded then
+                                (if model.shell.menuExpanded then
                                     "true"
 
                                  else
@@ -44,7 +44,7 @@ headerView t model =
                             , style "font-size" "20px"
                             ]
                             [ text (t.localize "☰") ]
-                        , if model.menuExpanded then
+                        , if model.shell.menuExpanded then
                             nav
                                 [ id "main-navigation"
                                 , attribute "aria-label" t.mainNavigation
@@ -55,7 +55,7 @@ headerView t model =
                                 , style "min-width" "220px"
                                 , style "padding" "8px"
                                 , style "background"
-                                    (if model.darkMode then
+                                    (if model.shell.darkMode then
                                         "#2d2d2d"
 
                                      else
@@ -64,36 +64,36 @@ headerView t model =
                                 , style "box-shadow" "0 2px 8px #0004"
                                 , style "border-radius" "6px"
                                 ]
-                                [ if model.enableQueenRearing then
+                                [ if model.config.enableQueenRearing then
                                     menuItem "👑 " t.queenRearing (NavigateTo QueenRearingView)
 
                                   else
                                     text (t.localize "")
-                                , if model.enableTrutowiska then
+                                , if model.config.enableTrutowiska then
                                     menuItem "🐝 " t.matingApiaries (NavigateTo MatingApiariesView)
 
                                   else
                                     text (t.localize "")
-                                , if model.enablePasieczyskaTowarowe then
+                                , if model.config.enablePasieczyskaTowarowe then
                                     menuItem "🏢 " t.commercialApiaries (NavigateTo CommercialApiariesView)
 
                                   else
                                     text (t.localize "")
                                 , let
                                       urgentCount =
-                                          if model.todoLoaded then
-                                              model.todoUrgentCount
+                                          if model.todo.todoLoaded then
+                                              model.todo.todoUrgentCount
 
                                           else
                                               (TodoRules.todoResult
-                                                  { apiaries = model.apiaries
-                                                  , hives = model.hives
-                                                  , notesByHive = model.notesByHive
-                                                  , uliki = model.uliki
-                                                  , currentDate = model.currentDate
-                                                  , currentEpoch = model.currentEpoch
-                                                  , queenRearingData = model.queenRearingData
-                                                  , language = model.language
+                                                  { apiaries = model.data.apiaries
+                                                  , hives = model.data.hives
+                                                  , notesByHive = model.data.notesByHive
+                                                  , uliki = model.data.uliki
+                                                  , currentDate = model.shell.currentDate
+                                                  , currentEpoch = model.shell.currentEpoch
+                                                  , queenRearingData = model.data.queenRearingData
+                                                  , language = model.shell.language
                                                   }
                                               ).urgentCount
 
@@ -131,7 +131,7 @@ headerView t model =
                                               ""
 
                                           else
-                                              " (" ++ String.fromInt urgentCount ++ " " ++ (if model.language == EN then "urgent" else "pilne") ++ ")"
+                                              " (" ++ String.fromInt urgentCount ++ " " ++ (if model.shell.language == EN then "urgent" else "pilne") ++ ")"
                                   in
                                   button
                                       [ class "ui-btn-menu-item"
@@ -143,7 +143,7 @@ headerView t model =
                                       , text t.toDo
                                       , badge
                                       ]
-                                , menuItem "📊 " (if model.language == EN then "Performance" else "Wydajność") (OpenPerformance "apiaries" Nothing)
+                                , menuItem "📊 " (if model.shell.language == EN then "Performance" else "Wydajność") (OpenPerformance "apiaries" Nothing)
                                 , menuItem "" t.settings (NavigateTo SettingsView)
                                 , menuItem "🚪 " t.logout ClickLogout
                                 ]
@@ -154,7 +154,7 @@ headerView t model =
                     , span
                         [ style "font-size" "14px"
                         , style "color"
-                            (if model.darkMode then
+                            (if model.shell.darkMode then
                                 "#b0b0b0"
 
                              else

@@ -11,15 +11,15 @@ import Ui.Components as Ui
 publicHeaderView : CommonTranslations -> Model -> Html Msg
 publicHeaderView t model =
     let
-        english = model.language == EN
+        english = model.shell.language == EN
 
         isLoginPage =
-            model.viewState == LoginView
-                || model.viewState == AccessDeniedView
-                || model.viewState == AccessConfigErrorView
+            model.shell.viewState == LoginView
+                || model.shell.viewState == AccessDeniedView
+                || model.shell.viewState == AccessConfigErrorView
 
         isPublicProfile =
-            case model.viewState of
+            case model.shell.viewState of
                 PublicProfileView _ ->
                     True
 
@@ -27,7 +27,7 @@ publicHeaderView t model =
                     False
 
         activeTab =
-            case model.viewState of
+            case model.shell.viewState of
                 PublicLandingView ->
                     "about"
 
@@ -48,35 +48,35 @@ publicHeaderView t model =
                 "font-normal"
 
         brandColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#ffffff"
 
             else
                 "#2c3e50"
 
         tabColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#6ee7b7"
 
             else
                 "#15803d"
 
         activeTabColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#86efac"
 
             else
                 "#15803d"
 
         loginButtonBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#15803d"
 
             else
                 "#166534"
 
         loginButtonHover =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#16a34a"
 
             else

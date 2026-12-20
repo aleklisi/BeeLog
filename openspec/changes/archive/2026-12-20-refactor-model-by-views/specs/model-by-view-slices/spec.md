@@ -18,11 +18,19 @@ Regrupowanie pól `Model` SHALL NOT zmieniać zachowania aplikacji: tekstów UI,
 - **THEN** wszystkie scenariusze Playwright przechodzą bez zmiany selektorów, tekstów i kolejności kroków
 
 ### Requirement: Model is a composition of named slices
-Po zakończeniu migracji `Model` SHALL zawierać wyłącznie nazwane plastry: `shell`, `data`, `config` oraz plastry per widok/obszar (`apiaryList`, `hiveList`, `hiveDetail`, `ulikList`, `ulikDetail`, `todo`, `queenRearing`, `performance`, `publicProfile`, `settings`). Każde dotychczasowe pole `Model` SHALL należeć do dokładnie jednego plastra zgodnie z mapą w `design.md`, a żadne pole płaskie odpowiednika dawnego pola SHALL NOT pozostać na poziomie głównym `Model`.
+Po zakończeniu migracji główny rekord `Model` SHALL zawierać wyłącznie named slices.
 
-#### Scenario: Every legacy field has exactly one slice
-- **WHEN** przegląda się mapę pól w `design.md` względem kompletnej listy pól `Model` sprzed migracji
-- **THEN** każde pole występuje w niej dokładnie raz, a typy plastrów w `Types/Core.elm` odtwarzają tę samą listę pól (nazwy wewnątrz plastrów mogą stracić dotychczasowe prefiksy)
+#### Scenario: Model exposes the planned slices
+- **WHEN** przegląda się definicję `Model` po migracji
+- **THEN** zawiera `shell`, `data`, `config`, `apiaryList`, `hiveList`, `hiveDetail`, `ulikList`, `ulikDetail`, `todo`, `queenRearing`, `performance`, `publicProfile`, `settings`, `commercialHive` i `matingApiary`
+
+### Requirement: Every Model field has exactly one owner slice
+Każde pole bieżącego `Model` SHALL należeć do dokładnie jednego plastra zgodnie z mapą w `design.md`.
+
+#### Scenario: Every current Model field has exactly one slice
+- **WHEN** porównuje się mapę pól w `design.md` z listą pól `Model` przed migracją
+- **THEN** każde pole występuje w mapie dokładnie raz, a typy plastrów w `Types/Core.elm` odtwarzają tę listę
+- **AND** żadne pole płaskie nie pozostaje na głównym poziomie `Model`
 
 #### Scenario: No flat field remains after migration
 - **WHEN** po zakończeniu ostatniej fazy wyszukuje się w `frontend/src` odwołania do dawnych płaskich ścieżek typu `model.performanceTab`
@@ -73,7 +81,7 @@ Pola formularzy tworzenia, edycji, zmiany nazwy, usuwania i przenoszenia encji o
 - **THEN** stan tych kontrolek mieszka w plastrach `hiveDetail`, a dane notatek nadal w `data`
 
 ### Requirement: Phased migration after the Main split
-Migracja SHALL rozpocząć się dopiero po fazach 0–3 zmiany `refactor-main-module-split` i SHALL postępować fazami per plaster, z których każda kończy się zielonym `make elm_test` i `make e2e_test`. Aktualizacja tamtej zmiany znosząca zakaz zmian `Model` po jej fazach 0–3 SHALL nastąpić przed pierwszą fazą tej zmiany.
+Migracja SHALL rozpocząć się dopiero po fazach 0–3 zmiany `refactor-main-module-split` i SHALL postępować fazami per plaster, z których każda kończy się zielonym `make elm_test` i `make e2e_test`. Ukończenie tamtych faz 0–3 SHALL zostać potwierdzone przed pierwszą fazą tej zmiany.
 
 #### Scenario: Phase gate before next slice
 - **WHEN** kończona jest dowolna faza (np. plaster `performance`)
@@ -82,3 +90,16 @@ Migracja SHALL rozpocząć się dopiero po fazach 0–3 zmiany `refactor-main-mo
 #### Scenario: Archive requires full suite
 - **WHEN** zmiana jest gotowa do archiwizacji
 - **THEN** `make all_test` (w tym `make test_openspec`) przechodzi w trybie strict, a `CHANGELOG.md` zawiera wpis o refaktorze bez modyfikacji wcześniejszych wpisów
+
+### Requirement: Current domain slices cover recently added state
+Stan nowych obszarów funkcjonalnych SHALL mieć własnego właściciela: podwidoki warrozy, poławiania pyłku i zbiorów pasieki towarowej należą do `commercialHive`, a wybór podwidoku trutowiska do `matingApiary`. Stan formularza oceny hodowlanej i szybkich akcji ula należy do `hiveDetail`; ustawienia modułów i progi warrozy należą do `config`.
+
+#### Scenario: Commercial apiary substates stay together
+- **WHEN** użytkownik przełącza zakładki warrozy, pyłku lub zbiorów w pasiece towarowej
+- **THEN** stan filtrów, wykresów, ładowania i błędów jest odczytywany z `model.commercialHive`
+- **AND** współdzielone dane źródłowe nadal pochodzą z `model.data`, a przełączniki i progi z `model.config`
+
+#### Scenario: Mating apiary view state has a local owner
+- **WHEN** użytkownik przełącza podwidok ulików lub ustawień trutowiska
+- **THEN** aktywny podwidok jest przechowywany w `model.matingApiary`
+- **AND** stan listy ulików i zapotrzebowania pozostaje w `model.ulikList`

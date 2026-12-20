@@ -1,5 +1,6 @@
 module SettingsTabsTest exposing (suite)
 
+import ModelUpdate
 import Dict
 import Expect
 import Html.Attributes as Attr
@@ -109,27 +110,12 @@ baseModel =
         model =
             Tuple.first (init baseFlags rootUrl)
     in
-    { model
-        | authState = LoggedIn baseUser
-        , viewState = HiveListView { apiaryId = "apiary-1", apiaryName = "Pasieka 1" }
-        , language = PL
-        , apiaries = [ baseCommercialApiary, baseMatingApiary ]
-        , uliki = baseMatingApiary.uliki
-        , apiariesLoaded = True
-        , apiaryFilter = "all"
-        , enableTrutowiska = True
-        , enablePasieczyskaTowarowe = True
-        , enableVarroaMonitoring = True
-        , enablePollenTrapping = True
-        , currentDate = "2026-12-16"
-    }
+    (ModelUpdate.updateConfig (\sliceConfigUpdate473 -> { sliceConfigUpdate473 | enableTrutowiska = True, enablePasieczyskaTowarowe = True, enableVarroaMonitoring = True, enablePollenTrapping = True }) (ModelUpdate.updateData (\sliceDataUpdate391 -> { sliceDataUpdate391 | apiaries = [ baseCommercialApiary, baseMatingApiary ], uliki = baseMatingApiary.uliki, apiariesLoaded = True }) (ModelUpdate.updateShell (\sliceShellUpdate904 -> { sliceShellUpdate904 | authState = LoggedIn baseUser, viewState = HiveListView { apiaryId = "apiary-1", apiaryName = "Pasieka 1" }, language = PL, currentDate = "2026-12-16" }) ((ModelUpdate.updateApiaryList (\sliceApiaryListUpdate417 -> { sliceApiaryListUpdate417 | apiaryFilter = "all" }) (model))))))
 
 
 baseMatingModel : Model
 baseMatingModel =
-    { baseModel
-        | viewState = UlikListView { apiaryId = "apiary-2", apiaryName = "Trutowisko 1" }
-    }
+    (ModelUpdate.updateShell (\sliceShellUpdate903 -> { sliceShellUpdate903 | viewState = UlikListView { apiaryId = "apiary-2", apiaryName = "Trutowisko 1" } }) (baseModel))
 
 
 renderSettings : Model -> Query.Single Msg
@@ -229,19 +215,17 @@ openMatingSettings model =
 
 commercialApiaryIn : Model -> Maybe Apiary
 commercialApiaryIn model =
-    List.head (List.filter (\a -> a.id == "apiary-1") model.apiaries)
+    List.head (List.filter (\a -> a.id == "apiary-1") model.data.apiaries)
 
 
 matingApiaryIn : Model -> Maybe Apiary
 matingApiaryIn model =
-    List.head (List.filter (\a -> a.id == "apiary-2") model.apiaries)
+    List.head (List.filter (\a -> a.id == "apiary-2") model.data.apiaries)
 
 
 withCommercialPollen : Bool -> Model -> Model
 withCommercialPollen enabled model =
-    { model
-        | apiaries =
-            List.map
+    (ModelUpdate.updateData (\sliceDataUpdate389 -> { sliceDataUpdate389 | apiaries = List.map
                 (\a ->
                     if a.id == "apiary-1" then
                         { a | pollenTrappingEnabled = enabled }
@@ -249,8 +233,7 @@ withCommercialPollen enabled model =
                     else
                         a
                 )
-                model.apiaries
-    }
+                model.data.apiaries }) (model))
 
 
 errorMessage : String
@@ -296,7 +279,7 @@ suite =
             , test "hides varroa tab when global monitoring is off while Settings and Zbor stay visible" <|
                 \_ ->
                     let
-                        model = { baseModel | enableVarroaMonitoring = False }
+                        model = (ModelUpdate.updateConfig (\sliceConfigUpdate470 -> { sliceConfigUpdate470 | enableVarroaMonitoring = False }) (baseModel))
                     in
                     renderHiveList model
                         |> Expect.all
@@ -321,7 +304,7 @@ suite =
                 \_ ->
                     let
                         model =
-                            withCommercialPollen False { baseModel | enableVarroaMonitoring = False }
+                            withCommercialPollen False (ModelUpdate.updateConfig (\sliceConfigUpdate468 -> { sliceConfigUpdate468 | enableVarroaMonitoring = False }) (baseModel))
                     in
                     renderHiveList model
                         |> Expect.all
@@ -333,7 +316,7 @@ suite =
             , test "English labels are rendered for all tabs" <|
                 \_ ->
                     let
-                        model = { baseModel | language = EN }
+                        model = (ModelUpdate.updateShell (\sliceShellUpdate895 -> { sliceShellUpdate895 | language = EN }) (baseModel))
                     in
                     renderHiveListWith EN model
                         |> Expect.all
@@ -352,15 +335,15 @@ suite =
                         model = openCommercialSettings baseModel
                     in
                     Expect.all
-                        [ \m -> Expect.equal CHSubViewSettings m.commercialHiveSubView
-                        , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.showEditApiaryModal)
-                        , \m -> Expect.equal "Pasieka 1" m.editApiaryNameInput
-                        , \m -> Expect.equal "osyp" m.editApiaryVarroaMethodInput
-                        , \m -> Expect.equal "7" m.editApiaryPollenBottomInput
-                        , \m -> Expect.equal "14" m.editApiaryPollenTopInput
-                        , \m -> Expect.equal True m.editApiaryPollenTrappingEnabled
-                        , \m -> Expect.equal Nothing m.editApiaryPollenError
-                        , \m -> Expect.equal baseModel.apiaries m.apiaries
+                        [ \m -> Expect.equal CHSubViewSettings m.commercialHive.commercialHiveSubView
+                        , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.apiaryList.showEditApiaryModal)
+                        , \m -> Expect.equal "Pasieka 1" m.apiaryList.editApiaryNameInput
+                        , \m -> Expect.equal "osyp" m.apiaryList.editApiaryVarroaMethodInput
+                        , \m -> Expect.equal "7" m.apiaryList.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "14" m.apiaryList.editApiaryPollenTopInput
+                        , \m -> Expect.equal True m.apiaryList.editApiaryPollenTrappingEnabled
+                        , \m -> Expect.equal Nothing m.apiaryList.editApiaryPollenError
+                        , \m -> Expect.equal baseModel.data.apiaries m.data.apiaries
                         ]
                         model
             , test "settings tab renders full form with intervals, NFC and actions" <|
@@ -397,7 +380,7 @@ suite =
                 \_ ->
                     let
                         model =
-                            openCommercialSettings { baseModel | language = EN }
+                            openCommercialSettings (ModelUpdate.updateShell (\sliceShellUpdate892 -> { sliceShellUpdate892 | language = EN }) (baseModel))
                     in
                     renderHiveListWith EN model
                         |> Expect.all
@@ -422,12 +405,12 @@ suite =
                                         )
                             in
                             Expect.all
-                                [ \m -> Expect.equal (Just errorMessage) m.editApiaryPollenError
-                                , \m -> Expect.equal baseModel.apiaries m.apiaries
-                                , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.showEditApiaryModal)
+                                [ \m -> Expect.equal (Just errorMessage) m.apiaryList.editApiaryPollenError
+                                , \m -> Expect.equal baseModel.data.apiaries m.data.apiaries
+                                , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.apiaryList.showEditApiaryModal)
                                 , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id (commercialApiaryIn m))
-                                , \m -> Expect.equal value m.editApiaryPollenBottomInput
-                                , \m -> Expect.equal CHSubViewSettings m.commercialHiveSubView
+                                , \m -> Expect.equal value m.apiaryList.editApiaryPollenBottomInput
+                                , \m -> Expect.equal CHSubViewSettings m.commercialHive.commercialHiveSubView
                                 ]
                                 model
                     in
@@ -447,16 +430,16 @@ suite =
                             commercialApiaryIn model
                     in
                     Expect.all
-                        [ \m -> Expect.equal CHSubViewSettings m.commercialHiveSubView
-                        , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.showEditApiaryModal)
-                        , \m -> Expect.equal Nothing m.editApiaryPollenError
+                        [ \m -> Expect.equal CHSubViewSettings m.commercialHive.commercialHiveSubView
+                        , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.apiaryList.showEditApiaryModal)
+                        , \m -> Expect.equal Nothing m.apiaryList.editApiaryPollenError
                         , \m -> Expect.equal (Just "Pasieka Nowa") (Maybe.map .name savedApiary)
                         , \m -> Expect.equal (Just "na100pszczol") (Maybe.map .varroaMonitoringMethod savedApiary)
                         , \m -> Expect.equal (Just 3) (Maybe.map .pollenBottomTrapIntervalDays savedApiary)
                         , \m -> Expect.equal (Just 10) (Maybe.map .pollenTopTrapIntervalDays savedApiary)
                         , \m -> Expect.equal (Just True) (Maybe.map .pollenTrappingEnabled savedApiary)
-                        , \m -> Expect.equal "3" m.editApiaryPollenBottomInput
-                        , \m -> Expect.equal "10" m.editApiaryPollenTopInput
+                        , \m -> Expect.equal "3" m.apiaryList.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "10" m.apiaryList.editApiaryPollenTopInput
                         ]
                         model
             , test "saving with pollen disabled preserves intervals without validating hidden inputs" <|
@@ -473,13 +456,13 @@ suite =
                             commercialApiaryIn model
                     in
                     Expect.all
-                        [ \m -> Expect.equal Nothing m.editApiaryPollenError
+                        [ \m -> Expect.equal Nothing m.apiaryList.editApiaryPollenError
                         , \m -> Expect.equal (Just False) (Maybe.map .pollenTrappingEnabled savedApiary)
                         , \m -> Expect.equal (Just 7) (Maybe.map .pollenBottomTrapIntervalDays savedApiary)
                         , \m -> Expect.equal (Just 14) (Maybe.map .pollenTopTrapIntervalDays savedApiary)
-                        , \m -> Expect.equal "7" m.editApiaryPollenBottomInput
-                        , \m -> Expect.equal "14" m.editApiaryPollenTopInput
-                        , \m -> Expect.equal CHSubViewSettings m.commercialHiveSubView
+                        , \m -> Expect.equal "7" m.apiaryList.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "14" m.apiaryList.editApiaryPollenTopInput
+                        , \m -> Expect.equal CHSubViewSettings m.commercialHive.commercialHiveSubView
                         ]
                         model
             , test "validation error is rendered in the settings tab" <|
@@ -506,14 +489,14 @@ suite =
                                 |> applyMsg CloseEditApiaryModal
                     in
                     Expect.all
-                        [ \m -> Expect.equal baseModel.apiaries m.apiaries
-                        , \m -> Expect.equal CHSubViewSettings m.commercialHiveSubView
-                        , \m -> Expect.equal (Just "Pasieka 1") (Maybe.map .name m.showEditApiaryModal)
-                        , \m -> Expect.equal "Pasieka 1" m.editApiaryNameInput
-                        , \m -> Expect.equal "7" m.editApiaryPollenBottomInput
-                        , \m -> Expect.equal "14" m.editApiaryPollenTopInput
-                        , \m -> Expect.equal True m.editApiaryPollenTrappingEnabled
-                        , \m -> Expect.equal Nothing m.editApiaryPollenError
+                        [ \m -> Expect.equal baseModel.data.apiaries m.data.apiaries
+                        , \m -> Expect.equal CHSubViewSettings m.commercialHive.commercialHiveSubView
+                        , \m -> Expect.equal (Just "Pasieka 1") (Maybe.map .name m.apiaryList.showEditApiaryModal)
+                        , \m -> Expect.equal "Pasieka 1" m.apiaryList.editApiaryNameInput
+                        , \m -> Expect.equal "7" m.apiaryList.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "14" m.apiaryList.editApiaryPollenTopInput
+                        , \m -> Expect.equal True m.apiaryList.editApiaryPollenTrappingEnabled
+                        , \m -> Expect.equal Nothing m.apiaryList.editApiaryPollenError
                         ]
                         model
             , test "switching tabs preserves draft and does not modify apiary data" <|
@@ -535,22 +518,22 @@ suite =
                             applyMsg (ToggleCommercialSubView "apiary-1" CHSubViewSettings) onHives
                     in
                     Expect.all
-                        [ \m -> Expect.equal CHSubViewZbor m.commercialHiveSubView
-                        , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.showEditApiaryModal)
-                        , \m -> Expect.equal "Szkic" m.editApiaryNameInput
-                        , \m -> Expect.equal "9" m.editApiaryPollenBottomInput
-                        , \m -> Expect.equal baseModel.apiaries m.apiaries
+                        [ \m -> Expect.equal CHSubViewZbor m.commercialHive.commercialHiveSubView
+                        , \m -> Expect.equal (Just "apiary-1") (Maybe.map .id m.apiaryList.showEditApiaryModal)
+                        , \m -> Expect.equal "Szkic" m.apiaryList.editApiaryNameInput
+                        , \m -> Expect.equal "9" m.apiaryList.editApiaryPollenBottomInput
+                        , \m -> Expect.equal baseModel.data.apiaries m.data.apiaries
                         ]
                         onZbor
                         |> Expect.all
-                            [ \_ -> Expect.equal CHSubViewHives onHives.commercialHiveSubView
-                            , \_ -> Expect.equal "Szkic" onHives.editApiaryNameInput
-                            , \_ -> Expect.equal "9" onHives.editApiaryPollenBottomInput
-                            , \_ -> Expect.equal baseModel.apiaries onHives.apiaries
-                            , \_ -> Expect.equal CHSubViewSettings onSettings.commercialHiveSubView
-                            , \_ -> Expect.equal "Szkic" onSettings.editApiaryNameInput
-                            , \_ -> Expect.equal "9" onSettings.editApiaryPollenBottomInput
-                            , \_ -> Expect.equal baseModel.apiaries onSettings.apiaries
+                            [ \_ -> Expect.equal CHSubViewHives onHives.commercialHive.commercialHiveSubView
+                            , \_ -> Expect.equal "Szkic" onHives.apiaryList.editApiaryNameInput
+                            , \_ -> Expect.equal "9" onHives.apiaryList.editApiaryPollenBottomInput
+                            , \_ -> Expect.equal baseModel.data.apiaries onHives.data.apiaries
+                            , \_ -> Expect.equal CHSubViewSettings onSettings.commercialHive.commercialHiveSubView
+                            , \_ -> Expect.equal "Szkic" onSettings.apiaryList.editApiaryNameInput
+                            , \_ -> Expect.equal "9" onSettings.apiaryList.editApiaryPollenBottomInput
+                            , \_ -> Expect.equal baseModel.data.apiaries onSettings.data.apiaries
                             ]
             , test "reopening HiveListView resets to Ule and clears draft" <|
                 \_ ->
@@ -566,16 +549,16 @@ suite =
                             navigateToView (HiveListView { apiaryId = "apiary-1", apiaryName = "Pasieka 1" }) withDraft
                     in
                     Expect.all
-                        [ \m -> Expect.equal CHSubViewHives m.commercialHiveSubView
-                        , \m -> Expect.equal Nothing m.showEditApiaryModal
-                        , \m -> Expect.equal "" m.editApiaryNameInput
-                        , \m -> Expect.equal "osyp" m.editApiaryVarroaMethodInput
-                        , \m -> Expect.equal "" m.editApiaryPollenBottomInput
-                        , \m -> Expect.equal "" m.editApiaryPollenTopInput
-                        , \m -> Expect.equal False m.editApiaryPollenTrappingEnabled
-                        , \m -> Expect.equal Nothing m.editApiaryPollenError
-                        , \m -> Expect.equal "" m.editApiaryBulkPollenTrapInput
-                        , \m -> Expect.equal Nothing m.bulkPollenTrapConfirm
+                        [ \m -> Expect.equal CHSubViewHives m.commercialHive.commercialHiveSubView
+                        , \m -> Expect.equal Nothing m.apiaryList.showEditApiaryModal
+                        , \m -> Expect.equal "" m.apiaryList.editApiaryNameInput
+                        , \m -> Expect.equal "osyp" m.apiaryList.editApiaryVarroaMethodInput
+                        , \m -> Expect.equal "" m.apiaryList.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "" m.apiaryList.editApiaryPollenTopInput
+                        , \m -> Expect.equal False m.apiaryList.editApiaryPollenTrappingEnabled
+                        , \m -> Expect.equal Nothing m.apiaryList.editApiaryPollenError
+                        , \m -> Expect.equal "" m.apiaryList.editApiaryBulkPollenTrapInput
+                        , \m -> Expect.equal Nothing m.apiaryList.bulkPollenTrapConfirm
                         ]
                         reset
             ]
@@ -585,10 +568,7 @@ suite =
                     let
                         model =
                             withCommercialPollen False
-                                { baseModel
-                                    | enableVarroaMonitoring = False
-                                    , commercialHiveSubView = CHSubViewZbor
-                                }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate459 -> { sliceConfigUpdate459 | enableVarroaMonitoring = False }) ((ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate1497 -> { sliceCommercialHiveUpdate1497 | commercialHiveSubView = CHSubViewZbor }) (baseModel))))
                     in
                     renderHiveList model
                         |> Expect.all
@@ -606,10 +586,7 @@ suite =
                 \_ ->
                     let
                         model =
-                            { baseModel
-                                | language = EN
-                                , commercialHiveSubView = CHSubViewZbor
-                            }
+                            (ModelUpdate.updateShell (\sliceShellUpdate884 -> { sliceShellUpdate884 | language = EN }) ((ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate1496 -> { sliceCommercialHiveUpdate1496 | commercialHiveSubView = CHSubViewZbor }) (baseModel))))
                     in
                     renderHiveListWith EN model
                         |> Expect.all
@@ -623,9 +600,9 @@ suite =
                             applyMsg (ToggleCommercialSubView "apiary-1" CHSubViewZbor) baseModel
                     in
                     Expect.all
-                        [ \m -> Expect.equal CHSubViewZbor m.commercialHiveSubView
-                        , \m -> Expect.equal Nothing m.showEditApiaryModal
-                        , \m -> Expect.equal baseModel.apiaries m.apiaries
+                        [ \m -> Expect.equal CHSubViewZbor m.commercialHive.commercialHiveSubView
+                        , \m -> Expect.equal Nothing m.apiaryList.showEditApiaryModal
+                        , \m -> Expect.equal baseModel.data.apiaries m.data.apiaries
                         ]
                         model
             ]
@@ -656,7 +633,7 @@ suite =
                                     , \q -> expectTabCount 2 q
                                     ]
                         , \_ ->
-                            renderMatingHiveListWith EN { baseMatingModel | language = EN }
+                            renderMatingHiveListWith EN (ModelUpdate.updateShell (\sliceShellUpdate879 -> { sliceShellUpdate879 | language = EN }) (baseMatingModel))
                                 |> Expect.all
                                     [ \q -> Query.hasNot [ Selector.text "Harvest" ] q
                                     , \q -> Query.hasNot [ testId "commercial-hive-view-zbor" ] q
@@ -674,10 +651,10 @@ suite =
                         model = openMatingSettings baseMatingModel
                     in
                     Expect.all
-                        [ \m -> Expect.equal MatingSubViewSettings m.matingApiarySubView
-                        , \m -> Expect.equal (Just "apiary-2") (Maybe.map .id m.showEditApiaryModal)
-                        , \m -> Expect.equal "Trutowisko 1" m.editApiaryNameInput
-                        , \m -> Expect.equal baseMatingModel.apiaries m.apiaries
+                        [ \m -> Expect.equal MatingSubViewSettings m.matingApiary.matingApiarySubView
+                        , \m -> Expect.equal (Just "apiary-2") (Maybe.map .id m.apiaryList.showEditApiaryModal)
+                        , \m -> Expect.equal "Trutowisko 1" m.apiaryList.editApiaryNameInput
+                        , \m -> Expect.equal baseMatingModel.data.apiaries m.data.apiaries
                         ]
                         model
                         |> ( \_ ->
@@ -704,10 +681,7 @@ suite =
                     let
                         emptyApiary = { baseMatingApiary | uliki = [], ulikCount = 0 }
                         model =
-                            { baseMatingModel
-                                | apiaries = [ baseCommercialApiary, emptyApiary ]
-                                , uliki = []
-                            }
+                            (ModelUpdate.updateData (\sliceDataUpdate373 -> { sliceDataUpdate373 | apiaries = [ baseCommercialApiary, emptyApiary ], uliki = [] }) (baseMatingModel))
                                 |> openMatingSettings
                     in
                     renderMatingHiveList model
@@ -721,7 +695,7 @@ suite =
                 \_ ->
                     let
                         model =
-                            openMatingSettings { baseMatingModel | language = EN }
+                            openMatingSettings (ModelUpdate.updateShell (\sliceShellUpdate867 -> { sliceShellUpdate867 | language = EN }) (baseMatingModel))
                     in
                     renderMatingHiveListWith EN model
                         |> Expect.all
@@ -745,16 +719,16 @@ suite =
                             matingApiaryIn model
                     in
                     Expect.all
-                        [ \m -> Expect.equal MatingSubViewSettings m.matingApiarySubView
-                        , \m -> Expect.equal (Just "apiary-2") (Maybe.map .id m.showEditApiaryModal)
-                        , \m -> Expect.equal "Nowe Trutowisko" m.editApiaryNameInput
+                        [ \m -> Expect.equal MatingSubViewSettings m.matingApiary.matingApiarySubView
+                        , \m -> Expect.equal (Just "apiary-2") (Maybe.map .id m.apiaryList.showEditApiaryModal)
+                        , \m -> Expect.equal "Nowe Trutowisko" m.apiaryList.editApiaryNameInput
                         , \m -> Expect.equal (Just "Nowe Trutowisko") (Maybe.map .name savedApiary)
                         , \m -> Expect.equal (Just "osyp") (Maybe.map .varroaMonitoringMethod savedApiary)
                         , \m -> Expect.equal (Just 2) (Maybe.map .pollenBottomTrapIntervalDays savedApiary)
                         , \m -> Expect.equal (Just 7) (Maybe.map .pollenTopTrapIntervalDays savedApiary)
                         , \m -> Expect.equal (Just False) (Maybe.map .pollenTrappingEnabled savedApiary)
                         , \m -> Expect.equal (Just baseMatingApiary.uliki) (Maybe.map .uliki savedApiary)
-                        , \m -> Expect.equal baseMatingModel.uliki m.uliki
+                        , \m -> Expect.equal baseMatingModel.data.uliki m.data.uliki
                         ]
                         model
             , test "cancel mating settings discards draft and restores saved name" <|
@@ -766,10 +740,10 @@ suite =
                                 |> applyMsg CloseEditApiaryModal
                     in
                     Expect.all
-                        [ \m -> Expect.equal baseMatingModel.apiaries m.apiaries
-                        , \m -> Expect.equal MatingSubViewSettings m.matingApiarySubView
-                        , \m -> Expect.equal (Just "Trutowisko 1") (Maybe.map .name m.showEditApiaryModal)
-                        , \m -> Expect.equal "Trutowisko 1" m.editApiaryNameInput
+                        [ \m -> Expect.equal baseMatingModel.data.apiaries m.data.apiaries
+                        , \m -> Expect.equal MatingSubViewSettings m.matingApiary.matingApiarySubView
+                        , \m -> Expect.equal (Just "Trutowisko 1") (Maybe.map .name m.apiaryList.showEditApiaryModal)
+                        , \m -> Expect.equal "Trutowisko 1" m.apiaryList.editApiaryNameInput
                         ]
                         model
             , test "switching mating tabs preserves draft" <|
@@ -786,13 +760,13 @@ suite =
                             applyMsg (ToggleMatingSubView MatingSubViewSettings) onUliki
                     in
                     Expect.all
-                        [ \m -> Expect.equal MatingSubViewUliki m.matingApiarySubView
-                        , \m -> Expect.equal (Just "apiary-2") (Maybe.map .id m.showEditApiaryModal)
-                        , \m -> Expect.equal "Szkic" m.editApiaryNameInput
-                        , \m -> Expect.equal baseMatingModel.apiaries m.apiaries
-                        , \m -> Expect.equal MatingSubViewSettings backOnSettings.matingApiarySubView
-                        , \m -> Expect.equal "Szkic" backOnSettings.editApiaryNameInput
-                        , \m -> Expect.equal baseMatingModel.apiaries backOnSettings.apiaries
+                        [ \m -> Expect.equal MatingSubViewUliki m.matingApiary.matingApiarySubView
+                        , \m -> Expect.equal (Just "apiary-2") (Maybe.map .id m.apiaryList.showEditApiaryModal)
+                        , \m -> Expect.equal "Szkic" m.apiaryList.editApiaryNameInput
+                        , \m -> Expect.equal baseMatingModel.data.apiaries m.data.apiaries
+                        , \m -> Expect.equal MatingSubViewSettings backOnSettings.matingApiary.matingApiarySubView
+                        , \m -> Expect.equal "Szkic" backOnSettings.apiaryList.editApiaryNameInput
+                        , \m -> Expect.equal baseMatingModel.data.apiaries backOnSettings.data.apiaries
                         ]
                         onUliki
             , test "reopening UlikListView resets to Ule and clears draft" <|
@@ -806,15 +780,15 @@ suite =
                             navigateToView (UlikListView { apiaryId = "apiary-2", apiaryName = "Trutowisko 1" }) withDraft
                     in
                     Expect.all
-                        [ \m -> Expect.equal MatingSubViewUliki m.matingApiarySubView
-                        , \m -> Expect.equal Nothing m.showEditApiaryModal
-                        , \m -> Expect.equal "" m.editApiaryNameInput
-                        , \m -> Expect.equal "osyp" m.editApiaryVarroaMethodInput
-                        , \m -> Expect.equal "" m.editApiaryPollenBottomInput
-                        , \m -> Expect.equal "" m.editApiaryPollenTopInput
-                        , \m -> Expect.equal False m.editApiaryPollenTrappingEnabled
-                        , \m -> Expect.equal Nothing m.editApiaryPollenError
-                        , \m -> Expect.equal CHSubViewHives m.commercialHiveSubView
+                        [ \m -> Expect.equal MatingSubViewUliki m.matingApiary.matingApiarySubView
+                        , \m -> Expect.equal Nothing m.apiaryList.showEditApiaryModal
+                        , \m -> Expect.equal "" m.apiaryList.editApiaryNameInput
+                        , \m -> Expect.equal "osyp" m.apiaryList.editApiaryVarroaMethodInput
+                        , \m -> Expect.equal "" m.apiaryList.editApiaryPollenBottomInput
+                        , \m -> Expect.equal "" m.apiaryList.editApiaryPollenTopInput
+                        , \m -> Expect.equal False m.apiaryList.editApiaryPollenTrappingEnabled
+                        , \m -> Expect.equal Nothing m.apiaryList.editApiaryPollenError
+                        , \m -> Expect.equal CHSubViewHives m.commercialHive.commercialHiveSubView
                         ]
                         reset
             , test "rename action from settings opens existing rename dialog" <|
@@ -827,11 +801,11 @@ suite =
                             applyMsg CloseRenameUlikModal afterOpen
                     in
                     Expect.all
-                        [ \m -> Expect.equal (Just { apiaryId = "apiary-2", ulikId = "ulik-1", ulikName = "Ulik 1" }) m.showRenameUlikModal
-                        , \m -> Expect.equal "Ulik 1" m.renameUlikInput
-                        , \m -> Expect.equal Nothing afterCancel.showRenameUlikModal
-                        , \m -> Expect.equal "" afterCancel.renameUlikInput
-                        , \m -> Expect.equal baseMatingModel.uliki afterCancel.uliki
+                        [ \m -> Expect.equal (Just { apiaryId = "apiary-2", ulikId = "ulik-1", ulikName = "Ulik 1" }) m.ulikList.showRenameUlikModal
+                        , \m -> Expect.equal "Ulik 1" m.ulikList.renameUlikInput
+                        , \m -> Expect.equal Nothing afterCancel.ulikList.showRenameUlikModal
+                        , \m -> Expect.equal "" afterCancel.ulikList.renameUlikInput
+                        , \m -> Expect.equal baseMatingModel.data.uliki afterCancel.data.uliki
                         ]
                         afterOpen
             ]
@@ -877,9 +851,9 @@ suite =
                             Tuple.first (init baseFlags rootUrl)
                     in
                     Expect.all
-                        [ \m -> Expect.equal TabPublicProfile m.activeSettingsTab
+                        [ \m -> Expect.equal TabPublicProfile m.settings.activeSettingsTab
                         , \_ ->
-                            renderSettings { baseModel | activeSettingsTab = initModel.activeSettingsTab }
+                            renderSettings (ModelUpdate.updateSettings (\settings -> { settings | activeSettingsTab = initModel.settings.activeSettingsTab }) baseModel)
                                 |> Expect.all
                                     [ \q -> expectSettingsTabCount 6 q
                                     , \q -> expectSettingsTabAt 0 "settings-tab-general" q
@@ -918,7 +892,7 @@ suite =
                         model =
                             applyMsg (SwitchSettingsTab TabCommercialApiaries) baseModel
                     in
-                    Expect.equal TabCommercialApiaries model.activeSettingsTab
+                    Expect.equal TabCommercialApiaries model.settings.activeSettingsTab
                         |> (\_ ->
                                 renderSettings model
                                     |> Expect.all
@@ -939,13 +913,13 @@ suite =
                             applyMsg (SwitchSettingsTab TabQueenRearing) baseModel
                     in
                     Expect.all
-                        [ \_ -> Expect.equal TabQueenRearing next.activeSettingsTab
-                        , \_ -> Expect.equal { baseModel | activeSettingsTab = TabQueenRearing } next
+                        [ \_ -> Expect.equal TabQueenRearing next.settings.activeSettingsTab
+                        , \_ -> Expect.equal (ModelUpdate.updateSettings (\sliceSettingsUpdate261 -> { sliceSettingsUpdate261 | activeSettingsTab = TabQueenRearing }) (baseModel)) next
                         ]
                         ()
             , test "English tab labels are rendered" <|
                 \_ ->
-                    renderSettingsWith EN { baseModel | language = EN }
+                    renderSettingsWith EN (ModelUpdate.updateShell (\sliceShellUpdate860 -> { sliceShellUpdate860 | language = EN }) (baseModel))
                         |> Expect.all
                             [ \q -> expectSettingsTabLabel "settings-tab-general" "General" q
                             , \q -> expectSettingsTabLabel "settings-tab-public-profile" "Public Profile" q
@@ -958,15 +932,15 @@ suite =
                 \_ ->
                     let
                         model =
-                            { baseModel | activeSettingsTab = TabVarroaMonitoring }
+                            (ModelUpdate.updateSettings (\sliceSettingsUpdate259 -> { sliceSettingsUpdate259 | activeSettingsTab = TabVarroaMonitoring }) (baseModel))
 
                         ( reset, _ ) =
                             navigateToView SettingsView model
                     in
-                    Expect.equal TabPublicProfile reset.activeSettingsTab
+                    Expect.equal TabPublicProfile reset.settings.activeSettingsTab
             , test "tabs are 44px touch targets and the tablist wraps" <|
                 \_ ->
-                    renderSettings { baseModel | activeSettingsTab = TabPublicProfile }
+                    renderSettings (ModelUpdate.updateSettings (\sliceSettingsUpdate256 -> { sliceSettingsUpdate256 | activeSettingsTab = TabPublicProfile }) (baseModel))
                         |> Expect.all
                             [ \q -> q |> Query.find [ Selector.attribute (Attr.attribute "role" "tablist") ] |> Query.has [ Selector.style "flex-wrap" "wrap" ]
                             , \q ->
@@ -983,16 +957,14 @@ suite =
             \_ ->
                 let
                     model =
-                        { baseModel
-                        | ulikTypes = [ { name = "Mini plus", chambers = 1 }, { name = "Apidea", chambers = 2 } ]
-                        }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate435 -> { sliceConfigUpdate435 | ulikTypes = [ { name = "Mini plus", chambers = 1 }, { name = "Apidea", chambers = 2 } ] }) (baseModel))
 
                     updated =
                         applyMsg (UpdateUlikTypeChambers "Apidea" 4) model
             in
             Expect.all
-                [ \_ -> Expect.equal 4 (List.head (List.filter (\t -> t.name == "Apidea") updated.ulikTypes) |> Maybe.withDefault { name = "", chambers = 0 }).chambers
-                , \_ -> Expect.equal 1 (List.head (List.filter (\t -> t.name == "Mini plus") updated.ulikTypes) |> Maybe.withDefault { name = "", chambers = 0 }).chambers
+                [ \_ -> Expect.equal 4 (List.head (List.filter (\t -> t.name == "Apidea") updated.config.ulikTypes) |> Maybe.withDefault { name = "", chambers = 0 }).chambers
+                , \_ -> Expect.equal 1 (List.head (List.filter (\t -> t.name == "Mini plus") updated.config.ulikTypes) |> Maybe.withDefault { name = "", chambers = 0 }).chambers
                 ]
                 ()
 
@@ -1000,17 +972,14 @@ suite =
             \_ ->
                 let
                     model =
-                        { baseModel
-                        | ulikTypes = [ { name = "Mini plus", chambers = 1 } ]
-                        , newUlikTypeInput = "Apidea"
-                        }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate430 -> { sliceConfigUpdate430 | ulikTypes = [ { name = "Mini plus", chambers = 1 } ] }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate252 -> { sliceSettingsUpdate252 | newUlikTypeInput = "Apidea" }) (baseModel))))
 
                     updated =
-                        applyMsg (AddUlikType model.newUlikTypeInput) model
+                        applyMsg (AddUlikType model.settings.newUlikTypeInput) model
             in
             Expect.all
-                [ \_ -> Expect.equal 2 (List.length updated.ulikTypes)
-                , \_ -> Expect.equal 1 (List.head (List.filter (\t -> t.name == "Apidea") updated.ulikTypes) |> Maybe.withDefault { name = "", chambers = 0 }).chambers
+                [ \_ -> Expect.equal 2 (List.length updated.config.ulikTypes)
+                , \_ -> Expect.equal 1 (List.head (List.filter (\t -> t.name == "Apidea") updated.config.ulikTypes) |> Maybe.withDefault { name = "", chambers = 0 }).chambers
                 ]
                 ()
 
@@ -1018,16 +987,14 @@ suite =
             \_ ->
                 let
                     model =
-                        { baseModel
-                        | ulikTypes = [ { name = "Mini plus", chambers = 1 }, { name = "Apidea", chambers = 2 } ]
-                        }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate424 -> { sliceConfigUpdate424 | ulikTypes = [ { name = "Mini plus", chambers = 1 }, { name = "Apidea", chambers = 2 } ] }) (baseModel))
 
                     updated =
                         applyMsg (RemoveUlikType "Apidea") model
             in
             Expect.all
-                [ \_ -> Expect.equal 1 (List.length updated.ulikTypes)
-                , \_ -> Expect.equal Nothing (List.head (List.filter (\t -> t.name == "Apidea") updated.ulikTypes))
+                [ \_ -> Expect.equal 1 (List.length updated.config.ulikTypes)
+                , \_ -> Expect.equal Nothing (List.head (List.filter (\t -> t.name == "Apidea") updated.config.ulikTypes))
                 ]
                 ()
         ]

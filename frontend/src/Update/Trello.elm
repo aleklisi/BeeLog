@@ -1,5 +1,6 @@
 module Update.Trello exposing (updateTrello)
 
+import ModelUpdate
 import Analytics exposing (..)
 import ModelSync exposing (..)
 import Ports exposing (..)
@@ -24,8 +25,8 @@ updateTrello msg model =
                             ""
 
                     boardChanged =
-                        (field == "boardId" && value /= model.trelloBoardId)
-                            || (field == "boardUrl" && extractedBoardId /= "" && extractedBoardId /= model.trelloBoardId)
+                        (field == "boardId" && value /= model.config.trelloBoardId)
+                            || (field == "boardUrl" && extractedBoardId /= "" && extractedBoardId /= model.config.trelloBoardId)
 
                     nextBoardId =
                         if field == "boardId" then
@@ -35,67 +36,50 @@ updateTrello msg model =
                             extractedBoardId
 
                         else
-                            model.trelloBoardId
+                            model.config.trelloBoardId
 
                     updatedModel =
                         case field of
                             "apiKey" ->
-                                { model | trelloApiKey = value }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate391 -> { sliceConfigUpdate391 | trelloApiKey = value }) (model))
 
                             "token" ->
-                                { model | trelloToken = value }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate390 -> { sliceConfigUpdate390 | trelloToken = value }) (model))
 
                             "boardUrl" ->
                                 if boardChanged then
-                                    { model
-                                        | trelloBoardUrl = value
-                                        , trelloBoardId = nextBoardId
-                                        , trelloListId = ""
-                                        , trelloListStarterId = ""
-                                        , trelloListFinisherId = ""
-                                        , trelloListIncubatorId = ""
-                                        , trelloListCompletedId = ""
-                                        , trelloLists = []
-                                    }
+                                    (ModelUpdate.updateConfig (\sliceConfigUpdate388 -> { sliceConfigUpdate388 | trelloBoardUrl = value, trelloBoardId = nextBoardId, trelloListId = "", trelloListStarterId = "", trelloListFinisherId = "", trelloListIncubatorId = "", trelloListCompletedId = "" }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate239 -> { sliceSettingsUpdate239 | trelloLists = [] }) (model))))
 
                                 else
-                                    { model | trelloBoardUrl = value }
+                                    (ModelUpdate.updateConfig (\sliceConfigUpdate385 -> { sliceConfigUpdate385 | trelloBoardUrl = value }) (model))
 
                             "boardId" ->
                                 if boardChanged then
-                                    { model
-                                        | trelloBoardId = value
-                                        , trelloListId = ""
-                                        , trelloListStarterId = ""
-                                        , trelloListFinisherId = ""
-                                        , trelloListIncubatorId = ""
-                                        , trelloListCompletedId = ""
-                                        , trelloLists = []
-                                    }
+                                    (ModelUpdate.updateConfig (\sliceConfigUpdate381 -> { sliceConfigUpdate381 | trelloBoardId = value, trelloListId = "", trelloListStarterId = "", trelloListFinisherId = "", trelloListIncubatorId = "", trelloListCompletedId = "" }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate238 -> { sliceSettingsUpdate238 | trelloLists = [] }) (model))))
 
                                 else
-                                    { model | trelloBoardId = value }
+                                    (ModelUpdate.updateConfig (\sliceConfigUpdate376 -> { sliceConfigUpdate376 | trelloBoardId = value }) (model))
 
                             "listId" ->
-                                { model | trelloListId = value }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate370 -> { sliceConfigUpdate370 | trelloListId = value }) (model))
 
                             "listStarterId" ->
-                                { model | trelloListStarterId = value }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate363 -> { sliceConfigUpdate363 | trelloListStarterId = value }) (model))
 
                             "listFinisherId" ->
-                                { model | trelloListFinisherId = value }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate355 -> { sliceConfigUpdate355 | trelloListFinisherId = value }) (model))
 
                             "listIncubatorId" ->
-                                { model | trelloListIncubatorId = value }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate346 -> { sliceConfigUpdate346 | trelloListIncubatorId = value }) (model))
 
                             "listCompletedId" ->
-                                { model | trelloListCompletedId = value }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate336 -> { sliceConfigUpdate336 | trelloListCompletedId = value }) (model))
 
                             _ ->
                                 model
 
                     saveCmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user updatedModel
 
@@ -103,36 +87,33 @@ updateTrello msg model =
                                 Cmd.none
 
                     fetchListsCmd =
-                        if boardChanged && nextBoardId /= "" && updatedModel.trelloApiKey /= "" && updatedModel.trelloToken /= "" then
-                            jsFetchTrelloLists { apiKey = updatedModel.trelloApiKey, token = updatedModel.trelloToken, boardId = nextBoardId }
+                        if boardChanged && nextBoardId /= "" && updatedModel.config.trelloApiKey /= "" && updatedModel.config.trelloToken /= "" then
+                            jsFetchTrelloLists { apiKey = updatedModel.config.trelloApiKey, token = updatedModel.config.trelloToken, boardId = nextBoardId }
 
                         else
                             Cmd.none
                  in
-                 ( { updatedModel | trelloBusy = boardChanged && nextBoardId /= "" }
+                 ( (ModelUpdate.updateSettings (\sliceSettingsUpdate236 -> { sliceSettingsUpdate236 | trelloBusy = boardChanged && nextBoardId /= "" }) (updatedModel))
                  , Cmd.batch [ saveCmd, fetchListsCmd ]
                  )
                 )
 
         FetchTrelloBoards ->
             Just
-                (if String.trim model.trelloApiKey == "" || String.trim model.trelloToken == "" then
-                    ( { model
-                        | errorMessage =
-                            Just
-                                (if model.language == EN then
+                (if String.trim model.config.trelloApiKey == "" || String.trim model.config.trelloToken == "" then
+                    ( (ModelUpdate.updateShell (\sliceShellUpdate434 -> { sliceShellUpdate434 | errorMessage = Just
+                                (if model.shell.language == EN then
                                     "Enter Trello API key and token first."
 
                                  else
                                     "Najpierw podaj klucz API i token Trello."
-                                )
-                      }
+                                ) }) (model))
                     , Cmd.none
                     )
 
                  else
-                    ( { model | trelloBusy = True, errorMessage = Nothing }
-                    , jsFetchTrelloBoards { apiKey = String.trim model.trelloApiKey, token = String.trim model.trelloToken }
+                    ( (ModelUpdate.updateShell (\sliceShellUpdate433 -> { sliceShellUpdate433 | errorMessage = Nothing }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate233 -> { sliceSettingsUpdate233 | trelloBusy = True }) (model))))
+                    , jsFetchTrelloBoards { apiKey = String.trim model.config.trelloApiKey, token = String.trim model.config.trelloToken }
                     )
                 )
 
@@ -142,16 +123,16 @@ updateTrello msg model =
                     Ok boards ->
                         let
                             fetchListsCmd =
-                                if model.trelloBoardId /= "" && model.trelloApiKey /= "" && model.trelloToken /= "" then
-                                    jsFetchTrelloLists { apiKey = model.trelloApiKey, token = model.trelloToken, boardId = model.trelloBoardId }
+                                if model.config.trelloBoardId /= "" && model.config.trelloApiKey /= "" && model.config.trelloToken /= "" then
+                                    jsFetchTrelloLists { apiKey = model.config.trelloApiKey, token = model.config.trelloToken, boardId = model.config.trelloBoardId }
 
                                 else
                                     Cmd.none
                         in
-                        ( { model | trelloBusy = False, trelloBoards = boards }, fetchListsCmd )
+                        ( (ModelUpdate.updateSettings (\sliceSettingsUpdate229 -> { sliceSettingsUpdate229 | trelloBusy = False, trelloBoards = boards }) (model)), fetchListsCmd )
 
                     Err err ->
-                        ( { model | trelloBusy = False, errorMessage = Just err }, Cmd.none )
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate431 -> { sliceShellUpdate431 | errorMessage = Just err }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate224 -> { sliceSettingsUpdate224 | trelloBusy = False }) (model)))), Cmd.none )
                 )
 
         TrelloListsReceived result ->
@@ -160,18 +141,18 @@ updateTrello msg model =
                     Ok lists ->
                         let
                             autoListId =
-                                if model.trelloListId == "" then
+                                if model.config.trelloListId == "" then
                                     List.head lists |> Maybe.map .id |> Maybe.withDefault ""
 
                                 else
-                                    model.trelloListId
+                                    model.config.trelloListId
 
                             updatedModel =
-                                { model | trelloBusy = False, trelloLists = lists, trelloListId = autoListId }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate292 -> { sliceConfigUpdate292 | trelloListId = autoListId }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate218 -> { sliceSettingsUpdate218 | trelloBusy = False, trelloLists = lists }) (model))))
 
                             saveCmd =
-                                if autoListId /= model.trelloListId then
-                                    case model.authState of
+                                if autoListId /= model.config.trelloListId then
+                                    case model.shell.authState of
                                         LoggedIn user ->
                                             saveSettings user updatedModel
 
@@ -184,54 +165,51 @@ updateTrello msg model =
                         ( updatedModel, saveCmd )
 
                     Err err ->
-                        ( { model | trelloBusy = False, errorMessage = Just err }, Cmd.none )
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate425 -> { sliceShellUpdate425 | errorMessage = Just err }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate211 -> { sliceSettingsUpdate211 | trelloBusy = False }) (model)))), Cmd.none )
                 )
 
         ExportBatchToTrello batchId ->
             Just
-                (case model.authState of
+                (case model.shell.authState of
                     LoggedIn user ->
-                        if String.trim model.trelloApiKey == "" || String.trim model.trelloToken == "" || String.trim model.trelloBoardId == "" || String.trim model.trelloListId == "" then
-                            ( { model
-                                | errorMessage =
-                                    Just
-                                        (if model.language == EN then
+                        if String.trim model.config.trelloApiKey == "" || String.trim model.config.trelloToken == "" || String.trim model.config.trelloBoardId == "" || String.trim model.config.trelloListId == "" then
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate421 -> { sliceShellUpdate421 | errorMessage = Just
+                                        (if model.shell.language == EN then
                                             "Configure Trello API key, token, board, and default list in Settings first."
 
                                          else
                                             "Najpierw skonfiguruj klucz API, token, tablicę i domyślną listę Trello w Ustawieniach."
-                                        )
-                              }
+                                        ) }) (model))
                             , Cmd.none
                             )
 
                         else
-                            case List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches |> List.head of
+                            case List.filter (\b -> b.id == batchId) model.data.queenRearingData.rearingBatches |> List.head of
                                 Just batch ->
                                     let
                                         trelloSettings =
-                                            { apiKey = String.trim model.trelloApiKey
-                                            , token = String.trim model.trelloToken
-                                            , boardId = String.trim model.trelloBoardId
-                                            , listId = String.trim model.trelloListId
-                                            , listStarterId = String.trim model.trelloListStarterId
-                                            , listFinisherId = String.trim model.trelloListFinisherId
-                                            , listIncubatorId = String.trim model.trelloListIncubatorId
-                                            , listCompletedId = String.trim model.trelloListCompletedId
+                                            { apiKey = String.trim model.config.trelloApiKey
+                                            , token = String.trim model.config.trelloToken
+                                            , boardId = String.trim model.config.trelloBoardId
+                                            , listId = String.trim model.config.trelloListId
+                                            , listStarterId = String.trim model.config.trelloListStarterId
+                                            , listFinisherId = String.trim model.config.trelloListFinisherId
+                                            , listIncubatorId = String.trim model.config.trelloListIncubatorId
+                                            , listCompletedId = String.trim model.config.trelloListCompletedId
                                             }
 
                                         payload =
                                             Trello.buildTrelloCardPayload
-                                                (model.language == EN)
+                                                (model.shell.language == EN)
                                                 trelloSettings
                                                 batch
-                                                model.queenRearingData.breederQueens
-                                                model.queenRearingData.starterColonies
-                                                model.queenRearingData.finisherColonies
-                                                model.queenRearingData.breedingFrames
-                                                model.queenRearingData.rearingBatches
+                                                model.data.queenRearingData.breederQueens
+                                                model.data.queenRearingData.starterColonies
+                                                model.data.queenRearingData.finisherColonies
+                                                model.data.queenRearingData.breedingFrames
+                                                model.data.queenRearingData.rearingBatches
                                     in
-                                    ( { model | trelloExportingBatchId = Just batchId, errorMessage = Nothing }
+                                    ( (ModelUpdate.updateShell (\sliceShellUpdate416 -> { sliceShellUpdate416 | errorMessage = Nothing }) ((ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate51 -> { sliceQueenRearingUpdate51 | trelloExportingBatchId = Just batchId }) (model))))
                                     , jsExportBatchToTrello
                                         { uid = user.uid
                                         , apiKey = trelloSettings.apiKey
@@ -255,7 +233,7 @@ updateTrello msg model =
                     Ok res ->
                         let
                             qrData =
-                                model.queenRearingData
+                                model.data.queenRearingData
 
                             updatedBatches =
                                 List.map
@@ -272,23 +250,18 @@ updateTrello msg model =
                                     )
                                     qrData.rearingBatches
                         in
-                        ( { model
-                            | trelloExportingBatchId = Nothing
-                            , queenRearingData = { qrData | rearingBatches = updatedBatches }
-                            , successMessage =
-                                Just
-                                    (if model.language == EN then
+                        ( (ModelUpdate.updateData (\sliceDataUpdate102 -> { sliceDataUpdate102 | queenRearingData = { qrData | rearingBatches = updatedBatches } }) (ModelUpdate.updateShell (\sliceShellUpdate410 -> { sliceShellUpdate410 | successMessage = Just
+                                    (if model.shell.language == EN then
                                         "Batch exported to Trello."
 
                                      else
                                         "Seria została wyeksportowana do Trello."
-                                    )
-                          }
+                                    ) }) ((ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate50 -> { sliceQueenRearingUpdate50 | trelloExportingBatchId = Nothing }) (model)))))
                         , trackFeatureUsedCmd "queen_rearing" "export_trello"
                         )
 
                     Err err ->
-                        ( { model | trelloExportingBatchId = Nothing, errorMessage = Just err }, Cmd.none )
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate403 -> { sliceShellUpdate403 | errorMessage = Just err }) ((ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate48 -> { sliceQueenRearingUpdate48 | trelloExportingBatchId = Nothing }) (model)))), Cmd.none )
                  -- SUBSCRIPTIONS
                 )
 

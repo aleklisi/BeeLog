@@ -65,8 +65,8 @@ suite =
                     in
                     Expect.equal
                         [ ( False, False ), ( True, True ) ]
-                        [ ( undecidedModel.consentDecided, undecidedModel.consentAnalytics )
-                        , ( optedInModel.consentDecided, optedInModel.consentAnalytics )
+                        [ ( undecidedModel.shell.consentDecided, undecidedModel.shell.consentAnalytics )
+                        , ( optedInModel.shell.consentDecided, optedInModel.shell.consentAnalytics )
                         ]
             , test "SetConsent updates consentDecided and consentAnalytics" <|
                 \_ ->
@@ -82,8 +82,8 @@ suite =
                     in
                     Expect.equal
                         [ ( True, True ), ( True, False ) ]
-                        [ ( acceptedAllModel.consentDecided, acceptedAllModel.consentAnalytics )
-                        , ( essentialOnlyModel.consentDecided, essentialOnlyModel.consentAnalytics )
+                        [ ( acceptedAllModel.shell.consentDecided, acceptedAllModel.shell.consentAnalytics )
+                        , ( essentialOnlyModel.shell.consentDecided, essentialOnlyModel.shell.consentAnalytics )
                         ]
             , test "ToggleConsentAnalytics flips consentAnalytics on and off" <|
                 \_ ->
@@ -99,9 +99,9 @@ suite =
                     in
                     Expect.equal
                         [ False, True, False ]
-                        [ initialModel.consentAnalytics
-                        , enabledModel.consentAnalytics
-                        , revokedModel.consentAnalytics
+                        [ initialModel.shell.consentAnalytics
+                        , enabledModel.shell.consentAnalytics
+                        , revokedModel.shell.consentAnalytics
                         ]
             ]
         ]

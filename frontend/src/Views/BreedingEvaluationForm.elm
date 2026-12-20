@@ -16,10 +16,10 @@ breedingEvaluationFormView : HiveDetailTranslations -> Model -> String -> Hive -
 breedingEvaluationFormView t model apiaryId hive user =
     let
         formValue key =
-            Dict.get key model.breedingEvaluationForm |> Maybe.withDefault ""
+            Dict.get key model.hiveDetail.breedingEvaluationForm |> Maybe.withDefault ""
 
         errorView key =
-            case Dict.get key model.breedingEvaluationErrors of
+            case Dict.get key model.hiveDetail.breedingEvaluationErrors of
                 Just message ->
                     p [ style "color" "#dc2626", style "margin" "2px 0 0 0", style "font-size" "13px", attribute "role" "alert", attribute "data-testid" ("breeding-evaluation-error-" ++ key) ] [ text (t.localize message) ]
 
@@ -120,13 +120,13 @@ breedingEvaluationFormView t model apiaryId hive user =
                         )
                     ]
                 , div [ class "flex flex-col gap-2" ]
-                    (List.indexedMap honeyRowView model.breedingEvaluationHoneyFlows)
+                    (List.indexedMap honeyRowView model.hiveDetail.breedingEvaluationHoneyFlows)
                 , div [ class "flex flex-wrap items-center gap-2" ]
                     [ Ui.compactButton Ui.Secondary
                         [ onClick AddBreedingHoneyFlow, attribute "data-testid" "breeding-evaluation-Q17-add" ]
                         [ text (t.localize "Dodaj pożytek") ]
                     , span [ attribute "data-testid" "breeding-evaluation-Q17-total" ]
-                        [ text (t.localize "Łącznie:" ++ " " ++ Breeding.formatNumber (Breeding.honeyTotal model.breedingEvaluationHoneyFlows) ++ " kg") ]
+                        [ text (t.localize "Łącznie:" ++ " " ++ Breeding.formatNumber (Breeding.honeyTotal model.hiveDetail.breedingEvaluationHoneyFlows) ++ " kg") ]
                     ]
                 , errorView "Q17"
                 ]
@@ -237,7 +237,7 @@ breedingEvaluationFormView t model apiaryId hive user =
                     , type_ "date"
                     , value
                         (if formValue "DATA" == "" then
-                            model.currentDate
+                            model.shell.currentDate
 
                          else
                             formValue "DATA"
@@ -269,7 +269,7 @@ breedingEvaluationFormView t model apiaryId hive user =
         , div [ class "ui-action-group" ]
             [ Ui.actionButton Ui.Save
                 [ onClick (SaveBreedingEvaluation apiaryId hive.id user.uid user.email)
-                , disabled model.breedingEvaluationSaving
+                , disabled model.hiveDetail.breedingEvaluationSaving
                 , attribute "data-testid" "breeding-evaluation-save"
                 ]
                 [ text (t.localize "Zapisz przegląd") ]

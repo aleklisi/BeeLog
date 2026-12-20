@@ -1,5 +1,6 @@
 module Update.Pollen exposing (pollenSeasonRange, updatePollen, validatePollenForm)
 
+import ModelUpdate
 import ModelSync exposing (refreshTodo, syncApiaryContents)
 import Pollen.Alert as PollenAlert
 import Pollen.Collection as Pollen
@@ -27,18 +28,18 @@ validatePollenForm : Model -> Result String { date : String, grams : Float }
 validatePollenForm model =
     let
         effectiveDate =
-            if String.trim model.pollenFormDate == "" then
-                model.currentDate
+            if String.trim model.commercialHive.pollenFormDate == "" then
+                model.shell.currentDate
 
             else
-                model.pollenFormDate
+                model.commercialHive.pollenFormDate
     in
-    case Pollen.validateDate model.currentDate effectiveDate of
+    case Pollen.validateDate model.shell.currentDate effectiveDate of
         Err err ->
             Err err
 
         Ok date ->
-            case Pollen.validateGrams model.pollenFormGrams of
+            case Pollen.validateGrams model.commercialHive.pollenFormGrams of
                 Err err ->
                     Err err
 
@@ -50,23 +51,23 @@ updatePollen : Msg -> Model -> Maybe ( Model, Cmd Msg )
 updatePollen msg model =
     case msg of
         UpdatePollenFormDate value ->
-            Just ( { model | pollenFormDate = value, pollenFormError = Nothing }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate111 -> { sliceCommercialHiveUpdate111 | pollenFormDate = value, pollenFormError = Nothing }) (model)), Cmd.none )
 
         UpdatePollenFormGrams value ->
-            Just ( { model | pollenFormGrams = value, pollenFormError = Nothing }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate110 -> { sliceCommercialHiveUpdate110 | pollenFormGrams = value, pollenFormError = Nothing }) (model)), Cmd.none )
 
         SubmitPollenCollection apiaryId hiveId ->
             Just
                 (case validatePollenForm model of
                     Err err ->
-                        ( { model | pollenFormError = Just err }, Cmd.none )
+                        ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate108 -> { sliceCommercialHiveUpdate108 | pollenFormError = Just err }) (model)), Cmd.none )
 
                     Ok data ->
                         saveCollection model apiaryId hiveId data
                 )
 
         QuickPollenCollection apiaryId hiveId ->
-            Just (saveCollection model apiaryId hiveId { date = model.currentDate, grams = 100 })
+            Just (saveCollection model apiaryId hiveId { date = model.shell.currentDate, grams = 100 })
 
         PollenCollectionSaved payload ->
             Just
@@ -80,23 +81,16 @@ updatePollen msg model =
                                 else
                                     h
                             )
-                            model.hives
+                            model.data.hives
 
                     baseModel =
-                        { model
-                            | hives = updatedHives
-                            , apiaries = syncApiaryContents { model | hives = updatedHives }
-                            , pollenSaving = False
-                            , pollenFormError = Nothing
-                            , pollenFormGrams = ""
-                            , pollenFormDate = ""
-                        }
+                        (ModelUpdate.updateData (\sliceDataUpdate21 -> { sliceDataUpdate21 | hives = updatedHives, apiaries = syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate20 -> { sliceDataUpdate20 | hives = updatedHives }) (model)) }) ((ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate105 -> { sliceCommercialHiveUpdate105 | pollenSaving = False, pollenFormError = Nothing, pollenFormGrams = "", pollenFormDate = "" }) (model))))
 
                     ( notesModel, notesCmd ) =
                         refreshSpecialNotesForHive payload.apiaryId payload.hiveId (Just PollenTab) baseModel
 
                     chartCmd =
-                        if baseModel.pollenLoadedApiaryId == Just payload.apiaryId && PollenAlert.enabledForApiaryId baseModel.apiaries payload.apiaryId then
+                        if baseModel.commercialHive.pollenLoadedApiaryId == Just payload.apiaryId && PollenAlert.enabledForApiaryId baseModel.data.apiaries payload.apiaryId then
                             jsLoadPollenCollections { apiaryId = payload.apiaryId }
 
                         else
@@ -109,54 +103,49 @@ updatePollen msg model =
             Just
                 (case result of
                     Ok data ->
-                        ( { model
-                            | pollenCollections = data.hives
-                            , pollenLoading = False
-                            , pollenError = Nothing
-                            , pollenLoadedApiaryId = Just data.apiaryId
-                          }
+                        ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate101 -> { sliceCommercialHiveUpdate101 | pollenCollections = data.hives, pollenLoading = False, pollenError = Nothing, pollenLoadedApiaryId = Just data.apiaryId }) (model))
                         , Cmd.none
                         )
 
                     Err err ->
-                        ( { model | pollenLoading = False, pollenError = Just err }, Cmd.none )
+                        ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate96 -> { sliceCommercialHiveUpdate96 | pollenLoading = False, pollenError = Just err }) (model)), Cmd.none )
                 )
 
         PollenLoadCollections ->
             Just
-                (case model.pollenLoadedApiaryId of
+                (case model.commercialHive.pollenLoadedApiaryId of
                     Just apiaryId ->
-                        if PollenAlert.enabledForApiaryId model.apiaries apiaryId then
-                            ( { model | pollenLoading = True, pollenError = Nothing }
+                        if PollenAlert.enabledForApiaryId model.data.apiaries apiaryId then
+                            ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate90 -> { sliceCommercialHiveUpdate90 | pollenLoading = True, pollenError = Nothing }) (model))
                             , jsLoadPollenCollections { apiaryId = apiaryId }
                             )
 
                         else
-                            ( { model | pollenLoading = False }, Cmd.none )
+                            ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate83 -> { sliceCommercialHiveUpdate83 | pollenLoading = False }) (model)), Cmd.none )
 
                     Nothing ->
                         ( model, Cmd.none )
                 )
 
         SelectPollenHive maybeId ->
-            Just ( { model | pollenSelectedHiveId = maybeId }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate75 -> { sliceCommercialHiveUpdate75 | pollenSelectedHiveId = maybeId }) (model)), Cmd.none )
 
         UpdatePollenChartDateFrom value ->
-            Just ( { model | pollenChartDateFrom = value }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate66 -> { sliceCommercialHiveUpdate66 | pollenChartDateFrom = value }) (model)), Cmd.none )
 
         UpdatePollenChartDateTo value ->
-            Just ( { model | pollenChartDateTo = value }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate56 -> { sliceCommercialHiveUpdate56 | pollenChartDateTo = value }) (model)), Cmd.none )
 
         ClearPollenChartDateRange ->
-            Just ( { model | pollenChartDateFrom = "", pollenChartDateTo = "" }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate45 -> { sliceCommercialHiveUpdate45 | pollenChartDateFrom = "", pollenChartDateTo = "" }) (model)), Cmd.none )
 
         PollenWholeSeason ->
             Just
                 (let
                     ( from, to ) =
-                        pollenSeasonRange model.currentDate
+                        pollenSeasonRange model.shell.currentDate
                  in
-                 ( { model | pollenChartDateFrom = from, pollenChartDateTo = to }, Cmd.none )
+                 ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate33 -> { sliceCommercialHiveUpdate33 | pollenChartDateFrom = from, pollenChartDateTo = to }) (model)), Cmd.none )
                 )
 
         _ ->
@@ -167,7 +156,7 @@ saveCollection : Model -> String -> String -> { date : String, grams : Float } -
 saveCollection model apiaryId hiveId data =
     let
         author =
-            case model.authState of
+            case model.shell.authState of
                 LoggedIn user ->
                     { id = user.uid, email = user.email }
 
@@ -177,7 +166,7 @@ saveCollection model apiaryId hiveId data =
         text =
             Pollen.buildNoteText { date = data.date, grams = data.grams, authorEmail = author.email }
     in
-    ( { model | pollenSaving = True, pollenFormError = Nothing }
+    ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate20 -> { sliceCommercialHiveUpdate20 | pollenSaving = True, pollenFormError = Nothing }) (model))
     , jsSavePollenCollection
         { apiaryId = apiaryId
         , hiveId = hiveId

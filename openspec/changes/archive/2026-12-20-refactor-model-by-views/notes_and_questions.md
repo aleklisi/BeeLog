@@ -25,8 +25,8 @@ Sesja prowadzona po polsku, pytania decyzyjne zadawane pojedynczo z opcjami i re
 - `queenRearingData` czytają `Views/QueenRearing.elm`, `Views/QueenAvailability.elm`, `Views/QueenRearingResources.elm`, `Views/Performance.elm` i `Todo/Rules.elm` (przez `refreshTodo` w `Main.elm:469-489`), a `queenRearingLoaded` dodatkowo `Views/Todo.elm` — dlatego oba lądują w `data`, a reszta stanu hodowli w `queenRearing`. Źródło: skan użyć; `Main.elm:469-489`.
 - `syncApiaryContents` (`Main.elm:383-466`) świadomie synchronizuje `model.hives`/`model.uliki` do `apiary.hives`/`apiary.uliki` zależnie od bieżącego `viewState` — kanoniczny cache w jednym miejscu jest warunkiem zachowania `cross-view-data-sync`. Źródło: `Main.elm:383-466`, zmiana `cross-view-data-sync`.
 - Testy konstruują literały `Model` (m.in. `frontend/tests/WorkFrameTest.elm:58` ustawia `authState`) i importują `init`/`update` z `Main` — migracja plastra musi aktualizować literały testów w tej samej fazie, bez zmiany asercji. Źródło: `frontend/tests/*.elm`.
-- Zmiana `refactor-main-module-split` wprost zakazuje zmian pól `Model` (decyzja 1 i wymaganie „Behavior-preserving extraction” w jej `spec.md`), a jej faza 11 zakłada niezmienione API `Model` — stąd zadanie 0.1 koordynacyjne jako warunek startu. Źródło: `openspec/changes/refactor-main-module-split/proposal.md`, `specs/main-module-refactor/spec.md`.
-- Kompletność mapy pól zweryfikowano skryptem: lista 167 pól z `Types/Core.elm` kontra mapa w `design.md` — brak pól pominiętych i zdublowanych. Źródło: `design.md`, sekcja „Mapa pól”.
+- Zarchiwizowana zmiana `refactor-main-module-split` zakończyła fazy 0–3; zależność jest spełniona. Faza 11 tego splitu dotyczy rozdzielenia typów do plików domenowych, nie blokuje wcześniejszego zagnieżdżenia Modelu. Źródło: `openspec/changes/refactor-main-module-split/proposal.md`, `specs/main-module-refactor/spec.md`.
+- Historyczna kompletność mapy (167 pól na 2026-12-11) została zastąpiona bieżącą walidacją 251 pól z 2026-12-20, opisaną w aktualizacji analizy poniżej. Źródło: `design.md`, sekcja „Mapa pól”.
 
 ## Otwarte pytania
 
@@ -34,7 +34,7 @@ Brak pytań blokujących. Kwestie do rozstrzygnięcia przy implementacji (właś
 
 1. **Czy skracać nazwy pól wewnątrz plastrów** (np. `performanceTab` → `tab`) w ramach poszczególnych faz, czy zostawić kosmetykę na później? Rekomendacja agenta: zostawić (decyzja 4). Wpływ: wyłącznie czytelność kodu; spec dopuszcza obie formy. **Nie blokuje.**
 2. **Czy typy plastrów przenosić do osobnych plików wcześniej niż faza 11 splitu `Types/Core`?** Rekomendacja: nie. Wpływ: organizacja plików typów. **Nie blokuje.**
-3. **Termin startu względem aktywnych zmian funkcjonalnych edytujących `Main.elm`/`Views/*`** (warroza, akcje uli, ocena hodowlana): rekomendacja — start dopiero po fazach 0–3 splitu i poza seriami funkcjonalnymi, gałąź per faza. Wpływ: ryzyko konfliktów merge. **Nie blokuje zapisania specyfikacji; blokuje praktyczny start fazy 1.**
+3. **Zależność od `refactor-main-module-split`**: rozstrzygnięta na podstawie archiwum — fazy 0–3 są zakończone, właściciel: agent implementujący, wpływ: brak blokady migracji.
 
 ## Pominięte obszary checklisty i uzasadnienie
 
@@ -43,7 +43,7 @@ Brak pytań blokujących. Kwestie do rozstrzygnięcia przy implementacji (właś
 - **Offline/PWA i urządzenia mobilne:** refactor nie dotyka service workera, cache ani layoutu; istniejące E2E responsywne pokrywają regresję.
 - **Tryb ciemny (`dark:`):** klasy i kolory przenoszone 1:1 wraz z polami; pokryte istniejącymi E2E.
 - **Wydajność oraz koszt odczytów i zapisów:** liczba, kolejność i payloady wywołań portów bez zmian; różnica wyłącznie w ścieżkach dostępu w Elm.
-- **Przypadki brzegowe i stany błędów:** zachowane przez niezmienione handlery i testy; jedyny nowy stan pośredni (część pól płaska w trakcie fazy) jest wewnętrzny dla fazy i nieosiągalny dla użytkownika przy zielonych bramkach.
+- **Przypadki brzegowe i stany błędów:** zachowane przez niezmienione handlery i testy; wszystkie pola są teraz zagnieżdżone w przypisanych plastrach, a przejścia stanu realizują typowane helpery `ModelUpdate`; testy potwierdzają zachowanie użytkownika.
 - **Testy i kryteria akceptacji:** ujęte w scenariuszach `spec.md` i bramkach w `tasks.md`.
 
 ## Definition of done (Grill me)
@@ -54,3 +54,13 @@ Brak pytań blokujących. Kwestie do rozstrzygnięcia przy implementacji (właś
 - Każdy pominięty obszar checklisty ma uzasadnienie — tak (sekcja powyżej).
 - `make test_openspec` przechodzi w trybie strict — do zweryfikowania po utworzeniu artefaktów (zadanie bieżącego tworzenia zmiany).
 - `#TO_REVIEW` zdjęty ze `spec.md` dopiero po spełnieniu powyższych warunków — świadomie go nie dodano, bo wymagania są testowalne i kompletne; decyzje zastępcze zapisano jawnie powyżej zamiast blokować specyfikację.
+
+
+## Aktualizacja analizy podstanów (2026-12-20)
+
+- Bieżący alias `Model` w `frontend/src/Types/Core.elm` składa się z **15 plastrów**. Weryfikacja skryptowa porównała mapę pól z aliasami slice’ów: 251/251 pól, bez braków i duplikatów. Poprzedni pomiar 167 pól opisuje stan z 2026-12-11 i nie jest już aktualny.
+- Proponowany podział obejmuje 15 plastrów. Dodano `commercialHive` (warroza, pyłek, zbiory) oraz `matingApiary` (aktywny podwidok trutowiska), ponieważ są to odrębne widoki z własnymi handlerami (`Views/PasieczyskoTowarowe.elm`, `Views/Trutowisko.elm`, `Update/Varroa.elm`, `Update/Harvest.elm`, `Update/Ulik.elm`).
+- `varroaTreatment*`, ocena hodowlana i szybkie akcje pozostają w `hiveDetail` (karta ula). `varroaThresholds` pozostaje w `config`, a pola szkicu progów oraz `newUlikTypeInput` należą do `settings`, bo formularze edytuje `Views/Settings.elm`.
+- Pola `apiaries`, `hives`, `uliki`, `notes` i dane hodowli pozostają w jednym kanonicznym `data`; lista/detal przechowują tylko stan efemeryczny. Formularze edycji pasieki (w tym ustawienia pyłku/warrozy pasieki) przypisano `apiaryList`, bo otwiera je operacja na liście pasiek.
+- Zależność od splitu Main jest spełniona: `openspec/changes/archive/2026-12-14-refactor-main-module-split/tasks.md` oznacza ukończone fazy 0–3. Nie jest potrzebna modyfikacja archiwalnego change.
+- Grill-me: aktualizacje są analizą własności technicznej, bez zmiany zachowania produktu, Firestore, uprawnień, UX ani kosztu odczytów. Nowy wymagany punkt w specyfikacji opisuje właścicieli nowych domen, a scenariusze WHEN/THEN/AND dokumentują oczekiwaną granicę. README sprawdzone względem bieżących plików i konfiguracji — bez zmian; refaktor pozostaje wewnętrzny.

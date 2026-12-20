@@ -1,5 +1,6 @@
 module Update.Korpus exposing (updateKorpus)
 
+import ModelUpdate
 import Hive.Korpus exposing (..)
 import Json.Decode as Decode
 import Ordering exposing (..)
@@ -16,7 +17,7 @@ updateKorpus msg model =
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
 
                     korpusy =
                         case maybeHive of
@@ -36,7 +37,7 @@ updateKorpus msg model =
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
 
                     korpusy =
                         case maybeHive of
@@ -56,7 +57,7 @@ updateKorpus msg model =
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
 
                     korpusy =
                         case maybeHive of
@@ -76,7 +77,7 @@ updateKorpus msg model =
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
 
                     korpusy =
                         case maybeHive of
@@ -96,7 +97,7 @@ updateKorpus msg model =
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId && h.apiaryId == apiaryId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId && h.apiaryId == apiaryId) model.data.hives)
                  in
                  case maybeHive of
                     Just hive ->
@@ -134,7 +135,7 @@ updateKorpus msg model =
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
 
                     korpusy =
                         case maybeHive of
@@ -154,7 +155,7 @@ updateKorpus msg model =
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
 
                     korpusy =
                         case maybeHive of
@@ -174,7 +175,7 @@ updateKorpus msg model =
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
 
                     korpusy =
                         case maybeHive of
@@ -194,7 +195,7 @@ updateKorpus msg model =
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
 
                     korpusy =
                         case maybeHive of
@@ -212,17 +213,17 @@ updateKorpus msg model =
 
         StartKorpusDrag korpusId ->
             Just
-                ( { model | draggedKorpusId = Just korpusId }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate479 -> { sliceHiveDetailUpdate479 | draggedKorpusId = Just korpusId }) (model)), Cmd.none )
 
         StartOrderDrag collection apiaryId id ->
             Just
-                ( { model | draggedOrderItem = Just { collection = collection, apiaryId = apiaryId, id = id }, suppressCardClick = False }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate449 -> { sliceShellUpdate449 | draggedOrderItem = Just { collection = collection, apiaryId = apiaryId, id = id }, suppressCardClick = False }) (model)), Cmd.none )
 
         MoveCommercialHiveByKeyboard apiaryId hiveId direction ->
             Just
                 (let
                     hivesInApiary =
-                        List.filter (\hive -> hive.apiaryId == apiaryId) model.hives
+                        List.filter (\hive -> hive.apiaryId == apiaryId) model.data.hives
 
                     target =
                         findIndex (\hive -> hive.id == hiveId) hivesInApiary
@@ -235,7 +236,7 @@ updateKorpus msg model =
                                 direction > 0
 
                             modelWithDrag =
-                                { model | draggedOrderItem = Just { collection = CommercialHives, apiaryId = apiaryId, id = hiveId } }
+                                (ModelUpdate.updateShell (\sliceShellUpdate448 -> { sliceShellUpdate448 | draggedOrderItem = Just { collection = CommercialHives, apiaryId = apiaryId, id = hiveId } }) (model))
                         in
                         reorderDraggedItem CommercialHives apiaryId adjacent.id after modelWithDrag
 
@@ -249,7 +250,7 @@ updateKorpus msg model =
 
         EndOrderDrag ->
             Just
-                ( { model | draggedOrderItem = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate446 -> { sliceShellUpdate446 | draggedOrderItem = Nothing }) (model)), Cmd.none )
 
         OrderDropReceived payload ->
             Just
@@ -257,28 +258,28 @@ updateKorpus msg model =
                     Ok drop ->
                         let
                             dragModel =
-                                { model | draggedOrderItem = Just { collection = drop.collection, apiaryId = drop.apiaryId, id = drop.draggedId } }
+                                (ModelUpdate.updateShell (\sliceShellUpdate443 -> { sliceShellUpdate443 | draggedOrderItem = Just { collection = drop.collection, apiaryId = drop.apiaryId, id = drop.draggedId } }) (model))
                         in
                         reorderDraggedItem drop.collection drop.apiaryId drop.targetId drop.after dragModel
 
                     Err _ ->
-                        ( { model | draggedOrderItem = Nothing }, Cmd.none )
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate439 -> { sliceShellUpdate439 | draggedOrderItem = Nothing }) (model)), Cmd.none )
                 )
 
         DropKorpusOn apiaryId hiveId targetKorpusId ->
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
                  in
-                 case ( model.draggedKorpusId, maybeHive ) of
+                 case ( model.hiveDetail.draggedKorpusId, maybeHive ) of
                     ( Just draggedKorpusId, Just hive ) ->
                         let
                             reordered =
                                 moveKorpusBefore draggedKorpusId targetKorpusId hive.korpusy
 
                             clearedModel =
-                                { model | draggedKorpusId = Nothing }
+                                (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate478 -> { sliceHiveDetailUpdate478 | draggedKorpusId = Nothing }) (model))
                         in
                         if reordered == hive.korpusy then
                             ( clearedModel, Cmd.none )
@@ -287,23 +288,23 @@ updateKorpus msg model =
                             updateKorpusyForHive apiaryId hiveId reordered clearedModel
 
                     _ ->
-                        ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                        ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate476 -> { sliceHiveDetailUpdate476 | draggedKorpusId = Nothing }) (model)), Cmd.none )
                 )
 
         DropKorpusAfter apiaryId hiveId targetKorpusId ->
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
                  in
-                 case ( model.draggedKorpusId, maybeHive ) of
+                 case ( model.hiveDetail.draggedKorpusId, maybeHive ) of
                     ( Just draggedKorpusId, Just hive ) ->
                         let
                             reordered =
                                 moveKorpusAfter draggedKorpusId targetKorpusId hive.korpusy
 
                             clearedModel =
-                                { model | draggedKorpusId = Nothing }
+                                (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate473 -> { sliceHiveDetailUpdate473 | draggedKorpusId = Nothing }) (model))
                         in
                         if reordered == hive.korpusy then
                             ( clearedModel, Cmd.none )
@@ -312,12 +313,12 @@ updateKorpus msg model =
                             updateKorpusyForHive apiaryId hiveId reordered clearedModel
 
                     _ ->
-                        ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                        ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate469 -> { sliceHiveDetailUpdate469 | draggedKorpusId = Nothing }) (model)), Cmd.none )
                 )
 
         EndKorpusDrag ->
             Just
-                ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate464 -> { sliceHiveDetailUpdate464 | draggedKorpusId = Nothing }) (model)), Cmd.none )
 
         KorpusDropReceived payload ->
             Just
@@ -346,10 +347,10 @@ updateKorpus msg model =
                                 result
 
                             Nothing ->
-                                ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate458 -> { sliceHiveDetailUpdate458 | draggedKorpusId = Nothing }) (model)), Cmd.none )
 
                     Err _ ->
-                        ( { model | draggedKorpusId = Nothing }, Cmd.none )
+                        ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate451 -> { sliceHiveDetailUpdate451 | draggedKorpusId = Nothing }) (model)), Cmd.none )
                 )
 
         _ ->

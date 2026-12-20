@@ -21,18 +21,18 @@ availableHiveDetailTabs model hive =
 
       else
         Nothing
-    , if model.enableVarroaMonitoring && hive.varroaMonitoringEnabled then
+    , if model.config.enableVarroaMonitoring && hive.varroaMonitoringEnabled then
         Just VarroaTab
 
       else
         Nothing
     , Just VarroaTreatmentTab
-    , if model.enableBreedingEvaluation && hive.breedingEvaluationEnabled then
+    , if model.config.enableBreedingEvaluation && hive.breedingEvaluationEnabled then
         Just EvaluationTab
 
       else
         Nothing
-    , if PollenAlert.enabledForHive model.apiaries hive && String.trim hive.pollenTrap /= "" && hive.pollenTrap /= "brak" then
+    , if PollenAlert.enabledForHive model.data.apiaries hive && String.trim hive.pollenTrap /= "" && hive.pollenTrap /= "brak" then
         Just PollenTab
 
       else
@@ -44,8 +44,8 @@ availableHiveDetailTabs model hive =
 
 effectiveHiveDetailTab : Model -> Hive -> HiveDetailTab
 effectiveHiveDetailTab model hive =
-    if List.member model.hiveDetailTab (availableHiveDetailTabs model hive) then
-        model.hiveDetailTab
+    if List.member model.hiveDetail.hiveDetailTab (availableHiveDetailTabs model hive) then
+        model.hiveDetail.hiveDetailTab
 
     else
         StateTab

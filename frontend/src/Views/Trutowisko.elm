@@ -115,7 +115,7 @@ ulikStateFilterBar : MatingApiaryTranslations -> Model -> Html Msg
 ulikStateFilterBar t model =
     let
         isActive value =
-            model.ulikFilter == value
+            model.ulikList.ulikFilter == value
 
         filterChip value label =
             button
@@ -166,25 +166,25 @@ ulikStateFilterBar t model =
 ulikListView : MatingApiaryTranslations -> User -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
 ulikListView t user info model =
     let
-        cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
-        textColor = if model.darkMode then "#e0e0e0" else "#333"
-        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
-        borderColor = if model.darkMode then "#333" else "#eee"
-        metaBg = if model.darkMode then "#2d2d2d" else "#f1f2f6"
+        cardBg = if model.shell.darkMode then "#17231b" else "#f0fdf4"
+        textColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        headingColor = if model.shell.darkMode then "#ffffff" else "#2c3e50"
+        borderColor = if model.shell.darkMode then "#333" else "#eee"
+        metaBg = if model.shell.darkMode then "#2d2d2d" else "#f1f2f6"
 
         stateFilteredUliki =
             List.filter
                 (\u ->
-                    if model.ulikFilter == "all" then
+                    if model.ulikList.ulikFilter == "all" then
                         True
                     else
-                        u.state == model.ulikFilter
+                        u.state == model.ulikList.ulikFilter
                 )
-                (TZ.sortUlikiByEmergenceDate model.uliki)
+                (TZ.sortUlikiByEmergenceDate model.data.uliki)
 
         filteredUliki =
-            if model.ulikActionRequiredOnly then
-                List.filter (\u -> not (List.isEmpty (ulikAttentionReasons model.currentDate u))) stateFilteredUliki
+            if model.ulikList.ulikActionRequiredOnly then
+                List.filter (\u -> not (List.isEmpty (ulikAttentionReasons model.shell.currentDate u))) stateFilteredUliki
             else
                 stateFilteredUliki
     in
@@ -193,26 +193,26 @@ ulikListView t user info model =
             [ Ui.backButton [] (NavigateBack ApiariesView) t.back
             , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" headingColor ] [ text (t.localize "Trutowisko: " ++ info.apiaryName) ]
             ]
-            [ Ui.actionButton Ui.Secondary [ onClick (OpenPerformance "apiaries" (Just info.apiaryId)) ] [ text (if model.language == EN then "Mating performance" else "Wydajność unasienniania") ] ]
-        , div [ style "display" "flex", style "gap" "8px", style "border-bottom" ("1px solid " ++ (if model.darkMode then "#333" else "#e5e7eb")), style "padding-bottom" "8px", style "margin-bottom" "16px", style "flex-wrap" "wrap", attribute "role" "tablist", attribute "aria-label" (t.localize "Zakładki trutowiska") ]
+            [ Ui.actionButton Ui.Secondary [ onClick (OpenPerformance "apiaries" (Just info.apiaryId)) ] [ text (if model.shell.language == EN then "Mating performance" else "Wydajność unasienniania") ] ]
+        , div [ style "display" "flex", style "gap" "8px", style "border-bottom" ("1px solid " ++ (if model.shell.darkMode then "#333" else "#e5e7eb")), style "padding-bottom" "8px", style "margin-bottom" "16px", style "flex-wrap" "wrap", attribute "role" "tablist", attribute "aria-label" (t.localize "Zakładki trutowiska") ]
             [ button [ type_ "button"
                      , onClick (ToggleMatingSubView MatingSubViewUliki)
                      , attribute "role" "tab"
                      , attribute "data-testid" "trutowisko-view-uliki"
-                     , attribute "aria-selected" (if model.matingApiarySubView == MatingSubViewUliki then "true" else "false")
-                     , class (("settings-tab min-h-11 inline-flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-600 " ++ (if model.matingApiarySubView == MatingSubViewUliki then "border-b-2 border-emerald-700 text-emerald-800 dark:border-emerald-500 dark:text-emerald-300" else "border-b-2 border-transparent text-slate-600 hover:text-slate-900")))
+                     , attribute "aria-selected" (if model.matingApiary.matingApiarySubView == MatingSubViewUliki then "true" else "false")
+                     , class (("settings-tab min-h-11 inline-flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-600 " ++ (if model.matingApiary.matingApiarySubView == MatingSubViewUliki then "border-b-2 border-emerald-700 text-emerald-800 dark:border-emerald-500 dark:text-emerald-300" else "border-b-2 border-transparent text-slate-600 hover:text-slate-900")))
                      , style "padding" "8px 16px", style "font-size" "15px", style "cursor" "pointer", style "border" "none", style "background" "transparent"
                      ]                     [ text (t.localize "Ule") ]
             , button [ type_ "button"
                      , onClick (ToggleMatingSubView MatingSubViewSettings)
                      , attribute "role" "tab"
                      , attribute "data-testid" "trutowisko-view-settings"
-                     , attribute "aria-selected" (if model.matingApiarySubView == MatingSubViewSettings then "true" else "false")
-                     , class (("settings-tab min-h-11 inline-flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-600 " ++ (if model.matingApiarySubView == MatingSubViewSettings then "border-b-2 border-emerald-700 text-emerald-800 dark:border-emerald-500 dark:text-emerald-300" else "border-b-2 border-transparent text-slate-600 hover:text-slate-900")))
+                     , attribute "aria-selected" (if model.matingApiary.matingApiarySubView == MatingSubViewSettings then "true" else "false")
+                     , class (("settings-tab min-h-11 inline-flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-emerald-600 " ++ (if model.matingApiary.matingApiarySubView == MatingSubViewSettings then "border-b-2 border-emerald-700 text-emerald-800 dark:border-emerald-500 dark:text-emerald-300" else "border-b-2 border-transparent text-slate-600 hover:text-slate-900")))
                      , style "padding" "8px 16px", style "font-size" "15px", style "cursor" "pointer", style "border" "none", style "background" "transparent"
                      ] [ text t.settings ]
             ]
-        , case model.matingApiarySubView of
+        , case model.matingApiary.matingApiarySubView of
             MatingSubViewUliki ->
                 div []
                     [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "margin-bottom" "20px", style "flex-wrap" "wrap", style "gap" "12px" ]
@@ -223,7 +223,7 @@ ulikListView t user info model =
                             [ input
                                 [ type_ "checkbox"
                                 , id "filter-action-required"
-                                , checked model.ulikActionRequiredOnly
+                                , checked model.ulikList.ulikActionRequiredOnly
                                 , onCheck (\_ -> ToggleUlikActionRequiredOnly)
                                 , style "cursor" "pointer"
                                 , style "width" "18px"
@@ -235,12 +235,12 @@ ulikListView t user info model =
                         ]
                     , ulikStateFilterBar t model
                     , if List.isEmpty filteredUliki then
-                        div [ style "padding" "32px 16px", style "text-align" "center", style "background" cardBg, style "border-radius" "8px", style "border" ("1px dashed " ++ borderColor), style "color" (if model.darkMode then "#aaa" else "#666") ]
+                        div [ style "padding" "32px 16px", style "text-align" "center", style "background" cardBg, style "border-radius" "8px", style "border" ("1px dashed " ++ borderColor), style "color" (if model.shell.darkMode then "#aaa" else "#666") ]
                             [ p [ style "margin" "0", style "font-size" "15px" ]
                                 [ text
-                                    (if model.ulikActionRequiredOnly then
+                                    (if model.ulikList.ulikActionRequiredOnly then
                                         t.localize "Brak ulików wymagających akcji."
-                                     else if model.ulikFilter /= "all" then
+                                     else if model.ulikList.ulikFilter /= "all" then
                                         t.localize "Brak ulików o wybranym stanie."
                                      else
                                         t.localize "Brak ulików w tym trutowisku."
@@ -250,7 +250,7 @@ ulikListView t user info model =
                       else
                         div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
                             (List.map (ulikCardView t info.apiaryId model) filteredUliki)
-                    , if model.ulikiHasMore then
+                    , if model.data.ulikiHasMore then
                         div [ style "display" "flex", style "justify-content" "center", style "margin-top" "15px" ]
                             [ Ui.actionButton Ui.Secondary [ onClick LoadMoreUliki, attribute "data-testid" "load-more-uliki" ] [ text (t.localize "Pokaż więcej") ] ]
                       else
@@ -263,13 +263,13 @@ ulikListView t user info model =
 ulikTimelineView : MatingApiaryTranslations -> Model -> UlikWeselny -> Html Msg
 ulikTimelineView t model ulik =
     if ulik.expectedHatchDate == "" then
-        div [ style "font-size" "12px", style "color" (if model.darkMode then "#888" else "#777"), style "font-style" "italic", style "margin-top" "5px" ]
+        div [ style "font-size" "12px", style "color" (if model.shell.darkMode then "#888" else "#777"), style "font-style" "italic", style "margin-top" "5px" ]
             [ text (t.localize "Oś czasu: brak daty wygryzienia") ]
     else
         let
             maybeHatch = parseDate ulik.expectedHatchDate
             maybeMating = if ulik.expectedMatingDate /= "" then parseDate ulik.expectedMatingDate else Nothing
-            maybeNow = if model.currentDate /= "" then parseDate model.currentDate else Nothing
+            maybeNow = if model.shell.currentDate /= "" then parseDate model.shell.currentDate else Nothing
         in
         case maybeHatch of
             Just (hy, hm, hd) ->
@@ -277,7 +277,7 @@ ulikTimelineView t model ulik =
                     hDays = dateToDays hy hm hd
                     mDays = case maybeMating of
                         Just (my, mm, md) -> dateToDays my mm md
-                        Nothing -> hDays + model.hatchingToMatingDays
+                        Nothing -> hDays + model.config.hatchingToMatingDays
                     d30Days = hDays + 30
                     nowDays = case maybeNow of
                         Just (ty, tm, td) -> dateToDays ty tm td
@@ -299,7 +299,7 @@ ulikTimelineView t model ulik =
                     nowPct = toPct nowDays
                 in
                 div [ style "margin-top" "10px", style "font-size" "12px", attribute "data-testid" "ulik-timeline" ]
-                    [ div [ style "display" "flex", style "align-items" "center", style "gap" "6px", style "font-weight" "bold", style "margin-bottom" "3px", style "color" (if model.darkMode then "#ccc" else "#555") ]
+                    [ div [ style "display" "flex", style "align-items" "center", style "gap" "6px", style "font-weight" "bold", style "margin-bottom" "3px", style "color" (if model.shell.darkMode then "#ccc" else "#555") ]
                         [ text (t.localize "Oś czasu cyklu matki:")
                         , node "details"
                             [ style "position" "relative", style "font-weight" "normal" ]
@@ -326,9 +326,9 @@ ulikTimelineView t model ulik =
                                 , style "left" "0"
                                 , style "width" "min(320px, 80vw)"
                                 , style "padding" "10px"
-                                , style "background" (if model.darkMode then "#2d2d2d" else "white")
-                                , style "color" (if model.darkMode then "#e0e0e0" else "#333")
-                                , style "border" (if model.darkMode then "1px solid #555" else "1px solid #ccc")
+                                , style "background" (if model.shell.darkMode then "#2d2d2d" else "white")
+                                , style "color" (if model.shell.darkMode then "#e0e0e0" else "#333")
+                                , style "border" (if model.shell.darkMode then "1px solid #555" else "1px solid #ccc")
                                 , style "border-radius" "5px"
                                 , style "box-shadow" "0 2px 8px rgba(0,0,0,0.2)"
                                 ]
@@ -340,15 +340,15 @@ ulikTimelineView t model ulik =
                                 ]
                             ]
                         ]
-                    , div [ style "position" "relative", style "height" "14px", style "background" (if model.darkMode then "#333" else "#e0e0e0"), style "border-radius" "7px", style "overflow" "hidden", style "margin-bottom" "5px" ]
+                    , div [ style "position" "relative", style "height" "14px", style "background" (if model.shell.darkMode then "#333" else "#e0e0e0"), style "border-radius" "7px", style "overflow" "hidden", style "margin-bottom" "5px" ]
                         [ div [ style "position" "absolute", style "top" "0", style "left" "0", style "width" (String.fromFloat hPct ++ "%"), style "height" "100%", style "background" "#f7dc6f", title (t.localize "Do wygryzienia (jasno żółty)") ] []
                         , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat hPct ++ "%"), style "width" (String.fromFloat (Basics.max 0 (mPct - hPct)) ++ "%"), style "height" "100%", style "background" "#d4ac0d", title (t.localize "Wygryzienie do unasiennienia (ciemno żółty)") ] []
                         , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat mPct ++ "%"), style "width" (String.fromFloat (Basics.max 0 (d30Pct - mPct)) ++ "%"), style "height" "100%", style "background" "#27ae60", title (t.localize "Okres po unasiennieniu") ] []
                         , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat d30Pct ++ "%"), style "width" (String.fromFloat (Basics.max 0 (100 - d30Pct)) ++ "%"), style "height" "100%", style "background" "#e74c3c", title (t.localize "Po 30 dniach od wygryzienia (czerwony - deadline)") ] []
-                        , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat nowPct ++ "%"), style "width" "3px", style "height" "100%", style "background" "#3498db", style "z-index" "2", title (t.localize "Teraz: " ++ model.currentDate) ] []
+                        , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat nowPct ++ "%"), style "width" "3px", style "height" "100%", style "background" "#3498db", style "z-index" "2", title (t.localize "Teraz: " ++ model.shell.currentDate) ] []
                         ]
-                    , div [ style "display" "flex", style "justify-content" "space-between", style "font-size" "10px", style "color" (if model.darkMode then "#aaa" else "#666") ]
-                        [ span [] [ text (t.localize "Teraz: " ++ (if model.currentDate == "" then "-" else model.currentDate)) ]
+                    , div [ style "display" "flex", style "justify-content" "space-between", style "font-size" "10px", style "color" (if model.shell.darkMode then "#aaa" else "#666") ]
+                        [ span [] [ text (t.localize "Teraz: " ++ (if model.shell.currentDate == "" then "-" else model.shell.currentDate)) ]
                         , span [] [ text (t.localize "Wygryz.: " ++ ulik.expectedHatchDate) ]
                         , span [] [ text (t.localize "Unasien.: " ++ (if ulik.expectedMatingDate == "" then "-" else ulik.expectedMatingDate)) ]
                         , span [] [ text (t.localize "+30 dni: " ++ addDaysToDateString 30 ulik.expectedHatchDate) ]
@@ -406,16 +406,16 @@ ulikChamberGroup : MatingApiaryTranslations -> Model -> UlikWeselny -> Int -> Ch
 ulikChamberGroup t model ulik index c =
     let
         textColor =
-            if model.darkMode then "#e0e0e0" else "#333"
+            if model.shell.darkMode then "#e0e0e0" else "#333"
 
         headingColor =
-            if model.darkMode then "#ffffff" else "#2c3e50"
+            if model.shell.darkMode then "#ffffff" else "#2c3e50"
 
         borderColor =
-            if model.darkMode then "#333" else "#eee"
+            if model.shell.darkMode then "#333" else "#eee"
 
         cardBg =
-            if model.darkMode then "#17231b" else "#f0fdf4"
+            if model.shell.darkMode then "#17231b" else "#f0fdf4"
 
         chamberUliz =
             { ulik | expectedHatchDate = c.expectedHatchDate, expectedMatingDate = c.expectedMatingDate, queen = c.queen }
@@ -446,12 +446,12 @@ ulikSingleStateView textColor t ulik =
 ulikCardView : MatingApiaryTranslations -> String -> Model -> UlikWeselny -> Html Msg
 ulikCardView t apiaryId model ulik =
     let
-        cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
-        textColor = if model.darkMode then "#e0e0e0" else "#333"
-        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
-        borderColor = if model.darkMode then "#333" else "#eee"
-        metaBg = if model.darkMode then "#2d2d2d" else "#f1f2f6"
-        isDragging = model.draggedOrderItem == Just { collection = MatingHives, apiaryId = apiaryId, id = ulik.id }
+        cardBg = if model.shell.darkMode then "#17231b" else "#f0fdf4"
+        textColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        headingColor = if model.shell.darkMode then "#ffffff" else "#2c3e50"
+        borderColor = if model.shell.darkMode then "#333" else "#eee"
+        metaBg = if model.shell.darkMode then "#2d2d2d" else "#f1f2f6"
+        isDragging = model.shell.draggedOrderItem == Just { collection = MatingHives, apiaryId = apiaryId, id = ulik.id }
     in
     div [ class ("ui-card ui-card-interactive" ++ (if isDragging then " ui-card-dragging" else ""))
         , draggable "true"
@@ -474,7 +474,7 @@ ulikCardView t apiaryId model ulik =
                 ]
              ]
                 ++ (let
-                        reasons = ulikAttentionReasons model.currentDate ulik
+                        reasons = ulikAttentionReasons model.shell.currentDate ulik
                         combinedReason = String.join " / " (List.map t.localize reasons)
                     in
                     if List.isEmpty reasons then
@@ -497,7 +497,7 @@ ulikCardView t apiaryId model ulik =
                         ]
                    )
             )
-        , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.localize "Typ ula: " ++ t.localize ulik.hiveType) ]
+        , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.shell.darkMode then "#b0b0b0" else "#555") ] [ text (t.localize "Typ ula: " ++ t.localize ulik.hiveType) ]
         , if List.length ulik.chambers > 1 then
             div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
                 (List.indexedMap (ulikChamberGroup t model ulik) ulik.chambers)
@@ -524,7 +524,7 @@ trutowskTabButton t model tabId label isActive =
                 ++ (if isActive then
                         "border-b-2 border-emerald-700 bg-emerald-50 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300 dark:border-emerald-500"
 
-                    else if model.darkMode then
+                    else if model.shell.darkMode then
                         "bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/50 border-b-2 border-transparent"
 
                     else
@@ -550,16 +550,16 @@ trutowskTabBar t model =
         , style "gap" "8px"
         , style "flex-wrap" "wrap"
         , style "margin-bottom" "16px"
-        , style "border-bottom" ("1px solid " ++ (if model.darkMode then "#333" else "#e5e7eb"))
+        , style "border-bottom" ("1px solid " ++ (if model.shell.darkMode then "#333" else "#e5e7eb"))
         ]
-        (List.map (\( tabId, label ) -> trutowskTabButton t model tabId label (model.trutowskActiveTab == tabId)) tabs)
+        (List.map (\( tabId, label ) -> trutowskTabButton t model tabId label (model.ulikList.trutowskActiveTab == tabId)) tabs)
 
 
 trutowskoTabs : ApiaryListTranslations -> Model -> Html Msg -> Html Msg
 trutowskoTabs t model listContent =
     div []
         [ trutowskTabBar t model
-        , if model.trutowskActiveTab == "zapotrzebowanie" then
+        , if model.ulikList.trutowskActiveTab == "zapotrzebowanie" then
             zapotrzebowanieSection t model
 
           else
@@ -570,14 +570,14 @@ trutowskoTabs t model listContent =
 zapotrzebowanieSection : ApiaryListTranslations -> Model -> Html Msg
 zapotrzebowanieSection t model =
     let
-        cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
-        textColor = if model.darkMode then "#e0e0e0" else "#333"
-        inputBg = if model.darkMode then "#2a2a2a" else "white"
-        inputColor = if model.darkMode then "#e0e0e0" else "#333"
-        inputBorder = if model.darkMode then "1px solid #444" else "1px solid #ccc"
-        errorColor = if model.darkMode then "#ff6b6b" else "#e74c3c"
-        borderColorVal = if model.darkMode then "#333" else "#eee"
-        headingColorVal = if model.darkMode then "#ffffff" else "#2c3e50"
+        cardBg = if model.shell.darkMode then "#17231b" else "#f0fdf4"
+        textColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        inputBg = if model.shell.darkMode then "#2a2a2a" else "white"
+        inputColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        inputBorder = if model.shell.darkMode then "1px solid #444" else "1px solid #ccc"
+        errorColor = if model.shell.darkMode then "#ff6b6b" else "#e74c3c"
+        borderColorVal = if model.shell.darkMode then "#333" else "#eee"
+        headingColorVal = if model.shell.darkMode then "#ffffff" else "#2c3e50"
 
         liczbaMatekInput =
             input
@@ -588,7 +588,7 @@ zapotrzebowanieSection t model =
                 , attribute "data-testid" "zapotrzebowanie-count"
                 , class Ui.inputClass
                 , placeholder "np. 10"
-                , value model.zapotrzebowanieLiczbaMatek
+                , value model.ulikList.zapotrzebowanieLiczbaMatek
                 , onInput UpdateZapotrzebowanieLiczbaMatek
                 , style "width" "100%"
                 , style "padding" "8px 12px"
@@ -614,20 +614,20 @@ zapotrzebowanieSection t model =
                 , style "width" "100%"
                 , attribute "data-testid" "zapotrzebowanie-mode"
                 ]
-                [ option [ value "", selected (model.zapotrzebowanieTryb == "") ] [ text (t.localize "— wybierz tryb —") ]
-                , option [ value "szukajUliki", selected (model.zapotrzebowanieTryb == "szukajUliki") ] [ text t.szukajUlikiMateczniki ]
-                , option [ value "szukajMatkiCzerwi", selected (model.zapotrzebowanieTryb == "szukajMatkiCzerwi") ] [ text t.szukajMatkiCzerwi ]
+                [ option [ value "", selected (model.ulikList.zapotrzebowanieTryb == "") ] [ text (t.localize "— wybierz tryb —") ]
+                , option [ value "szukajUliki", selected (model.ulikList.zapotrzebowanieTryb == "szukajUliki") ] [ text t.szukajUlikiMateczniki ]
+                , option [ value "szukajMatkiCzerwi", selected (model.ulikList.zapotrzebowanieTryb == "szukajMatkiCzerwi") ] [ text t.szukajMatkiCzerwi ]
                 ]
 
         grupaCheckbox =
             label [ style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "font-size" "15px", style "color" textColor, style "margin-bottom" "10px" ]
-                [ input [ type_ "checkbox", attribute "data-testid" "zapotrzebowanie-group", checked model.zapotrzebowanieGrupa, onCheck (\_ -> ToggleZapotrzebowanieGrupa), style "cursor" "pointer", style "width" "18px", style "height" "18px" ] []
+                [ input [ type_ "checkbox", attribute "data-testid" "zapotrzebowanie-group", checked model.ulikList.zapotrzebowanieGrupa, onCheck (\_ -> ToggleZapotrzebowanieGrupa), style "cursor" "pointer", style "width" "18px", style "height" "18px" ] []
                 , text t.grupaPoTrutowiskach
                 ]
 
         puncCheckbox =
             label [ style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "font-size" "15px", style "color" textColor, style "margin-bottom" "10px" ]
-                [ input [ type_ "checkbox", attribute "data-testid" "zapotrzebowanie-punc", checked model.zapotrzebowaniePunc, onCheck (\_ -> ToggleZapotrzebowaniePunc), style "cursor" "pointer", style "width" "18px", style "height" "18px" ] []
+                [ input [ type_ "checkbox", attribute "data-testid" "zapotrzebowanie-punc", checked model.ulikList.zapotrzebowaniePunc, onCheck (\_ -> ToggleZapotrzebowaniePunc), style "cursor" "pointer", style "width" "18px", style "height" "18px" ] []
                 , text t.uwzglednijPunc
                 ]
 
@@ -635,7 +635,7 @@ zapotrzebowanieSection t model =
             Ui.actionButton Ui.Primary [ onClick ZapotrzebowanieSearch, attribute "data-testid" "zapotrzebowanie-search", style "width" "100%" ] [ text t.btnWyszukaj ]
 
         errorDisplay =
-            case model.zapotrzebowanieBlad of
+            case model.ulikList.zapotrzebowanieBlad of
                 Just msg ->
                     div [ attribute "role" "alert", attribute "data-testid" "zapotrzebowanie-error", style "color" errorColor, style "font-size" "14px", style "margin-bottom" "10px", style "text-align" "center" ]
                         [ text msg ]
@@ -653,7 +653,7 @@ zapotrzebowanieSection t model =
                 , trybSelect
                 ]
             , grupaCheckbox
-            , if model.zapotrzebowanieTryb == "szukajMatkiCzerwi" then
+            , if model.ulikList.zapotrzebowanieTryb == "szukajMatkiCzerwi" then
                 puncCheckbox
 
               else
@@ -661,17 +661,17 @@ zapotrzebowanieSection t model =
             , errorDisplay
             , searchButton
             ]
-            ++ (if model.zapotrzebowanieSearched then
+            ++ (if model.ulikList.zapotrzebowanieSearched then
                     [ div [ attribute "data-testid" "zapotrzebowanie-results", style "margin-top" "15px", style "padding-top" "10px", style "border-top" ("1px solid " ++ borderColorVal) ]
                         [ h4 [ style "margin" "0 0 10px 0", style "color" headingColorVal ] [ text t.wynikZapotrzebowania ]
-                        , if List.isEmpty model.zapotrzebowanieWynik then
+                        , if List.isEmpty model.ulikList.zapotrzebowanieWynik then
                             p [ style "margin" "0", style "font-size" "14px", style "color" textColor ] [ text t.wynikBrakDopasowan ]
 
-                          else if model.zapotrzebowanieGrupa then
-                            renderGroupedResult model.zapotrzebowanieWynik
+                          else if model.ulikList.zapotrzebowanieGrupa then
+                            renderGroupedResult model.ulikList.zapotrzebowanieWynik
 
                           else
-                            renderFlatResult model.zapotrzebowanieWynik
+                            renderFlatResult model.ulikList.zapotrzebowanieWynik
                         ]
                     ]
 
@@ -680,14 +680,14 @@ zapotrzebowanieSection t model =
                )
 
         apiaryName apiaryId =
-            model.apiaries
+            model.data.apiaries
                 |> List.filter (\a -> a.id == apiaryId)
                 |> List.head
                 |> Maybe.map .name
                 |> Maybe.withDefault apiaryId
 
         subTextColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#d9f99d"
 
             else
@@ -781,38 +781,38 @@ zapotrzebowanieSection t model =
 matingApiarySettingsView : MatingApiaryTranslations -> Model -> Html Msg
 matingApiarySettingsView t model =
     let
-        inputBg = if model.darkMode then "#2a2a2a" else "white"
-        inputColor = if model.darkMode then "#e0e0e0" else "#333"
-        inputBorder = if model.darkMode then "1px solid #444" else "1px solid #ccc"
-        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
-        textColor = if model.darkMode then "#e0e0e0" else "#333"
-        cardBg = if model.darkMode then "#1e1e1e" else "white"
+        inputBg = if model.shell.darkMode then "#2a2a2a" else "white"
+        inputColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        inputBorder = if model.shell.darkMode then "1px solid #444" else "1px solid #ccc"
+        headingColor = if model.shell.darkMode then "#ffffff" else "#2c3e50"
+        textColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        cardBg = if model.shell.darkMode then "#1e1e1e" else "white"
     in
-    case model.showEditApiaryModal of
+    case model.apiaryList.showEditApiaryModal of
         Just apiary ->
             div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "color" textColor, attribute "data-testid" "mating-apiary-settings-view" ]
                 [ h3 [ style "color" headingColor, style "margin" "0 0 16px 0" ] [ text (t.localize "Ustawienia trutowiska") ]
                 , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Nazwa trutowiska:") ]
-                , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, attribute "aria-label" (t.localize "Nazwa trutowiska:"), style "width" "100%", style "padding" "8px 12px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                , input [ class Ui.inputClass, type_ "text", value model.apiaryList.editApiaryNameInput, onInput UpdateEditApiaryNameInput, attribute "aria-label" (t.localize "Nazwa trutowiska:"), style "width" "100%", style "padding" "8px 12px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
                 , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Link do NFC:") ]
-                , input [ class Ui.inputClass, type_ "text", value (model.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (t.localize "Link do NFC:"), style "margin-bottom" "10px", style "width" "100%", style "padding" "8px 12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                , input [ class Ui.inputClass, type_ "text", value (model.shell.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (t.localize "Link do NFC:"), style "margin-bottom" "10px", style "width" "100%", style "padding" "8px 12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
                 , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "margin-bottom" "12px" ]
                     ([ Ui.actionButton Ui.Nfc [ onClick CopyApiaryNfcLink ] [ text (t.localize "📋 Kopiuj link do NFC") ] ]
-                        ++ (if model.webNfcSupported then
+                        ++ (if model.shell.webNfcSupported then
                                 [ Ui.actionButton Ui.Nfc
                                     [ onClick WriteApiaryNfcLink
                                     , attribute "data-testid" "apiary-nfc-write"
-                                    , disabled (model.nfcOperation /= "")
-                                    , attribute "aria-disabled" (if model.nfcOperation /= "" then "true" else "false")
-                                    , attribute "aria-busy" (if model.nfcOperation == "writing" then "true" else "false")
+                                    , disabled (model.shell.nfcOperation /= "")
+                                    , attribute "aria-disabled" (if model.shell.nfcOperation /= "" then "true" else "false")
+                                    , attribute "aria-busy" (if model.shell.nfcOperation == "writing" then "true" else "false")
                                     ]
-                                    [ text (if model.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
+                                    [ text (if model.shell.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
                                 ]
                             else
                                 []
                            )
                     )
-                , if model.webNfcSupported then text "" else p [ style "font-size" "13px", style "color" textColor ] [ text (t.localize "Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie.") ]
+                , if model.shell.webNfcSupported then text "" else p [ style "font-size" "13px", style "color" textColor ] [ text (t.localize "Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie.") ]
                 , Ui.formActions
                     [ Ui.actionButton Ui.Secondary [ onClick CloseEditApiaryModal ] [ text (t.localize "Anuluj") ]
                     , Ui.actionButton Ui.Save [ onClick SubmitUpdateApiary ] [ text (t.localize "Zapisz") ]

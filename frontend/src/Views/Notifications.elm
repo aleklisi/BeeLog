@@ -10,7 +10,7 @@ import Types.Core exposing (Model, Msg(..))
 notificationsView : CommonTranslations -> Model -> Html Msg
 notificationsView t model =
     div []
-        [ case model.errorMessage of
+        [ case model.shell.errorMessage of
             Just err ->
                 div [ class "ui-banner-error", attribute "role" "alert" ]
                     [ span [] [ text (t.localize err) ]
@@ -19,7 +19,7 @@ notificationsView t model =
 
             Nothing ->
                 text (t.localize "")
-        , case model.successMessage of
+        , case model.shell.successMessage of
             Just succ ->
                 div [ class "ui-banner-success", attribute "role" "status" ]
                     [ span [] [ text (t.localize succ) ]

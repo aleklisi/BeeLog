@@ -25,11 +25,11 @@ queenRearingResourcesView t model =
                 pl
 
         formValue kind key =
-            Dict.get (kind ++ "." ++ key) model.queenRearingForm |> Maybe.withDefault ""
+            Dict.get (kind ++ "." ++ key) model.queenRearing.queenRearingForm |> Maybe.withDefault ""
 
         inputClass =
             "min-h-11 w-full rounded-md border px-3 py-2 text-sm "
-                ++ (if model.darkMode then
+                ++ (if model.shell.darkMode then
                         "border-slate-600 bg-slate-800 text-slate-100"
 
                     else
@@ -74,7 +74,7 @@ queenRearingResourcesView t model =
         editor kind =
             let
                 editing =
-                    Maybe.map .kind model.editingQueenResource == Just kind
+                    Maybe.map .kind model.queenRearing.editingQueenResource == Just kind
 
                 formFields =
                     if kind == "breedingFrames" then
@@ -101,7 +101,7 @@ queenRearingResourcesView t model =
                                     [ label [ class "flex flex-col gap-1 text-sm font-medium" ]
                                         [ text (tr "Breed and line" "Rasa i linia")
                                         , select [ class inputClass, value (formValue kind "breedLine"), onInput (QueenRearingInput (kind ++ ".breedLine")), attribute "data-testid" "qr-input-breedLine" ]
-                                            (option [ value "" ] [ text (tr "Choose a breed and line" "Wybierz rasę i linię") ] :: List.map (\line -> option [ value line ] [ text line ]) model.breedLines)
+                                            (option [ value "" ] [ text (tr "Choose a breed and line" "Wybierz rasę i linię") ] :: List.map (\line -> option [ value line ] [ text line ]) model.config.breedLines)
                                         ]
                                     , label [ class "flex flex-col gap-1 text-sm font-medium" ] [ text (tr "Marking color" "Kolor opalitka"), select [ class inputClass, value (formValue kind "markingColor"), onInput (QueenRearingInput (kind ++ ".markingColor")), attribute "data-testid" "qr-input-markingColor" ] (option [ value "" ] [ text (tr "Choose color" "Wybierz kolor") ] :: List.map (\color -> option [ value color ] [ text (tr color (markingColorLabel color)) ]) [ "blue", "white", "yellow", "red", "green", "black" ]) ]
                                     , field kind "markingCode" (tr "Marking number" "Numer na opalitku") "text"
@@ -135,7 +135,7 @@ queenRearingResourcesView t model =
                 ]
 
         breederRows =
-            List.map (\queen -> row queen.id (String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line ++ " · " ++ tr queen.markingColor (markingColorLabel queen.markingColor) ++ " " ++ queen.markingCode) "breederQueens") model.queenRearingData.breederQueens
+            List.map (\queen -> row queen.id (String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line ++ " · " ++ tr queen.markingColor (markingColorLabel queen.markingColor) ++ " " ++ queen.markingCode) "breederQueens") model.data.queenRearingData.breederQueens
 
         starterRows =
             List.map
@@ -151,7 +151,7 @@ queenRearingResourcesView t model =
                         )
                         "starterColonies"
                 )
-                model.queenRearingData.starterColonies
+                model.data.queenRearingData.starterColonies
 
         finisherRows =
             List.map
@@ -167,7 +167,7 @@ queenRearingResourcesView t model =
                         )
                         "finisherColonies"
                 )
-                model.queenRearingData.finisherColonies
+                model.data.queenRearingData.finisherColonies
 
         frameRows =
             List.map
@@ -176,7 +176,7 @@ queenRearingResourcesView t model =
                         (frame.number ++ " · " ++ String.fromInt frame.larvaeCount ++ " " ++ tr "larvae" "larw")
                         "breedingFrames"
                 )
-                model.queenRearingData.breedingFrames
+                model.data.queenRearingData.breedingFrames
 
         listing records =
             if List.isEmpty records then
@@ -192,7 +192,7 @@ queenRearingResourcesView t model =
         tabButton tab testId label count =
             let
                 isActive =
-                    model.queenRearingResourcesTab == tab
+                    model.queenRearing.queenRearingResourcesTab == tab
             in
             button
                 [ onClick (SetQueenRearingResourcesTab tab)
@@ -210,7 +210,7 @@ queenRearingResourcesView t model =
                         ++ (if isActive then
                                 "bg-emerald-700 text-white shadow-sm"
 
-                            else if model.darkMode then
+                            else if model.shell.darkMode then
                                 "bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/50 border border-emerald-800"
 
                             else
@@ -225,7 +225,7 @@ queenRearingResourcesView t model =
                             ++ (if isActive then
                                     "bg-white/20 text-white"
 
-                                else if model.darkMode then
+                                else if model.shell.darkMode then
                                     "bg-emerald-800 text-emerald-200"
 
                                 else
@@ -236,7 +236,7 @@ queenRearingResourcesView t model =
                     [ text (String.fromInt count) ]
                 ]
     in
-    case model.viewState of
+    case model.shell.viewState of
         QueenResourceDetailView info ->
             let
                 isBreederQueen =
@@ -250,25 +250,25 @@ queenRearingResourcesView t model =
 
                 colonies =
                     if starters then
-                        model.queenRearingData.starterColonies
+                        model.data.queenRearingData.starterColonies
 
                     else
-                        model.queenRearingData.finisherColonies
+                        model.data.queenRearingData.finisherColonies
 
                 selected =
                     List.filter (\colony -> colony.id == info.id) colonies |> List.head
 
                 selectedQueen =
-                    List.filter (\queen -> queen.id == info.id) model.queenRearingData.breederQueens |> List.head
+                    List.filter (\queen -> queen.id == info.id) model.data.queenRearingData.breederQueens |> List.head
 
                 selectedFrame =
-                    List.filter (\frame -> frame.id == info.id) model.queenRearingData.breedingFrames |> List.head
+                    List.filter (\frame -> frame.id == info.id) model.data.queenRearingData.breedingFrames |> List.head
 
                 frameBatches =
-                    List.filter (\batch -> batch.breedingFrameId == Just info.id) model.queenRearingData.rearingBatches
+                    List.filter (\batch -> batch.breedingFrameId == Just info.id) model.data.queenRearingData.rearingBatches
 
                 editingSelectedResource =
-                    model.editingQueenResource
+                    model.queenRearing.editingQueenResource
                         == Just { kind = info.kind, id = info.id }
 
                 batches =
@@ -282,10 +282,10 @@ queenRearingResourcesView t model =
                             )
                                 == Just info.id
                         )
-                        model.queenRearingData.rearingBatches
+                        model.data.queenRearingData.rearingBatches
 
                 queenBatches =
-                    List.filter (\batch -> batch.breederQueenId == info.id) model.queenRearingData.rearingBatches
+                    List.filter (\batch -> batch.breederQueenId == info.id) model.data.queenRearingData.rearingBatches
 
                 occupied batch =
                     let
@@ -460,12 +460,12 @@ queenRearingResourcesView t model =
                     , Ui.backButton [] (NavigateBack QueenRearingView) (tr "← Queen rearing" "← Hodowla matek")
                     ]
                 , div [ class "mb-4 flex flex-wrap gap-2", attribute "data-testid" "qr-resources-view-switcher" ]
-                    [ tabButton QRResourcesTabBreederQueens "breederQueens" (tr "Breeder queens" "Matki reproduktorki") (List.length model.queenRearingData.breederQueens)
-                    , tabButton QRResourcesTabStarters "starterColonies" (tr "Starter colonies" "Startery") (List.length model.queenRearingData.starterColonies)
-                    , tabButton QRResourcesTabFinishers "finisherColonies" (tr "Finisher colonies" "Finishery") (List.length model.queenRearingData.finisherColonies)
-                    , tabButton QRResourcesTabBreedingFrames "breedingFrames" (tr "Breeding frames" "Ramki hodowlane") (List.length model.queenRearingData.breedingFrames)
+                    [ tabButton QRResourcesTabBreederQueens "breederQueens" (tr "Breeder queens" "Matki reproduktorki") (List.length model.data.queenRearingData.breederQueens)
+                    , tabButton QRResourcesTabStarters "starterColonies" (tr "Starter colonies" "Startery") (List.length model.data.queenRearingData.starterColonies)
+                    , tabButton QRResourcesTabFinishers "finisherColonies" (tr "Finisher colonies" "Finishery") (List.length model.data.queenRearingData.finisherColonies)
+                    , tabButton QRResourcesTabBreedingFrames "breedingFrames" (tr "Breeding frames" "Ramki hodowlane") (List.length model.data.queenRearingData.breedingFrames)
                     ]
-                , case model.queenRearingResourcesTab of
+                , case model.queenRearing.queenRearingResourcesTab of
                     QRResourcesTabBreederQueens ->
                         tabContent "breederQueens" breederRows
 

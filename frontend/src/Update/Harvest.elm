@@ -1,5 +1,6 @@
 module Update.Harvest exposing (harvestSeasonRange, updateHarvest)
 
+import ModelUpdate
 import Harvest.Chart as HarvestChart
 import ModelSync exposing (refreshTodo, syncApiaryContents)
 import Ports exposing (..)
@@ -27,9 +28,9 @@ updateHarvest msg model =
     case msg of
         HarvestLoadCollections ->
             Just
-                (case model.harvestLoadedApiaryId of
+                (case model.commercialHive.harvestLoadedApiaryId of
                     Just apiaryId ->
-                        ( { model | harvestLoading = True, harvestError = Nothing }
+                        ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate166 -> { sliceCommercialHiveUpdate166 | harvestLoading = True, harvestError = Nothing }) (model))
                         , jsLoadHarvestCollections { apiaryId = apiaryId }
                         )
 
@@ -41,58 +42,50 @@ updateHarvest msg model =
             Just
                 (case result of
                     Ok data ->
-                        ( { model
-                            | harvestCollections = data.hives
-                            , harvestLoading = False
-                            , harvestError = Nothing
-                            , harvestLoadedApiaryId = Just data.apiaryId
-                          }
+                        ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate165 -> { sliceCommercialHiveUpdate165 | harvestCollections = data.hives, harvestLoading = False, harvestError = Nothing, harvestLoadedApiaryId = Just data.apiaryId }) (model))
                         , Cmd.none
                         )
 
                     Err err ->
-                        ( { model | harvestLoading = False, harvestError = Just err }, Cmd.none )
+                        ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate163 -> { sliceCommercialHiveUpdate163 | harvestLoading = False, harvestError = Just err }) (model)), Cmd.none )
                 )
 
         SelectHarvestHive maybeId ->
-            Just ( { model | harvestSelectedHiveId = maybeId }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate160 -> { sliceCommercialHiveUpdate160 | harvestSelectedHiveId = maybeId }) (model)), Cmd.none )
 
         ToggleHarvestHive hiveId ->
             let
                 hidden =
-                    model.harvestHiddenHiveIds
+                    model.commercialHive.harvestHiddenHiveIds
             in
             Just
-                ( { model
-                    | harvestHiddenHiveIds =
-                        if List.member hiveId hidden then
+                ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate156 -> { sliceCommercialHiveUpdate156 | harvestHiddenHiveIds = if List.member hiveId hidden then
                             List.filter (\id -> id /= hiveId) hidden
 
                         else
-                            hiveId :: hidden
-                  }
+                            hiveId :: hidden }) (model))
                 , Cmd.none
                 )
 
         SetHarvestChartMode value ->
-            Just ( { model | harvestChartMode = value }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate151 -> { sliceCommercialHiveUpdate151 | harvestChartMode = value }) (model)), Cmd.none )
 
         UpdateHarvestChartDateFrom value ->
-            Just ( { model | harvestChartDateFrom = value }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate145 -> { sliceCommercialHiveUpdate145 | harvestChartDateFrom = value }) (model)), Cmd.none )
 
         UpdateHarvestChartDateTo value ->
-            Just ( { model | harvestChartDateTo = value }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate138 -> { sliceCommercialHiveUpdate138 | harvestChartDateTo = value }) (model)), Cmd.none )
 
         ClearHarvestChartDateRange ->
-            Just ( { model | harvestChartDateFrom = "", harvestChartDateTo = "" }, Cmd.none )
+            Just ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate130 -> { sliceCommercialHiveUpdate130 | harvestChartDateFrom = "", harvestChartDateTo = "" }) (model)), Cmd.none )
 
         HarvestWholeSeason ->
             Just
                 (let
                     ( from, to ) =
-                        harvestSeasonRange model.currentDate
+                        harvestSeasonRange model.shell.currentDate
                  in
-                 ( { model | harvestChartDateFrom = from, harvestChartDateTo = to }, Cmd.none )
+                 ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate121 -> { sliceCommercialHiveUpdate121 | harvestChartDateFrom = from, harvestChartDateTo = to }) (model)), Cmd.none )
                 )
 
         _ ->

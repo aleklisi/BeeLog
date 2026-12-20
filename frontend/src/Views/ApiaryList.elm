@@ -19,31 +19,31 @@ apiariesView t model =
         filteredApiaries =
             List.filter
                 (\a ->
-                    if not model.enablePasieczyskaTowarowe && a.apiaryType == "towarowe" then
+                    if not model.config.enablePasieczyskaTowarowe && a.apiaryType == "towarowe" then
                         False
-                    else if not model.enableTrutowiska && a.apiaryType == "trutowisko" then
+                    else if not model.config.enableTrutowiska && a.apiaryType == "trutowisko" then
                         False
-                    else if model.apiaryFilter == "towarowe" && model.enablePasieczyskaTowarowe then
+                    else if model.apiaryList.apiaryFilter == "towarowe" && model.config.enablePasieczyskaTowarowe then
                         a.apiaryType == "towarowe"
-                    else if model.apiaryFilter == "trutowisko" && model.enableTrutowiska then
+                    else if model.apiaryList.apiaryFilter == "trutowisko" && model.config.enableTrutowiska then
                         a.apiaryType == "trutowisko"
                     else
                         True
                 )
-                model.apiaries
+                model.data.apiaries
         showZapotrzebowanie =
-            model.enableTrutowiska
-                && (model.apiaryFilter == "trutowisko"
-                        || (model.apiaryFilter == "all" && List.any (\a -> a.apiaryType == "trutowisko") filteredApiaries)
+            model.config.enableTrutowiska
+                && (model.apiaryList.apiaryFilter == "trutowisko"
+                        || (model.apiaryList.apiaryFilter == "all" && List.any (\a -> a.apiaryType == "trutowisko") filteredApiaries)
                    )
         trutowskContent =
             div []
-                [ if not model.apiariesLoaded then
+                [ if not model.data.apiariesLoaded then
                     div [ attribute "role" "status", attribute "aria-label" (if t.isEnglish then "Loading apiaries" else "Ładowanie pasieczysk"), style "display" "flex", style "justify-content" "center", style "padding" "24px" ]
                         [ span [ class "loading-spinner", attribute "aria-hidden" "true" ] [] ]
 
                   else if List.isEmpty filteredApiaries then
-                    p [ attribute "data-testid" "apiary-empty-state" ] [ text (if model.apiaryFilter == "trutowisko" then t.noMatingApiaries else if model.apiaryFilter == "towarowe" then t.noCommercialApiaries else t.noApiaries) ]
+                    p [ attribute "data-testid" "apiary-empty-state" ] [ text (if model.apiaryList.apiaryFilter == "trutowisko" then t.noMatingApiaries else if model.apiaryList.apiaryFilter == "towarowe" then t.noCommercialApiaries else t.noApiaries) ]
 
                   else
                     div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
@@ -52,7 +52,7 @@ apiariesView t model =
     in
     div []
         [ Ui.pageHeader
-            [ h2 [ class "text-2xl font-bold", style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (if model.apiaryFilter == "trutowisko" then t.matingApiariesHeading else if model.apiaryFilter == "towarowe" then t.commercialApiariesHeading else t.apiaries) ] ]
+            [ h2 [ class "text-2xl font-bold", style "margin" "0", style "color" (if model.shell.darkMode then "#ffffff" else "inherit") ] [ text (if model.apiaryList.apiaryFilter == "trutowisko" then t.matingApiariesHeading else if model.apiaryList.apiaryFilter == "towarowe" then t.commercialApiariesHeading else t.apiaries) ] ]
             [ Ui.actionButton Ui.Primary [ onClick OpenNewApiaryModal ] [ text t.addApiary ] ]
         , if showZapotrzebowanie then
             trutowskoTabs t model trutowskContent
@@ -64,9 +64,9 @@ apiariesView t model =
 apiaryCardView : ApiaryListTranslations -> Model -> Apiary -> Html Msg
 apiaryCardView t model apiary =
     let
-        cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
-        textColor = if model.darkMode then "#e0e0e0" else "#333"
-        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
+        cardBg = if model.shell.darkMode then "#17231b" else "#f0fdf4"
+        textColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        headingColor = if model.shell.darkMode then "#ffffff" else "#2c3e50"
         isTrutowisko = apiary.apiaryType == "trutowisko"
         typeLabel = if isTrutowisko then t.matingApiaries else t.commercialApiaries
         typeBadgeBg = if isTrutowisko then "#8e44ad" else "#2980b9"
@@ -77,7 +77,7 @@ apiaryCardView t model apiary =
 
         attentionNames =
             if isTrutowisko then
-                attentionUlikNames model.currentDate apiary.uliki
+                attentionUlikNames model.shell.currentDate apiary.uliki
 
             else
                 []
@@ -116,7 +116,7 @@ apiaryCardView t model apiary =
                     (\ft ->
                         ( ft, List.length (List.filter (\h -> h.frameType == ft) apiary.hives) )
                     )
-                    model.frameTypes
+                    model.config.frameTypes
                     |> List.filter (\( _, count ) -> count > 0)
 
             else
@@ -125,18 +125,18 @@ apiaryCardView t model apiary =
                         Dict.get ft apiary.frameTypeCounts
                             |> Maybe.andThen (\count -> if count > 0 then Just ( ft, count ) else Nothing)
                     )
-                    model.frameTypes
+                    model.config.frameTypes
 
         otherFrameTypes =
             if Dict.isEmpty apiary.frameTypeCounts then
                 apiary.hives
                     |> List.map .frameType
-                    |> List.filter (\ft -> not (List.member ft model.frameTypes))
+                    |> List.filter (\ft -> not (List.member ft model.config.frameTypes))
                     |> List.foldl (\ft acc -> if List.member ft acc then acc else acc ++ [ ft ]) []
 
             else
                 Dict.keys apiary.frameTypeCounts
-                    |> List.filter (\ft -> not (List.member ft model.frameTypes))
+                    |> List.filter (\ft -> not (List.member ft model.config.frameTypes))
 
         extraCounts =
             List.map
@@ -148,7 +148,7 @@ apiaryCardView t model apiary =
 
         allHivesTypeCounts = frameTypeCounts ++ extraCounts
         isDragging =
-            model.draggedOrderItem == Just { collection = Apiaries, apiaryId = "", id = apiary.id }
+            model.shell.draggedOrderItem == Just { collection = Apiaries, apiaryId = "", id = apiary.id }
     in
     div [ class ("ui-card ui-card-interactive" ++ (if isDragging then " ui-card-dragging" else ""))
         , draggable "true"
@@ -199,7 +199,7 @@ apiaryCardView t model apiary =
                     ]
                 ]
             , if isTrutowisko then
-                div [ style "margin-top" "8px", style "font-size" "12px", style "background" (if model.darkMode then "#1f3326" else "#ecfccb"), style "padding" "8px", style "border-radius" "6px", style "color" textColor ]
+                div [ style "margin-top" "8px", style "font-size" "12px", style "background" (if model.shell.darkMode then "#1f3326" else "#ecfccb"), style "padding" "8px", style "border-radius" "6px", style "color" textColor ]
                     [ div [ style "font-weight" "bold", style "margin-bottom" "4px" ] [ text (t.matingHivesTotal ++ String.fromInt totalUlikiCount ++ ")") ]
                     , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "10px" ]
                         [ span [ title t.stateQueenless ] [ text ("(B) Bezmatek: " ++ String.fromInt bezmatekCount) ]
@@ -212,10 +212,10 @@ apiaryCardView t model apiary =
                         ]
                     ]
               else
-                div [ style "margin-top" "8px", style "font-size" "12px", style "background" (if model.darkMode then "#1f3326" else "#ecfccb"), style "padding" "8px", style "border-radius" "6px", style "color" textColor ]
+                div [ style "margin-top" "8px", style "font-size" "12px", style "background" (if model.shell.darkMode then "#1f3326" else "#ecfccb"), style "padding" "8px", style "border-radius" "6px", style "color" textColor ]
                     [ div [ style "font-weight" "bold", style "margin-bottom" "4px" ] [ text (t.commercialHivesTotal ++ String.fromInt totalHivesCount ++ ")") ]
                     , if List.isEmpty allHivesTypeCounts then
-                        div [ style "color" (if model.darkMode then "#888" else "#777"), style "font-style" "italic" ] [ text t.noHivesShort ]
+                        div [ style "color" (if model.shell.darkMode then "#888" else "#777"), style "font-style" "italic" ] [ text t.noHivesShort ]
                       else
                         div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "10px" ]
                             (List.map

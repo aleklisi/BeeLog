@@ -7,7 +7,7 @@ import Types.Core exposing (Model)
 
 queenFormValue : String -> Model -> String
 queenFormValue key model =
-    Dict.get key model.queenRearingForm |> Maybe.withDefault ""
+    Dict.get key model.queenRearing.queenRearingForm |> Maybe.withDefault ""
 
 
 queenResourceFields : String -> Bool -> Model -> Encode.Value

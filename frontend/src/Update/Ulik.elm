@@ -1,5 +1,6 @@
 module Update.Ulik exposing (updateUlik)
 
+import ModelUpdate
 import Analytics exposing (..)
 import Hive.Snapshot exposing (..)
 import I18n exposing (translationsFor)
@@ -28,7 +29,7 @@ resolveActiveChamberId : Model -> List Chamber -> Maybe String
 resolveActiveChamberId model chambers =
     let
         requested =
-            model.activeUlikChamber
+            model.ulikDetail.activeUlikChamber
                 |> Maybe.withDefault (List.head chambers |> Maybe.map .id |> Maybe.withDefault "")
     in
     if List.any (\c -> c.id == requested) chambers then
@@ -53,23 +54,23 @@ updateUlik msg model =
     case msg of
         SetUlikFilter filter ->
             Just
-                ( { model | ulikFilter = filter }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate665 -> { sliceUlikListUpdate665 | ulikFilter = filter }) (model)), Cmd.none )
 
         ToggleUlikActionRequiredOnly ->
             Just
-                ( { model | ulikActionRequiredOnly = not model.ulikActionRequiredOnly }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate664 -> { sliceUlikListUpdate664 | ulikActionRequiredOnly = not model.ulikList.ulikActionRequiredOnly }) (model)), Cmd.none )
 
         SetUlikDetailTab tab ->
-            Just ( { model | ulikDetailTab = tab }, Cmd.none )
+            Just ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate484 -> { sliceUlikDetailUpdate484 | ulikDetailTab = tab }) (model)), Cmd.none )
 
         SetActiveUlikChamber maybeChamber ->
-            Just ( { model | activeUlikChamber = maybeChamber }, Cmd.none )
+            Just ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate483 -> { sliceUlikDetailUpdate483 | activeUlikChamber = maybeChamber }) (model)), Cmd.none )
 
         OpenNewUlikModal ->
             Just
                 (let
                     defaultType =
-                        case List.head model.ulikTypes of
+                        case List.head model.config.ulikTypes of
                             Just ut ->
                                 ut.name
 
@@ -77,49 +78,49 @@ updateUlik msg model =
                                 ""
 
                     defaultChambers =
-                        case List.head model.ulikTypes of
+                        case List.head model.config.ulikTypes of
                             Just ut ->
                                 ut.chambers
 
                             Nothing ->
                                 1
                 in
-                { model | showNewUlikModal = True, newUlikName = "", newUlikError = Nothing, newUlikHiveType = defaultType, newUlikTypeChambers = defaultChambers |> max 1 |> min 4 }, Cmd.none )
+                (ModelUpdate.updateUlikList (\sliceUlikListUpdate658 -> { sliceUlikListUpdate658 | showNewUlikModal = True, newUlikName = "", newUlikError = Nothing, newUlikHiveType = defaultType, newUlikTypeChambers = defaultChambers |> max 1 |> min 4 }) (model)), Cmd.none )
 
         CloseNewUlikModal ->
             Just
-                ( { model | showNewUlikModal = False, newUlikError = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate655 -> { sliceUlikListUpdate655 | showNewUlikModal = False, newUlikError = Nothing }) (model)), Cmd.none )
 
         UpdateNewUlikName name ->
             Just
-                ( { model | newUlikName = name, newUlikError = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate651 -> { sliceUlikListUpdate651 | newUlikName = name, newUlikError = Nothing }) (model)), Cmd.none )
 
         UpdateNewUlikHiveType ht ->
             Just
                 (let
                     chambers =
-                        case List.head (List.filter (\ut -> ut.name == ht) model.ulikTypes) of
+                        case List.head (List.filter (\ut -> ut.name == ht) model.config.ulikTypes) of
                             Just ut ->
                                 ut.chambers
 
                             Nothing ->
                                 1
                 in
-                { model | newUlikHiveType = ht, newUlikTypeChambers = chambers |> max 1 |> min 4 }, Cmd.none )
+                (ModelUpdate.updateUlikList (\sliceUlikListUpdate646 -> { sliceUlikListUpdate646 | newUlikHiveType = ht, newUlikTypeChambers = chambers |> max 1 |> min 4 }) (model)), Cmd.none )
 
         UpdateNewUlikChambers n ->
             Just
-                ( { model | newUlikTypeChambers = n |> max 1 |> min 4 }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate640 -> { sliceUlikListUpdate640 | newUlikTypeChambers = n |> max 1 |> min 4 }) (model)), Cmd.none )
 
         SubmitCreateUlik apiaryId ->
             Just
-                (if String.isEmpty (String.trim model.newUlikName) then
-                    ( { model | newUlikError = Just "Nazwa uliku jest wymagana" }, Cmd.none )
+                (if String.isEmpty (String.trim model.ulikList.newUlikName) then
+                    ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate633 -> { sliceUlikListUpdate633 | newUlikError = Just "Nazwa uliku jest wymagana" }) (model)), Cmd.none )
 
                 else
-                    ( { model | showNewUlikModal = False, newUlikError = Nothing }
+                    ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate625 -> { sliceUlikListUpdate625 | showNewUlikModal = False, newUlikError = Nothing }) (model))
                     , Cmd.batch
-                        [ jsCreateUlik { apiaryId = apiaryId, name = model.newUlikName, hiveType = model.newUlikHiveType, chambers = List.map encodeChamber (defaultChambers (model.newUlikTypeChambers |> max 1 |> min 4)), chambersCount = model.newUlikTypeChambers |> max 1 |> min 4 }
+                        [ jsCreateUlik { apiaryId = apiaryId, name = model.ulikList.newUlikName, hiveType = model.ulikList.newUlikHiveType, chambers = List.map encodeChamber (defaultChambers (model.ulikList.newUlikTypeChambers |> max 1 |> min 4)), chambersCount = model.ulikList.newUlikTypeChambers |> max 1 |> min 4 }
                         , trackFeatureUsedCmd "mating_hives" "create_mating_hive"
                         ]
                     )
@@ -133,7 +134,7 @@ updateUlik msg model =
                             (\u ->
                                 if u.id == ulikId then
                                     if field == "expectedHatchDate" then
-                                        { u | expectedHatchDate = value, expectedMatingDate = addDaysToDateString model.hatchingToMatingDays value }
+                                        { u | expectedHatchDate = value, expectedMatingDate = addDaysToDateString model.config.hatchingToMatingDays value }
 
                                     else if field == "expectedMatingDate" then
                                         { u | expectedMatingDate = value }
@@ -207,7 +208,7 @@ updateUlik msg model =
                                 else
                                     u
                             )
-                            model.uliki
+                            model.data.uliki
 
                     targetUlik =
                         List.head (List.filter (\u -> u.id == ulikId) updatedUliki)
@@ -265,19 +266,13 @@ updateUlik msg model =
                             [ jsUpdateUlik { apiaryId = apiaryId, ulikId = ulikId, field = field, value = value } ]
 
                     updatedModel =
-                        { model
-                            | uliki = syncedUliki
-                            , apiaries = syncApiaryContents { model | uliki = syncedUliki }
-                            , activeUlikChamber =
-                                if field == "chambersCount" then
+                        (ModelUpdate.updateData (\sliceDataUpdate122 -> { sliceDataUpdate122 | uliki = syncedUliki, apiaries = syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate121 -> { sliceDataUpdate121 | uliki = syncedUliki }) (model)) }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate144 -> { slicePerformanceUpdate144 | performanceCacheKey = "" }) (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate467 -> { sliceUlikDetailUpdate467 | activeUlikChamber = if field == "chambersCount" then
                                     if String.isEmpty activeAfterCount then
-                                        model.activeUlikChamber
+                                        model.ulikDetail.activeUlikChamber
                                     else
                                         Just activeAfterCount
                                 else
-                                    model.activeUlikChamber
-                            , performanceCacheKey = ""
-                        }
+                                    model.ulikDetail.activeUlikChamber }) (model)))))
                  in
                  let
                     ( evaluatedModel, autoCmd ) =
@@ -304,30 +299,27 @@ updateUlik msg model =
                     isFuture =
                         case normalizedDate of
                             Just d ->
-                                model.currentDate /= "" && d > model.currentDate
+                                model.shell.currentDate /= "" && d > model.shell.currentDate
 
                             Nothing ->
                                 False
                  in
                  if isFuture then
-                    ( { model
-                        | ulikIntroDateError =
-                            Just
-                                (if model.language == EN then
+                    ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate464 -> { sliceUlikDetailUpdate464 | ulikIntroDateError = Just
+                                (if model.shell.language == EN then
                                     "Introduction date cannot be in the future"
 
                                  else
                                     "Data podłożenia nie może być w przyszłości"
-                                )
-                      }
+                                ) }) (model))
                     , Cmd.none
                     )
 
                  else
                     let
                         timestamp =
-                            if model.currentDate /= "" then
-                                model.currentDate
+                            if model.shell.currentDate /= "" then
+                                model.shell.currentDate
 
                             else
                                 "2026-11-03"
@@ -358,14 +350,14 @@ updateUlik msg model =
                                 in
                                 { u
                                     | queenIntroducedAt = normalizedDate
-                                    , history = List.take model.maxUlikHistoryLimit (historyEntry :: u.history)
+                                    , history = List.take model.config.maxUlikHistoryLimit (historyEntry :: u.history)
                                 }
 
                             else
                                 u
 
                         updatedUliki =
-                            List.map updateOne model.uliki
+                            List.map updateOne model.data.uliki
                                 |> List.map (\u -> if u.id == ulikId then syncActiveChamber model u else u)
 
                         maybeUpdated =
@@ -381,110 +373,96 @@ updateUlik msg model =
                                 Nothing ->
                                     []
                     in
-                    ( refreshTodo { model | uliki = updatedUliki, apiaries = syncApiaryContents { model | uliki = updatedUliki }, performanceCacheKey = "", ulikIntroDateError = Nothing }, Cmd.batch cmds )
+                    ( refreshTodo (ModelUpdate.updateData (\sliceDataUpdate120 -> { sliceDataUpdate120 | uliki = updatedUliki, apiaries = syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate118 -> { sliceDataUpdate118 | uliki = updatedUliki }) (model)) }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate142 -> { slicePerformanceUpdate142 | performanceCacheKey = "" }) (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate460 -> { sliceUlikDetailUpdate460 | ulikIntroDateError = Nothing }) (model))))), Cmd.batch cmds )
                 )
 
         OpenUlikModal apiaryId ulikId modalType ->
             Just
-                ( { model
-                    | activeUlikModal = Just { apiaryId = apiaryId, ulikId = ulikId, modalType = modalType }
-                    , modalBreedLine = Maybe.withDefault "" (List.head model.breedLines)
-                    , modalHatchDate =
-                        if model.currentDate /= "" then
-                            model.currentDate
+                ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate455 -> { sliceUlikDetailUpdate455 | activeUlikModal = Just { apiaryId = apiaryId, ulikId = ulikId, modalType = modalType }, modalBreedLine = Maybe.withDefault "" (List.head model.config.breedLines), modalHatchDate = if model.shell.currentDate /= "" then
+                            model.shell.currentDate
 
                         else
-                            "2026-11-03"
-                    , modalIntroducedDate =
-                        if model.currentDate /= "" then
-                            model.currentDate
+                            "2026-11-03", modalIntroducedDate = if model.shell.currentDate /= "" then
+                            model.shell.currentDate
 
                         else
-                            "2026-11-03"
-                    , modalIsOpalitkovana = "Nie"
-                    , modalOpalitColor = "Biały"
-                    , modalOpalitNumber = ""
-                  }
+                            "2026-11-03", modalIsOpalitkovana = "Nie", modalOpalitColor = "Biały", modalOpalitNumber = "" }) (model))
                 , Cmd.none
                 )
 
         CloseUlikModal ->
             Just
-                ( { model | activeUlikModal = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate449 -> { sliceUlikDetailUpdate449 | activeUlikModal = Nothing }) (model)), Cmd.none )
 
         UpdateModalBreedLine val ->
             Just
-                ( { model | modalBreedLine = val }, Cmd.none )
+                ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate442 -> { sliceUlikDetailUpdate442 | modalBreedLine = val }) (model)), Cmd.none )
 
         UpdateModalHatchDate val ->
             Just
-                ( { model | modalHatchDate = val }, Cmd.none )
+                ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate434 -> { sliceUlikDetailUpdate434 | modalHatchDate = val }) (model)), Cmd.none )
 
         UpdateModalIntroducedDate val ->
             Just
-                ( { model | modalIntroducedDate = val }, Cmd.none )
+                ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate425 -> { sliceUlikDetailUpdate425 | modalIntroducedDate = val }) (model)), Cmd.none )
 
         UpdateModalIsOpalitkovana val ->
             Just
-                ( { model | modalIsOpalitkovana = val }, Cmd.none )
+                ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate415 -> { sliceUlikDetailUpdate415 | modalIsOpalitkovana = val }) (model)), Cmd.none )
 
         UpdateModalOpalitColor val ->
             Just
-                ( { model | modalOpalitColor = val }, Cmd.none )
+                ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate404 -> { sliceUlikDetailUpdate404 | modalOpalitColor = val }) (model)), Cmd.none )
 
         UpdateModalOpalitNumber val ->
             Just
-                ( { model | modalOpalitNumber = val }, Cmd.none )
+                ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate392 -> { sliceUlikDetailUpdate392 | modalOpalitNumber = val }) (model)), Cmd.none )
 
         UpdateZapotrzebowanieLiczbaMatek val ->
             Just
-                ( { model | zapotrzebowanieLiczbaMatek = val, zapotrzebowanieBlad = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate517 -> { sliceUlikListUpdate517 | zapotrzebowanieLiczbaMatek = val, zapotrzebowanieBlad = Nothing }) (model)), Cmd.none )
 
         SetZapotrzebowanieTryb val ->
             Just
-                ( { model
-                    | zapotrzebowanieTryb = val
-                    , zapotrzebowaniePunc = model.zapotrzebowaniePunc && val == "szukajMatkiCzerwi"
-                    , zapotrzebowanieBlad = Nothing
-                  }
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate507 -> { sliceUlikListUpdate507 | zapotrzebowanieTryb = val, zapotrzebowaniePunc = model.ulikList.zapotrzebowaniePunc && val == "szukajMatkiCzerwi", zapotrzebowanieBlad = Nothing }) (model))
                 , Cmd.none
                 )
 
         ToggleZapotrzebowanieGrupa ->
             Just
-                ( { model | zapotrzebowanieGrupa = not model.zapotrzebowanieGrupa, zapotrzebowanieBlad = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate496 -> { sliceUlikListUpdate496 | zapotrzebowanieGrupa = not model.ulikList.zapotrzebowanieGrupa, zapotrzebowanieBlad = Nothing }) (model)), Cmd.none )
 
         ToggleZapotrzebowaniePunc ->
             Just
-                ( { model | zapotrzebowaniePunc = not model.zapotrzebowaniePunc, zapotrzebowanieBlad = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate484 -> { sliceUlikListUpdate484 | zapotrzebowaniePunc = not model.ulikList.zapotrzebowaniePunc, zapotrzebowanieBlad = Nothing }) (model)), Cmd.none )
 
         ZapotrzebowanieSearch ->
             Just
                 (let
                     t =
-                        translationsFor model.language
+                        translationsFor model.shell.language
 
                     liczbaMatek =
-                        String.trim model.zapotrzebowanieLiczbaMatek
+                        String.trim model.ulikList.zapotrzebowanieLiczbaMatek
 
                     grupa =
-                        model.zapotrzebowanieGrupa
+                        model.ulikList.zapotrzebowanieGrupa
 
                     punc =
-                        model.zapotrzebowaniePunc
+                        model.ulikList.zapotrzebowaniePunc
                  in
-                 case ( String.toInt liczbaMatek, Types.TrutowskZapotrzebowanie.searchModeFromString model.zapotrzebowanieTryb ) of
+                 case ( String.toInt liczbaMatek, Types.TrutowskZapotrzebowanie.searchModeFromString model.ulikList.zapotrzebowanieTryb ) of
                     ( Nothing, _ ) ->
-                        ( { model | zapotrzebowanieBlad = Just (t.matingApiary.localize "Liczba matek jest wymagana"), zapotrzebowanieWynik = [], zapotrzebowanieSearched = False }, Cmd.none )
+                        ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate471 -> { sliceUlikListUpdate471 | zapotrzebowanieBlad = Just (t.matingApiary.localize "Liczba matek jest wymagana"), zapotrzebowanieWynik = [], zapotrzebowanieSearched = False }) (model)), Cmd.none )
 
                     ( Just n, _ ) ->
                         if n <= 0 then
-                            ( { model | zapotrzebowanieBlad = Just (t.matingApiary.localize "Podaj liczbę większą od zera"), zapotrzebowanieWynik = [], zapotrzebowanieSearched = False }, Cmd.none )
+                            ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate457 -> { sliceUlikListUpdate457 | zapotrzebowanieBlad = Just (t.matingApiary.localize "Podaj liczbę większą od zera"), zapotrzebowanieWynik = [], zapotrzebowanieSearched = False }) (model)), Cmd.none )
 
                         else
-                            case Types.TrutowskZapotrzebowanie.searchModeFromString model.zapotrzebowanieTryb of
+                            case Types.TrutowskZapotrzebowanie.searchModeFromString model.ulikList.zapotrzebowanieTryb of
                                 Nothing ->
-                                    ( { model | zapotrzebowanieBlad = Just (t.matingApiary.localize "Wybierz tryb wyszukiwania"), zapotrzebowanieWynik = [], zapotrzebowanieSearched = False }, Cmd.none )
+                                    ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate442 -> { sliceUlikListUpdate442 | zapotrzebowanieBlad = Just (t.matingApiary.localize "Wybierz tryb wyszukiwania"), zapotrzebowanieWynik = [], zapotrzebowanieSearched = False }) (model)), Cmd.none )
 
                                 Just searchMode ->
                                     let
@@ -496,7 +474,7 @@ updateUlik msg model =
                                             }
 
                                         allTrutowiskoUliki =
-                                            model.apiaries
+                                            model.data.apiaries
                                                 |> List.filter (\a -> a.apiaryType == "trutowisko")
                                                 |> List.concatMap
                                                     (\a ->
@@ -531,18 +509,18 @@ updateUlik msg model =
                                                 )
                                                 (Types.TrutowskZapotrzebowanie.flat result)
                                     in
-                                    ( { model | zapotrzebowanieWynik = entries, zapotrzebowanieBlad = Nothing, zapotrzebowanieSearched = True }, Cmd.none )
+                                    ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate426 -> { sliceUlikListUpdate426 | zapotrzebowanieWynik = entries, zapotrzebowanieBlad = Nothing, zapotrzebowanieSearched = True }) (model)), Cmd.none )
                 )
 
         SetTrutowskActiveTab tab ->
             Just
-                ( { model | trutowskActiveTab = tab }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate409 -> { sliceUlikListUpdate409 | trutowskActiveTab = tab }) (model)), Cmd.none )
 
         ToggleMatingSubView subView ->
             Just
                 (let
                     apiaryId =
-                        case model.viewState of
+                        case model.shell.viewState of
                             UlikListView info ->
                                 info.apiaryId
 
@@ -550,27 +528,27 @@ updateUlik msg model =
                                 ""
 
                     draftMatches =
-                        Maybe.map .id model.showEditApiaryModal == Just apiaryId
+                        Maybe.map .id model.apiaryList.showEditApiaryModal == Just apiaryId
                  in
                  case subView of
                     MatingSubViewSettings ->
-                        case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
+                        case List.head (List.filter (\a -> a.id == apiaryId) model.data.apiaries) of
                             Just apiary ->
                                 if draftMatches then
-                                    ( { model | matingApiarySubView = subView }, Cmd.none )
+                                    ( (ModelUpdate.updateMatingApiary (\sliceMatingApiaryUpdate72 -> { sliceMatingApiaryUpdate72 | matingApiarySubView = subView }) (model)), Cmd.none )
 
                                 else
-                                    ( initApiaryDraft apiary { model | matingApiarySubView = subView }, Cmd.none )
+                                    ( initApiaryDraft apiary (ModelUpdate.updateMatingApiary (\sliceMatingApiaryUpdate71 -> { sliceMatingApiaryUpdate71 | matingApiarySubView = subView }) (model)), Cmd.none )
 
                             Nothing ->
                                 ( model, Cmd.none )
 
                     MatingSubViewUliki ->
                         ( (if draftMatches then
-                            { model | matingApiarySubView = subView }
+                            (ModelUpdate.updateMatingApiary (\sliceMatingApiaryUpdate69 -> { sliceMatingApiaryUpdate69 | matingApiarySubView = subView }) (model))
 
                            else
-                            { model | matingApiarySubView = subView, showEditApiaryModal = Nothing }
+                            (ModelUpdate.updateMatingApiary (\sliceMatingApiaryUpdate66 -> { sliceMatingApiaryUpdate66 | matingApiarySubView = subView }) (ModelUpdate.updateApiaryList (\sliceApiaryListUpdate409 -> { sliceApiaryListUpdate409 | showEditApiaryModal = Nothing }) (model)))
                           )
                         , Cmd.none
                         )
@@ -580,14 +558,14 @@ updateUlik msg model =
             Just
                 (let
                     maybeUlik =
-                        List.head (List.filter (\u -> u.id == ulikId) model.uliki)
+                        List.head (List.filter (\u -> u.id == ulikId) model.data.uliki)
                  in
                  case maybeUlik of
                     Just u ->
                         let
                             timestamp =
-                                if model.currentDate /= "" then
-                                    model.currentDate
+                                if model.shell.currentDate /= "" then
+                                    model.shell.currentDate
 
                                 else
                                     "2026-11-03"
@@ -595,38 +573,38 @@ updateUlik msg model =
                             transition =
                                 case modalType of
                                     ModalPoddajMatecznik ->
-                                        { stateStr = "z_matecznikiem", desc = "Poddano matecznik", hasQueen = True, queen = { breedLine = model.modalBreedLine, hasOpalit = False, color = "", number = "" }, expectedHatchDate = model.modalHatchDate, expectedMatingDate = addDaysToDateString model.hatchingToMatingDays model.modalHatchDate }
+                                        { stateStr = "z_matecznikiem", desc = "Poddano matecznik", hasQueen = True, queen = { breedLine = model.ulikDetail.modalBreedLine, hasOpalit = False, color = "", number = "" }, expectedHatchDate = model.ulikDetail.modalHatchDate, expectedMatingDate = addDaysToDateString model.config.hatchingToMatingDays model.ulikDetail.modalHatchDate }
 
                                     ModalPoddajMatkeNieunasiennioną ->
                                         let
                                             hasOpalit =
-                                                model.modalIsOpalitkovana == "Tak"
+                                                model.ulikDetail.modalIsOpalitkovana == "Tak"
                                         in
                                         { stateStr = "matka_wygryziona"
                                         , desc = "Poddano matkę nieunasiennioną"
                                         , hasQueen = True
                                         , queen =
-                                            { breedLine = model.modalBreedLine
+                                            { breedLine = model.ulikDetail.modalBreedLine
                                             , hasOpalit = hasOpalit
                                             , color =
                                                 if hasOpalit then
-                                                    model.modalOpalitColor
+                                                    model.ulikDetail.modalOpalitColor
 
                                                 else
                                                     ""
                                             , number =
                                                 if hasOpalit then
-                                                    model.modalOpalitNumber
+                                                    model.ulikDetail.modalOpalitNumber
 
                                                 else
                                                     ""
                                             }
-                                        , expectedHatchDate = model.modalHatchDate
-                                        , expectedMatingDate = addDaysToDateString model.hatchingToMatingDays model.modalHatchDate
+                                        , expectedHatchDate = model.ulikDetail.modalHatchDate
+                                        , expectedMatingDate = addDaysToDateString model.config.hatchingToMatingDays model.ulikDetail.modalHatchDate
                                         }
 
                                     ModalZaopalitkuj ->
-                                        { stateStr = u.state, desc = "Zaopalitkowano matkę", hasQueen = True, queen = { breedLine = u.queen.breedLine, hasOpalit = True, color = model.modalOpalitColor, number = model.modalOpalitNumber }, expectedHatchDate = u.expectedHatchDate, expectedMatingDate = u.expectedMatingDate }
+                                        { stateStr = u.state, desc = "Zaopalitkowano matkę", hasQueen = True, queen = { breedLine = u.queen.breedLine, hasOpalit = True, color = model.ulikDetail.modalOpalitColor, number = model.ulikDetail.modalOpalitNumber }, expectedHatchDate = u.expectedHatchDate, expectedMatingDate = u.expectedMatingDate }
 
                             historyEntry =
                                 { timestamp = timestamp
@@ -650,15 +628,15 @@ updateUlik msg model =
                                     , expectedMatingDate = transition.expectedMatingDate
                                     , queenIntroducedAt =
                                         if modalType == ModalPoddajMatecznik then
-                                            if String.trim model.modalIntroducedDate == "" then
+                                            if String.trim model.ulikDetail.modalIntroducedDate == "" then
                                                 Nothing
 
                                             else
-                                                Just (String.trim model.modalIntroducedDate)
+                                                Just (String.trim model.ulikDetail.modalIntroducedDate)
 
                                         else
                                             u.queenIntroducedAt
-                                    , history = List.take model.maxUlikHistoryLimit (historyEntry :: u.history)
+                                    , history = List.take model.config.maxUlikHistoryLimit (historyEntry :: u.history)
                                 }
 
                             updatedUlikWithChamber =
@@ -673,9 +651,9 @@ updateUlik msg model =
                                         else
                                             x
                                     )
-                                    model.uliki
+                                    model.data.uliki
                         in
-                        ( refreshTodo { model | uliki = updatedUliki, apiaries = applyUlikStateDelta apiaryId u.state updatedUlikWithChamber.state (syncApiaryContents { model | uliki = updatedUliki }), performanceCacheKey = "", activeUlikModal = Nothing }
+                        ( refreshTodo (ModelUpdate.updateData (\sliceDataUpdate116 -> { sliceDataUpdate116 | uliki = updatedUliki, apiaries = applyUlikStateDelta apiaryId u.state updatedUlikWithChamber.state (syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate113 -> { sliceDataUpdate113 | uliki = updatedUliki }) (model))) }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate98 -> { slicePerformanceUpdate98 | performanceCacheKey = "" }) (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate210 -> { sliceUlikDetailUpdate210 | activeUlikModal = Nothing }) (model)))))
                         , Cmd.batch
                             [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlikWithChamber }
                             , trackFeatureUsedCmd "mating_hives" "update_queen_status"
@@ -683,27 +661,27 @@ updateUlik msg model =
                         )
 
                     Nothing ->
-                        ( { model | activeUlikModal = Nothing }, Cmd.none )
+                        ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate196 -> { sliceUlikDetailUpdate196 | activeUlikModal = Nothing }) (model)), Cmd.none )
                 )
 
         TransitionUlikState apiaryId ulikId newState ->
             Just
                 (let
                     maybeUlik =
-                        List.head (List.filter (\u -> u.id == ulikId) model.uliki)
+                        List.head (List.filter (\u -> u.id == ulikId) model.data.uliki)
                  in
                  case maybeUlik of
                     Just u ->
                         let
                             timestamp =
-                                if model.currentDate /= "" then
-                                    model.currentDate
+                                if model.shell.currentDate /= "" then
+                                    model.shell.currentDate
 
                                 else
                                     "2026-11-03"
 
                             ( updatedUlik, _ ) =
-                                applyUlikTransition timestamp model.maxUlikHistoryLimit newState u
+                                applyUlikTransition timestamp model.config.maxUlikHistoryLimit newState u
 
                             updatedUlikWithChamber =
                                 syncActiveChamber model updatedUlik
@@ -717,9 +695,9 @@ updateUlik msg model =
                                         else
                                             x
                                     )
-                                    model.uliki
+                                    model.data.uliki
                         in
-                        ( refreshTodo { model | uliki = updatedUliki, apiaries = applyUlikStateDelta apiaryId u.state updatedUlikWithChamber.state (syncApiaryContents { model | uliki = updatedUliki }), performanceCacheKey = "" }
+                        ( refreshTodo (ModelUpdate.updateData (\sliceDataUpdate110 -> { sliceDataUpdate110 | uliki = updatedUliki, apiaries = applyUlikStateDelta apiaryId u.state updatedUlikWithChamber.state (syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate106 -> { sliceDataUpdate106 | uliki = updatedUliki }) (model))) }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate92 -> { slicePerformanceUpdate92 | performanceCacheKey = "" }) (model))))
                         , Cmd.batch
                             [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlikWithChamber }
                             , trackFeatureUsedCmd "mating_hives" "update_queen_status"
@@ -732,33 +710,33 @@ updateUlik msg model =
 
         OpenRenameUlikModal apiaryId ulik ->
             Just
-                ( { model | showRenameUlikModal = Just { apiaryId = apiaryId, ulikId = ulik.id, ulikName = ulik.name }, renameUlikInput = ulik.name }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate265 -> { sliceUlikListUpdate265 | showRenameUlikModal = Just { apiaryId = apiaryId, ulikId = ulik.id, ulikName = ulik.name }, renameUlikInput = ulik.name }) (model)), Cmd.none )
 
         CloseRenameUlikModal ->
             Just
-                ( { model | showRenameUlikModal = Nothing, renameUlikInput = "" }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate246 -> { sliceUlikListUpdate246 | showRenameUlikModal = Nothing, renameUlikInput = "" }) (model)), Cmd.none )
 
         UpdateRenameUlikInput val ->
             Just
-                ( { model | renameUlikInput = val }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate226 -> { sliceUlikListUpdate226 | renameUlikInput = val }) (model)), Cmd.none )
 
         SubmitRenameUlik apiaryId ulikId ->
             Just
-                ( { model | showRenameUlikModal = Nothing, renameUlikInput = "" }
-                , jsUpdateUlikName { apiaryId = apiaryId, ulikId = ulikId, newName = model.renameUlikInput }
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate205 -> { sliceUlikListUpdate205 | showRenameUlikModal = Nothing, renameUlikInput = "" }) (model))
+                , jsUpdateUlikName { apiaryId = apiaryId, ulikId = ulikId, newName = model.ulikList.renameUlikInput }
                 )
 
         OpenDeleteUlikModal apiaryId ulik ->
             Just
-                ( { model | showDeleteUlikModal = Just { apiaryId = apiaryId, ulikId = ulik.id, ulikName = ulik.name } }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate183 -> { sliceUlikListUpdate183 | showDeleteUlikModal = Just { apiaryId = apiaryId, ulikId = ulik.id, ulikName = ulik.name } }) (model)), Cmd.none )
 
         CloseDeleteUlikModal ->
             Just
-                ( { model | showDeleteUlikModal = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate160 -> { sliceUlikListUpdate160 | showDeleteUlikModal = Nothing }) (model)), Cmd.none )
 
         SubmitDeleteUlik apiaryId ulikId ->
             Just
-                ( { model | showDeleteUlikModal = Nothing }
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate136 -> { sliceUlikListUpdate136 | showDeleteUlikModal = Nothing }) (model))
                 , jsDeleteUlik { apiaryId = apiaryId, ulikId = ulikId }
                 )
 
@@ -766,7 +744,7 @@ updateUlik msg model =
             Just
                 (let
                     otherTrutowiska =
-                        List.filter (\a -> a.apiaryType == "trutowisko" && a.id /= sourceApiaryId) model.apiaries
+                        List.filter (\a -> a.apiaryType == "trutowisko" && a.id /= sourceApiaryId) model.data.apiaries
 
                     firstId =
                         case otherTrutowiska of
@@ -776,16 +754,16 @@ updateUlik msg model =
                             [] ->
                                 ""
                  in
-                 ( { model | showMoveUlikModal = Just { sourceApiaryId = sourceApiaryId, ulikId = ulik.id, ulikName = ulik.name }, moveUlikTargetApiaryId = firstId }, Cmd.none )
+                 ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate111 -> { sliceUlikListUpdate111 | showMoveUlikModal = Just { sourceApiaryId = sourceApiaryId, ulikId = ulik.id, ulikName = ulik.name }, moveUlikTargetApiaryId = firstId }) (model)), Cmd.none )
                 )
 
         CloseMoveUlikModal ->
             Just
-                ( { model | showMoveUlikModal = Nothing, moveUlikTargetApiaryId = "" }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate85 -> { sliceUlikListUpdate85 | showMoveUlikModal = Nothing, moveUlikTargetApiaryId = "" }) (model)), Cmd.none )
 
         SelectMoveUlikTargetApiary targetId ->
             Just
-                ( { model | moveUlikTargetApiaryId = targetId }, Cmd.none )
+                ( (ModelUpdate.updateUlikList (\sliceUlikListUpdate58 -> { sliceUlikListUpdate58 | moveUlikTargetApiaryId = targetId }) (model)), Cmd.none )
 
         SubmitMoveUlik sourceApiaryId ulikId targetApiaryId ->
             Just
@@ -795,7 +773,7 @@ updateUlik msg model =
                  else
                     let
                         apiaryName =
-                            case List.head (List.filter (\a -> a.id == sourceApiaryId) model.apiaries) of
+                            case List.head (List.filter (\a -> a.id == sourceApiaryId) model.data.apiaries) of
                                 Just a ->
                                     a.name
 
@@ -803,7 +781,7 @@ updateUlik msg model =
                                     "Trutowisko"
 
                         ( updatedModel, navCmd ) =
-                            applyNavigation ReplaceCurrent (UlikListView { apiaryId = sourceApiaryId, apiaryName = apiaryName }) { model | showMoveUlikModal = Nothing, moveUlikTargetApiaryId = "" }
+                            applyNavigation ReplaceCurrent (UlikListView { apiaryId = sourceApiaryId, apiaryName = apiaryName }) (ModelUpdate.updateUlikList (\sliceUlikListUpdate30 -> { sliceUlikListUpdate30 | showMoveUlikModal = Nothing, moveUlikTargetApiaryId = "" }) (model))
                     in
                     ( updatedModel
                     , Cmd.batch

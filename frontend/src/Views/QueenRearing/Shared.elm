@@ -23,12 +23,12 @@ tr t en pl =
 
 formValue : Model -> String -> String
 formValue model key =
-    Dict.get key model.queenRearingForm |> Maybe.withDefault ""
+    Dict.get key model.queenRearing.queenRearingForm |> Maybe.withDefault ""
 
 
 inputBg : Model -> String
 inputBg model =
-    if model.darkMode then
+    if model.shell.darkMode then
         "#2a2a2a"
 
     else
@@ -37,7 +37,7 @@ inputBg model =
 
 inputColor : Model -> String
 inputColor model =
-    if model.darkMode then
+    if model.shell.darkMode then
         "#e0e0e0"
 
     else
@@ -46,7 +46,7 @@ inputColor model =
 
 inputBorder : Model -> String
 inputBorder model =
-    if model.darkMode then
+    if model.shell.darkMode then
         "1px solid #444"
 
     else
@@ -75,7 +75,7 @@ selectFieldWithDefault : Model -> String -> String -> String -> List (Html Msg) 
 selectFieldWithDefault model key defaultVal testId options =
     let
         currentVal =
-            Dict.get key model.queenRearingForm |> Maybe.withDefault defaultVal
+            Dict.get key model.queenRearing.queenRearingForm |> Maybe.withDefault defaultVal
     in
     select ([ value currentVal, onInput (QueenRearingInput key), attribute "data-testid" testId ] ++ fieldStyles model) options
 
@@ -90,43 +90,43 @@ section model title children =
 
 availableStarters : Model -> List QueenRearing.Colony
 availableStarters model =
-    List.filter (\colony -> colony.availability == Occupancy.Available) model.queenRearingData.starterColonies
+    List.filter (\colony -> colony.availability == Occupancy.Available) model.data.queenRearingData.starterColonies
 
 
 availableFinishers : Model -> List QueenRearing.Colony
 availableFinishers model =
-    List.filter (\colony -> colony.availability == Occupancy.Available) model.queenRearingData.finisherColonies
+    List.filter (\colony -> colony.availability == Occupancy.Available) model.data.queenRearingData.finisherColonies
 
 
 activeQueens : Model -> List QueenRearing.BreederQueen
 activeQueens model =
-    List.filter .active model.queenRearingData.breederQueens
+    List.filter .active model.data.queenRearingData.breederQueens
 
 
 sortedBatches : Model -> List QueenRearing.RepeatingBatch
 sortedBatches model =
     let
         sortedNumbers =
-            model.queenRearingData.rearingBatches
+            model.data.queenRearingData.rearingBatches
                 |> List.map (\batch -> { number = batch.number, status = batch.status, nextActionAt = batch.deadlineEpoch })
-                |> Batches.sortBatches model.currentEpoch
+                |> Batches.sortBatches model.shell.currentEpoch
                 |> List.map .number
     in
-    List.filterMap (\number -> List.filter (\batch -> batch.number == number) model.queenRearingData.rearingBatches |> List.head) sortedNumbers
+    List.filterMap (\number -> List.filter (\batch -> batch.number == number) model.data.queenRearingData.rearingBatches |> List.head) sortedNumbers
 
 
 filteredBatches : Model -> List QueenRearing.RepeatingBatch
 filteredBatches model =
     Batches.filterBatches
-        model.queenRearingBatchSearch
-        (Batches.batchStatusFromFilterString model.queenRearingBatchStatusFilter)
-        model.queenRearingData.breederQueens
+        model.queenRearing.queenRearingBatchSearch
+        (Batches.batchStatusFromFilterString model.queenRearing.queenRearingBatchStatusFilter)
+        model.data.queenRearingData.breederQueens
         (sortedBatches model)
 
 
 detailId : Model -> Maybe String
 detailId model =
-    case model.viewState of
+    case model.shell.viewState of
         QueenRearingBatchView identifier ->
             Just identifier
 

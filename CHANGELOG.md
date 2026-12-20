@@ -2189,3 +2189,16 @@
 ## [2026-12-20] Wycofanie udostępniania pasieczysk
 
 - Usunięto współdzielenie pasieczysk z UI, klienta, reguł Firestore, testów i dokumentacji; dostęp do pasieczysk jest wyłącznie właścicielski. `make elm_test` (626/626) i `make e2e_test` (254/254) przechodzą.
+
+## [2026-12-20] Aktualizacja analizy podziału Modelu
+
+- Zaktualizowano OpenSpec `refactor-model-by-views` do bieżących 251 pól i 15 plastrów, dodając osobny stan pasieki towarowej i trutowiska; mapa pól zweryfikowana bez braków i duplikatów.
+
+## [2026-12-20] Refaktoryzacja Modelu według widoków
+
+- Przeniesiono 251 pól do 15 typowanych slice’ów Modelu i zaktualizowano inicjalizację, widoki, handlery oraz testy. `make all_test`: Elm 626/626, E2E 254/254, OpenSpec 80/80 i JS 4/4.
+
+## [2026-12-20] Synchronizacja i archiwizacja refactor-model-by-views
+
+- Zsynchronizowano deltę `refactor-model-by-views` do nowego głównego specu `openspec/specs/model-by-view-slices/spec.md` (9 wymagań ADDED, `openspec validate --specs` 78/78).
+- Zarchiwizowano change do `openspec/changes/archive/2026-12-20-refactor-model-by-views/`; zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, nie commitowany).

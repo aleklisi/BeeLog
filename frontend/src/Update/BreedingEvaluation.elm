@@ -1,5 +1,6 @@
 module Update.BreedingEvaluation exposing (updateBreedingEvaluation)
 
+import ModelUpdate
 import Dict
 import Hive.BreedingEvaluation as Breeding
 import Ports exposing (..)
@@ -14,10 +15,7 @@ updateBreedingEvaluation msg model =
     case msg of
         BreedingEvaluationInput key value ->
             Just
-                ( { model
-                    | breedingEvaluationForm = Dict.insert key value model.breedingEvaluationForm
-                    , breedingEvaluationErrors = Dict.remove key model.breedingEvaluationErrors
-                  }
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate154 -> { sliceHiveDetailUpdate154 | breedingEvaluationForm = Dict.insert key value model.hiveDetail.breedingEvaluationForm, breedingEvaluationErrors = Dict.remove key model.hiveDetail.breedingEvaluationErrors }) (model))
                 , Cmd.none
                 )
 
@@ -25,7 +23,7 @@ updateBreedingEvaluation msg model =
             Just
                 (let
                     current =
-                        Dict.get "Q20" model.breedingEvaluationForm
+                        Dict.get "Q20" model.hiveDetail.breedingEvaluationForm
                             |> Maybe.withDefault ""
                             |> String.split ","
                             |> List.map String.trim
@@ -34,23 +32,18 @@ updateBreedingEvaluation msg model =
                     updated =
                         Breeding.setDiseaseSelection current option checked
                  in
-                 ( { model
-                    | breedingEvaluationForm = Dict.insert "Q20" (String.join ", " updated) model.breedingEvaluationForm
-                    , breedingEvaluationErrors = Dict.remove "Q20" model.breedingEvaluationErrors
-                   }
+                 ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate153 -> { sliceHiveDetailUpdate153 | breedingEvaluationForm = Dict.insert "Q20" (String.join ", " updated) model.hiveDetail.breedingEvaluationForm, breedingEvaluationErrors = Dict.remove "Q20" model.hiveDetail.breedingEvaluationErrors }) (model))
                  , Cmd.none
                  )
                 )
 
         AddBreedingHoneyFlow ->
             Just
-                ( { model | breedingEvaluationHoneyFlows = model.breedingEvaluationHoneyFlows ++ [ { name = "", kg = "" } ] }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate151 -> { sliceHiveDetailUpdate151 | breedingEvaluationHoneyFlows = model.hiveDetail.breedingEvaluationHoneyFlows ++ [ { name = "", kg = "" } ] }) (model)), Cmd.none )
 
         RemoveBreedingHoneyFlow index ->
             Just
-                ( { model
-                    | breedingEvaluationHoneyFlows =
-                        List.indexedMap (\i flow -> ( i, flow )) model.breedingEvaluationHoneyFlows
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate148 -> { sliceHiveDetailUpdate148 | breedingEvaluationHoneyFlows = List.indexedMap (\i flow -> ( i, flow )) model.hiveDetail.breedingEvaluationHoneyFlows
                             |> List.filterMap
                                 (\( i, flow ) ->
                                     if i == index then
@@ -58,16 +51,13 @@ updateBreedingEvaluation msg model =
 
                                     else
                                         Just flow
-                                )
-                  }
+                                ) }) (model))
                 , Cmd.none
                 )
 
         UpdateBreedingHoneyFlow index field value ->
             Just
-                ( { model
-                    | breedingEvaluationHoneyFlows =
-                        List.indexedMap
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate144 -> { sliceHiveDetailUpdate144 | breedingEvaluationHoneyFlows = List.indexedMap
                             (\i flow ->
                                 if i /= index then
                                     flow
@@ -78,42 +68,35 @@ updateBreedingEvaluation msg model =
                                 else
                                     { flow | kg = value }
                             )
-                            model.breedingEvaluationHoneyFlows
-                    , breedingEvaluationErrors = Dict.remove "Q17" model.breedingEvaluationErrors
-                  }
+                            model.hiveDetail.breedingEvaluationHoneyFlows, breedingEvaluationErrors = Dict.remove "Q17" model.hiveDetail.breedingEvaluationErrors }) (model))
                 , Cmd.none
                 )
 
         SaveBreedingEvaluation apiaryId hiveId authorId authorEmail ->
             Just
-                (if model.breedingEvaluationSaving then
+                (if model.hiveDetail.breedingEvaluationSaving then
                     ( model, Cmd.none )
 
                  else
                     let
                         effectiveForm =
-                            if Dict.get "DATA" model.breedingEvaluationForm == Nothing && model.currentDate /= "" then
-                                Dict.insert "DATA" model.currentDate model.breedingEvaluationForm
+                            if Dict.get "DATA" model.hiveDetail.breedingEvaluationForm == Nothing && model.shell.currentDate /= "" then
+                                Dict.insert "DATA" model.shell.currentDate model.hiveDetail.breedingEvaluationForm
 
                             else
-                                model.breedingEvaluationForm
+                                model.hiveDetail.breedingEvaluationForm
 
                         errors =
-                            Breeding.validateForm model.currentDate effectiveForm model.breedingEvaluationHoneyFlows
+                            Breeding.validateForm model.shell.currentDate effectiveForm model.hiveDetail.breedingEvaluationHoneyFlows
                     in
                     if Dict.isEmpty errors then
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn _ ->
-                                ( { model
-                                    | breedingEvaluationForm = effectiveForm
-                                    , breedingEvaluationErrors = Dict.empty
-                                    , breedingEvaluationSaving = True
-                                    , errorMessage = Nothing
-                                  }
+                                ( (ModelUpdate.updateShell (\sliceShellUpdate228 -> { sliceShellUpdate228 | errorMessage = Nothing }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate139 -> { sliceHiveDetailUpdate139 | breedingEvaluationForm = effectiveForm, breedingEvaluationErrors = Dict.empty, breedingEvaluationSaving = True }) (model))))
                                 , jsSaveBreedingEvaluation
                                     { apiaryId = apiaryId
                                     , hiveId = hiveId
-                                    , text = Breeding.formatNote (model.language == EN) effectiveForm model.breedingEvaluationHoneyFlows
+                                    , text = Breeding.formatNote (model.shell.language == EN) effectiveForm model.hiveDetail.breedingEvaluationHoneyFlows
                                     , authorId = authorId
                                     , authorEmail = authorEmail
                                     , tags = []
@@ -124,7 +107,7 @@ updateBreedingEvaluation msg model =
                                 ( model, Cmd.none )
 
                     else
-                        ( { model | breedingEvaluationForm = effectiveForm, breedingEvaluationErrors = errors }, Cmd.none )
+                        ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate133 -> { sliceHiveDetailUpdate133 | breedingEvaluationForm = effectiveForm, breedingEvaluationErrors = errors }) (model)), Cmd.none )
                 )
 
         BreedingEvaluationSaved { apiaryId, hiveId } ->
@@ -132,28 +115,21 @@ updateBreedingEvaluation msg model =
                 (refreshSpecialNotesForHive apiaryId
                     hiveId
                     (Just EvaluationTab)
-                    { model
-                        | breedingEvaluationForm = Dict.empty
-                        , breedingEvaluationHoneyFlows = []
-                        , breedingEvaluationErrors = Dict.empty
-                        , breedingEvaluationSaving = False
-                        , successMessage =
-                            Just
-                                (if model.language == EN then
+                    (ModelUpdate.updateShell (\sliceShellUpdate227 -> { sliceShellUpdate227 | successMessage = Just
+                                (if model.shell.language == EN then
                                     "Review saved."
 
                                  else
                                     "Przegląd zapisany."
-                                )
-                    }
+                                ) }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate126 -> { sliceHiveDetailUpdate126 | breedingEvaluationForm = Dict.empty, breedingEvaluationHoneyFlows = [], breedingEvaluationErrors = Dict.empty, breedingEvaluationSaving = False }) (model))))
                 )
 
         OpenBreedingExport scope apiaryId hiveId hiveName returnFocusTestId ->
             Just
                 (let
                     ( fromDate, toDate ) =
-                        if Breeding.isValidDate model.currentDate then
-                            Breeding.defaultRange model.currentDate
+                        if Breeding.isValidDate model.shell.currentDate then
+                            Breeding.defaultRange model.shell.currentDate
 
                         else
                             ( "", "" )
@@ -169,16 +145,14 @@ updateBreedingEvaluation msg model =
                         , returnFocusTestId = returnFocusTestId
                         }
                  in
-                 ( { model | breedingExportDialog = Just dialog, breedingExportBusy = False }
+                 ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate118 -> { sliceHiveDetailUpdate118 | breedingExportDialog = Just dialog, breedingExportBusy = False }) (model))
                  , jsFocusElement "evaluation-export-from"
                  )
                 )
 
         UpdateBreedingExportDate field value ->
             Just
-                ( { model
-                    | breedingExportDialog =
-                        model.breedingExportDialog
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate109 -> { sliceHiveDetailUpdate109 | breedingExportDialog = model.hiveDetail.breedingExportDialog
                             |> Maybe.map
                                 (\dialog ->
                                     if field == "from" then
@@ -186,42 +160,41 @@ updateBreedingEvaluation msg model =
 
                                     else
                                         { dialog | to = value, error = Nothing }
-                                )
-                  }
+                                ) }) (model))
                 , Cmd.none
                 )
 
         CloseBreedingExport ->
             Just
-                (if model.breedingExportBusy then
+                (if model.hiveDetail.breedingExportBusy then
                     ( model, Cmd.none )
 
                  else
                     let
                         focusCmd =
-                            model.breedingExportDialog
+                            model.hiveDetail.breedingExportDialog
                                 |> Maybe.map (\dialog -> jsFocusElement dialog.returnFocusTestId)
                                 |> Maybe.withDefault Cmd.none
                     in
-                    ( { model | breedingExportDialog = Nothing, breedingExportBusy = False }, focusCmd )
+                    ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate99 -> { sliceHiveDetailUpdate99 | breedingExportDialog = Nothing, breedingExportBusy = False }) (model)), focusCmd )
                 )
 
         ConfirmBreedingExport ->
             Just
-                (case model.breedingExportDialog of
+                (case model.hiveDetail.breedingExportDialog of
                     Just dialog ->
                         case Breeding.validateRange dialog.from dialog.to of
                             Err message ->
-                                ( { model | breedingExportDialog = Just { dialog | error = Just message } }, Cmd.none )
+                                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate88 -> { sliceHiveDetailUpdate88 | breedingExportDialog = Just { dialog | error = Just message } }) (model)), Cmd.none )
 
                             Ok () ->
-                                ( { model | breedingExportBusy = True, breedingExportDialog = Just { dialog | error = Nothing } }
+                                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate76 -> { sliceHiveDetailUpdate76 | breedingExportBusy = True, breedingExportDialog = Just { dialog | error = Nothing } }) (model))
                                 , jsLoadBreedingEvaluationNotes
                                     { scope = dialog.scope
                                     , apiaryId = dialog.apiaryId
                                     , hiveId = dialog.hiveId
                                     , apiaryName =
-                                        model.apiaries
+                                        model.data.apiaries
                                             |> List.filter (\apiary -> apiary.id == dialog.apiaryId)
                                             |> List.head
                                             |> Maybe.map .name
@@ -236,28 +209,24 @@ updateBreedingEvaluation msg model =
 
         BreedingExportNotesReceived result ->
             Just
-                (case ( result, model.breedingExportDialog ) of
+                (case ( result, model.hiveDetail.breedingExportDialog ) of
                     ( Ok payload, Just dialog ) ->
                         let
                             entries =
                                 Breeding.exportRows dialog.from dialog.to payload.groups
                         in
                         if List.isEmpty entries then
-                            ( { model
-                                | breedingExportBusy = False
-                                , breedingExportDialog =
-                                    Just
+                            ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate63 -> { sliceHiveDetailUpdate63 | breedingExportBusy = False, breedingExportDialog = Just
                                         { dialog
                                             | error =
                                                 Just
-                                                    (if model.language == EN then
+                                                    (if model.shell.language == EN then
                                                         "No reviews in the selected range."
 
                                                      else
                                                         "Brak przeglądów w wybranym zakresie."
                                                     )
-                                        }
-                              }
+                                        } }) (model))
                             , Cmd.none
                             )
 
@@ -277,34 +246,26 @@ updateBreedingEvaluation msg model =
                                     else
                                         jsFocusElement dialog.returnFocusTestId
                             in
-                            ( { model
-                                | breedingExportDialog = Nothing
-                                , breedingExportBusy = False
-                                , successMessage =
-                                    Just
-                                        (if model.language == EN then
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate225 -> { sliceShellUpdate225 | successMessage = Just
+                                        (if model.shell.language == EN then
                                             "Evaluation data exported."
 
                                          else
                                             "Wyeksportowano dane z oceny."
-                                        )
-                              }
+                                        ) }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate49 -> { sliceHiveDetailUpdate49 | breedingExportDialog = Nothing, breedingExportBusy = False }) (model))))
                             , Cmd.batch
-                                [ jsDownloadCsv { fileName = fileName, content = Breeding.buildCsv (model.language == EN) entries }
+                                [ jsDownloadCsv { fileName = fileName, content = Breeding.buildCsv (model.shell.language == EN) entries }
                                 , focusCmd
                                 ]
                             )
 
                     ( Err err, Just dialog ) ->
-                        ( { model
-                            | breedingExportBusy = False
-                            , breedingExportDialog = Just { dialog | error = Just err }
-                          }
+                        ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate34 -> { sliceHiveDetailUpdate34 | breedingExportBusy = False, breedingExportDialog = Just { dialog | error = Just err } }) (model))
                         , Cmd.none
                         )
 
                     ( _, Nothing ) ->
-                        ( { model | breedingExportBusy = False }, Cmd.none )
+                        ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate18 -> { sliceHiveDetailUpdate18 | breedingExportBusy = False }) (model)), Cmd.none )
                 )
 
         _ ->

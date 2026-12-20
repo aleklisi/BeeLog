@@ -38,30 +38,30 @@ analyticsView t model =
     in
     let
         analyticsFilter =
-            { startDate = model.queenRearingAnalyticsStartDate
-            , endDate = model.queenRearingAnalyticsEndDate
-            , breederQueenId = model.queenRearingAnalyticsBreederId
+            { startDate = model.queenRearing.queenRearingAnalyticsStartDate
+            , endDate = model.queenRearing.queenRearingAnalyticsEndDate
+            , breederQueenId = model.queenRearing.queenRearingAnalyticsBreederId
             }
 
         summary =
             Analytics.calculateOutcomeSummary analyticsFilter sortedBatches
 
         cardStyle =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "rounded-xl border border-slate-700 bg-slate-800/70 p-4 text-slate-100"
 
             else
                 "rounded-xl border border-slate-200 bg-slate-50 p-4 text-slate-900"
 
         mutedTextStyle =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "text-xs text-slate-400"
 
             else
                 "text-xs text-slate-600"
 
         breederLabel breederId =
-            model.queenRearingData.breederQueens
+            model.data.queenRearingData.breederQueens
                 |> List.filter (\q -> q.id == breederId)
                 |> List.head
                 |> Maybe.map (\q -> String.fromInt q.hiveNumber ++ " · " ++ q.breed ++ " " ++ q.line)
@@ -81,7 +81,7 @@ analyticsView t model =
                 [ div
                     [ class
                         ("text-sm font-medium mb-1 "
-                            ++ (if model.darkMode then
+                            ++ (if model.shell.darkMode then
                                     "text-slate-300"
 
                                 else
@@ -95,7 +95,7 @@ analyticsView t model =
                 , div
                     [ class
                         ("text-sm font-mono mb-1 "
-                            ++ (if model.darkMode then
+                            ++ (if model.shell.darkMode then
                                     "text-emerald-400"
 
                                 else
@@ -143,7 +143,7 @@ analyticsView t model =
                     , span [] [ text (tr "Emerged: " "Wygryzione: " ++ Maybe.withDefault "—" (Maybe.map String.fromInt batch.emergedCount)) ]
                     , span
                         [ class
-                            (if model.darkMode then
+                            (if model.shell.darkMode then
                                 "text-emerald-400 font-sans font-semibold"
 
                              else
@@ -174,7 +174,7 @@ analyticsView t model =
                     [ text (tr "From (graft date)" "Od (data przełożenia)") ]
                 , Html.input
                     ([ type_ "date"
-                     , value model.queenRearingAnalyticsStartDate
+                     , value model.queenRearing.queenRearingAnalyticsStartDate
                      , onInput SetQueenRearingAnalyticsStartDate
                      , attribute "aria-label" (tr "From graft date" "Od daty przełożenia")
                      , attribute "data-testid" "qr-analytics-start-date"
@@ -188,7 +188,7 @@ analyticsView t model =
                     [ text (tr "To (graft date)" "Do (data przełożenia)") ]
                 , Html.input
                     ([ type_ "date"
-                     , value model.queenRearingAnalyticsEndDate
+                     , value model.queenRearing.queenRearingAnalyticsEndDate
                      , onInput SetQueenRearingAnalyticsEndDate
                      , attribute "aria-label" (tr "To graft date" "Do daty przełożenia")
                      , attribute "data-testid" "qr-analytics-end-date"
@@ -201,7 +201,7 @@ analyticsView t model =
                 [ label [ class "text-sm font-medium", style "color" inputColor ]
                     [ text (tr "Breeder queen" "Matka reproduktorka") ]
                 , select
-                    ([ value model.queenRearingAnalyticsBreederId
+                    ([ value model.queenRearing.queenRearingAnalyticsBreederId
                      , onInput SetQueenRearingAnalyticsBreederId
                      , attribute "aria-label" (tr "Filter by breeder queen" "Filtruj według matki reproduktorki")
                      , attribute "data-testid" "qr-analytics-breeder-filter"
@@ -222,7 +222,7 @@ analyticsView t model =
                                 option [ value queen.id ]
                                     [ text (String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line ++ inactiveSuffix) ]
                             )
-                            model.queenRearingData.breederQueens
+                            model.data.queenRearingData.breederQueens
                     )
                 ]
             , Ui.actionButton Ui.Secondary
@@ -236,14 +236,14 @@ analyticsView t model =
                 [ attribute "data-testid" "qr-analytics-empty"
                 , class "p-8 text-center rounded-xl border border-dashed my-4"
                 , style "border-color"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#475569"
 
                      else
                         "#cbd5e1"
                     )
                 , style "background"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "rgba(30, 41, 59, 0.4)"
 
                      else
@@ -253,7 +253,7 @@ analyticsView t model =
                 [ p
                     [ class "text-base font-medium mb-2"
                     , style "color"
-                        (if model.darkMode then
+                        (if model.shell.darkMode then
                             "#cbd5e1"
 
                          else

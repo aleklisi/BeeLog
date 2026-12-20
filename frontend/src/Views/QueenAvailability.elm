@@ -28,32 +28,32 @@ queenAvailabilityView t model =
 
         availability =
             Availability.calculateLineAvailability
-                { currentDate = model.currentDate
-                , startDate = model.queenRearingAvailabilityStartDate
-                , endDate = model.queenRearingAvailabilityEndDate
-                , hatchingToMatingDays = model.hatchingToMatingDays
-                , selectedLines = model.queenRearingAvailabilitySelectedLines
+                { currentDate = model.shell.currentDate
+                , startDate = model.queenRearing.queenRearingAvailabilityStartDate
+                , endDate = model.queenRearing.queenRearingAvailabilityEndDate
+                , hatchingToMatingDays = model.config.hatchingToMatingDays
+                , selectedLines = model.queenRearing.queenRearingAvailabilitySelectedLines
                 , missingLineLabel = missingLineLabel
                 }
-                model.queenRearingData.breederQueens
-                model.queenRearingData.rearingBatches
+                model.data.queenRearingData.breederQueens
+                model.data.queenRearingData.rearingBatches
 
         inputBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#2a2a2a"
 
             else
                 "white"
 
         inputColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#e0e0e0"
 
             else
                 "#333"
 
         inputBorder =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "1px solid #444"
 
             else
@@ -70,7 +70,7 @@ queenAvailabilityView t model =
             ]
 
         mutedTextClass =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "text-xs text-slate-400"
 
             else
@@ -78,7 +78,7 @@ queenAvailabilityView t model =
 
         sectionClass =
             "mb-4 rounded-xl border p-4 shadow-sm "
-                ++ (if model.darkMode then
+                ++ (if model.shell.darkMode then
                         "border-slate-700 bg-slate-900 text-slate-100"
 
                     else
@@ -122,7 +122,7 @@ queenAvailabilityView t model =
                     span
                         [ class
                             ("inline-block rounded px-1.5 py-0.5 text-xs font-semibold "
-                                ++ (if model.darkMode then
+                                ++ (if model.shell.darkMode then
                                         "bg-amber-900/50 text-amber-200"
 
                                     else
@@ -136,7 +136,7 @@ queenAvailabilityView t model =
                     span
                         [ class
                             ("inline-block rounded px-1.5 py-0.5 text-xs font-semibold "
-                                ++ (if model.darkMode then
+                                ++ (if model.shell.darkMode then
                                         "bg-emerald-900/50 text-emerald-200"
 
                                     else
@@ -153,7 +153,7 @@ queenAvailabilityView t model =
             div
                 [ class
                     ("flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs "
-                        ++ (if model.darkMode then
+                        ++ (if model.shell.darkMode then
                                 "border-slate-700 bg-slate-800/70 text-slate-200"
 
                             else
@@ -187,10 +187,10 @@ queenAvailabilityView t model =
                     rowKeyFor row
 
                 isExpanded =
-                    List.member rKey model.queenRearingAvailabilityExpandedRows
+                    List.member rKey model.queenRearing.queenRearingAvailabilityExpandedRows
 
                 rowBg =
-                    if model.darkMode then
+                    if model.shell.darkMode then
                         "border-b border-slate-800 hover:bg-slate-800/50"
 
                     else
@@ -233,7 +233,7 @@ queenAvailabilityView t model =
             , if isExpanded then
                 tr
                     [ class
-                        (if model.darkMode then
+                        (if model.shell.darkMode then
                             "border-b border-slate-800 bg-slate-900/60"
 
                          else
@@ -283,14 +283,14 @@ queenAvailabilityView t model =
                 [ attribute "data-testid" "qr-availability-empty"
                 , class "p-8 text-center rounded-xl border border-dashed my-4"
                 , style "border-color"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#475569"
 
                      else
                         "#cbd5e1"
                     )
                 , style "background"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "rgba(30, 41, 59, 0.4)"
 
                      else
@@ -300,7 +300,7 @@ queenAvailabilityView t model =
                 [ p
                     [ class "text-base font-medium mb-2"
                     , style "color"
-                        (if model.darkMode then
+                        (if model.shell.darkMode then
                             "#cbd5e1"
 
                          else
@@ -321,10 +321,10 @@ queenAvailabilityView t model =
                 ]
 
         exportEmpty =
-            List.isEmpty availability.rows || model.currentDate == ""
+            List.isEmpty availability.rows || model.shell.currentDate == ""
 
         exportReason =
-            if model.currentDate == "" then
+            if model.shell.currentDate == "" then
                 tText "Waiting for today's date." "Oczekiwanie na dzisiejszą datę."
 
             else
@@ -405,14 +405,14 @@ queenAvailabilityView t model =
                 ]
                 [ text (tText "Reset (30 days)" "Resetuj (30 dni)") ]
             ]
-        , case model.queenRearingAvailabilityRangeNotice of
+        , case model.queenRearing.queenRearingAvailabilityRangeNotice of
             Just notice ->
                 if notice.wasClamped || notice.wasNormalized then
                     div
                         [ attribute "data-testid" "qr-availability-range-notice"
                         , class
                             ("mb-4 rounded-lg border px-3 py-2 text-xs "
-                                ++ (if model.darkMode then
+                                ++ (if model.shell.darkMode then
                                         "border-amber-700 bg-amber-900/30 text-amber-200"
 
                                     else
@@ -442,7 +442,7 @@ queenAvailabilityView t model =
                 [ div [ class "flex flex-wrap items-center justify-between gap-2 mb-2" ]
                     [ span [ class "text-sm font-medium" ]
                         [ text (tText "Filter by breeding line (empty = all)" "Filtruj linie hodowlane (brak wyboru = wszystkie)") ]
-                    , if not (List.isEmpty model.queenRearingAvailabilitySelectedLines) then
+                    , if not (List.isEmpty model.queenRearing.queenRearingAvailabilitySelectedLines) then
                         button
                             [ type_ "button"
                             , onClick ClearQueenRearingAvailabilityLines
@@ -459,7 +459,7 @@ queenAvailabilityView t model =
                         (\line ->
                             let
                                 selected =
-                                    List.member line model.queenRearingAvailabilitySelectedLines
+                                    List.member line model.queenRearing.queenRearingAvailabilitySelectedLines
                             in
                             button
                                 [ type_ "button"
@@ -503,7 +503,7 @@ queenAvailabilityView t model =
                         ]
                         [ thead
                             [ class
-                                (if model.darkMode then
+                                (if model.shell.darkMode then
                                     "bg-slate-800 text-slate-200"
 
                                  else

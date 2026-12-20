@@ -1,5 +1,6 @@
 module Ordering exposing (reorderDraggedItem, moveById, splitBeforeId, replaceVisibleItems, normalizeOrder, findIndex, isUlikVisible, isApiaryVisible)
 
+import ModelUpdate
 import Json.Decode as Decode
 import Json.Encode as Encode
 import List exposing (..)
@@ -120,34 +121,34 @@ decodeOrderDrop =
 
 reorderDraggedItem : OrderCollection -> String -> String -> Bool -> Model -> ( Model, Cmd Msg )
 reorderDraggedItem collection apiaryId targetId after model =
-    case model.draggedOrderItem of
+    case model.shell.draggedOrderItem of
         Just dragged ->
             if dragged.collection /= collection || dragged.apiaryId /= apiaryId || dragged.id == targetId then
-                ( { model | draggedOrderItem = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate43 -> { sliceShellUpdate43 | draggedOrderItem = Nothing }) (model)), Cmd.none )
 
             else
                 case collection of
                     Apiaries ->
                         let
                             visible =
-                                List.filter (isApiaryVisible model) model.apiaries
+                                List.filter (isApiaryVisible model) model.data.apiaries
 
                             reordered =
                                 moveById .id dragged.id targetId after visible
 
                             merged =
-                                replaceVisibleItems .id visible reordered model.apiaries |> normalizeOrder (\item index -> { item | order = index })
+                                replaceVisibleItems .id visible reordered model.data.apiaries |> normalizeOrder (\item index -> { item | order = index })
                         in
                         if reordered == visible then
-                            ( { model | draggedOrderItem = Nothing }, Cmd.none )
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate42 -> { sliceShellUpdate42 | draggedOrderItem = Nothing }) (model)), Cmd.none )
 
                         else
-                            ( { model | apiaries = merged, draggedOrderItem = Nothing, suppressCardClick = True }, jsSaveApiaryOrders (Encode.list encodeApiaryForOrder merged) )
+                            ( (ModelUpdate.updateData (\sliceDataUpdate18 -> { sliceDataUpdate18 | apiaries = merged }) (ModelUpdate.updateShell (\sliceShellUpdate40 -> { sliceShellUpdate40 | draggedOrderItem = Nothing, suppressCardClick = True }) (model))), jsSaveApiaryOrders (Encode.list encodeApiaryForOrder merged) )
 
                     CommercialHives ->
                         let
                             visible =
-                                List.filter (\hive -> hive.apiaryId == apiaryId) model.hives
+                                List.filter (\hive -> hive.apiaryId == apiaryId) model.data.hives
 
                             reordered =
                                 moveById .id dragged.id targetId after visible
@@ -156,13 +157,13 @@ reorderDraggedItem collection apiaryId targetId after model =
                                 normalizeOrder (\item index -> { item | order = index }) reordered
 
                             merged =
-                                replaceVisibleItems .id visible normalizedVisible model.hives
+                                replaceVisibleItems .id visible normalizedVisible model.data.hives
                         in
                         if reordered == visible then
-                            ( { model | draggedOrderItem = Nothing }, Cmd.none )
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate37 -> { sliceShellUpdate37 | draggedOrderItem = Nothing }) (model)), Cmd.none )
 
                         else
-                            ( { model | hives = merged, draggedOrderItem = Nothing, suppressCardClick = True }
+                            ( (ModelUpdate.updateData (\sliceDataUpdate16 -> { sliceDataUpdate16 | hives = merged }) (ModelUpdate.updateShell (\sliceShellUpdate33 -> { sliceShellUpdate33 | draggedOrderItem = Nothing, suppressCardClick = True }) (model)))
                             , Cmd.batch
                                 [ jsSaveHiveOrders { apiaryId = apiaryId, hives = normalizedVisible }
                                 , trackFeatureUsedCmd "commercial_hives" "reorder_hives"
@@ -170,25 +171,25 @@ reorderDraggedItem collection apiaryId targetId after model =
                             )
 
                     MatingHives ->
-                        if not (List.all (\ulik -> ulik.apiaryId == apiaryId) model.uliki) then
-                            ( { model | draggedOrderItem = Nothing }, Cmd.none )
+                        if not (List.all (\ulik -> ulik.apiaryId == apiaryId) model.data.uliki) then
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate28 -> { sliceShellUpdate28 | draggedOrderItem = Nothing }) (model)), Cmd.none )
 
                         else
                             let
                                 visible =
-                                    List.filter (isUlikVisible model) model.uliki
+                                    List.filter (isUlikVisible model) model.data.uliki
 
                                 reordered =
                                     moveById .id dragged.id targetId after visible
 
                                 merged =
-                                    replaceVisibleItems .id visible reordered model.uliki |> normalizeOrder (\item index -> { item | order = index })
+                                    replaceVisibleItems .id visible reordered model.data.uliki |> normalizeOrder (\item index -> { item | order = index })
                             in
                             if reordered == visible then
-                                ( { model | draggedOrderItem = Nothing }, Cmd.none )
+                                ( (ModelUpdate.updateShell (\sliceShellUpdate22 -> { sliceShellUpdate22 | draggedOrderItem = Nothing }) (model)), Cmd.none )
 
                             else
-                                ( { model | uliki = merged, draggedOrderItem = Nothing, suppressCardClick = True }, jsSaveUlikOrders { apiaryId = apiaryId, uliki = merged } )
+                                ( (ModelUpdate.updateData (\sliceDataUpdate10 -> { sliceDataUpdate10 | uliki = merged }) (ModelUpdate.updateShell (\sliceShellUpdate15 -> { sliceShellUpdate15 | draggedOrderItem = Nothing, suppressCardClick = True }) (model))), jsSaveUlikOrders { apiaryId = apiaryId, uliki = merged } )
 
         Nothing ->
             ( model, Cmd.none )
@@ -196,15 +197,15 @@ reorderDraggedItem collection apiaryId targetId after model =
 
 isUlikVisible : Model -> UlikWeselny -> Bool
 isUlikVisible model ulik =
-    (model.ulikFilter == "all" || ulik.state == model.ulikFilter)
-        && (not model.ulikActionRequiredOnly || not (List.isEmpty (ulikAttentionReasons model.currentDate ulik)))
+    (model.ulikList.ulikFilter == "all" || ulik.state == model.ulikList.ulikFilter)
+        && (not model.ulikList.ulikActionRequiredOnly || not (List.isEmpty (ulikAttentionReasons model.shell.currentDate ulik)))
 
 
 isApiaryVisible : Model -> Apiary -> Bool
 isApiaryVisible model apiary =
-    (model.enablePasieczyskaTowarowe || apiary.apiaryType /= "towarowe")
-        && (model.enableTrutowiska || apiary.apiaryType /= "trutowisko")
-        && (model.apiaryFilter == "all" || apiary.apiaryType == model.apiaryFilter)
+    (model.config.enablePasieczyskaTowarowe || apiary.apiaryType /= "towarowe")
+        && (model.config.enableTrutowiska || apiary.apiaryType /= "trutowisko")
+        && (model.apiaryList.apiaryFilter == "all" || apiary.apiaryType == model.apiaryList.apiaryFilter)
 
 
 findIndex : (a -> Bool) -> List a -> Maybe Int

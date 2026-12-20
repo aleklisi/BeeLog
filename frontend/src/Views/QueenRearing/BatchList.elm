@@ -49,7 +49,7 @@ listView t model =
         [ section (tr "New batch" "Nowa seria")
             [ Ui.actionButton Ui.Primary [ onClick CreatePlannedRearingBatch ] [ text (tr "Create planned batch" "Utwórz zaplanowaną serię") ] ]
         , section (tr "Batches" "Serie hodowlane")
-            [ if List.isEmpty model.queenRearingData.rearingBatches then
+            [ if List.isEmpty model.data.queenRearingData.rearingBatches then
                 p [ attribute "data-testid" "qr-batches-empty" ] [ text (tr "No batches yet." "Brak serii.") ]
 
               else
@@ -61,7 +61,7 @@ listView t model =
                         [ div [ class "flex-1 min-w-[200px]" ]
                             [ Html.input
                                 [ type_ "text"
-                                , value model.queenRearingBatchSearch
+                                , value model.queenRearing.queenRearingBatchSearch
                                 , onInput SetQueenRearingBatchSearch
                                 , placeholder (tr "Search series or hive number…" "Szukaj po numerze serii lub ula…")
                                 , attribute "aria-label" (tr "Search series by number or breeder queen hive" "Szukaj serii po numerze lub ulu matki")
@@ -84,7 +84,7 @@ listView t model =
                                 ]
                                 [ text (tr "Status:" "Status:") ]
                             , select
-                                [ value model.queenRearingBatchStatusFilter
+                                [ value model.queenRearing.queenRearingBatchStatusFilter
                                 , onInput SetQueenRearingBatchStatusFilter
                                 , attribute "aria-label" (tr "Filter by status" "Filtruj według statusu")
                                 , attribute "data-testid" "qr-batches-status-filter"
@@ -116,14 +116,14 @@ listView t model =
                             [ attribute "data-testid" "qr-batches-no-results"
                             , class "p-8 text-center rounded-xl border border-dashed my-4"
                             , style "border-color"
-                                (if model.darkMode then
+                                (if model.shell.darkMode then
                                     "#475569"
 
                                  else
                                     "#cbd5e1"
                                 )
                             , style "background"
-                                (if model.darkMode then
+                                (if model.shell.darkMode then
                                     "rgba(30, 41, 59, 0.4)"
 
                                  else
@@ -133,7 +133,7 @@ listView t model =
                             [ p
                                 [ class "text-base font-medium mb-3"
                                 , style "color"
-                                    (if model.darkMode then
+                                    (if model.shell.darkMode then
                                         "#cbd5e1"
 
                                      else

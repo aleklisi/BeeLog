@@ -1,5 +1,6 @@
 module QueenRearingResourcesTest exposing (suite)
 
+import ModelUpdate
 import Dict
 import Expect
 import Html.Attributes as Attr
@@ -43,17 +44,12 @@ baseModel =
         model =
             Tuple.first (init baseFlags rootUrl)
     in
-    { model
-        | viewState = QueenRearingResourcesView
-        , language = PL
-        , queenRearingData =
-            QR.QueenRearingData
+    (ModelUpdate.updateData (\sliceDataUpdate424 -> { sliceDataUpdate424 | queenRearingData = QR.QueenRearingData
                 [ breederQueen "q1" ]
                 [ colony "s1" 5, colony "s2" 6 ]
                 [ colony "f1" 12 ]
                 [ breedingFrame "fr1" "RF-1" 24 ]
-                []
-    }
+                [] }) (ModelUpdate.updateShell (\sliceShellUpdate929 -> { sliceShellUpdate929 | viewState = QueenRearingResourcesView, language = PL }) (model)))
 
 
 breederQueen : String -> QR.BreederQueen
@@ -106,7 +102,7 @@ suite =
         [ test "defaults to the breeder queens tab on init" <|
             \_ ->
                 Expect.equal QRResourcesTabBreederQueens
-                    (Tuple.first (init baseFlags rootUrl)).queenRearingResourcesTab
+                    (Tuple.first (init baseFlags rootUrl)).queenRearing.queenRearingResourcesTab
         , test "switching tabs updates only the active tab field" <|
             \_ ->
                 let
@@ -117,10 +113,10 @@ suite =
                         update (SetQueenRearingResourcesTab QRResourcesTabFinishers) model
                 in
                 Expect.all
-                    [ \_ -> Expect.equal QRResourcesTabFinishers next.queenRearingResourcesTab
-                    , \_ -> Expect.equal model.activeSettingsTab next.activeSettingsTab
-                    , \_ -> Expect.equal model.queenRearingForm next.queenRearingForm
-                    , \_ -> Expect.equal model.queenRearingData next.queenRearingData
+                    [ \_ -> Expect.equal QRResourcesTabFinishers next.queenRearing.queenRearingResourcesTab
+                    , \_ -> Expect.equal model.settings.activeSettingsTab next.settings.activeSettingsTab
+                    , \_ -> Expect.equal model.queenRearing.queenRearingForm next.queenRearing.queenRearingForm
+                    , \_ -> Expect.equal model.data.queenRearingData next.data.queenRearingData
                     ]
                     ()
         , test "renders four tabs with the breeder queens tab active by default" <|
@@ -194,7 +190,7 @@ suite =
             \_ ->
                 let
                     view =
-                        renderResources { baseModel | queenRearingResourcesTab = QRResourcesTabStarters }
+                        renderResources (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate361 -> { sliceQueenRearingUpdate361 | queenRearingResourcesTab = QRResourcesTabStarters }) (baseModel))
                 in
                 Expect.all
                     [ \_ ->
@@ -222,10 +218,10 @@ suite =
                         Dict.fromList [ ( "starterColonies.hiveNumber", "42" ) ]
 
                     model =
-                        { baseModel | queenRearingForm = draft }
+                        (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate360 -> { sliceQueenRearingUpdate360 | queenRearingForm = draft }) (baseModel))
 
                     ( next, _ ) =
                         update (SetQueenRearingResourcesTab QRResourcesTabFinishers) model
                 in
-                Expect.equal (Just "42") (Dict.get "starterColonies.hiveNumber" next.queenRearingForm)
+                Expect.equal (Just "42") (Dict.get "starterColonies.hiveNumber" next.queenRearing.queenRearingForm)
         ]

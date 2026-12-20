@@ -1,5 +1,6 @@
 module Update.Settings exposing (updateSettings)
 
+import ModelUpdate
 import ModelSync exposing (..)
 import Types.Core exposing (..)
 import Types.Language exposing (Language(..))
@@ -15,13 +16,13 @@ updateSettings msg model =
             Just
                 (let
                     newDarkMode =
-                        not model.darkMode
+                        not model.shell.darkMode
 
                     newModel =
-                        { model | darkMode = newDarkMode }
+                        (ModelUpdate.updateShell (\sliceShellUpdate222 -> { sliceShellUpdate222 | darkMode = newDarkMode }) (model))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -35,10 +36,10 @@ updateSettings msg model =
             Just
                 (let
                     newModel =
-                        refreshTodo { model | language = language }
+                        refreshTodo (ModelUpdate.updateShell (\sliceShellUpdate221 -> { sliceShellUpdate221 | language = language }) (model))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -52,57 +53,49 @@ updateSettings msg model =
             Just
                 (let
                     newEnable =
-                        not model.enableTrutowiska
+                        not model.config.enableTrutowiska
 
                     newFilter =
-                        if not newEnable && model.apiaryFilter == "trutowisko" then
+                        if not newEnable && model.apiaryList.apiaryFilter == "trutowisko" then
                             "all"
 
                         else
-                            model.apiaryFilter
+                            model.apiaryList.apiaryFilter
 
                     disablingCurrent =
-                        not newEnable && (model.viewState == MatingApiariesView || model.previousPrimaryView == Just MatingApiariesView)
+                        not newEnable && (model.shell.viewState == MatingApiariesView || model.shell.previousPrimaryView == Just MatingApiariesView)
 
                     nextView =
                         if disablingCurrent then
-                            if model.enablePasieczyskaTowarowe then
+                            if model.config.enablePasieczyskaTowarowe then
                                 CommercialApiariesView
 
                             else
                                 SettingsView
 
                         else
-                            model.viewState
+                            model.shell.viewState
 
                     fallbackFilter =
-                        if disablingCurrent && model.enablePasieczyskaTowarowe then
+                        if disablingCurrent && model.config.enablePasieczyskaTowarowe then
                             "towarowe"
 
                         else
                             newFilter
 
                     newModel =
-                        { model
-                            | enableTrutowiska = newEnable
-                            , apiaryFilter = fallbackFilter
-                            , viewState = nextView
-                            , previousPrimaryView =
-                                if disablingCurrent then
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate220 -> { sliceConfigUpdate220 | enableTrutowiska = newEnable }) (ModelUpdate.updateShell (\sliceShellUpdate219 -> { sliceShellUpdate219 | viewState = nextView, previousPrimaryView = if disablingCurrent then
                                     Nothing
 
                                 else
-                                    model.previousPrimaryView
-                            , viewHistory =
-                                if newEnable then
-                                    model.viewHistory
+                                    model.shell.previousPrimaryView, viewHistory = if newEnable then
+                                    model.shell.viewHistory
 
                                 else
-                                    []
-                        }
+                                    [] }) ((ModelUpdate.updateApiaryList (\sliceApiaryListUpdate342 -> { sliceApiaryListUpdate342 | apiaryFilter = fallbackFilter }) (model)))))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -116,61 +109,53 @@ updateSettings msg model =
             Just
                 (let
                     newEnable =
-                        not model.enablePasieczyskaTowarowe
+                        not model.config.enablePasieczyskaTowarowe
 
                     newFilter =
-                        if not newEnable && model.apiaryFilter == "towarowe" then
-                            if model.enableTrutowiska then
+                        if not newEnable && model.apiaryList.apiaryFilter == "towarowe" then
+                            if model.config.enableTrutowiska then
                                 "trutowisko"
 
                             else
                                 "all"
 
                         else
-                            model.apiaryFilter
+                            model.apiaryList.apiaryFilter
 
                     disablingCurrent =
-                        not newEnable && (model.viewState == CommercialApiariesView || model.previousPrimaryView == Just CommercialApiariesView)
+                        not newEnable && (model.shell.viewState == CommercialApiariesView || model.shell.previousPrimaryView == Just CommercialApiariesView)
 
                     nextView =
                         if disablingCurrent then
-                            if model.enableTrutowiska then
+                            if model.config.enableTrutowiska then
                                 MatingApiariesView
 
                             else
                                 SettingsView
 
                         else
-                            model.viewState
+                            model.shell.viewState
 
                     fallbackFilter =
-                        if disablingCurrent && model.enableTrutowiska then
+                        if disablingCurrent && model.config.enableTrutowiska then
                             "trutowisko"
 
                         else
                             newFilter
 
                     newModel =
-                        { model
-                            | enablePasieczyskaTowarowe = newEnable
-                            , apiaryFilter = fallbackFilter
-                            , viewState = nextView
-                            , previousPrimaryView =
-                                if disablingCurrent then
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate219 -> { sliceConfigUpdate219 | enablePasieczyskaTowarowe = newEnable }) (ModelUpdate.updateShell (\sliceShellUpdate216 -> { sliceShellUpdate216 | viewState = nextView, previousPrimaryView = if disablingCurrent then
                                     Nothing
 
                                 else
-                                    model.previousPrimaryView
-                            , viewHistory =
-                                if newEnable then
-                                    model.viewHistory
+                                    model.shell.previousPrimaryView, viewHistory = if newEnable then
+                                    model.shell.viewHistory
 
                                 else
-                                    []
-                        }
+                                    [] }) ((ModelUpdate.updateApiaryList (\sliceApiaryListUpdate341 -> { sliceApiaryListUpdate341 | apiaryFilter = fallbackFilter }) (model)))))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -184,60 +169,52 @@ updateSettings msg model =
             Just
                 (let
                     enabled =
-                        not model.enableQueenRearing
+                        not model.config.enableQueenRearing
 
                     disablingCurrent =
-                        not enabled && (model.viewState == QueenRearingView || model.previousPrimaryView == Just QueenRearingView)
+                        not enabled && (model.shell.viewState == QueenRearingView || model.shell.previousPrimaryView == Just QueenRearingView)
 
                     fallback =
                         if disablingCurrent then
-                            if model.enablePasieczyskaTowarowe then
+                            if model.config.enablePasieczyskaTowarowe then
                                 CommercialApiariesView
 
-                            else if model.enableTrutowiska then
+                            else if model.config.enableTrutowiska then
                                 MatingApiariesView
 
                             else
                                 SettingsView
 
                         else
-                            model.viewState
+                            model.shell.viewState
 
                     fallbackFilter =
                         if disablingCurrent then
-                            if model.enablePasieczyskaTowarowe then
+                            if model.config.enablePasieczyskaTowarowe then
                                 "towarowe"
 
-                            else if model.enableTrutowiska then
+                            else if model.config.enableTrutowiska then
                                 "trutowisko"
 
                             else
-                                model.apiaryFilter
+                                model.apiaryList.apiaryFilter
 
                         else
-                            model.apiaryFilter
+                            model.apiaryList.apiaryFilter
 
                     newModel =
-                        { model
-                            | enableQueenRearing = enabled
-                            , viewState = fallback
-                            , apiaryFilter = fallbackFilter
-                            , previousPrimaryView =
-                                if disablingCurrent then
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate217 -> { sliceConfigUpdate217 | enableQueenRearing = enabled }) (ModelUpdate.updateShell (\sliceShellUpdate212 -> { sliceShellUpdate212 | viewState = fallback, previousPrimaryView = if disablingCurrent then
                                     Nothing
 
                                 else
-                                    model.previousPrimaryView
-                            , viewHistory =
-                                if enabled then
-                                    model.viewHistory
+                                    model.shell.previousPrimaryView, viewHistory = if enabled then
+                                    model.shell.viewHistory
 
                                 else
-                                    []
-                        }
+                                    [] }) ((ModelUpdate.updateApiaryList (\sliceApiaryListUpdate339 -> { sliceApiaryListUpdate339 | apiaryFilter = fallbackFilter }) (model)))))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -249,15 +226,15 @@ updateSettings msg model =
 
         ToggleEnableBreedingEvaluation ->
             Just
-                (if not model.enablePasieczyskaTowarowe then
+                (if not model.config.enablePasieczyskaTowarowe then
                     ( model, Cmd.none )
 
                  else
                     let
                         updated =
-                            { model | enableBreedingEvaluation = not model.enableBreedingEvaluation }
+                            (ModelUpdate.updateConfig (\sliceConfigUpdate214 -> { sliceConfigUpdate214 | enableBreedingEvaluation = not model.config.enableBreedingEvaluation }) (model))
                     in
-                    case model.authState of
+                    case model.shell.authState of
                         LoggedIn user ->
                             ( updated, saveSettings user updated )
 
@@ -267,32 +244,26 @@ updateSettings msg model =
 
         ToggleEnablePollenTrapping ->
             Just
-                (if not model.enablePasieczyskaTowarowe then
+                (if not model.config.enablePasieczyskaTowarowe then
                     ( model, Cmd.none )
 
                  else
                     let
                         newEnable =
-                            not model.enablePollenTrapping
+                            not model.config.enablePollenTrapping
 
                         updated =
-                            { model
-                                | enablePollenTrapping = newEnable
-                                , pollenSelectedHiveId =
-                                    if newEnable then
-                                        model.pollenSelectedHiveId
+                            (ModelUpdate.updateConfig (\sliceConfigUpdate210 -> { sliceConfigUpdate210 | enablePollenTrapping = newEnable }) ((ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate194 -> { sliceCommercialHiveUpdate194 | pollenSelectedHiveId = if newEnable then
+                                        model.commercialHive.pollenSelectedHiveId
 
                                     else
-                                        Nothing
-                                , commercialHiveSubView =
-                                    if not newEnable && model.commercialHiveSubView == CHSubViewPollen then
+                                        Nothing, commercialHiveSubView = if not newEnable && model.commercialHive.commercialHiveSubView == CHSubViewPollen then
                                         CHSubViewHives
 
                                     else
-                                        model.commercialHiveSubView
-                            }
+                                        model.commercialHive.commercialHiveSubView }) (model))))
                     in
-                    case model.authState of
+                    case model.shell.authState of
                         LoggedIn user ->
                             ( refreshTodo updated, saveSettings user updated )
 
@@ -302,15 +273,15 @@ updateSettings msg model =
 
         ToggleMainMenu ->
             Just
-                ( { model | menuExpanded = not model.menuExpanded }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate197 -> { sliceShellUpdate197 | menuExpanded = not model.shell.menuExpanded }) (model)), Cmd.none )
 
         SwitchSettingsTab tab ->
             Just
-                ( { model | activeSettingsTab = tab }, Cmd.none )
+                ( (ModelUpdate.updateSettings (\sliceSettingsUpdate179 -> { sliceSettingsUpdate179 | activeSettingsTab = tab }) (model)), Cmd.none )
 
         ToggleHiveSection section ->
             Just
-                ( { model | expandedHiveSections = toggleHiveSection section model.expandedHiveSections }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate191 -> { sliceShellUpdate191 | expandedHiveSections = toggleHiveSection section model.shell.expandedHiveSections }) (model)), Cmd.none )
 
         UpdateQueenSetting setting raw ->
             Just
@@ -323,30 +294,30 @@ updateSettings msg model =
                             candidate =
                                 case setting of
                                     "graft" ->
-                                        { model | defaultGraftCount = Basics.max 1 parsed }
+                                        (ModelUpdate.updateConfig (\sliceConfigUpdate195 -> { sliceConfigUpdate195 | defaultGraftCount = Basics.max 1 parsed }) (model))
 
                                     "starter" ->
-                                        { model | starterDurationDays = clamp 1 10 parsed }
+                                        (ModelUpdate.updateConfig (\sliceConfigUpdate189 -> { sliceConfigUpdate189 | starterDurationDays = clamp 1 10 parsed }) (model))
 
                                     "isolation" ->
-                                        { model | isolationDay = parsed }
+                                        (ModelUpdate.updateConfig (\sliceConfigUpdate182 -> { sliceConfigUpdate182 | isolationDay = parsed }) (model))
 
                                     _ ->
-                                        { model | emergenceDay = parsed }
+                                        (ModelUpdate.updateConfig (\sliceConfigUpdate174 -> { sliceConfigUpdate174 | emergenceDay = parsed }) (model))
 
                             valid =
-                                candidate.isolationDay > candidate.starterDurationDays && candidate.emergenceDay >= candidate.isolationDay
+                                candidate.config.isolationDay > candidate.config.starterDurationDays && candidate.config.emergenceDay >= candidate.config.isolationDay
 
                             newModel =
                                 if valid then
                                     candidate
 
                                 else
-                                    { candidate | errorMessage = Just "Isolation must follow starter transfer and emergence must not precede isolation." }
+                                    ModelUpdate.updateShell (\slice -> { slice | errorMessage = Just "Isolation must follow starter transfer and emergence must not precede isolation." }) candidate
 
                             cmd =
                                 if valid then
-                                    case model.authState of
+                                    case model.shell.authState of
                                         LoggedIn user ->
                                             saveSettings user newModel
 
@@ -361,7 +332,7 @@ updateSettings msg model =
 
         UpdateVarroaThresholdDraft month method_ level text ->
             Just
-                (if model.enableVarroaMonitoring && model.enablePasieczyskaTowarowe then
+                (if model.config.enableVarroaMonitoring && model.config.enablePasieczyskaTowarowe then
                     let
                         updatedDraft =
                             List.map
@@ -386,9 +357,9 @@ updateSettings msg model =
                                             _ ->
                                                 row
                                 )
-                                model.varroaThresholdDraft
+                                model.settings.varroaThresholdDraft
                     in
-                    ( { model | varroaThresholdDraft = updatedDraft, varroaThresholdError = Nothing, varroaThresholdNotice = Nothing }, Cmd.none )
+                    ( (ModelUpdate.updateSettings (\sliceSettingsUpdate178 -> { sliceSettingsUpdate178 | varroaThresholdDraft = updatedDraft, varroaThresholdError = Nothing, varroaThresholdNotice = Nothing }) (model)), Cmd.none )
 
                  else
                     ( model, Cmd.none )
@@ -398,23 +369,19 @@ updateSettings msg model =
             Just
                 (let
                     newExpanded =
-                        if List.member method_ model.varroaThresholdTablesExpanded then
-                            List.filter (\m -> m /= method_) model.varroaThresholdTablesExpanded
+                        if List.member method_ model.settings.varroaThresholdTablesExpanded then
+                            List.filter (\m -> m /= method_) model.settings.varroaThresholdTablesExpanded
 
                         else
-                            method_ :: model.varroaThresholdTablesExpanded
+                            method_ :: model.settings.varroaThresholdTablesExpanded
                  in
-                 ( { model | varroaThresholdTablesExpanded = newExpanded }, Cmd.none )
+                 ( (ModelUpdate.updateSettings (\sliceSettingsUpdate176 -> { sliceSettingsUpdate176 | varroaThresholdTablesExpanded = newExpanded }) (model)), Cmd.none )
                 )
 
         RestoreDefaultVarroaThresholds ->
             Just
-                (if model.enableVarroaMonitoring && model.enablePasieczyskaTowarowe then
-                    ( { model
-                        | varroaThresholdDraft = VarroaThresholds.draftFromThresholds (model.language == EN) VarroaThresholds.defaults
-                        , varroaThresholdError = Nothing
-                        , varroaThresholdNotice = Nothing
-                      }
+                (if model.config.enableVarroaMonitoring && model.config.enablePasieczyskaTowarowe then
+                    ( (ModelUpdate.updateSettings (\sliceSettingsUpdate173 -> { sliceSettingsUpdate173 | varroaThresholdDraft = VarroaThresholds.draftFromThresholds (model.shell.language == EN) VarroaThresholds.defaults, varroaThresholdError = Nothing, varroaThresholdNotice = Nothing }) (model))
                     , Cmd.none
                     )
 
@@ -424,41 +391,30 @@ updateSettings msg model =
 
         SaveVarroaThresholds ->
             Just
-                (if not (model.enableVarroaMonitoring && model.enablePasieczyskaTowarowe) then
+                (if not (model.config.enableVarroaMonitoring && model.config.enablePasieczyskaTowarowe) then
                     ( model, Cmd.none )
 
                  else
-                    case VarroaThresholds.thresholdsFromDraft model.varroaThresholdDraft of
+                    case VarroaThresholds.thresholdsFromDraft model.settings.varroaThresholdDraft of
                         Err _ ->
-                            ( { model
-                                | varroaThresholdError = Just "Nieprawidłowe wartości progów. Popraw pola oznaczone na czerwono i zapisz ponownie."
-                                , varroaThresholdNotice = Nothing
-                              }
+                            ( (ModelUpdate.updateSettings (\sliceSettingsUpdate169 -> { sliceSettingsUpdate169 | varroaThresholdError = Just "Nieprawidłowe wartości progów. Popraw pola oznaczone na czerwono i zapisz ponownie.", varroaThresholdNotice = Nothing }) (model))
                             , Cmd.none
                             )
 
                         Ok parsed ->
                             case VarroaThresholds.validate parsed of
                                 Err _ ->
-                                    ( { model
-                                        | varroaThresholdError = Just "Nieprawidłowe wartości progów. Popraw pola oznaczone na czerwono i zapisz ponownie."
-                                        , varroaThresholdNotice = Nothing
-                                      }
+                                    ( (ModelUpdate.updateSettings (\sliceSettingsUpdate164 -> { sliceSettingsUpdate164 | varroaThresholdError = Just "Nieprawidłowe wartości progów. Popraw pola oznaczone na czerwono i zapisz ponownie.", varroaThresholdNotice = Nothing }) (model))
                                     , Cmd.none
                                     )
 
                                 Ok valid ->
                                     let
                                         newModel =
-                                            { model
-                                                | varroaThresholds = valid
-                                                , varroaThresholdDraft = VarroaThresholds.draftFromThresholds (model.language == EN) valid
-                                                , varroaThresholdError = Nothing
-                                                , varroaThresholdNotice = Just "Zapisano progi."
-                                            }
+                                            (ModelUpdate.updateConfig (\sliceConfigUpdate165 -> { sliceConfigUpdate165 | varroaThresholds = valid }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate158 -> { sliceSettingsUpdate158 | varroaThresholdDraft = VarroaThresholds.draftFromThresholds (model.shell.language == EN) valid, varroaThresholdError = Nothing, varroaThresholdNotice = Just "Zapisano progi." }) (model))))
 
                                         cmd =
-                                            case model.authState of
+                                            case model.shell.authState of
                                                 LoggedIn user ->
                                                     saveSettings user newModel
 
@@ -472,39 +428,29 @@ updateSettings msg model =
             Just
                 (let
                     newEnable =
-                        not model.enableVarroaMonitoring
+                        not model.config.enableVarroaMonitoring
 
                     newModel =
-                        { model
-                            | enableVarroaMonitoring = newEnable
-                            , commercialHiveSubView =
-                                if not newEnable && model.commercialHiveSubView == CHSubViewVarroa then
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate155 -> { sliceConfigUpdate155 | enableVarroaMonitoring = newEnable }) ((ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate186 -> { sliceCommercialHiveUpdate186 | commercialHiveSubView = if not newEnable && model.commercialHive.commercialHiveSubView == CHSubViewVarroa then
                                     CHSubViewHives
 
                                 else
-                                    model.commercialHiveSubView
-                            , varroaSelectedHiveId =
-                                if not newEnable then
+                                    model.commercialHive.commercialHiveSubView, varroaSelectedHiveId = if not newEnable then
                                     Nothing
 
                                 else
-                                    model.varroaSelectedHiveId
-                            , varroaChartDateFrom =
-                                if not newEnable then
+                                    model.commercialHive.varroaSelectedHiveId, varroaChartDateFrom = if not newEnable then
                                     ""
 
                                 else
-                                    model.varroaChartDateFrom
-                            , varroaChartDateTo =
-                                if not newEnable then
+                                    model.commercialHive.varroaChartDateFrom, varroaChartDateTo = if not newEnable then
                                     ""
 
                                 else
-                                    model.varroaChartDateTo
-                        }
+                                    model.commercialHive.varroaChartDateTo }) (model))))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -516,20 +462,20 @@ updateSettings msg model =
 
         UpdateNewFrameTypeInput val ->
             Just
-                ( { model | newFrameTypeInput = val }, Cmd.none )
+                ( (ModelUpdate.updateSettings (\sliceSettingsUpdate144 -> { sliceSettingsUpdate144 | newFrameTypeInput = val }) (model)), Cmd.none )
 
         AddFrameType ft ->
             Just
-                (if String.trim ft /= "" && not (List.member (String.trim ft) model.frameTypes) then
+                (if String.trim ft /= "" && not (List.member (String.trim ft) model.config.frameTypes) then
                     let
                         updated =
-                            model.frameTypes ++ [ String.trim ft ]
+                            model.config.frameTypes ++ [ String.trim ft ]
 
                         newModel =
-                            { model | frameTypes = updated, newFrameTypeInput = "" }
+                            (ModelUpdate.updateConfig (\sliceConfigUpdate144 -> { sliceConfigUpdate144 | frameTypes = updated }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate136 -> { sliceSettingsUpdate136 | newFrameTypeInput = "" }) (model))))
 
                         cmd =
-                            case model.authState of
+                            case model.shell.authState of
                                 LoggedIn user ->
                                     saveSettings user newModel
 
@@ -539,20 +485,20 @@ updateSettings msg model =
                     ( newModel, cmd )
 
                  else
-                    ( { model | newFrameTypeInput = "" }, Cmd.none )
+                    ( (ModelUpdate.updateSettings (\sliceSettingsUpdate127 -> { sliceSettingsUpdate127 | newFrameTypeInput = "" }) (model)), Cmd.none )
                 )
 
         RemoveFrameType ft ->
             Just
                 (let
                     updated =
-                        List.filter (\x -> x /= ft) model.frameTypes
+                        List.filter (\x -> x /= ft) model.config.frameTypes
 
                     newModel =
-                        { model | frameTypes = updated }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate132 -> { sliceConfigUpdate132 | frameTypes = updated }) (model))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -564,20 +510,20 @@ updateSettings msg model =
 
         UpdateNewUlikTypeInput val ->
             Just
-                ( { model | newUlikTypeInput = val }, Cmd.none )
+                ( (ModelUpdate.updateSettings (\sliceSettingsUpdate117 -> { sliceSettingsUpdate117 | newUlikTypeInput = val }) (model)), Cmd.none )
 
         AddUlikType ut ->
             Just
-                (if String.trim ut /= "" && not (List.any (\t -> t.name == String.trim ut) model.ulikTypes) then
+                (if String.trim ut /= "" && not (List.any (\t -> t.name == String.trim ut) model.config.ulikTypes) then
                     let
                         updated =
-                            model.ulikTypes ++ [ { name = String.trim ut, chambers = 1 } ]
+                            model.config.ulikTypes ++ [ { name = String.trim ut, chambers = 1 } ]
 
                         newModel =
-                            { model | ulikTypes = updated, newUlikTypeInput = "" }
+                            (ModelUpdate.updateConfig (\sliceConfigUpdate119 -> { sliceConfigUpdate119 | ulikTypes = updated }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate106 -> { sliceSettingsUpdate106 | newUlikTypeInput = "" }) (model))))
 
                         cmd =
-                            case model.authState of
+                            case model.shell.authState of
                                 LoggedIn user ->
                                     saveSettings user newModel
 
@@ -587,20 +533,20 @@ updateSettings msg model =
                     ( newModel, cmd )
 
                  else
-                    ( { model | newUlikTypeInput = "" }, Cmd.none )
+                    ( (ModelUpdate.updateSettings (\sliceSettingsUpdate94 -> { sliceSettingsUpdate94 | newUlikTypeInput = "" }) (model)), Cmd.none )
                 )
 
         RemoveUlikType ut ->
             Just
                 (let
                     updated =
-                        List.filter (\x -> x.name /= ut) model.ulikTypes
+                        List.filter (\x -> x.name /= ut) model.config.ulikTypes
 
                     newModel =
-                        { model | ulikTypes = updated }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate105 -> { sliceConfigUpdate105 | ulikTypes = updated }) (model))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -612,20 +558,20 @@ updateSettings msg model =
 
         UpdateNewBreedLineInput val ->
             Just
-                ( { model | newBreedLineInput = val }, Cmd.none )
+                ( (ModelUpdate.updateSettings (\sliceSettingsUpdate81 -> { sliceSettingsUpdate81 | newBreedLineInput = val }) (model)), Cmd.none )
 
         AddBreedLine bl ->
             Just
-                (if String.trim bl /= "" && not (List.member (String.trim bl) model.breedLines) then
+                (if String.trim bl /= "" && not (List.member (String.trim bl) model.config.breedLines) then
                     let
                         updated =
-                            model.breedLines ++ [ String.trim bl ]
+                            model.config.breedLines ++ [ String.trim bl ]
 
                         newModel =
-                            { model | breedLines = updated, newBreedLineInput = "" }
+                            (ModelUpdate.updateConfig (\sliceConfigUpdate90 -> { sliceConfigUpdate90 | breedLines = updated }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate67 -> { sliceSettingsUpdate67 | newBreedLineInput = "" }) (model))))
 
                         cmd =
-                            case model.authState of
+                            case model.shell.authState of
                                 LoggedIn user ->
                                     saveSettings user newModel
 
@@ -635,20 +581,20 @@ updateSettings msg model =
                     ( newModel, cmd )
 
                  else
-                    ( { model | newBreedLineInput = "" }, Cmd.none )
+                    ( (ModelUpdate.updateSettings (\sliceSettingsUpdate52 -> { sliceSettingsUpdate52 | newBreedLineInput = "" }) (model)), Cmd.none )
                 )
 
         RemoveBreedLine bl ->
             Just
                 (let
                     updated =
-                        List.filter (\x -> x /= bl) model.breedLines
+                        List.filter (\x -> x /= bl) model.config.breedLines
 
                     newModel =
-                        { model | breedLines = updated }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate74 -> { sliceConfigUpdate74 | breedLines = updated }) (model))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -674,13 +620,13 @@ updateSettings msg model =
                                     n
 
                             Nothing ->
-                                model.hatchingToMatingDays
+                                model.config.hatchingToMatingDays
 
                     newModel =
-                        { model | hatchingToMatingDays = val }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate57 -> { sliceConfigUpdate57 | hatchingToMatingDays = val }) (model))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -706,13 +652,13 @@ updateSettings msg model =
                                     n
 
                             Nothing ->
-                                model.maxUlikHistoryLimit
+                                model.config.maxUlikHistoryLimit
 
                     newModel =
-                        { model | maxUlikHistoryLimit = val }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate39 -> { sliceConfigUpdate39 | maxUlikHistoryLimit = val }) (model))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 
@@ -739,13 +685,13 @@ updateSettings msg model =
                                 else
                                     ut
                             )
-                            model.ulikTypes
+                            model.config.ulikTypes
 
                     newModel =
-                        { model | ulikTypes = updated }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate20 -> { sliceConfigUpdate20 | ulikTypes = updated }) (model))
 
                     cmd =
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn user ->
                                 saveSettings user newModel
 

@@ -1,5 +1,6 @@
 module Hive.Korpus exposing (addKorpusAbove, addKorpusBelow, addKorpusBetween, createKorpus, insertKorpusBefore, insertKorpusAfter, moveKorpusBefore, moveKorpusAfter, deleteKorpus, toggleKorpusQueen, toggleKorpusExcluder, toggleKorpusFoil, toggleKorpusEntrance, updateKorpusyForHive)
 
+import ModelUpdate
 import Json.Encode as Encode
 import List exposing (..)
 import Maybe exposing (..)
@@ -21,19 +22,19 @@ updateKorpusyForHive apiaryId hiveId newKorpusy model =
                     else
                         h
                 )
-                model.hives
+                model.data.hives
 
         updatedHive =
             List.head (List.filter (\h -> h.id == hiveId) updatedHives)
     in
     case updatedHive of
         Just h ->
-            ( refreshTodo { model | hives = updatedHives, apiaries = syncApiaryContents { model | hives = updatedHives }, performanceCacheKey = "" }
+            ( refreshTodo (ModelUpdate.updateData (\sliceDataUpdate355 -> { sliceDataUpdate355 | hives = updatedHives, apiaries = syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate354 -> { sliceDataUpdate354 | hives = updatedHives }) (model)) }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate167 -> { slicePerformanceUpdate167 | performanceCacheKey = "" }) (model))))
             , jsUpdateHiveFull { apiaryId = apiaryId, hiveId = hiveId, fields = Encode.object [ ( "korpusy", encodeKorpusy h.korpusy ) ] }
             )
 
         Nothing ->
-            ( { model | hives = updatedHives, apiaries = syncApiaryContents { model | hives = updatedHives }, performanceCacheKey = "" }, Cmd.none )
+            ( (ModelUpdate.updateData (\sliceDataUpdate353 -> { sliceDataUpdate353 | hives = updatedHives, apiaries = syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate351 -> { sliceDataUpdate351 | hives = updatedHives }) (model)) }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate166 -> { slicePerformanceUpdate166 | performanceCacheKey = "" }) (model)))), Cmd.none )
 
 
 toggleKorpusEntrance : String -> List Korpus -> List Korpus

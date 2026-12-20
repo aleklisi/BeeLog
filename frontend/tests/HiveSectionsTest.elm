@@ -1,5 +1,6 @@
 module HiveSectionsTest exposing (suite)
 
+import ModelUpdate
 import Dict
 import Expect
 import Hive.DetailTabs as DetailTabs
@@ -129,14 +130,7 @@ baseModel =
         model =
             Tuple.first (init baseFlags rootUrl)
     in
-    { model
-        | currentDate = "2026-06-10"
-        , authState = LoggedIn baseUser
-        , language = PL
-        , hives = [ baseHive ]
-        , apiaries = [ baseApiary ]
-        , viewState = HiveDetailView hiveInfo
-    }
+    (ModelUpdate.updateData (\sliceDataUpdate423 -> { sliceDataUpdate423 | hives = [ baseHive ], apiaries = [ baseApiary ] }) (ModelUpdate.updateShell (\sliceShellUpdate928 -> { sliceShellUpdate928 | currentDate = "2026-06-10", authState = LoggedIn baseUser, language = PL, viewState = HiveDetailView hiveInfo }) (model)))
 
 
 sampleNote : String -> String -> Int -> List String -> Note
@@ -175,10 +169,7 @@ suite =
                 \_ ->
                     let
                         model =
-                            { baseModel
-                                | enableVarroaMonitoring = True
-                                , enableBreedingEvaluation = True
-                            }
+                            (ModelUpdate.updateConfig (\sliceConfigUpdate496 -> { sliceConfigUpdate496 | enableVarroaMonitoring = True, enableBreedingEvaluation = True }) (baseModel))
 
                         hive =
                             { baseHive
@@ -208,7 +199,7 @@ suite =
                 \_ ->
                     let
                         model =
-                            { baseModel | apiaries = [ { baseApiary | pollenTrappingEnabled = False } ] }
+                            (ModelUpdate.updateData (\sliceDataUpdate421 -> { sliceDataUpdate421 | apiaries = [ { baseApiary | pollenTrappingEnabled = False } ] }) (baseModel))
 
                         hive =
                             { baseHive | pollenTrap = "dennicowy" }
@@ -219,18 +210,18 @@ suite =
                                 (List.member PollenTab (DetailTabs.availableHiveDetailTabs model hive))
                         , \_ ->
                             Expect.equal StateTab
-                                (DetailTabs.effectiveHiveDetailTab { model | hiveDetailTab = PollenTab } hive)
+                                (DetailTabs.effectiveHiveDetailTab (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate591 -> { sliceHiveDetailUpdate591 | hiveDetailTab = PollenTab }) (model)) hive)
                         ]
                         ()
             , test "falls back to StateTab when active conditional tab is no longer available" <|
                 \_ ->
                     Expect.equal StateTab
-                        (DetailTabs.effectiveHiveDetailTab { baseModel | hiveDetailTab = WorkFrameTab } baseHive)
+                        (DetailTabs.effectiveHiveDetailTab (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate590 -> { sliceHiveDetailUpdate590 | hiveDetailTab = WorkFrameTab }) (baseModel)) baseHive)
             , test "keeps active tab when available" <|
                 \_ ->
                     Expect.equal WorkFrameTab
                         (DetailTabs.effectiveHiveDetailTab
-                            { baseModel | hiveDetailTab = WorkFrameTab }
+                            (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate588 -> { sliceHiveDetailUpdate588 | hiveDetailTab = WorkFrameTab }) (baseModel))
                             { baseHive | usesWorkFrame = True }
                         )
             ]
@@ -308,15 +299,11 @@ suite =
                 \_ ->
                     let
                         queenQuery =
-                            renderHiveDetail PL { baseModel | hiveDetailTab = QueenTab }
+                            renderHiveDetail PL (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate585 -> { sliceHiveDetailUpdate585 | hiveDetailTab = QueenTab }) (baseModel))
 
                         settingsQuery =
                             renderHiveDetail PL
-                                { baseModel
-                                    | hiveDetailTab = SettingsTab
-                                    , enableVarroaMonitoring = True
-                                    , enableBreedingEvaluation = True
-                                }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate494 -> { sliceConfigUpdate494 | enableVarroaMonitoring = True, enableBreedingEvaluation = True }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate581 -> { sliceHiveDetailUpdate581 | hiveDetailTab = SettingsTab }) (baseModel))))
                     in
                     Expect.all
                         [ \_ ->
@@ -347,10 +334,10 @@ suite =
                             { baseHive | pollenTrap = "dennicowy" }
 
                         plQuery =
-                            renderHiveDetail PL { baseModel | hives = [ hive ], hiveDetailTab = PollenTab }
+                            renderHiveDetail PL (ModelUpdate.updateData (\sliceDataUpdate417 -> { sliceDataUpdate417 | hives = [ hive ] }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate576 -> { sliceHiveDetailUpdate576 | hiveDetailTab = PollenTab }) (baseModel))))
 
                         enQuery =
-                            renderHiveDetail EN { baseModel | language = EN, hives = [ hive ], hiveDetailTab = PollenTab }
+                            renderHiveDetail EN (ModelUpdate.updateData (\sliceDataUpdate414 -> { sliceDataUpdate414 | hives = [ hive ] }) (ModelUpdate.updateShell (\sliceShellUpdate923 -> { sliceShellUpdate923 | language = EN }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate570 -> { sliceHiveDetailUpdate570 | hiveDetailTab = PollenTab }) (baseModel)))))
                     in
                     Expect.all
                         [ \_ ->
@@ -387,34 +374,15 @@ suite =
 
                         emptyQuery =
                             renderHiveDetail PL
-                                { baseModel
-                                    | hives = [ hive ]
-                                    , hiveDetailTab = WorkFrameTab
-                                    , hiveSpecialNotesHiveId = "h1"
-                                    , hiveSpecialNotesKind = Just WorkFrameTab
-                                    , hiveSpecialNotesStatus = SpecialNotesLoaded []
-                                }
+                                (ModelUpdate.updateData (\sliceDataUpdate410 -> { sliceDataUpdate410 | hives = [ hive ] }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate563 -> { sliceHiveDetailUpdate563 | hiveDetailTab = WorkFrameTab, hiveSpecialNotesHiveId = "h1", hiveSpecialNotesKind = Just WorkFrameTab, hiveSpecialNotesStatus = SpecialNotesLoaded [] }) (baseModel))))
 
                         errorQuery =
                             renderHiveDetail PL
-                                { baseModel
-                                    | hives = [ hive ]
-                                    , hiveDetailTab = WorkFrameTab
-                                    , hiveSpecialNotesHiveId = "h1"
-                                    , hiveSpecialNotesKind = Just WorkFrameTab
-                                    , hiveSpecialNotesStatus = SpecialNotesFailed "boom"
-                                }
+                                (ModelUpdate.updateData (\sliceDataUpdate405 -> { sliceDataUpdate405 | hives = [ hive ] }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate555 -> { sliceHiveDetailUpdate555 | hiveDetailTab = WorkFrameTab, hiveSpecialNotesHiveId = "h1", hiveSpecialNotesKind = Just WorkFrameTab, hiveSpecialNotesStatus = SpecialNotesFailed "boom" }) (baseModel))))
 
                         loadedQuery =
                             renderHiveDetail PL
-                                { baseModel
-                                    | hives = [ hive ]
-                                    , hiveDetailTab = WorkFrameTab
-                                    , hiveSpecialNotesHiveId = "h1"
-                                    , hiveSpecialNotesKind = Just WorkFrameTab
-                                    , hiveSpecialNotesStatus =
-                                        SpecialNotesLoaded [ sampleNote "wf-1" "Wycięcie sekcji 1" 500 [ workFrameTag ] ]
-                                }
+                                (ModelUpdate.updateData (\sliceDataUpdate399 -> { sliceDataUpdate399 | hives = [ hive ] }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate546 -> { sliceHiveDetailUpdate546 | hiveDetailTab = WorkFrameTab, hiveSpecialNotesHiveId = "h1", hiveSpecialNotesKind = Just WorkFrameTab, hiveSpecialNotesStatus = SpecialNotesLoaded [ sampleNote "wf-1" "Wycięcie sekcji 1" 500 [ workFrameTag ] ] }) (baseModel))))
                     in
                     Expect.all
                         [ \_ ->
@@ -442,9 +410,9 @@ suite =
                                 |> Maybe.withDefault ( baseModel, Cmd.none )
                     in
                     Expect.all
-                        [ \_ -> Expect.equal QueenTab updated.hiveDetailTab
+                        [ \_ -> Expect.equal QueenTab updated.hiveDetail.hiveDetailTab
                         , \_ -> Expect.equal Cmd.none cmd
-                        , \_ -> Expect.equal SpecialNotesNotLoaded updated.hiveSpecialNotesStatus
+                        , \_ -> Expect.equal SpecialNotesNotLoaded updated.hiveDetail.hiveSpecialNotesStatus
                         ]
                         ()
             , test "switching to special tab sets SpecialNotesLoading and ignores mismatched responses" <|
@@ -471,50 +439,35 @@ suite =
                                 |> Maybe.withDefault ( afterMismatch, Cmd.none )
                     in
                     Expect.all
-                        [ \_ -> Expect.equal SpecialNotesLoading loadingModel.hiveSpecialNotesStatus
-                        , \_ -> Expect.equal SpecialNotesLoading afterMismatch.hiveSpecialNotesStatus
-                        , \_ -> Expect.equal (SpecialNotesLoaded []) afterMatch.hiveSpecialNotesStatus
+                        [ \_ -> Expect.equal SpecialNotesLoading loadingModel.hiveDetail.hiveSpecialNotesStatus
+                        , \_ -> Expect.equal SpecialNotesLoading afterMismatch.hiveDetail.hiveSpecialNotesStatus
+                        , \_ -> Expect.equal (SpecialNotesLoaded []) afterMatch.hiveDetail.hiveSpecialNotesStatus
                         ]
                         ()
             , test "saving a special note on the active tab triggers SpecialNotesLoading to refresh" <|
                 \_ ->
                     let
                         wfModel =
-                            { baseModel
-                                | hiveDetailTab = WorkFrameTab
-                                , hiveSpecialNotesHiveId = "h1"
-                                , hiveSpecialNotesKind = Just WorkFrameTab
-                                , hiveSpecialNotesStatus = SpecialNotesLoaded []
-                            }
+                            (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate536 -> { sliceHiveDetailUpdate536 | hiveDetailTab = WorkFrameTab, hiveSpecialNotesHiveId = "h1", hiveSpecialNotesKind = Just WorkFrameTab, hiveSpecialNotesStatus = SpecialNotesLoaded [] }) (baseModel))
 
                         ( afterWf, _ ) =
                             updateNotes (WorkFrameCutSaved { apiaryId = "a1", hiveId = "h1", section = 1, cutDate = "2026-06-10" }) wfModel
                                 |> Maybe.withDefault ( wfModel, Cmd.none )
 
                         evalModel =
-                            { baseModel
-                                | hiveDetailTab = EvaluationTab
-                                , hiveSpecialNotesHiveId = "h1"
-                                , hiveSpecialNotesKind = Just EvaluationTab
-                                , hiveSpecialNotesStatus = SpecialNotesLoaded []
-                            }
+                            (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate525 -> { sliceHiveDetailUpdate525 | hiveDetailTab = EvaluationTab, hiveSpecialNotesHiveId = "h1", hiveSpecialNotesKind = Just EvaluationTab, hiveSpecialNotesStatus = SpecialNotesLoaded [] }) (baseModel))
 
                         ( afterEval, _ ) =
                             updateBreedingEvaluation (BreedingEvaluationSaved { apiaryId = "a1", hiveId = "h1" }) evalModel
                                 |> Maybe.withDefault ( evalModel, Cmd.none )
 
                         varroaModel =
-                            { baseModel
-                                | hiveDetailTab = VarroaTab
-                                , hiveSpecialNotesHiveId = "h1"
-                                , hiveSpecialNotesKind = Just VarroaTab
-                                , hiveSpecialNotesStatus = SpecialNotesLoaded []
-                            }
+                            (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate513 -> { sliceHiveDetailUpdate513 | hiveDetailTab = VarroaTab, hiveSpecialNotesHiveId = "h1", hiveSpecialNotesKind = Just VarroaTab, hiveSpecialNotesStatus = SpecialNotesLoaded [] }) (baseModel))
 
                     in
                     Expect.all
-                        [ \_ -> Expect.equal SpecialNotesLoading afterWf.hiveSpecialNotesStatus
-                        , \_ -> Expect.equal SpecialNotesLoading afterEval.hiveSpecialNotesStatus
+                        [ \_ -> Expect.equal SpecialNotesLoading afterWf.hiveDetail.hiveSpecialNotesStatus
+                        , \_ -> Expect.equal SpecialNotesLoading afterEval.hiveDetail.hiveSpecialNotesStatus
                         ]
                         ()
             , test "navigating to HiveDetailView resets hiveDetailTab to StateTab" <|
@@ -523,8 +476,8 @@ suite =
                         ( navigated, _ ) =
                             applyNavigation KeepHistory
                                 (HiveDetailView hiveInfo)
-                                { baseModel | hiveDetailTab = QueenTab }
+                                (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate500 -> { sliceHiveDetailUpdate500 | hiveDetailTab = QueenTab }) (baseModel))
                     in
-                    Expect.equal StateTab navigated.hiveDetailTab
+                    Expect.equal StateTab navigated.hiveDetail.hiveDetailTab
             ]
         ]

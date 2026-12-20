@@ -42,18 +42,18 @@ hiveListView : CommercialHivesTranslations -> User -> { apiaryId : String, apiar
 hiveListView t user info model =
     let
         pollenEnabled =
-            PollenAlert.enabledForApiaryId model.apiaries info.apiaryId
+            PollenAlert.enabledForApiaryId model.data.apiaries info.apiaryId
     in
     div []
         [ Ui.pageHeader
             [ Ui.backButton [] (NavigateBack ApiariesView) t.back
-            , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" (if model.darkMode then "#ffffff" else "inherit") ] [ text (t.localize "Pasieka: " ++ info.apiaryName) ]
+            , h2 [ class "text-2xl font-bold", style "margin" "0", style "color" (if model.shell.darkMode then "#ffffff" else "inherit") ] [ text (t.localize "Pasieka: " ++ info.apiaryName) ]
             ]
             [ Ui.actionButton Ui.Primary [ onClick OpenNewHiveModal ] [ text t.addHive ] ]
         , div [ style "display" "flex", style "flex-direction" "column", style "gap" "15px" ]
-            [ div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "border-bottom" "1px solid", style "border-color" (if model.darkMode then "#333" else "#ddd"), style "padding-bottom" "8px", style "margin-bottom" "8px" ]
+            [ div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "border-bottom" "1px solid", style "border-color" (if model.shell.darkMode then "#333" else "#ddd"), style "padding-bottom" "8px", style "margin-bottom" "8px" ]
                 [ subviewTab t model info.apiaryId "commercial-hive-view-hives" CHSubViewHives (t.localize "Ule")
-                , if model.enableVarroaMonitoring then
+                , if model.config.enableVarroaMonitoring then
                     subviewTab t model info.apiaryId "commercial-hive-view-varroa" CHSubViewVarroa (t.localize "Monitorowanie warrozy")
 
                   else
@@ -66,12 +66,12 @@ hiveListView t user info model =
                 , subviewTab t model info.apiaryId "commercial-hive-view-settings" CHSubViewSettings t.settings
                 , subviewTab t model info.apiaryId "commercial-hive-view-zbor" CHSubViewZbor t.zbior
                 ]
-            , case model.commercialHiveSubView of
+            , case model.commercialHive.commercialHiveSubView of
                 CHSubViewHives ->
                     div []
-                        (List.map (hiveCardView t info.apiaryId model) (List.filter (\hive -> hive.apiaryId == info.apiaryId) model.hives)
+                        (List.map (hiveCardView t info.apiaryId model) (List.filter (\hive -> hive.apiaryId == info.apiaryId) model.data.hives)
                         ++
-                        [ if model.hivesHasMore then
+                        [ if model.data.hivesHasMore then
                             div [ style "display" "flex", style "justify-content" "center", style "margin-top" "15px" ]
                                 [ Ui.actionButton Ui.Secondary [ onClick LoadMoreHives, attribute "data-testid" "load-more-hives" ] [ text (t.localize "Pokaż więcej") ] ]
                           else
@@ -87,7 +87,7 @@ hiveListView t user info model =
 
                     else
                         div []
-                            (List.map (hiveCardView t info.apiaryId model) (List.filter (\hive -> hive.apiaryId == info.apiaryId) model.hives))
+                            (List.map (hiveCardView t info.apiaryId model) (List.filter (\hive -> hive.apiaryId == info.apiaryId) model.data.hives))
 
                 CHSubViewSettings ->
                     apiarySettingsView t info model
@@ -100,7 +100,7 @@ hiveListView t user info model =
 subviewTab : CommercialHivesTranslations -> Model -> String -> String -> CommercialHiveSubView -> String -> Html Msg
 subviewTab t model apiaryId testId subView label =
     let
-        active = model.commercialHiveSubView == subView
+        active = model.commercialHive.commercialHiveSubView == subView
     in
     button
         [ type_ "button"
@@ -114,11 +114,11 @@ subviewTab t model apiaryId testId subView label =
         , style "font-size" "14px"
         , style "justify-content" "center"
         , style "font-weight" (if active then "600" else "normal")
-        , style "color" (if active then (if model.darkMode then "#ffffff" else "#2563eb") else (if model.darkMode then "#b0b0b0" else "#555"))
+        , style "color" (if active then (if model.shell.darkMode then "#ffffff" else "#2563eb") else (if model.shell.darkMode then "#b0b0b0" else "#555"))
         , style "border" (if active then "2px solid" else "none")
-        , style "border-color" (if active then (if model.darkMode then "#60a5fa" else "#2563eb") else "transparent")
+        , style "border-color" (if active then (if model.shell.darkMode then "#60a5fa" else "#2563eb") else "transparent")
         , style "border-radius" "4px"
-        , style "background" (if active then (if model.darkMode then "#1e3a5f" else "#dbeafe") else "transparent")
+        , style "background" (if active then (if model.shell.darkMode then "#1e3a5f" else "#dbeafe") else "transparent")
         , onClick (ToggleCommercialSubView apiaryId subView)
         ]
         [ text label ]
@@ -128,11 +128,11 @@ varroaView t info model =
     let
         apiaryId = info.apiaryId
         hives =
-            List.filter (\hive -> hive.apiaryId == apiaryId) model.hives
+            List.filter (\hive -> hive.apiaryId == apiaryId) model.data.hives
 
         relevantMeasurements =
-            if model.varroaLoadedApiaryId == Just apiaryId then
-                case model.varroaMeasurements of
+            if model.commercialHive.varroaLoadedApiaryId == Just apiaryId then
+                case model.commercialHive.varroaMeasurements of
                     [] ->
                         List.map (\hive -> { hiveId = hive.id, hiveName = hive.name, measurements = [] }) hives
 
@@ -143,10 +143,10 @@ varroaView t info model =
                 List.map (\hive -> { hiveId = hive.id, hiveName = hive.name, measurements = [] }) hives
 
         selectedHiveId =
-            model.varroaSelectedHiveId
+            model.commercialHive.varroaSelectedHiveId
 
         apiaryMethod =
-            List.head (List.filter (\apiary -> apiary.id == apiaryId) model.apiaries)
+            List.head (List.filter (\apiary -> apiary.id == apiaryId) model.data.apiaries)
                 |> Maybe.map .varroaMonitoringMethod
                 |> Maybe.withDefault "osyp"
 
@@ -158,7 +158,7 @@ varroaView t info model =
                 "osyp"
 
         method =
-            case model.varroaChartMethod of
+            case model.commercialHive.varroaChartMethod of
                 Just explicitMethod ->
                     if explicitMethod == "na100pszczol" then
                         "na100pszczol"
@@ -187,7 +187,7 @@ varroaView t info model =
                 relevantMeasurements
 
         ignoredCount =
-            model.varroaIgnoredCount
+            model.commercialHive.varroaIgnoredCount
 
         chartMeasurements =
             List.map
@@ -204,7 +204,7 @@ varroaView t info model =
             hives
                 |> List.concatMap
                     (\hive ->
-                        (Dict.get hive.id model.notesByHive |> Maybe.withDefault [])
+                        (Dict.get hive.id model.data.notesByHive |> Maybe.withDefault [])
                             |> List.filterMap VarroaTreatmentForm.parseNote
                             |> List.map
                                 (\treatment ->
@@ -241,14 +241,14 @@ varroaView t info model =
                 , measurements = filteredMeasurements
                 , treatments = chartTreatments
                 , selectedHiveId = selectedHiveId
-                , loading = model.varroaLoading
-                , error = model.varroaError
-                , darkMode = model.darkMode
+                , loading = model.commercialHive.varroaLoading
+                , error = model.commercialHive.varroaError
+                , darkMode = model.shell.darkMode
                 , localize = t.localize
                 , isEnglish = t.isEnglish
                 , unit = unit
-                , dateFrom = model.varroaChartDateFrom
-                , dateTo = model.varroaChartDateTo
+                , dateFrom = model.commercialHive.varroaChartDateFrom
+                , dateTo = model.commercialHive.varroaChartDateTo
                 , onSelectHive =
                     \maybeId ->
                         case maybeId of
@@ -264,11 +264,11 @@ varroaView t info model =
                 , onClearDateRange = ClearVarroaChartDateRange
                 , onWholeSeason = VarroaWholeSeason
                 , method = method
-                , thresholds = model.varroaThresholds
+                , thresholds = model.config.varroaThresholds
                 }
     in
     div [ attribute "data-testid" "varroa-chart-view" ]
-        [ case model.varroaError of
+        [ case model.commercialHive.varroaError of
             Just err ->
                 div [ style "color" "#dc2626", style "font-size" "14px", style "margin-bottom" "12px" ] [ text err ]
             Nothing ->
@@ -281,7 +281,7 @@ varroaView t info model =
                 , attribute "data-testid" "varroa-chart-info"
                 , style "cursor" "help"
                 , style "font-size" "12px"
-                , style "color" (if model.darkMode then "#888" else "#666")
+                , style "color" (if model.shell.darkMode then "#888" else "#666")
                 , style "border" "1px solid #888"
                 , style "border-radius" "50%"
                 , style "width" "18px"
@@ -293,7 +293,7 @@ varroaView t info model =
                 [ text "i" ]
             ]
         , if ignoredCount > 0 then
-            p [ style "margin-top" "6px", style "font-size" "13px", style "color" (if model.darkMode then "#fbbf24" else "#92400e"), attribute "data-testid" "varroa-ignored-count" ]
+            p [ style "margin-top" "6px", style "font-size" "13px", style "color" (if model.shell.darkMode then "#fbbf24" else "#92400e"), attribute "data-testid" "varroa-ignored-count" ]
                 [ text (t.localize "Pominięto " ++ String.fromInt ignoredCount ++ t.localize " pomiarów o nieprawidłowym formacie.") ]
 
           else
@@ -308,14 +308,14 @@ pollenView t info model =
             info.apiaryId
 
         hives =
-            List.filter (\hive -> hive.apiaryId == apiaryId) model.hives
+            List.filter (\hive -> hive.apiaryId == apiaryId) model.data.hives
 
         hiveOptions =
             List.map (\hive -> { id = hive.id, name = hive.name }) hives
 
         collections =
-            if model.pollenLoadedApiaryId == Just apiaryId then
-                case model.pollenCollections of
+            if model.commercialHive.pollenLoadedApiaryId == Just apiaryId then
+                case model.commercialHive.pollenCollections of
                     [] ->
                         List.map (\hive -> { hiveId = hive.id, hiveName = hive.name, entries = [] }) hives
 
@@ -330,13 +330,13 @@ pollenView t info model =
                 { apiaryId = apiaryId
                 , hives = hiveOptions
                 , collections = collections
-                , selectedHiveId = model.pollenSelectedHiveId
-                , loading = model.pollenLoading
-                , error = model.pollenError
-                , darkMode = model.darkMode
+                , selectedHiveId = model.commercialHive.pollenSelectedHiveId
+                , loading = model.commercialHive.pollenLoading
+                , error = model.commercialHive.pollenError
+                , darkMode = model.shell.darkMode
                 , localize = t.localize
-                , dateFrom = model.pollenChartDateFrom
-                , dateTo = model.pollenChartDateTo
+                , dateFrom = model.commercialHive.pollenChartDateFrom
+                , dateTo = model.commercialHive.pollenChartDateTo
                 , onSelectHive = SelectPollenHive
                 , onRefresh = PollenLoadCollections
                 , onDateFromChange = UpdatePollenChartDateFrom
@@ -347,7 +347,7 @@ pollenView t info model =
     in
     div [ attribute "data-testid" "pollen-chart-view" ]
         [ chartContent
-        , div [ style "margin-top" "12px", style "font-size" "13px", style "color" (if model.darkMode then "#9ca3af" else "#4b5563"), attribute "data-testid" "pollen-chart-description" ]
+        , div [ style "margin-top" "12px", style "font-size" "13px", style "color" (if model.shell.darkMode then "#9ca3af" else "#4b5563"), attribute "data-testid" "pollen-chart-description" ]
             [ text (t.localize "Wykres zbiera pobrania pyłku ze wszystkich uli tej pasieki. Nowe pobranie zapiszesz w karcie ula, w zakładce „Poławianie pyłku”, albo szybką akcją „Pobrano pyłek”.") ]
         ]
 
@@ -355,20 +355,20 @@ pollenView t info model =
 hiveCardView : CommercialHivesTranslations -> String -> Model -> Hive -> Html Msg
 hiveCardView t apiaryId model hive =
     let
-        cardBg = if model.darkMode then "#17231b" else "#f0fdf4"
-        textColor = if model.darkMode then "#e0e0e0" else "#333"
-        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
-        borderColor = if model.darkMode then "#333" else "#eee"
-        metaBg = if model.darkMode then "#2d2d2d" else "#f1f2f6"
-        isDragging = model.draggedOrderItem == Just { collection = CommercialHives, apiaryId = apiaryId, id = hive.id }
-        hiveNotes = Dict.get hive.id model.notesByHive |> Maybe.withDefault []
+        cardBg = if model.shell.darkMode then "#17231b" else "#f0fdf4"
+        textColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        headingColor = if model.shell.darkMode then "#ffffff" else "#2c3e50"
+        borderColor = if model.shell.darkMode then "#333" else "#eee"
+        metaBg = if model.shell.darkMode then "#2d2d2d" else "#f1f2f6"
+        isDragging = model.shell.draggedOrderItem == Just { collection = CommercialHives, apiaryId = apiaryId, id = hive.id }
+        hiveNotes = Dict.get hive.id model.data.notesByHive |> Maybe.withDefault []
         hasTodoNote = NoteTags.hasTodoTag hiveNotes
         pollenOverdue =
-            List.head (List.filter (\apiary -> apiary.id == apiaryId) model.apiaries)
-                |> Maybe.map (\apiary -> PollenAlert.isOverdue model.currentDate apiary hive)
+            List.head (List.filter (\apiary -> apiary.id == apiaryId) model.data.apiaries)
+                |> Maybe.map (\apiary -> PollenAlert.isOverdue model.shell.currentDate apiary hive)
                 |> Maybe.withDefault False
         stripsOverdue =
-            not (List.isEmpty (VarroaTreatmentForm.overdueStripsTreatments model.currentDate hiveNotes))
+            not (List.isEmpty (VarroaTreatmentForm.overdueStripsTreatments model.shell.currentDate hiveNotes))
         cardOpacity = if hive.isActive then "1" else "0.6"
     in
     div [ class ("ui-card ui-card-interactive" ++ (if isDragging then " ui-card-dragging" else ""))
@@ -440,7 +440,7 @@ hiveCardView t apiaryId model hive =
                 [ Ui.compactButton Ui.Destructive [ attribute "data-testid" "delete-hive-trigger", stopPropagationOn "click" (Decode.succeed (OpenDeleteHiveModal apiaryId hive, True)), title t.delete, attribute "aria-label" t.delete ] [ text (t.localize "🗑️") ]
                 ]
             ]
-        , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.frameType ++ " " ++ hive.frameType) ]
+        , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.shell.darkMode then "#b0b0b0" else "#555") ] [ text (t.frameType ++ " " ++ hive.frameType) ]
         , div [ style "margin-top" "10px", style "font-size" "12px", style "background" metaBg, style "padding" "6px", style "border-radius" "4px", style "color" textColor ]
             [ text (t.localize "Matka: " ++ (if hive.queen.hasOpalit then t.localize "Opalitek " ++ t.localize hive.queen.color ++ " #" ++ hive.queen.number else t.localize "Brak opalitka"))
             , if String.trim hive.queen.breedLine /= "" then
@@ -455,29 +455,29 @@ hiveCardView t apiaryId model hive =
 apiarySettingsView : CommercialHivesTranslations -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
 apiarySettingsView t info model =
     let
-        inputBg = if model.darkMode then "#2a2a2a" else "white"
-        inputColor = if model.darkMode then "#e0e0e0" else "#333"
-        inputBorder = if model.darkMode then "1px solid #444" else "1px solid #ccc"
-        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
-        textColor = if model.darkMode then "#e0e0e0" else "#333"
-        cardBg = if model.darkMode then "#1e1e1e" else "white"
+        inputBg = if model.shell.darkMode then "#2a2a2a" else "white"
+        inputColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        inputBorder = if model.shell.darkMode then "1px solid #444" else "1px solid #ccc"
+        headingColor = if model.shell.darkMode then "#ffffff" else "#2c3e50"
+        textColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        cardBg = if model.shell.darkMode then "#1e1e1e" else "white"
     in
-    case model.showEditApiaryModal of
+    case model.apiaryList.showEditApiaryModal of
         Just apiary ->
             div [ style "background" cardBg, style "padding" "20px", style "border-radius" "8px", style "color" textColor, attribute "data-testid" "apiary-settings-view" ]
                 [ h3 [ style "color" headingColor, style "margin" "0 0 16px 0" ] [ text (t.localize "Ustawienia pasieczyska") ]
                 , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Nazwa pasieczyska:") ]
-                , input [ class Ui.inputClass, type_ "text", value model.editApiaryNameInput, onInput UpdateEditApiaryNameInput, attribute "aria-label" (t.localize "Nazwa pasieczyska:"), style "width" "100%", style "padding" "8px 12px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                , input [ class Ui.inputClass, type_ "text", value model.apiaryList.editApiaryNameInput, onInput UpdateEditApiaryNameInput, attribute "aria-label" (t.localize "Nazwa pasieczyska:"), style "width" "100%", style "padding" "8px 12px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
                 , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Metoda pomiaru warrozy") ]
-                , select [ class Ui.selectClass, value model.editApiaryVarroaMethodInput, onInput UpdateEditApiaryVarroaMethodInput, attribute "data-testid" "apiary-varroa-method", attribute "aria-label" (t.localize "Metoda pomiaru warrozy"), style "width" "100%", style "padding" "8px 12px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ]
-                    [ option [ value "osyp", selected (model.editApiaryVarroaMethodInput == "osyp") ] [ text (t.localize "Naturalny osyp (szt./dzień)") ]
-                    , option [ value "na100pszczol", selected (model.editApiaryVarroaMethodInput == "na100pszczol") ] [ text (t.localize "Test pudrowy (roztocze na 100 pszczół)") ]
+                , select [ class Ui.selectClass, value model.apiaryList.editApiaryVarroaMethodInput, onInput UpdateEditApiaryVarroaMethodInput, attribute "data-testid" "apiary-varroa-method", attribute "aria-label" (t.localize "Metoda pomiaru warrozy"), style "width" "100%", style "padding" "8px 12px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ]
+                    [ option [ value "osyp", selected (model.apiaryList.editApiaryVarroaMethodInput == "osyp") ] [ text (t.localize "Naturalny osyp (szt./dzień)") ]
+                    , option [ value "na100pszczol", selected (model.apiaryList.editApiaryVarroaMethodInput == "na100pszczol") ] [ text (t.localize "Test pudrowy (roztocze na 100 pszczół)") ]
                     ]
                 , span [ style "font-size" "12px", style "opacity" "0.85", style "color" textColor ] [ text (t.localize "Wspólna dla wszystkich uli tej pasieki. Pomiary zapisane poprzednią metodą nie znikają — możesz je podejrzeć, wybierając metodę w selektorze podglądu na wykresie.") ]
                 , label [ class "flex min-h-11 items-center gap-3 font-semibold", style "display" "flex", style "margin-top" "16px", style "margin-bottom" "8px", style "cursor" "pointer" ]
                     [ input
                         [ type_ "checkbox"
-                        , checked model.editApiaryPollenTrappingEnabled
+                        , checked model.apiaryList.editApiaryPollenTrappingEnabled
                         , onCheck UpdateEditApiaryPollenTrappingEnabled
                         , attribute "data-testid" "apiary-pollen-trapping-toggle"
                         , attribute "aria-label" (t.localize "Włącz poławianie pyłku")
@@ -488,13 +488,13 @@ apiarySettingsView t info model =
                         []
                     , text (t.localize "Włącz poławianie pyłku")
                     ]
-                , if model.editApiaryPollenTrappingEnabled then
+                , if model.apiaryList.editApiaryPollenTrappingEnabled then
                     div []
                         [ label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Co ile dni opróżniać poławiacz dennicowy") ]
-                        , input [ class Ui.inputClass, type_ "number", attribute "min" "1", value model.editApiaryPollenBottomInput, onInput UpdateEditApiaryPollenBottomInput, attribute "data-testid" "apiary-pollen-bottom-interval", attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz dennicowy"), style "display" "block", style "width" "100%", style "padding" "8px 12px", style "margin-top" "6px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                        , input [ class Ui.inputClass, type_ "number", attribute "min" "1", value model.apiaryList.editApiaryPollenBottomInput, onInput UpdateEditApiaryPollenBottomInput, attribute "data-testid" "apiary-pollen-bottom-interval", attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz dennicowy"), style "display" "block", style "width" "100%", style "padding" "8px 12px", style "margin-top" "6px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
                         , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Co ile dni opróżniać poławiacz powałkowy") ]
-                        , input [ class Ui.inputClass, type_ "number", attribute "min" "1", value model.editApiaryPollenTopInput, onInput UpdateEditApiaryPollenTopInput, attribute "data-testid" "apiary-pollen-top-interval", attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz powałkowy"), style "display" "block", style "width" "100%", style "padding" "8px 12px", style "margin-top" "6px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
-                        , case model.editApiaryPollenError of
+                        , input [ class Ui.inputClass, type_ "number", attribute "min" "1", value model.apiaryList.editApiaryPollenTopInput, onInput UpdateEditApiaryPollenTopInput, attribute "data-testid" "apiary-pollen-top-interval", attribute "aria-label" (t.localize "Co ile dni opróżniać poławiacz powałkowy"), style "display" "block", style "width" "100%", style "padding" "8px 12px", style "margin-top" "6px", style "margin-bottom" "12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                        , case model.apiaryList.editApiaryPollenError of
                             Just err ->
                                 div [ style "color" "#dc2626", style "font-size" "13px", style "margin-top" "4px", attribute "data-testid" "apiary-pollen-interval-error", attribute "role" "alert" ]
                                     [ text (t.localize err) ]
@@ -505,14 +505,14 @@ apiarySettingsView t info model =
                     text ""
                 , let
                     bulkDisabled =
-                        model.editApiaryBulkPollenTrapInput == "" || apiary.hiveCount <= 0
+                        model.apiaryList.editApiaryBulkPollenTrapInput == "" || apiary.hiveCount <= 0
                   in
                   div []
                     [ label [ style "display" "block", style "margin-top" "14px", style "margin-bottom" "6px", style "font-weight" "bold" ]
                         [ text (t.localize "Poławiacz pyłku dla całej pasieki") ]
                     , select
                         [ class Ui.selectClass
-                        , value model.editApiaryBulkPollenTrapInput
+                        , value model.apiaryList.editApiaryBulkPollenTrapInput
                         , onInput UpdateEditApiaryBulkPollenTrapInput
                         , attribute "data-testid" "apiary-bulk-pollen-trap-select"
                         , attribute "aria-label" (t.localize "Poławiacz pyłku dla całej pasieki")
@@ -550,25 +550,25 @@ apiarySettingsView t info model =
                         text ""
                     ]
                 , label [ style "display" "block", style "margin-bottom" "6px", style "color" textColor, style "font-weight" "600" ] [ text (t.localize "Link NFC pasieczyska") ]
-                , input [ class Ui.inputClass, type_ "text", value (model.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (t.localize "Link NFC pasieczyska"), style "margin-bottom" "10px", style "width" "100%", style "padding" "8px 12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
+                , input [ class Ui.inputClass, type_ "text", value (model.shell.baseUrl ++ "#apiary/" ++ apiary.id), readonly True, attribute "aria-label" (t.localize "Link NFC pasieczyska"), style "margin-bottom" "10px", style "width" "100%", style "padding" "8px 12px", style "font-size" "15px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "border-radius" "4px", style "box-sizing" "border-box" ] []
                 , div [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "margin-bottom" "12px" ]
                     ([ Ui.actionButton Ui.Nfc [ onClick CopyApiaryNfcLink ] [ text (t.localize "📋 Kopiuj link do NFC") ] ]
-                        ++ (if model.webNfcSupported then
+                        ++ (if model.shell.webNfcSupported then
                                 [ Ui.actionButton Ui.Nfc
                                     [ onClick WriteApiaryNfcLink
                                     , attribute "data-testid" "apiary-nfc-write"
-                                    , disabled (model.nfcOperation /= "")
-                                    , attribute "aria-disabled" (if model.nfcOperation /= "" then "true" else "false")
-                                    , attribute "aria-busy" (if model.nfcOperation == "writing" then "true" else "false")
+                                    , disabled (model.shell.nfcOperation /= "")
+                                    , attribute "aria-disabled" (if model.shell.nfcOperation /= "" then "true" else "false")
+                                    , attribute "aria-busy" (if model.shell.nfcOperation == "writing" then "true" else "false")
                                     ]
-                                    [ text (if model.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
+                                    [ text (if model.shell.nfcOperation == "writing" then (if t.isEnglish then "Writing…" else "Zapisuję…") else if t.isEnglish then "✍️ Write NFC tag" else "✍️ Zapisz tag NFC") ]
                                 ]
                             else
                                 []
                            )
                     )
-                , if model.webNfcSupported then text "" else p [ style "font-size" "13px", style "color" textColor ] [ text (t.localize "Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie.") ]
-                , div [ style "margin-top" "16px", style "padding-top" "12px", style "border-top" "1px solid", style "border-color" (if model.darkMode then "#444" else "#ddd") ]
+                , if model.shell.webNfcSupported then text "" else p [ style "font-size" "13px", style "color" textColor ] [ text (t.localize "Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie.") ]
+                , div [ style "margin-top" "16px", style "padding-top" "12px", style "border-top" "1px solid", style "border-color" (if model.shell.darkMode then "#444" else "#ddd") ]
                     [ h3 [ style "color" headingColor, style "margin" "0 0 10px 0" ] [ text (t.localize "Aktywność uli") ]
                     , p [ style "font-size" "13px", style "color" textColor, style "margin-bottom" "10px" ] [ text (t.localize "Nieaktywne ule nie generują zadań w todo i są poszarzone na liście.") ]
                     , div []
@@ -594,7 +594,7 @@ apiarySettingsView t info model =
                                     , text hive.name
                                     ]
                             )
-                            (List.filter (\h -> h.apiaryId == apiary.id) model.hives)
+                            (List.filter (\h -> h.apiaryId == apiary.id) model.data.hives)
                         )
                     ]
                 , Ui.formActions
@@ -614,14 +614,14 @@ harvestView t info model =
             info.apiaryId
 
         hives =
-            List.filter (\hive -> hive.apiaryId == apiaryId) model.hives
+            List.filter (\hive -> hive.apiaryId == apiaryId) model.data.hives
 
         hiveOptions =
             List.map (\hive -> { id = hive.id, name = hive.name }) hives
 
         collections =
-            if model.harvestLoadedApiaryId == Just apiaryId then
-                case model.harvestCollections of
+            if model.commercialHive.harvestLoadedApiaryId == Just apiaryId then
+                case model.commercialHive.harvestCollections of
                     [] ->
                         List.map (\hive -> { hiveId = hive.id, hiveName = hive.name, entries = [] }) hives
 
@@ -636,16 +636,16 @@ harvestView t info model =
                 { apiaryId = apiaryId
                 , hives = hiveOptions
                 , collections = collections
-                , selectedHiveId = model.harvestSelectedHiveId
-                , hiddenHiveIds = model.harvestHiddenHiveIds
-                , loading = model.harvestLoading
-                , error = model.harvestError
-                , darkMode = model.darkMode
+                , selectedHiveId = model.commercialHive.harvestSelectedHiveId
+                , hiddenHiveIds = model.commercialHive.harvestHiddenHiveIds
+                , loading = model.commercialHive.harvestLoading
+                , error = model.commercialHive.harvestError
+                , darkMode = model.shell.darkMode
                 , localize = t.localize
                 , isEnglish = t.isEnglish
-                , dateFrom = model.harvestChartDateFrom
-                , dateTo = model.harvestChartDateTo
-                , mode = if model.harvestChartMode == "Wydarzenia" then HarvestChart.HarvestEvents else HarvestChart.HarvestCumulative
+                , dateFrom = model.commercialHive.harvestChartDateFrom
+                , dateTo = model.commercialHive.harvestChartDateTo
+                , mode = if model.commercialHive.harvestChartMode == "Wydarzenia" then HarvestChart.HarvestEvents else HarvestChart.HarvestCumulative
                 , onSelectHive = SelectHarvestHive
                 , onToggleHive = ToggleHarvestHive
                 , onRefresh = HarvestLoadCollections
@@ -658,7 +658,7 @@ harvestView t info model =
     in
     div [ attribute "data-testid" "harvest-chart-view" ]
         [ chartContent
-        , div [ style "margin-top" "12px", style "font-size" "13px", style "color" (if model.darkMode then "#9ca3af" else "#4b5563"), attribute "data-testid" "harvest-chart-description" ]
+        , div [ style "margin-top" "12px", style "font-size" "13px", style "color" (if model.shell.darkMode then "#9ca3af" else "#4b5563"), attribute "data-testid" "harvest-chart-description" ]
             [ text (t.zbiorInfoText) ]
         ]
 

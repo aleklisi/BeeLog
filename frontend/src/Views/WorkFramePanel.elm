@@ -17,35 +17,35 @@ workFramePanel t model hive apiaryId =
             nextWorkFrameSection hive.lastWorkFrameSection
 
         selectedSection =
-            if model.workFrameSelectedSection >= 1 && model.workFrameSelectedSection <= 3 then
-                model.workFrameSelectedSection
+            if model.hiveDetail.workFrameSelectedSection >= 1 && model.hiveDetail.workFrameSelectedSection <= 3 then
+                model.hiveDetail.workFrameSelectedSection
 
             else
                 nextSection
 
         cutDate =
-            if String.trim model.workFrameCutDate == "" then
-                model.currentDate
+            if String.trim model.hiveDetail.workFrameCutDate == "" then
+                model.shell.currentDate
 
             else
-                model.workFrameCutDate
+                model.hiveDetail.workFrameCutDate
 
         inputBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#2a2a2a"
 
             else
                 "white"
 
         inputColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#e0e0e0"
 
             else
                 "#333"
 
         inputBorder =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "1px solid #444"
 
             else
@@ -91,7 +91,7 @@ workFramePanel t model hive apiaryId =
                 , style "box-sizing" "border-box"
                 ]
                 []
-            , case model.workFrameError of
+            , case model.hiveDetail.workFrameError of
                 Just message ->
                     p [ style "color" "#e74c3c", style "margin-top" "0", attribute "data-testid" "work-frame-error" ] [ text message ]
 
@@ -99,7 +99,7 @@ workFramePanel t model hive apiaryId =
                     text ""
             , Ui.actionButton Ui.Primary
                 [ onClick (CutWorkFrameSection apiaryId hive.id)
-                , disabled model.workFrameSaving
+                , disabled model.hiveDetail.workFrameSaving
                 , attribute "data-testid" "work-frame-cut"
                 ]
                 [ text (t.localize "Wytnij sekcję " ++ String.fromInt selectedSection) ]

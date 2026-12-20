@@ -1,5 +1,6 @@
 module Update.Public exposing (updatePublic)
 
+import ModelUpdate
 import ApiaryMap
 import Browser
 import Browser.Navigation as Nav
@@ -33,7 +34,7 @@ updatePublic msg model =
                         Route.fromUrl url
 
                     urlModel =
-                        { model | url = url }
+                        (ModelUpdate.updateShell (\sliceShellUpdate394 -> { sliceShellUpdate394 | url = url }) (model))
                  in
                  case route of
                     Route.NotFound ->
@@ -47,18 +48,12 @@ updatePublic msg model =
                             ( targetModel, routeCmd ) =
                                 case route of
                                     Route.PublicDirectory ->
-                                        ( { urlModel
-                                            | publicDirectoryLoading = True
-                                            , publicDirectoryError = Nothing
-                                            , publicDirectoryMapLocations = []
-                                            , publicDirectoryMapPending = 0
-                                            , publicDirectoryMapFailed = 0
-                                          }
+                                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate219 -> { slicePublicProfileUpdate219 | publicDirectoryLoading = True, publicDirectoryError = Nothing, publicDirectoryMapLocations = [], publicDirectoryMapPending = 0, publicDirectoryMapFailed = 0 }) (urlModel))
                                         , Cmd.batch [ jsInitApiaryMap (), jsLoadPublicDirectory () ]
                                         )
 
                                     Route.PublicProfile slug ->
-                                        ( { urlModel | publicProfileLoading = True, publicProfileError = Nothing }
+                                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate218 -> { slicePublicProfileUpdate218 | publicProfileLoading = True, publicProfileError = Nothing }) (urlModel))
                                         , Cmd.batch [ jsClearApiaryMap (), jsLoadPublicProfile slug ]
                                         )
 
@@ -72,14 +67,14 @@ updatePublic msg model =
                                         ( urlModel, Cmd.none )
 
                             ( nextModel, navCmd ) =
-                                if Route.sameViewTarget target model.viewState then
+                                if Route.sameViewTarget target model.shell.viewState then
                                     ( targetModel, Cmd.none )
 
                                 else
-                                    case model.viewHistory of
+                                    case model.shell.viewHistory of
                                         head :: rest ->
                                             if Route.sameViewTarget head target then
-                                                applyNavigation KeepHistory target { targetModel | viewHistory = rest }
+                                                applyNavigation KeepHistory target (ModelUpdate.updateShell (\sliceShellUpdate393 -> { sliceShellUpdate393 | viewHistory = rest }) (targetModel))
 
                                             else
                                                 applyNavigation RecordView target targetModel
@@ -91,8 +86,8 @@ updatePublic msg model =
                 )
 
         NavigatePublicPath path ->
-            if path == model.url.path then
-                updatePublic (UrlChanged model.url) model
+            if path == model.shell.url.path then
+                updatePublic (UrlChanged model.shell.url) model
 
             else
                 Just ( model, pushPathCmd model path )
@@ -101,36 +96,24 @@ updatePublic msg model =
             Just
                 (case result of
                     Ok maybeProfile ->
-                        ( { model | publicProfile = maybeProfile, publicProfileLoading = False, publicProfileError = Nothing, publicProfileMarkdownHtml = "" }
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate216 -> { slicePublicProfileUpdate216 | publicProfile = maybeProfile, publicProfileLoading = False, publicProfileError = Nothing, publicProfileMarkdownHtml = "" }) (model))
                         , maybeProfile |> Maybe.map (.descriptionMarkdown >> jsRenderPublicMarkdown) |> Maybe.withDefault Cmd.none
                         )
 
                     Err error ->
-                        ( { model | publicProfileLoading = False, publicProfileError = Just error }, Cmd.none )
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate213 -> { slicePublicProfileUpdate213 | publicProfileLoading = False, publicProfileError = Just error }) (model)), Cmd.none )
                 )
 
         OwnerProfileReceived result ->
             Just
                 (case result of
                     Ok maybeProfile ->
-                        ( { model
-                            | publicProfile = maybeProfile
-                            , publicProfileLoading = False
-                            , publicProfileError = Nothing
-                            , publicProfileSlugInput = maybeProfile |> Maybe.map .slug |> Maybe.withDefault ""
-                            , publicProfileNameInput = maybeProfile |> Maybe.map .displayName |> Maybe.withDefault ""
-                            , publicProfileDescriptionInput = maybeProfile |> Maybe.map .descriptionMarkdown |> Maybe.withDefault ""
-                            , publicProfileAddressInput = maybeProfile |> Maybe.map .addressText |> Maybe.withDefault ""
-                            , publicProfilePhoneInput = maybeProfile |> Maybe.map .phone |> Maybe.withDefault ""
-                            , publicProfilePublishedInput = maybeProfile |> Maybe.map .published |> Maybe.withDefault False
-                            , publicProfilePhotoInput = ""
-                            , publicProfilePhotoChanged = False
-                          }
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate209 -> { slicePublicProfileUpdate209 | publicProfile = maybeProfile, publicProfileLoading = False, publicProfileError = Nothing, publicProfileSlugInput = maybeProfile |> Maybe.map .slug |> Maybe.withDefault "", publicProfileNameInput = maybeProfile |> Maybe.map .displayName |> Maybe.withDefault "", publicProfileDescriptionInput = maybeProfile |> Maybe.map .descriptionMarkdown |> Maybe.withDefault "", publicProfileAddressInput = maybeProfile |> Maybe.map .addressText |> Maybe.withDefault "", publicProfilePhoneInput = maybeProfile |> Maybe.map .phone |> Maybe.withDefault "", publicProfilePublishedInput = maybeProfile |> Maybe.map .published |> Maybe.withDefault False, publicProfilePhotoInput = "", publicProfilePhotoChanged = False }) (model))
                         , maybeProfile |> Maybe.map (.descriptionMarkdown >> jsRenderPublicMarkdown) |> Maybe.withDefault Cmd.none
                         )
 
                     Err error ->
-                        ( { model | publicProfileLoading = False, publicProfileError = Just error }, Cmd.none )
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate204 -> { slicePublicProfileUpdate204 | publicProfileLoading = False, publicProfileError = Just error }) (model)), Cmd.none )
                 )
 
         PublicDirectoryReceived result ->
@@ -148,30 +131,19 @@ updatePublic msg model =
                                 else
                                     Cmd.batch [ jsInitApiaryMap (), jsGeocodeApiaryAddresses candidates ]
                         in
-                        ( { model
-                            | publicDirectory = profiles
-                            , publicDirectoryLoading = False
-                            , publicDirectoryError = Nothing
-                            , publicDirectoryMapLocations = []
-                            , publicDirectoryMapPending = List.length candidates
-                            , publicDirectoryMapFailed = 0
-                          }
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate198 -> { slicePublicProfileUpdate198 | publicDirectory = profiles, publicDirectoryLoading = False, publicDirectoryError = Nothing, publicDirectoryMapLocations = [], publicDirectoryMapPending = List.length candidates, publicDirectoryMapFailed = 0 }) (model))
                         , geocodeCmd
                         )
 
                     Err error ->
-                        ( { model | publicDirectoryLoading = False, publicDirectoryError = Just error }, Cmd.none )
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate191 -> { slicePublicProfileUpdate191 | publicDirectoryLoading = False, publicDirectoryError = Just error }) (model)), Cmd.none )
                 )
 
         ApiaryMapLocationsReceived result ->
             Just
                 (case result of
                     Ok snapshot ->
-                        ( { model
-                            | publicDirectoryMapLocations = snapshot.locations
-                            , publicDirectoryMapPending = snapshot.pending
-                            , publicDirectoryMapFailed = snapshot.failed
-                          }
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate183 -> { slicePublicProfileUpdate183 | publicDirectoryMapLocations = snapshot.locations, publicDirectoryMapPending = snapshot.pending, publicDirectoryMapFailed = snapshot.failed }) (model))
                         , jsUpdateApiaryMap snapshot.locations
                         )
 
@@ -185,19 +157,19 @@ updatePublic msg model =
                     updated =
                         case field of
                             "slug" ->
-                                { model | publicProfileSlugInput = value }
+                                (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate174 -> { slicePublicProfileUpdate174 | publicProfileSlugInput = value }) (model))
 
                             "name" ->
-                                { model | publicProfileNameInput = value }
+                                (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate164 -> { slicePublicProfileUpdate164 | publicProfileNameInput = value }) (model))
 
                             "description" ->
-                                { model | publicProfileDescriptionInput = value }
+                                (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate153 -> { slicePublicProfileUpdate153 | publicProfileDescriptionInput = value }) (model))
 
                             "address" ->
-                                { model | publicProfileAddressInput = value }
+                                (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate141 -> { slicePublicProfileUpdate141 | publicProfileAddressInput = value }) (model))
 
                             "phone" ->
-                                { model | publicProfilePhoneInput = value }
+                                (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate128 -> { slicePublicProfileUpdate128 | publicProfilePhoneInput = value }) (model))
 
                             _ ->
                                 model
@@ -213,16 +185,16 @@ updatePublic msg model =
 
         PublicProfilePublishedChanged published ->
             Just
-                ( { model | publicProfilePublishedInput = published }, Cmd.none )
+                ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate114 -> { slicePublicProfileUpdate114 | publicProfilePublishedInput = published }) (model)), Cmd.none )
 
         PublicProfilePhotoProcessed result ->
             Just
                 (case result of
                     Ok dataUrl ->
-                        ( { model | publicProfilePhotoInput = dataUrl, publicProfilePhotoChanged = True, publicProfileError = Nothing }, Cmd.none )
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate99 -> { slicePublicProfileUpdate99 | publicProfilePhotoInput = dataUrl, publicProfilePhotoChanged = True, publicProfileError = Nothing }) (model)), Cmd.none )
 
                     Err error ->
-                        ( { model | publicProfileError = Just error }, Cmd.none )
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate83 -> { slicePublicProfileUpdate83 | publicProfileError = Just error }) (model)), Cmd.none )
                 )
 
         SavePublicProfile ->
@@ -235,29 +207,26 @@ updatePublic msg model =
 
         CancelPublicProfileSlugChange ->
             Just
-                ( { model | confirmPublicProfileSlugChange = False }, Cmd.none )
+                ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate66 -> { slicePublicProfileUpdate66 | confirmPublicProfileSlugChange = False }) (model)), Cmd.none )
 
         CopyPublicProfileLink ->
             Just
-                ( model, jsCopyPublicProfileLink model.publicProfileSlugInput )
+                ( model, jsCopyPublicProfileLink model.publicProfile.publicProfileSlugInput )
 
         DeletePublicProfile ->
             Just
-                (case ( model.authState, model.publicProfile ) of
+                (case ( model.shell.authState, model.publicProfile.publicProfile ) of
                     ( LoggedIn user, Just profile ) ->
-                        ( { model | publicProfileLoading = True, publicProfileError = Nothing }, jsDeletePublicProfile { uid = user.uid, slug = profile.slug } )
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate48 -> { slicePublicProfileUpdate48 | publicProfileLoading = True, publicProfileError = Nothing }) (model)), jsDeletePublicProfile { uid = user.uid, slug = profile.slug } )
 
                     _ ->
-                        ( { model
-                            | publicProfileError =
-                                Just
-                                    (if model.language == EN then
+                        ( (ModelUpdate.updatePublicProfile (\slicePublicProfileUpdate29 -> { slicePublicProfileUpdate29 | publicProfileError = Just
+                                    (if model.shell.language == EN then
                                         "Sign in to manage your public profile."
 
                                      else
                                         "Zaloguj się, aby zarządzać profilem publicznym."
-                                    )
-                          }
+                                    ) }) (model))
                         , Cmd.none
                         )
                 )

@@ -1,5 +1,6 @@
 module Update.QueenRearing exposing (updateQueenRearing)
 
+import ModelUpdate
 import Analytics exposing (..)
 import Dict
 import Json.Encode as Encode
@@ -26,7 +27,7 @@ updateQueenRearing msg model =
                     Ok data ->
                         let
                             nextCombinePopup =
-                                case model.combinePopup of
+                                case model.queenRearing.combinePopup of
                                     Just popup ->
                                         let
                                             sourceCompleted =
@@ -42,9 +43,9 @@ updateQueenRearing msg model =
                                         Nothing
 
                             updatedModel =
-                                refreshTodo { model | queenRearingData = data, queenRearingLoaded = True, combinePopup = nextCombinePopup }
+                                refreshTodo (ModelUpdate.updateData (\sliceDataUpdate92 -> { sliceDataUpdate92 | queenRearingData = data, queenRearingLoaded = True }) ((ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate45 -> { sliceQueenRearingUpdate45 | combinePopup = nextCombinePopup }) (model))))
                         in
-                        case model.pendingDeepLink of
+                        case model.shell.pendingDeepLink of
                             Just (PendingBreedingFrame frameKey) ->
                                 let
                                     target =
@@ -57,30 +58,27 @@ updateQueenRearing msg model =
                                 in
                                 applyNavigation RecordView
                                     target
-                                    { updatedModel
-                                        | queenRearingSubView = QRSubViewList
-                                        , pendingDeepLink = Nothing
-                                    }
+                                    (ModelUpdate.updateShell (\sliceShellUpdate391 -> { sliceShellUpdate391 | pendingDeepLink = Nothing }) ((ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate44 -> { sliceQueenRearingUpdate44 | queenRearingSubView = QRSubViewList }) (updatedModel))))
 
                             _ ->
                                 ( updatedModel, Cmd.none )
 
                     Err error ->
-                        ( { model | queenRearingLoaded = True, errorMessage = Just ("Queen-rearing data could not be read: " ++ error) }, Cmd.none )
+                        ( (ModelUpdate.updateData (\sliceDataUpdate90 -> { sliceDataUpdate90 | queenRearingLoaded = True }) (ModelUpdate.updateShell (\sliceShellUpdate390 -> { sliceShellUpdate390 | errorMessage = Just ("Queen-rearing data could not be read: " ++ error) }) (model))), Cmd.none )
                 )
 
         SetQueenRearingResourcesTab tab ->
-            Just ( { model | queenRearingResourcesTab = tab }, Cmd.none )
+            Just ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate42 -> { sliceQueenRearingUpdate42 | queenRearingResourcesTab = tab }) (model)), Cmd.none )
 
         QueenRearingInput key value ->
             Just
                 (let
                     baseForm =
-                        Dict.insert key value model.queenRearingForm
+                        Dict.insert key value model.queenRearing.queenRearingForm
 
                     nextForm =
                         if key == "breedingFrameId" then
-                            case List.filter (\f -> f.id == value) model.queenRearingData.breedingFrames |> List.head of
+                            case List.filter (\f -> f.id == value) model.data.queenRearingData.breedingFrames |> List.head of
                                 Just frame ->
                                     Dict.insert "graftCount" (String.fromInt frame.larvaeCount) baseForm
 
@@ -90,22 +88,22 @@ updateQueenRearing msg model =
                         else
                             baseForm
                  in
-                 ( { model | queenRearingForm = nextForm }, Cmd.none )
+                 ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate39 -> { sliceQueenRearingUpdate39 | queenRearingForm = nextForm }) (model)), Cmd.none )
                 )
 
         SaveQueenResource kind ->
             Just
-                (case model.authState of
+                (case model.shell.authState of
                     LoggedIn user ->
                         let
                             editingId =
-                                Maybe.map .id model.editingQueenResource
+                                Maybe.map .id model.queenRearing.editingQueenResource
 
                             isEditing =
-                                model.editingQueenResource /= Nothing
+                                model.queenRearing.editingQueenResource /= Nothing
 
                             tr en pl =
-                                if model.language == EN then
+                                if model.shell.language == EN then
                                     en
 
                                 else
@@ -126,7 +124,7 @@ updateQueenRearing msg model =
                                     if frameNumber == "" then
                                         Just (tr "Enter a breeding frame number." "Podaj numer ramki hodowlanej.")
 
-                                    else if not (Batches.isBreedingFrameNumberUnique frameNumber editingId model.queenRearingData.breedingFrames) then
+                                    else if not (Batches.isBreedingFrameNumberUnique frameNumber editingId model.data.queenRearingData.breedingFrames) then
                                         Just (tr "A breeding frame with this number already exists." "Ramka hodowlana o tym numerze już istnieje.")
 
                                     else if larvaeCount <= 0 then
@@ -135,7 +133,7 @@ updateQueenRearing msg model =
                                     else if isEditing && nfcTagId == "" then
                                         Just (tr "Enter an NFC tag code." "Podaj kod NFC ramki.")
 
-                                    else if nfcTagId /= "" && not (Batches.isBreedingFrameNfcTagUnique nfcTagId editingId model.queenRearingData.breedingFrames) then
+                                    else if nfcTagId /= "" && not (Batches.isBreedingFrameNfcTagUnique nfcTagId editingId model.data.queenRearingData.breedingFrames) then
                                         Just (tr "This NFC tag code is already assigned to another breeding frame." "Ten kod NFC jest już przypisany do innej ramki hodowlanej.")
 
                                     else
@@ -146,7 +144,7 @@ updateQueenRearing msg model =
                         in
                         case validationError of
                             Just errMsg ->
-                                ( { model | errorMessage = Just errMsg }, Cmd.none )
+                                ( (ModelUpdate.updateShell (\sliceShellUpdate388 -> { sliceShellUpdate388 | errorMessage = Just errMsg }) (model)), Cmd.none )
 
                             Nothing ->
                                 let
@@ -154,14 +152,14 @@ updateQueenRearing msg model =
                                         queenResourceFields kind isEditing model
 
                                     command =
-                                        case model.editingQueenResource of
+                                        case model.queenRearing.editingQueenResource of
                                             Just editing ->
                                                 jsUpdateQueenResource { uid = user.uid, kind = editing.kind, id = editing.id, fields = fields }
 
                                             Nothing ->
                                                 jsCreateQueenResource { uid = user.uid, kind = kind, fields = fields }
                                 in
-                                ( { model | editingQueenResource = Nothing, queenRearingForm = clearQueenResourceForm kind model.queenRearingForm }
+                                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate35 -> { sliceQueenRearingUpdate35 | editingQueenResource = Nothing, queenRearingForm = clearQueenResourceForm kind model.queenRearing.queenRearingForm }) (model))
                                 , Cmd.batch [ command, trackFeatureUsedCmd "queen_rearing" "manage_resources" ]
                                 )
 
@@ -174,14 +172,14 @@ updateQueenRearing msg model =
                 (let
                     pairs =
                         if kind == "breederQueens" then
-                            model.queenRearingData.breederQueens
+                            model.data.queenRearingData.breederQueens
                                 |> List.filter (\item -> item.id == id)
                                 |> List.head
                                 |> Maybe.map (\item -> [ ( "breedLine", String.join " " (List.filter (\part -> part /= "") [ item.breed, item.line ]) ), ( "markingColor", item.markingColor ), ( "markingCode", item.markingCode ), ( "hiveNumber", String.fromInt item.hiveNumber ) ])
                                 |> Maybe.withDefault []
 
                         else if kind == "breedingFrames" then
-                            model.queenRearingData.breedingFrames
+                            model.data.queenRearingData.breedingFrames
                                 |> List.filter (\item -> item.id == id)
                                 |> List.head
                                 |> Maybe.map (\item -> [ ( "number", item.number ), ( "larvaeCount", String.fromInt item.larvaeCount ), ( "nfcTagId", item.nfcTagId ) ])
@@ -191,10 +189,10 @@ updateQueenRearing msg model =
                             let
                                 colonies =
                                     if kind == "starterColonies" then
-                                        model.queenRearingData.starterColonies
+                                        model.data.queenRearingData.starterColonies
 
                                     else
-                                        model.queenRearingData.finisherColonies
+                                        model.data.queenRearingData.finisherColonies
                             in
                             colonies
                                 |> List.filter (\item -> item.id == id)
@@ -202,35 +200,32 @@ updateQueenRearing msg model =
                                 |> Maybe.map (\item -> [ ( "hiveNumber", String.fromInt item.hiveNumber ), ( "name", item.name ) ])
                                 |> Maybe.withDefault []
                  in
-                 ( { model | editingQueenResource = Just { kind = kind, id = id }, queenRearingForm = List.foldl (\( key, value ) form -> Dict.insert (kind ++ "." ++ key) value form) model.queenRearingForm pairs }, Cmd.none )
+                 ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate30 -> { sliceQueenRearingUpdate30 | editingQueenResource = Just { kind = kind, id = id }, queenRearingForm = List.foldl (\( key, value ) form -> Dict.insert (kind ++ "." ++ key) value form) model.queenRearing.queenRearingForm pairs }) (model)), Cmd.none )
                 )
 
         CancelQueenResourceEdit ->
             Just
-                ( { model | editingQueenResource = Nothing, queenRearingForm = clearQueenResourceForm (Maybe.withDefault "" (Maybe.map .kind model.editingQueenResource)) model.queenRearingForm }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate24 -> { sliceQueenRearingUpdate24 | editingQueenResource = Nothing, queenRearingForm = clearQueenResourceForm (Maybe.withDefault "" (Maybe.map .kind model.queenRearing.editingQueenResource)) model.queenRearing.queenRearingForm }) (model)), Cmd.none )
 
         DeleteQueenResource kind id ->
             Just
-                (case model.authState of
+                (case model.shell.authState of
                     LoggedIn user ->
-                        if kind == "breedingFrames" && Batches.isBreedingFrameInActiveBatch id model.queenRearingData.rearingBatches then
-                            ( { model
-                                | errorMessage =
-                                    Just
-                                        (if model.language == EN then
+                        if kind == "breedingFrames" && Batches.isBreedingFrameInActiveBatch id model.data.queenRearingData.rearingBatches then
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate385 -> { sliceShellUpdate385 | errorMessage = Just
+                                        (if model.shell.language == EN then
                                             "A breeding frame assigned to an active batch cannot be deleted."
 
                                          else
                                             "Nie można usunąć ramki hodowlanej przypisanej do aktywnej serii."
-                                        )
-                              }
+                                        ) }) (model))
                             , Cmd.none
                             )
 
                         else
                             let
                                 ( navigatedModel, navCmd ) =
-                                    case model.viewState of
+                                    case model.shell.viewState of
                                         QueenResourceDetailView info ->
                                             if info.kind == kind && info.id == id then
                                                 applyNavigation ReplaceCurrent QueenRearingResourcesView model
@@ -255,28 +250,28 @@ updateQueenRearing msg model =
 
         CreatePlannedRearingBatch ->
             Just
-                (case ( model.authState, String.toInt (String.left 4 model.currentDate) ) of
+                (case ( model.shell.authState, String.toInt (String.left 4 model.shell.currentDate) ) of
                     ( LoggedIn user, Just year ) ->
-                        ( { model | queenRearingForm = Dict.insert "graftCount" (String.fromInt model.defaultGraftCount) model.queenRearingForm }
+                        ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate17 -> { sliceQueenRearingUpdate17 | queenRearingForm = Dict.insert "graftCount" (String.fromInt model.config.defaultGraftCount) model.queenRearing.queenRearingForm }) (model))
                         , Cmd.batch
-                            [ jsCreatePlannedRearingBatch { uid = user.uid, year = String.fromInt year, fields = Encode.object [ ( "createdAt", Encode.string model.currentDate ) ] }
+                            [ jsCreatePlannedRearingBatch { uid = user.uid, year = String.fromInt year, fields = Encode.object [ ( "createdAt", Encode.string model.shell.currentDate ) ] }
                             , trackFeatureUsedCmd "queen_rearing" "create_batch"
                             ]
                         )
 
                     _ ->
-                        ( { model | errorMessage = Just "Choose a breeder queen and enter a positive whole graft count." }, Cmd.none )
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate381 -> { sliceShellUpdate381 | errorMessage = Just "Choose a breeder queen and enter a positive whole graft count." }) (model)), Cmd.none )
                 )
 
         StartRearingBatch batchId ->
             Just
-                (case model.authState of
+                (case model.shell.authState of
                     LoggedIn user ->
-                        case ( String.toInt (queenFormValue "graftCount" model), Schedule.calculateSchedule { graftCount = model.defaultGraftCount, starterDurationDays = model.starterDurationDays, isolationDay = model.isolationDay, emergenceDay = model.emergenceDay } (queenFormValue "graftedAt" model) ) of
+                        case ( String.toInt (queenFormValue "graftCount" model), Schedule.calculateSchedule { graftCount = model.config.defaultGraftCount, starterDurationDays = model.config.starterDurationDays, isolationDay = model.config.isolationDay, emergenceDay = model.config.emergenceDay } (queenFormValue "graftedAt" model) ) of
                             ( Just graftCount, Just schedule ) ->
                                 let
                                     maybeBatch =
-                                        List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches
+                                        List.filter (\b -> b.id == batchId) model.data.queenRearingData.rearingBatches
                                             |> List.head
 
                                     formStarterId =
@@ -302,7 +297,7 @@ updateQueenRearing msg model =
                                     isBreedingFrameValid =
                                         breedingFrameId
                                             /= ""
-                                            && List.any (\f -> f.id == breedingFrameId) model.queenRearingData.breedingFrames
+                                            && List.any (\f -> f.id == breedingFrameId) model.data.queenRearingData.breedingFrames
 
                                     graftDate =
                                         String.left 10 (String.trim (queenFormValue "graftedAt" model))
@@ -313,31 +308,28 @@ updateQueenRearing msg model =
                                         }
 
                                     isStarterAvailable =
-                                        Occupancy.isColonyAvailableForPeriod starterId True (Just batchId) candidatePeriod model.queenRearingData.rearingBatches
-                                            && (model.queenRearingData.starterColonies
+                                        Occupancy.isColonyAvailableForPeriod starterId True (Just batchId) candidatePeriod model.data.queenRearingData.rearingBatches
+                                            && (model.data.queenRearingData.starterColonies
                                                     |> List.filter (\c -> c.id == starterId)
                                                     |> List.all (\c -> c.activeBatchId == Nothing || c.activeBatchId == Just batchId)
                                                )
                                 in
                                 if graftCount <= 0 || queenFormValue "breederQueenId" model == "" || starterId == "" then
-                                    ( { model | errorMessage = Just "Choose a breeder queen and enter a positive whole graft count." }, Cmd.none )
+                                    ( (ModelUpdate.updateShell (\sliceShellUpdate376 -> { sliceShellUpdate376 | errorMessage = Just "Choose a breeder queen and enter a positive whole graft count." }) (model)), Cmd.none )
 
                                 else if not isBreedingFrameValid then
-                                    ( { model
-                                        | errorMessage =
-                                            Just
-                                                (if model.language == EN then
+                                    ( (ModelUpdate.updateShell (\sliceShellUpdate370 -> { sliceShellUpdate370 | errorMessage = Just
+                                                (if model.shell.language == EN then
                                                     "Choose a breeding frame with an NFC tag."
 
                                                  else
                                                     "Wybierz ramkę hodowlaną z tagiem NFC."
-                                                )
-                                      }
+                                                ) }) (model))
                                     , Cmd.none
                                     )
 
                                 else if not isStarterAvailable then
-                                    ( { model | errorMessage = Just "The selected starter is already reserved." }, Cmd.none )
+                                    ( (ModelUpdate.updateShell (\sliceShellUpdate363 -> { sliceShellUpdate363 | errorMessage = Just "The selected starter is already reserved." }) (model)), Cmd.none )
 
                                 else
                                     ( model
@@ -351,9 +343,9 @@ updateQueenRearing msg model =
                                             , graftCount = graftCount
                                             , graftedAt = queenFormValue "graftedAt" model
                                             , timeZone = queenFormValue "timeZone" model
-                                            , starterDurationDays = model.starterDurationDays
-                                            , isolationDay = model.isolationDay
-                                            , emergenceDay = model.emergenceDay
+                                            , starterDurationDays = model.config.starterDurationDays
+                                            , isolationDay = model.config.isolationDay
+                                            , emergenceDay = model.config.emergenceDay
                                             , schedule =
                                                 Encode.object
                                                     [ ( "starterTransferAt", Encode.string schedule.starterTransferAt )
@@ -366,7 +358,7 @@ updateQueenRearing msg model =
                                     )
 
                             _ ->
-                                ( { model | errorMessage = Just "The queen-rearing schedule defaults are invalid." }, Cmd.none )
+                                ( (ModelUpdate.updateShell (\sliceShellUpdate355 -> { sliceShellUpdate355 | errorMessage = Just "The queen-rearing schedule defaults are invalid." }) (model)), Cmd.none )
 
                     _ ->
                         ( model, Cmd.none )
@@ -374,19 +366,19 @@ updateQueenRearing msg model =
 
         AssignRearingBatchResources batchId ->
             Just
-                (case ( model.authState, List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches |> List.head ) of
+                (case ( model.shell.authState, List.filter (\b -> b.id == batchId) model.data.queenRearingData.rearingBatches |> List.head ) of
                     ( LoggedIn user, Just batch ) ->
                         let
                             starterId =
-                                Dict.get ("assignStarterId." ++ batchId) model.queenRearingForm
+                                Dict.get ("assignStarterId." ++ batchId) model.queenRearing.queenRearingForm
                                     |> Maybe.withDefault (Maybe.withDefault "" batch.starterColonyId)
 
                             finisherId =
-                                Dict.get ("assignFinisherId." ++ batchId) model.queenRearingForm
+                                Dict.get ("assignFinisherId." ++ batchId) model.queenRearing.queenRearingForm
                                     |> Maybe.withDefault (Maybe.withDefault "" batch.finisherColonyId)
 
                             breedingFrameId =
-                                Dict.get ("assignBreedingFrameId." ++ batchId) model.queenRearingForm
+                                Dict.get ("assignBreedingFrameId." ++ batchId) model.queenRearing.queenRearingForm
                                     |> Maybe.withDefault (Maybe.withDefault "" batch.breedingFrameId)
 
                             rawGraftedAt =
@@ -438,11 +430,11 @@ updateQueenRearing msg model =
 
                             starterConflict =
                                 if starterId /= "" && hasValidGraftDate then
-                                    not (Occupancy.isColonyAvailableForPeriod starterId True (Just batchId) starterPeriod model.queenRearingData.rearingBatches)
+                                    not (Occupancy.isColonyAvailableForPeriod starterId True (Just batchId) starterPeriod model.data.queenRearingData.rearingBatches)
                                         || (batch.status
                                                 == Schedule.InStarter
                                                 && not
-                                                    (model.queenRearingData.starterColonies
+                                                    (model.data.queenRearingData.starterColonies
                                                         |> List.filter (\c -> c.id == starterId)
                                                         |> List.all (\c -> c.activeBatchId == Nothing || c.activeBatchId == Just batchId)
                                                     )
@@ -453,11 +445,11 @@ updateQueenRearing msg model =
 
                             finisherConflict =
                                 if finisherId /= "" && hasValidGraftDate then
-                                    not (Occupancy.isColonyAvailableForPeriod finisherId False (Just batchId) finisherPeriod model.queenRearingData.rearingBatches)
+                                    not (Occupancy.isColonyAvailableForPeriod finisherId False (Just batchId) finisherPeriod model.data.queenRearingData.rearingBatches)
                                         || (batch.status
                                                 == Schedule.InFinisher
                                                 && not
-                                                    (model.queenRearingData.finisherColonies
+                                                    (model.data.queenRearingData.finisherColonies
                                                         |> List.filter (\c -> c.id == finisherId)
                                                         |> List.all (\c -> c.activeBatchId == Nothing || c.activeBatchId == Just batchId)
                                                     )
@@ -483,22 +475,19 @@ updateQueenRearing msg model =
                                     Encode.null
                         in
                         if starterConflict then
-                            ( { model | errorMessage = Just "The selected starter is already reserved." }, Cmd.none )
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate346 -> { sliceShellUpdate346 | errorMessage = Just "The selected starter is already reserved." }) (model)), Cmd.none )
 
                         else if finisherConflict then
-                            ( { model | errorMessage = Just "The selected finisher is already reserved." }, Cmd.none )
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate336 -> { sliceShellUpdate336 | errorMessage = Just "The selected finisher is already reserved." }) (model)), Cmd.none )
 
-                        else if breedingFrameId == "" || not (List.any (\f -> f.id == breedingFrameId) model.queenRearingData.breedingFrames) then
-                            ( { model
-                                | errorMessage =
-                                    Just
-                                        (if model.language == EN then
+                        else if breedingFrameId == "" || not (List.any (\f -> f.id == breedingFrameId) model.data.queenRearingData.breedingFrames) then
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate325 -> { sliceShellUpdate325 | errorMessage = Just
+                                        (if model.shell.language == EN then
                                             "Choose a breeding frame with an NFC tag."
 
                                          else
                                             "Wybierz ramkę hodowlaną z tagiem NFC."
-                                        )
-                              }
+                                        ) }) (model))
                             , Cmd.none
                             )
 
@@ -524,11 +513,11 @@ updateQueenRearing msg model =
 
         TransitionRearingBatch batchId action ->
             Just
-                (case ( model.authState, String.toInt (queenFormValue "count" model) ) of
+                (case ( model.shell.authState, String.toInt (queenFormValue "count" model) ) of
                     ( LoggedIn user, Just count ) ->
                         let
                             maybeBatch =
-                                List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches
+                                List.filter (\b -> b.id == batchId) model.data.queenRearingData.rearingBatches
                                     |> List.head
 
                             finisherId =
@@ -564,8 +553,8 @@ updateQueenRearing msg model =
                                                 , endDate = isolationDate
                                                 }
                                         in
-                                        Occupancy.isColonyAvailableForPeriod finisherId False (Just batchId) candidatePeriod model.queenRearingData.rearingBatches
-                                            && (model.queenRearingData.finisherColonies
+                                        Occupancy.isColonyAvailableForPeriod finisherId False (Just batchId) candidatePeriod model.data.queenRearingData.rearingBatches
+                                            && (model.data.queenRearingData.finisherColonies
                                                     |> List.filter (\c -> c.id == finisherId)
                                                     |> List.all (\c -> c.activeBatchId == Nothing || c.activeBatchId == Just batchId)
                                                )
@@ -594,13 +583,13 @@ updateQueenRearing msg model =
                                         True
                         in
                         if action == "toFinisher" && not isCountValid then
-                            ( { model | errorMessage = Just "Accepted cell count must be between 1 and the graft count." }, Cmd.none )
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate313 -> { sliceShellUpdate313 | errorMessage = Just "Accepted cell count must be between 1 and the graft count." }) (model)), Cmd.none )
 
                         else if (action == "completeDirect" || action == "completeIncubator") && not isEmergedCountValid then
-                            ( { model | errorMessage = Just "Emergence count is outside the accepted count." }, Cmd.none )
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate300 -> { sliceShellUpdate300 | errorMessage = Just "Emergence count is outside the accepted count." }) (model)), Cmd.none )
 
                         else if action == "toFinisher" && (finisherId == "" || not isFinisherAvailable) then
-                            ( { model | errorMessage = Just "The selected finisher is already reserved." }, Cmd.none )
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate286 -> { sliceShellUpdate286 | errorMessage = Just "The selected finisher is already reserved." }) (model)), Cmd.none )
 
                         else
                             ( model
@@ -618,16 +607,16 @@ updateQueenRearing msg model =
                             )
 
                     _ ->
-                        ( { model | errorMessage = Just "Enter a whole-number count for this transition." }, Cmd.none )
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate271 -> { sliceShellUpdate271 | errorMessage = Just "Enter a whole-number count for this transition." }) (model)), Cmd.none )
                 )
 
         DeleteRearingBatch batchId ->
             Just
-                (case model.authState of
+                (case model.shell.authState of
                     LoggedIn user ->
                         let
                             ( navigatedModel, navCmd ) =
-                                if model.viewState == QueenRearingBatchView batchId then
+                                if model.shell.viewState == QueenRearingBatchView batchId then
                                     applyNavigation ReplaceCurrent QueenRearingView model
 
                                 else
@@ -646,18 +635,18 @@ updateQueenRearing msg model =
 
         SaveBatchNotes batchId ->
             Just
-                (case ( model.authState, List.filter (\b -> b.id == batchId) model.queenRearingData.rearingBatches |> List.head ) of
+                (case ( model.shell.authState, List.filter (\b -> b.id == batchId) model.data.queenRearingData.rearingBatches |> List.head ) of
                     ( LoggedIn user, Just batch ) ->
                         let
                             notesValue =
-                                Dict.get ("notes." ++ batchId) model.queenRearingForm
+                                Dict.get ("notes." ++ batchId) model.queenRearing.queenRearingForm
                                     |> Maybe.withDefault batch.notes
                         in
                         if String.length notesValue > 5000 then
-                            ( { model | errorMessage = Just "Notes exceed the maximum length of 5000 characters." }, Cmd.none )
+                            ( (ModelUpdate.updateShell (\sliceShellUpdate255 -> { sliceShellUpdate255 | errorMessage = Just "Notes exceed the maximum length of 5000 characters." }) (model)), Cmd.none )
 
                         else
-                            ( { model | queenRearingForm = Dict.remove ("notes." ++ batchId) model.queenRearingForm }
+                            ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate9 -> { sliceQueenRearingUpdate9 | queenRearingForm = Dict.remove ("notes." ++ batchId) model.queenRearing.queenRearingForm }) (model))
                             , jsUpdateBatchNotes { uid = user.uid, batchId = batchId, notes = notesValue }
                             )
 

@@ -16,9 +16,9 @@ import Ui.Components as Ui
 performanceView : CommonTranslations -> Model -> Html Msg
 performanceView translations model =
     let
-        english = model.language == EN
-        fingerprint = Metrics.dataFingerprint model.apiaries (Dict.toList model.notesByHive) model.queenRearingData
-        cacheKey = Metrics.cacheKey fingerprint (if model.performanceTab == "series" then Metrics.SeriesTab else Metrics.ApiariesTab) (parsePeriod model.performancePeriod) model.language
+        english = model.shell.language == EN
+        fingerprint = Metrics.dataFingerprint model.data.apiaries (Dict.toList model.data.notesByHive) model.data.queenRearingData
+        cacheKey = Metrics.cacheKey fingerprint (if model.performance.performanceTab == "series" then Metrics.SeriesTab else Metrics.ApiariesTab) (parsePeriod model.performance.performancePeriod) model.shell.language
     in
     Html.Lazy.lazy2 (\_ current -> body translations current) cacheKey model
 
@@ -26,41 +26,41 @@ performanceView translations model =
 body : CommonTranslations -> Model -> Html Msg
 body _ model =
     let
-        english = model.language == EN
-        period = parsePeriod model.performancePeriod
-        apiaryRows = Metrics.apiaryMetrics model.currentDate period (List.filter (\apiary -> apiary.apiaryType == "trutowisko") model.apiaries) (Dict.toList model.notesByHive)
-        series = Metrics.seriesMetrics model.currentDate period model.queenRearingData
+        english = model.shell.language == EN
+        period = parsePeriod model.performance.performancePeriod
+        apiaryRows = Metrics.apiaryMetrics model.shell.currentDate period (List.filter (\apiary -> apiary.apiaryType == "trutowisko") model.data.apiaries) (Dict.toList model.data.notesByHive)
+        series = Metrics.seriesMetrics model.shell.currentDate period model.data.queenRearingData
         selectedRows =
-            case model.performanceApiaryId of
+            case model.performance.performanceApiaryId of
                 Just apiaryId -> List.filter (\row -> row.apiary.id == apiaryId) apiaryRows
                 Nothing -> apiaryRows
         noCurrentPeriod =
-            if model.performanceTab == "series" then
-                not (List.isEmpty model.queenRearingData.rearingBatches) && series.batchCount == 0
+            if model.performance.performanceTab == "series" then
+                not (List.isEmpty model.data.queenRearingData.rearingBatches) && series.batchCount == 0
             else
                 not (List.isEmpty selectedRows) && List.all (\row -> Maybe.withDefault 0 row.notesInPeriod == 0) selectedRows
-        hasRows = if model.performanceTab == "series" then series.batchCount > 0 else not (List.isEmpty selectedRows)
+        hasRows = if model.performance.performanceTab == "series" then series.batchCount > 0 else not (List.isEmpty selectedRows)
         periodControl =
             label [ class "flex flex-col gap-1 text-sm font-medium text-slate-700 dark:text-slate-200" ]
                 [ text (if english then "Period" else "Okres")
-                , select [ value model.performancePeriod, onInput SetPerformancePeriod, attribute "aria-label" (if english then "Analysis period" else "Okres analizy"), class "min-h-11 rounded border border-slate-300 bg-white px-3 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white" ]
-                    [ option [ value "last30", selected (model.performancePeriod == "last30") ] [ text (if english then "Last 30 days" else "Ostatnie 30 dni") ]
-                    , option [ value "last90", selected (model.performancePeriod == "last90") ] [ text (if english then "Last 90 days" else "Ostatnie 90 dni") ]
-                    , option [ value "currentSeason", selected (model.performancePeriod == "currentSeason") ] [ text ((if english then "Season " else "Sezon ") ++ String.left 4 model.currentDate) ]
-                    , option [ value "allTime", selected (model.performancePeriod == "allTime") ] [ text (if english then "All time" else "Cały czas") ]
+                , select [ value model.performance.performancePeriod, onInput SetPerformancePeriod, attribute "aria-label" (if english then "Analysis period" else "Okres analizy"), class "min-h-11 rounded border border-slate-300 bg-white px-3 text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white" ]
+                    [ option [ value "last30", selected (model.performance.performancePeriod == "last30") ] [ text (if english then "Last 30 days" else "Ostatnie 30 dni") ]
+                    , option [ value "last90", selected (model.performance.performancePeriod == "last90") ] [ text (if english then "Last 90 days" else "Ostatnie 90 dni") ]
+                    , option [ value "currentSeason", selected (model.performance.performancePeriod == "currentSeason") ] [ text ((if english then "Season " else "Sezon ") ++ String.left 4 model.shell.currentDate) ]
+                    , option [ value "allTime", selected (model.performance.performancePeriod == "allTime") ] [ text (if english then "All time" else "Cały czas") ]
                     ]
                 ]
         tabs =
             div [ class "flex flex-wrap gap-2" ]
-                [ tabButton english "apiaries" model.performanceTab (if english then "Apiaries" else "Pasieczyska")
-                , tabButton english "series" model.performanceTab (if english then "Queen rearing series" else "Serie hodowlane")
+                [ tabButton english "apiaries" model.performance.performanceTab (if english then "Apiaries" else "Pasieczyska")
+                , tabButton english "series" model.performance.performanceTab (if english then "Queen rearing series" else "Serie hodowlane")
                 ]
         emptyMessage =
-            if not model.apiariesLoaded && model.performanceTab == "apiaries" then
+            if not model.data.apiariesLoaded && model.performance.performanceTab == "apiaries" then
                 if english then "Loading apiaries…" else "Wczytywanie pasieczysk…"
-            else if model.performanceTab == "series" && List.isEmpty model.queenRearingData.rearingBatches then
+            else if model.performance.performanceTab == "series" && List.isEmpty model.data.queenRearingData.rearingBatches then
                 if english then "No queen rearing series to analyze." else "Brak serii hodowlanych do analizy."
-            else if model.performanceTab == "apiaries" && List.isEmpty model.apiaries then
+            else if model.performance.performanceTab == "apiaries" && List.isEmpty model.data.apiaries then
                 if english then "No mating apiaries to analyze." else "Brak trutowisk do analizy."
             else if noCurrentPeriod then
                 if english then "No time-based data for this period. Try a wider period." else "Brak danych czasowych w tym okresie. Wybierz szerszy zakres."
@@ -70,23 +70,23 @@ body _ model =
             div [ class "rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100", attribute "role" "note" ]
                 [ text (if english then "Notes are partial and include only notes already loaded for mating apiaries. B = queenless, M = capped queen cell, N = unmated queen, UNC = mated and laying, P = empty. Rates use all mating hives, including P." else "Notatki są częściowe i obejmują tylko już wczytane notatki pasieczysk weselnych. B = bezmatek, M = matecznik, N = matka nieunasienniona, UNC = matka unasienniona i czerwiąca, P = pusty ulik. Skuteczność uwzględnia wszystkie uliki, także P.") ]
         content =
-            if model.performanceTab == "series" then
+            if model.performance.performanceTab == "series" then
                 seriesContent english series
             else
-                apiaryContent english model.currentDate period selectedRows
+                apiaryContent english model.shell.currentDate period selectedRows
         periodNotice =
             if noCurrentPeriod && hasRows then
                 [ p [ class "rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100", attribute "role" "status", attribute "data-testid" "performance-period-empty" ] [ text (if english then "No time-based data for this period. Current state metrics remain visible; try a wider period." else "Brak danych czasowych w tym okresie. Metryki bieżącego stanu są nadal widoczne; wybierz szerszy zakres.") ] ]
             else
                 []
         exportButton =
-            if hasRows && model.currentDate /= "" then
+            if hasRows && model.shell.currentDate /= "" then
                 [ button [ type_ "button", onClick ExportPerformanceCsv, class "min-h-11 rounded border border-emerald-700 bg-emerald-700 px-4 py-2 font-semibold text-white hover:bg-emerald-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2", attribute "aria-label" (if english then "Export current performance view as CSV" else "Eksportuj bieżący widok wydajności do CSV"), attribute "data-testid" "performance-export-csv" ] [ text (if english then "Export CSV" else "Eksport CSV") ] ]
             else
                 []
     in
     div [ class "space-y-5", attribute "data-testid" "performance-view" ]
-        [ div [ class "flex flex-wrap items-center justify-between gap-3", attribute "aria-busy" (if not model.apiariesLoaded && model.performanceTab == "apiaries" then "true" else "false") ]
+        [ div [ class "flex flex-wrap items-center justify-between gap-3", attribute "aria-busy" (if not model.data.apiariesLoaded && model.performance.performanceTab == "apiaries" then "true" else "false") ]
             [ div [ class "flex flex-wrap items-center gap-3" ]
                 [ Ui.backButton [] (NavigateBack ApiariesView) (if english then "← Back" else "← Powrót")
                 , h2 [ class "text-2xl font-semibold text-slate-900 dark:text-white" ] [ text (if english then "Performance" else "Wydajność") ]
@@ -94,7 +94,7 @@ body _ model =
             , div [ class "flex flex-wrap items-end gap-3" ] (periodControl :: exportButton)
             ]
         , tabs
-        , if model.performanceTab == "apiaries" then partialLegend else text ""
+        , if model.performance.performanceTab == "apiaries" then partialLegend else text ""
         , div [] periodNotice
         , if not hasRows then
             p [ class "rounded border border-slate-200 bg-white p-5 text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200", attribute "role" "status", attribute "data-testid" "performance-empty" ] [ text emptyMessage ]

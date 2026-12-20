@@ -1,5 +1,6 @@
 module Update.HiveActions exposing (updateHiveActions, validateFrameCount, buildNoteText)
 
+import ModelUpdate
 import Ports exposing (..)
 import Types.Core exposing (..)
 import Types.Language exposing (Language(..))
@@ -11,14 +12,14 @@ updateHiveActions msg model =
     case msg of
         OpenActionPopup action returnFocus ->
             Just
-                ( { model | actionPopup = Just ( action, "" ), actionError = Nothing, actionReturnFocusTestId = returnFocus }
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate169 -> { sliceHiveDetailUpdate169 | actionPopup = Just ( action, "" ), actionError = Nothing, actionReturnFocusTestId = returnFocus }) (model))
                 , Cmd.none
                 )
 
         CloseActionPopup ->
             Just
-                ( { model | actionPopup = Nothing, actionError = Nothing, actionReturnFocusTestId = Nothing }
-                , case model.actionReturnFocusTestId of
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate168 -> { sliceHiveDetailUpdate168 | actionPopup = Nothing, actionError = Nothing, actionReturnFocusTestId = Nothing }) (model))
+                , case model.hiveDetail.actionReturnFocusTestId of
                     Just testId ->
                         jsFocusElement testId
 
@@ -28,15 +29,12 @@ updateHiveActions msg model =
 
         UpdateFrameCount text ->
             Just
-                ( { model
-                    | actionPopup = case model.actionPopup of
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate166 -> { sliceHiveDetailUpdate166 | actionPopup = case model.hiveDetail.actionPopup of
                                         Just ( action, _ ) ->
                                             Just ( action, text )
 
                                         Nothing ->
-                                            Nothing
-                  , actionError = Nothing
-                  }
+                                            Nothing, actionError = Nothing }) (model))
                 , Cmd.none
                 )
 
@@ -49,10 +47,7 @@ updateHiveActions msg model =
 
                     Nothing ->
                         Just
-                            ( { model
-                                | actionPopup = Just ( action, frameCountInput )
-                                , actionError = Just (frameCountError model.language)
-                              }
+                            ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate163 -> { sliceHiveDetailUpdate163 | actionPopup = Just ( action, frameCountInput ), actionError = Just (frameCountError model.shell.language) }) (model))
                             , Cmd.none
                             )
 
@@ -87,7 +82,7 @@ saveNote : Model -> String -> String -> HiveAction -> Maybe Int -> ( Model, Cmd 
 saveNote model apiaryId hiveId action maybeCount =
     let
         authorEmail =
-            case model.authState of
+            case model.shell.authState of
                 LoggedIn user ->
                     user.email
 
@@ -95,7 +90,7 @@ saveNote model apiaryId hiveId action maybeCount =
                     ""
 
         authorIdValue =
-            case model.authState of
+            case model.shell.authState of
                 LoggedIn user ->
                     user.uid
 
@@ -103,9 +98,9 @@ saveNote model apiaryId hiveId action maybeCount =
                     ""
 
         text =
-            buildNoteText model.language model.currentDate action maybeCount authorEmail
+            buildNoteText model.shell.language model.shell.currentDate action maybeCount authorEmail
     in
-    ( { model | actionPopup = Nothing, actionError = Nothing }
+    ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate159 -> { sliceHiveDetailUpdate159 | actionPopup = Nothing, actionError = Nothing }) (model))
     , jsSaveNote
         { apiaryId = apiaryId
         , hiveId = hiveId

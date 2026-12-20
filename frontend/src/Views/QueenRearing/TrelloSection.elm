@@ -22,17 +22,17 @@ trelloSectionView t model batch =
     in
     let
         trelloConfigured =
-            String.trim model.trelloApiKey
+            String.trim model.config.trelloApiKey
                 /= ""
-                && String.trim model.trelloToken
+                && String.trim model.config.trelloToken
                 /= ""
-                && String.trim model.trelloBoardId
+                && String.trim model.config.trelloBoardId
                 /= ""
-                && String.trim model.trelloListId
+                && String.trim model.config.trelloListId
                 /= ""
 
         isExporting =
-            model.trelloExportingBatchId == Just batch.id
+            model.queenRearing.trelloExportingBatchId == Just batch.id
 
         buttonLabel =
             if isExporting then

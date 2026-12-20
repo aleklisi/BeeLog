@@ -1,5 +1,6 @@
 module UlikDetailTest exposing (suite)
 
+import ModelUpdate
 import Expect
 import Test exposing (..)
 import Types.Core exposing (..)
@@ -157,15 +158,15 @@ suite =
                 \_ ->
                     let
                         ( updated, cmd ) =
-                            case updateUlik (SetUlikDetailTab UlikSettingsTab) { baseModel | ulikDetailTab = UlikMainTab } of
+                            case updateUlik (SetUlikDetailTab UlikSettingsTab) (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate509 -> { sliceUlikDetailUpdate509 | ulikDetailTab = UlikMainTab }) (baseModel)) of
                                 Just result ->
                                     result
 
                                 Nothing ->
-                                    ( { baseModel | ulikDetailTab = UlikMainTab }, Cmd.none )
+                                    ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate508 -> { sliceUlikDetailUpdate508 | ulikDetailTab = UlikMainTab }) (baseModel)), Cmd.none )
                     in
                     Expect.all
-                        [ \_ -> Expect.equal UlikSettingsTab updated.ulikDetailTab
+                        [ \_ -> Expect.equal UlikSettingsTab updated.ulikDetail.ulikDetailTab
                         , \_ -> Expect.equal Cmd.none cmd
                         ]
                         ()
@@ -176,9 +177,9 @@ suite =
                         ( navigated, _ ) =
                             applyNavigation KeepHistory
                                 (UlikDetailView { apiaryId = "a1", ulikId = "u1", ulikName = "Ulik 1" })
-                                { baseModel | ulikDetailTab = UlikSettingsTab }
+                                (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate506 -> { sliceUlikDetailUpdate506 | ulikDetailTab = UlikSettingsTab }) (baseModel))
                     in
-                    Expect.equal UlikMainTab navigated.ulikDetailTab
+                    Expect.equal UlikMainTab navigated.ulikDetail.ulikDetailTab
             ]
         , describe "mating hive chambers"
             [ test "defaultChambers 1 returns one chamber labeled Komora A" <|
@@ -280,15 +281,15 @@ suite =
                 \_ ->
                     let
                         ( updated, cmd ) =
-                            case updateUlik (SetActiveUlikChamber (Just "c2")) { baseModel | activeUlikChamber = Nothing } of
+                            case updateUlik (SetActiveUlikChamber (Just "c2")) (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate503 -> { sliceUlikDetailUpdate503 | activeUlikChamber = Nothing }) (baseModel)) of
                                 Just result ->
                                     result
 
                                 Nothing ->
-                                    ( { baseModel | activeUlikChamber = Nothing }, Cmd.none )
+                                    ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate499 -> { sliceUlikDetailUpdate499 | activeUlikChamber = Nothing }) (baseModel)), Cmd.none )
                     in
                     Expect.all
-                        [ \_ -> Expect.equal (Just "c2") updated.activeUlikChamber
+                        [ \_ -> Expect.equal (Just "c2") updated.ulikDetail.activeUlikChamber
                         , \_ -> Expect.equal Cmd.none cmd
                         ]
                         ()
@@ -298,11 +299,7 @@ suite =
             \_ ->
                 let
                     model =
-                        { baseModel
-                        | ulikTypes = [ { name = "Mini plus", chambers = 2 }, { name = "Apidea", chambers = 4 } ]
-                        , newUlikHiveType = "Mini plus"
-                        , newUlikTypeChambers = 2
-                        }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate482 -> { sliceConfigUpdate482 | ulikTypes = [ { name = "Mini plus", chambers = 2 }, { name = "Apidea", chambers = 4 } ] }) ((ModelUpdate.updateUlikList (\sliceUlikListUpdate668 -> { sliceUlikListUpdate668 | newUlikHiveType = "Mini plus", newUlikTypeChambers = 2 }) (baseModel))))
 
                     ( updated, _ ) =
                         case updateUlik (UpdateNewUlikHiveType "Apidea") model of
@@ -313,8 +310,8 @@ suite =
                                 ( model, Cmd.none )
                 in
             Expect.all
-                [ \_ -> Expect.equal "Apidea" updated.newUlikHiveType
-                , \_ -> Expect.equal 4 updated.newUlikTypeChambers
+                [ \_ -> Expect.equal "Apidea" updated.ulikList.newUlikHiveType
+                , \_ -> Expect.equal 4 updated.ulikList.newUlikTypeChambers
                 ]
                 ()
 
@@ -322,9 +319,7 @@ suite =
             \_ ->
                 let
                     model =
-                        { baseModel
-                        | ulikTypes = [ { name = "Mini plus", chambers = 3 }, { name = "Apidea", chambers = 1 } ]
-                        }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate481 -> { sliceConfigUpdate481 | ulikTypes = [ { name = "Mini plus", chambers = 3 }, { name = "Apidea", chambers = 1 } ] }) (baseModel))
 
                     ( updated, _ ) =
                         case updateUlik OpenNewUlikModal model of
@@ -335,8 +330,8 @@ suite =
                                 ( model, Cmd.none )
                 in
             Expect.all
-                [ \_ -> Expect.equal "Mini plus" updated.newUlikHiveType
-                , \_ -> Expect.equal 3 updated.newUlikTypeChambers
+                [ \_ -> Expect.equal "Mini plus" updated.ulikList.newUlikHiveType
+                , \_ -> Expect.equal 3 updated.ulikList.newUlikTypeChambers
                 ]
                 ()
 
@@ -344,13 +339,7 @@ suite =
             \_ ->
                 let
                     model =
-                        { baseModel
-                        | showNewUlikModal = True
-                        , newUlikName = "Ulik test"
-                        , newUlikHiveType = "Apidea"
-                        , newUlikTypeChambers = 2
-                        , ulikTypes = [ { name = "Apidea", chambers = 2 } ]
-                        }
+                        (ModelUpdate.updateConfig (\sliceConfigUpdate479 -> { sliceConfigUpdate479 | ulikTypes = [ { name = "Apidea", chambers = 2 } ] }) ((ModelUpdate.updateUlikList (\sliceUlikListUpdate667 -> { sliceUlikListUpdate667 | showNewUlikModal = True, newUlikName = "Ulik test", newUlikHiveType = "Apidea", newUlikTypeChambers = 2 }) (baseModel))))
 
                     ( updated, _ ) =
                         case updateUlik (SubmitCreateUlik "apiary-1") model of
@@ -361,8 +350,8 @@ suite =
                                 ( model, Cmd.none )
                 in
             Expect.all
-                [ \_ -> Expect.equal False updated.showNewUlikModal
-                , \_ -> Expect.equal Nothing updated.newUlikError
+                [ \_ -> Expect.equal False updated.ulikList.showNewUlikModal
+                , \_ -> Expect.equal Nothing updated.ulikList.newUlikError
                 ]
                 ()
 
@@ -388,7 +377,7 @@ suite =
                         }
 
                     model =
-                        { baseModel | uliki = [ ulik ] }
+                        (ModelUpdate.updateData (\sliceDataUpdate392 -> { sliceDataUpdate392 | uliki = [ ulik ] }) (baseModel))
 
                     ( updated, _ ) =
                         case updateUlik (UpdateUlikField "a1" "u1" "chambersCount" "3") model of
@@ -398,7 +387,7 @@ suite =
                             Nothing ->
                                 ( model, Cmd.none )
                 in
-            case List.head (List.filter (\u -> u.id == "u1") updated.uliki) of
+            case List.head (List.filter (\u -> u.id == "u1") updated.data.uliki) of
                 Just u ->
                     Expect.equal 3 u.chambersCount
 

@@ -11,21 +11,21 @@ loginView : CommonTranslations -> Model -> Html Msg
 loginView t model =
     let
         cardBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#1e1e1e"
 
             else
                 "white"
 
         textColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#e0e0e0"
 
             else
                 "#333333"
 
         headingColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#ffffff"
 
             else
@@ -35,7 +35,7 @@ loginView t model =
         [ h2 [ style "color" headingColor ] [ text t.loginTitle ]
         , p
             [ style "color"
-                (if model.darkMode then
+                (if model.shell.darkMode then
                     "#b0b0b0"
 
                  else

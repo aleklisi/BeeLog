@@ -34,7 +34,7 @@ queenRearingView t _ model =
                 pl
 
         detailId =
-            case model.viewState of
+            case model.shell.viewState of
                 QueenRearingBatchView identifier ->
                     Just identifier
 
@@ -73,7 +73,7 @@ queenRearingView t _ model =
             Just identifier ->
                 div []
                     [ Ui.backButton [] (NavigateBack QueenRearingView) (tr "← Batches" "← Lista serii")
-                    , case List.filter (\batch -> batch.id == identifier) model.queenRearingData.rearingBatches |> List.head of
+                    , case List.filter (\batch -> batch.id == identifier) model.data.queenRearingData.rearingBatches |> List.head of
                         Just batch ->
                             BatchDetail.batchView t model batch
 
@@ -84,33 +84,33 @@ queenRearingView t _ model =
             Nothing ->
                 div []
                     [ div [ attribute "data-testid" "qr-view-switcher", class "flex flex-wrap gap-2 mb-4" ]
-                        [ Ui.tab (model.queenRearingSubView == QRSubViewList)
+                        [ Ui.tab (model.queenRearing.queenRearingSubView == QRSubViewList)
                             [ onClick (SetQueenRearingSubView QRSubViewList)
                             , attribute "data-testid" "qr-view-list"
                             ]
                             [ text (tr "Batch list" "Lista serii") ]
-                        , Ui.tab (model.queenRearingSubView == QRSubViewCalendar)
+                        , Ui.tab (model.queenRearing.queenRearingSubView == QRSubViewCalendar)
                             [ onClick (SetQueenRearingSubView QRSubViewCalendar)
                             , attribute "data-testid" "qr-view-calendar"
                             ]
                             [ text (tr "Work calendar" "Kalendarz prac") ]
-                        , Ui.tab (model.queenRearingSubView == QRSubViewAnalytics)
+                        , Ui.tab (model.queenRearing.queenRearingSubView == QRSubViewAnalytics)
                             [ onClick (SetQueenRearingSubView QRSubViewAnalytics)
                             , attribute "data-testid" "qr-view-analytics"
                             ]
                             [ text (tr "Analytics" "Zestawienia") ]
-                        , Ui.tab (model.queenRearingSubView == QRSubViewAvailability)
+                        , Ui.tab (model.queenRearing.queenRearingSubView == QRSubViewAvailability)
                             [ onClick (SetQueenRearingSubView QRSubViewAvailability)
                             , attribute "data-testid" "qr-view-availability"
                             ]
                             [ text (tr "Queen availability" "Dostępność matek") ]
-                        , Ui.tab (model.queenRearingSubView == QRSubViewExport)
+                        , Ui.tab (model.queenRearing.queenRearingSubView == QRSubViewExport)
                             [ onClick (SetQueenRearingSubView QRSubViewExport)
                             , attribute "data-testid" "qr-view-export"
                             ]
                             [ text (tr "Export" "Eksport") ]
                         ]
-                    , case model.queenRearingSubView of
+                    , case model.queenRearing.queenRearingSubView of
                         QRSubViewCalendar ->
                             Calendar.calendarView t model
 
@@ -126,13 +126,13 @@ queenRearingView t _ model =
                         QRSubViewList ->
                             BatchList.listView t model
                     ]
-        , case model.combinePopup of
+        , case model.queenRearing.combinePopup of
             Just popup ->
-                case List.filter (\b -> b.id == popup.sourceBatchId) model.queenRearingData.rearingBatches |> List.head of
+                case List.filter (\b -> b.id == popup.sourceBatchId) model.data.queenRearingData.rearingBatches |> List.head of
                     Just sourceBatch ->
                         let
                             targets =
-                                Batches.eligibleCombineTargets sourceBatch model.queenRearingData.rearingBatches
+                                Batches.eligibleCombineTargets sourceBatch model.data.queenRearingData.rearingBatches
 
                             batchStatusLabel status =
                                 case status of
@@ -224,7 +224,7 @@ queenRearingView t _ model =
                                                 )
                                             , style "background"
                                                 (if isSelected then
-                                                    if model.darkMode then
+                                                    if model.shell.darkMode then
                                                         "#064e3b"
 
                                                     else

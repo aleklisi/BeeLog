@@ -1,5 +1,6 @@
 module Navigation exposing (maxNavigationHistory, NavigationHistoryMode(..), isRecordableView, recordHistory, applyNavigation, pushPathCmd, navigateToView, loadVarroaTreatmentsCmds)
 
+import ModelUpdate
 import Browser.Navigation as Nav
 import Dict
 import List exposing (..)
@@ -18,7 +19,7 @@ maxNavigationHistory =
 loadVarroaTreatmentsCmds : Model -> Cmd Msg
 loadVarroaTreatmentsCmds model =
     Cmd.batch
-        (model.apiaries
+        (model.data.apiaries
             |> List.filter (\apiary -> apiary.apiaryType /= "trutowisko")
             |> List.map (\apiary -> jsLoadVarroaTreatments { apiaryId = apiary.id })
         )
@@ -26,7 +27,7 @@ loadVarroaTreatmentsCmds model =
 
 pushPathCmd : Model -> String -> Cmd Msg
 pushPathCmd model path =
-    case model.key of
+    case model.shell.key of
         Just key ->
             Nav.pushUrl key path
 
@@ -43,38 +44,10 @@ navigateToView state model =
         resetModel =
             case state of
                 HiveListView { apiaryId } ->
-                    { navModel
-                        | commercialHiveSubView = CHSubViewHives
-                        , matingApiarySubView = MatingSubViewUliki
-                        , showEditApiaryModal = Nothing
-                        , editApiaryNameInput = ""
-                        , editApiaryVarroaMethodInput = "osyp"
-                        , editApiaryPollenBottomInput = ""
-                        , editApiaryPollenTopInput = ""
-                        , editApiaryPollenTrappingEnabled = False
-                        , editApiaryPollenError = Nothing
-                        , editApiaryBulkPollenTrapInput = ""
-                        , bulkPollenTrapConfirm = Nothing
-                        , varroaSelectedHiveId = Nothing
-                        , varroaChartDateFrom = ""
-                        , varroaChartDateTo = ""
-                        , varroaLoadedApiaryId = Nothing
-                    }
+                    (ModelUpdate.updateMatingApiary (\sliceMatingApiaryUpdate6 -> { sliceMatingApiaryUpdate6 | matingApiarySubView = MatingSubViewUliki }) (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate6 -> { sliceCommercialHiveUpdate6 | commercialHiveSubView = CHSubViewHives, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaLoadedApiaryId = Nothing }) (ModelUpdate.updateApiaryList (\sliceApiaryListUpdate6 -> { sliceApiaryListUpdate6 | showEditApiaryModal = Nothing, editApiaryNameInput = "", editApiaryVarroaMethodInput = "osyp", editApiaryPollenBottomInput = "", editApiaryPollenTopInput = "", editApiaryPollenTrappingEnabled = False, editApiaryPollenError = Nothing, editApiaryBulkPollenTrapInput = "", bulkPollenTrapConfirm = Nothing }) (navModel))))
 
                 UlikListView { apiaryId } ->
-                    { navModel
-                        | matingApiarySubView = MatingSubViewUliki
-                        , commercialHiveSubView = CHSubViewHives
-                        , showEditApiaryModal = Nothing
-                        , editApiaryNameInput = ""
-                        , editApiaryVarroaMethodInput = "osyp"
-                        , editApiaryPollenBottomInput = ""
-                        , editApiaryPollenTopInput = ""
-                        , editApiaryPollenTrappingEnabled = False
-                        , editApiaryPollenError = Nothing
-                        , editApiaryBulkPollenTrapInput = ""
-                        , bulkPollenTrapConfirm = Nothing
-                    }
+                    (ModelUpdate.updateMatingApiary (\sliceMatingApiaryUpdate5 -> { sliceMatingApiaryUpdate5 | matingApiarySubView = MatingSubViewUliki }) (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate5 -> { sliceCommercialHiveUpdate5 | commercialHiveSubView = CHSubViewHives }) (ModelUpdate.updateApiaryList (\sliceApiaryListUpdate5 -> { sliceApiaryListUpdate5 | showEditApiaryModal = Nothing, editApiaryNameInput = "", editApiaryVarroaMethodInput = "osyp", editApiaryPollenBottomInput = "", editApiaryPollenTopInput = "", editApiaryPollenTrappingEnabled = False, editApiaryPollenError = Nothing, editApiaryBulkPollenTrapInput = "", bulkPollenTrapConfirm = Nothing }) (navModel))))
 
                 _ ->
                     navModel
@@ -109,11 +82,11 @@ isRecordableView state =
 
 recordHistory : Model -> List ViewState
 recordHistory model =
-    if isRecordableView model.viewState then
-        List.take maxNavigationHistory (model.viewState :: model.viewHistory)
+    if isRecordableView model.shell.viewState then
+        List.take maxNavigationHistory (model.shell.viewState :: model.shell.viewHistory)
 
     else
-        model.viewHistory
+        model.shell.viewHistory
 
 
 applyNavigation : NavigationHistoryMode -> ViewState -> Model -> ( Model, Cmd Msg )
@@ -128,22 +101,22 @@ applyNavigation historyMode state model =
                     "towarowe"
 
                 _ ->
-                    model.apiaryFilter
+                    model.apiaryList.apiaryFilter
 
         nextHistory =
             case historyMode of
                 RecordView ->
-                    if state == model.viewState then
-                        model.viewHistory
+                    if state == model.shell.viewState then
+                        model.shell.viewHistory
 
                     else
                         recordHistory model
 
                 KeepHistory ->
-                    model.viewHistory
+                    model.shell.viewHistory
 
                 ReplaceCurrent ->
-                    List.drop 1 model.viewHistory
+                    List.drop 1 model.shell.viewHistory
 
         cmds =
             case state of
@@ -157,18 +130,18 @@ applyNavigation historyMode state model =
                     apiariesViewCommands
 
                 TodoView ->
-                    case model.authState of
+                    case model.shell.authState of
                         LoggedIn user ->
                             Cmd.batch
                                 [ jsSetActiveView [ "apiaries-details" ]
-                                , if not model.apiariesLoaded then
+                                , if not model.data.apiariesLoaded then
                                     jsLoadApiaries user.uid
 
                                   else
                                     Cmd.none
                                 , jsLoadApiariesDetails ()
                                 , loadVarroaTreatmentsCmds model
-                                , if not model.queenRearingLoaded then
+                                , if not model.data.queenRearingLoaded then
                                     jsLoadQueenRearing user.uid
 
                                   else
@@ -218,7 +191,7 @@ applyNavigation historyMode state model =
                     jsSetActiveView []
 
         apiariesViewCommands =
-            case model.authState of
+            case model.shell.authState of
                 LoggedIn user ->
                     Cmd.batch
                         [ jsSetActiveView [ "apiaries" ]
@@ -270,83 +243,37 @@ applyNavigation historyMode state model =
                     []
 
         nextHivesHasMore =
-            case ( state, model.viewState ) of
+            case ( state, model.shell.viewState ) of
                 ( HiveListView { apiaryId }, HiveListView current ) ->
-                    apiaryId == current.apiaryId && model.hivesHasMore
+                    apiaryId == current.apiaryId && model.data.hivesHasMore
 
                 ( HiveListView { apiaryId }, HiveDetailView current ) ->
-                    apiaryId == current.apiaryId && model.hivesHasMore
+                    apiaryId == current.apiaryId && model.data.hivesHasMore
 
                 _ ->
                     False
 
         nextUlikiHasMore =
-            case ( state, model.viewState ) of
+            case ( state, model.shell.viewState ) of
                 ( UlikListView { apiaryId }, UlikListView current ) ->
-                    apiaryId == current.apiaryId && model.ulikiHasMore
+                    apiaryId == current.apiaryId && model.data.ulikiHasMore
 
                 ( UlikListView { apiaryId }, UlikDetailView current ) ->
-                    apiaryId == current.apiaryId && model.ulikiHasMore
+                    apiaryId == current.apiaryId && model.data.ulikiHasMore
 
                 _ ->
                     False
 
         baseModel =
-            { model
-                | apiaries = syncedApiaries
-                , hives = nextHives
-                , uliki = nextUliki
-                , hivesHasMore = nextHivesHasMore
-                , ulikiHasMore = nextUlikiHasMore
-                , viewState = state
-                , expandedHiveSections = []
-                , hiveDetailTab = StateTab
-                , ulikDetailTab = UlikMainTab
-                , hiveSpecialNotesHiveId = ""
-                , hiveSpecialNotesKind = Nothing
-                , hiveSpecialNotesStatus = SpecialNotesNotLoaded
-                , breedingEvaluationForm = Dict.empty
-                , breedingEvaluationHoneyFlows = []
-                , breedingEvaluationErrors = Dict.empty
-                , breedingEvaluationSaving = False
-                , breedingExportDialog = Nothing
-                , breedingExportBusy = False
-                , noteTagFilter = Nothing
-                , noteTagPickerNoteId = Nothing
-                , workFrameCutDate = ""
-                , workFrameSelectedSection = 0
-                , workFrameError = Nothing
-                , workFrameSaving = False
-                , apiaryFilter = nextFilter
-                , newApiaryType = nextFilter
-                , commercialHiveSubView = CHSubViewHives
-                , matingApiarySubView = MatingSubViewUliki
-                , activeSettingsTab = TabPublicProfile
-                , showEditApiaryModal = Nothing
-                , editApiaryNameInput = ""
-                , editApiaryVarroaMethodInput = "osyp"
-                , editApiaryPollenBottomInput = ""
-                , editApiaryPollenTopInput = ""
-                , editApiaryPollenTrappingEnabled = False
-                , editApiaryPollenError = Nothing
-                , editApiaryBulkPollenTrapInput = ""
-                , bulkPollenTrapConfirm = Nothing
-                , ulikFilter = "all"
-                , ulikActionRequiredOnly = False
-                , menuExpanded = False
-                , previousPrimaryView =
-                    if state == SettingsView then
-                        Just model.viewState
+            (ModelUpdate.updateData (\sliceDataUpdate19 -> { sliceDataUpdate19 | apiaries = syncedApiaries, hives = nextHives, uliki = nextUliki, hivesHasMore = nextHivesHasMore, ulikiHasMore = nextUlikiHasMore }) (ModelUpdate.updateShell (\sliceShellUpdate44 -> { sliceShellUpdate44 | viewState = state, expandedHiveSections = [], menuExpanded = False, previousPrimaryView = if state == SettingsView then
+                        Just model.shell.viewState
 
                     else
-                        Nothing
-                , viewHistory = nextHistory
-                , performanceCacheKey = ""
-            }
+                        Nothing, viewHistory = nextHistory }) ((ModelUpdate.updateMatingApiary (\sliceMatingApiaryUpdate3 -> { sliceMatingApiaryUpdate3 | matingApiarySubView = MatingSubViewUliki }) (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate3 -> { sliceCommercialHiveUpdate3 | commercialHiveSubView = CHSubViewHives }) (ModelUpdate.updateSettings (\sliceSettingsUpdate1 -> { sliceSettingsUpdate1 | activeSettingsTab = TabPublicProfile }) (ModelUpdate.updatePerformance (\slicePerformanceUpdate1 -> { slicePerformanceUpdate1 | performanceCacheKey = "" }) (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate1 -> { sliceUlikDetailUpdate1 | ulikDetailTab = UlikMainTab }) (ModelUpdate.updateUlikList (\sliceUlikListUpdate1 -> { sliceUlikListUpdate1 | ulikFilter = "all", ulikActionRequiredOnly = False }) (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate1 -> { sliceHiveDetailUpdate1 | hiveDetailTab = StateTab, hiveSpecialNotesHiveId = "", hiveSpecialNotesKind = Nothing, hiveSpecialNotesStatus = SpecialNotesNotLoaded, breedingEvaluationForm = Dict.empty, breedingEvaluationHoneyFlows = [], breedingEvaluationErrors = Dict.empty, breedingEvaluationSaving = False, breedingExportDialog = Nothing, breedingExportBusy = False, noteTagFilter = Nothing, noteTagPickerNoteId = Nothing, workFrameCutDate = "", workFrameSelectedSection = 0, workFrameError = Nothing, workFrameSaving = False }) (ModelUpdate.updateApiaryList (\sliceApiaryListUpdate3 -> { sliceApiaryListUpdate3 | apiaryFilter = nextFilter, newApiaryType = nextFilter, showEditApiaryModal = Nothing, editApiaryNameInput = "", editApiaryVarroaMethodInput = "osyp", editApiaryPollenBottomInput = "", editApiaryPollenTopInput = "", editApiaryPollenTrappingEnabled = False, editApiaryPollenError = Nothing, editApiaryBulkPollenTrapInput = "", bulkPollenTrapConfirm = Nothing }) (model))))))))))))
     in
     let
         urlCmd =
-            case model.key of
+            case model.shell.key of
                 Nothing ->
                     Cmd.none
 
@@ -355,7 +282,7 @@ applyNavigation historyMode state model =
                         targetPath =
                             Route.toPath (Route.routeForViewState state)
                     in
-                    if targetPath == model.url.path then
+                    if targetPath == model.shell.url.path then
                         Cmd.none
 
                     else

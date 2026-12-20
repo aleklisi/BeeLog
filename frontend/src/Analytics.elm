@@ -105,7 +105,7 @@ analyticsUserPropertiesCmd m =
                 "false"
 
         langStr =
-            case m.language of
+            case m.shell.language of
                 EN ->
                     "en"
 
@@ -114,7 +114,7 @@ analyticsUserPropertiesCmd m =
     in
     jsSetAnalyticsUserProperties
         { appLanguage = langStr
-        , usesQueenRearing = boolStr m.enableQueenRearing
-        , usesMatingHives = boolStr m.enableTrutowiska
-        , usesCommercialHives = boolStr m.enablePasieczyskaTowarowe
+        , usesQueenRearing = boolStr m.config.enableQueenRearing
+        , usesMatingHives = boolStr m.config.enableTrutowiska
+        , usesCommercialHives = boolStr m.config.enablePasieczyskaTowarowe
         }

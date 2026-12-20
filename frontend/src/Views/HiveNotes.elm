@@ -83,10 +83,10 @@ noteTagFilterBar : HiveDetailTranslations -> Model -> Html Msg
 noteTagFilterBar t model =
     let
         tags =
-            NoteTags.distinctTags model.notes
+            NoteTags.distinctTags model.data.notes
 
         isActive tag =
-            case model.noteTagFilter of
+            case model.hiveDetail.noteTagFilter of
                 Just filterTag ->
                     NoteTags.canonicalTag filterTag == NoteTags.canonicalTag tag
 
@@ -126,7 +126,7 @@ noteTagFilterBar t model =
                 ]
                 [ text (noteTagLabel t tag) ]
     in
-    if List.isEmpty tags && model.noteTagFilter == Nothing then
+    if List.isEmpty tags && model.hiveDetail.noteTagFilter == Nothing then
         text ""
 
     else
@@ -136,7 +136,7 @@ noteTagFilterBar t model =
                 [ type_ "button"
                 , class
                     ("note-tag-chip"
-                        ++ (if model.noteTagFilter == Nothing then
+                        ++ (if model.hiveDetail.noteTagFilter == Nothing then
                                 " is-selected"
 
                             else
@@ -144,7 +144,7 @@ noteTagFilterBar t model =
                            )
                     )
                 , attribute "aria-pressed"
-                    (if model.noteTagFilter == Nothing then
+                    (if model.hiveDetail.noteTagFilter == Nothing then
                         "true"
 
                      else
@@ -163,38 +163,38 @@ noteItemView : HiveDetailTranslations -> String -> String -> Model -> Note -> Ht
 noteItemView t apiaryId hiveId model note =
     let
         isEditing =
-            model.editingNoteId == Just note.id
+            model.hiveDetail.editingNoteId == Just note.id
 
         cardBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#1f3326"
 
             else
                 "#ecfccb"
 
         textColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#e0e0e0"
 
             else
                 "#333"
 
         inputBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#2a2a2a"
 
             else
                 "white"
 
         inputColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#e0e0e0"
 
             else
                 "#333"
 
         inputBorder =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "1px solid #444"
 
             else
@@ -202,7 +202,7 @@ noteItemView t apiaryId hiveId model note =
     in
     Ui.subcard [ style "margin-bottom" "10px", style "border-left" "4px solid #27ae60" ]
         (if isEditing then
-            [ textarea [ class Ui.textareaClass, value model.editNoteText, onInput UpdateEditNoteText, style "margin-bottom" "8px" ] []
+            [ textarea [ class Ui.textareaClass, value model.hiveDetail.editNoteText, onInput UpdateEditNoteText, style "margin-bottom" "8px" ] []
             , Ui.formActions
                 [ Ui.actionButton Ui.Secondary [ onClick CancelEditNote ] [ text (t.localize "Anuluj") ]
                 , Ui.actionButton Ui.Save [ onClick (SubmitUpdateNote apiaryId hiveId note.id) ] [ text (t.localize "Zapisz") ]
@@ -214,7 +214,7 @@ noteItemView t apiaryId hiveId model note =
                 [ span
                     [ style "font-size" "12px"
                     , style "color"
-                        (if model.darkMode then
+                        (if model.shell.darkMode then
                             "#95a5a6"
 
                          else
@@ -233,7 +233,7 @@ noteItemView t apiaryId hiveId model note =
                     [ type_ "button"
                     , class "note-tag-add-btn"
                     , attribute "aria-expanded"
-                        (if model.noteTagPickerNoteId == Just note.id then
+                        (if model.hiveDetail.noteTagPickerNoteId == Just note.id then
                             "true"
 
                          else
@@ -265,7 +265,7 @@ noteItemView t apiaryId hiveId model note =
                         note.tags
                     )
                 ]
-            , if model.noteTagPickerNoteId == Just note.id then
+            , if model.hiveDetail.noteTagPickerNoteId == Just note.id then
                 noteTagPickerView t apiaryId hiveId note
 
               else

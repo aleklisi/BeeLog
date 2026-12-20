@@ -172,258 +172,304 @@ initWithKey flags url navKey =
             else
                 ( Nothing, Cmd.none )
     in
-    ( { authState = LoggedOut
-      , viewState = initialViewState
-      , key = navKey
-      , url = url
-      , apiaries = []
-      , apiariesLoaded = False
-      , hives = []
-      , hivesHasMore = False
-      , ulikiHasMore = False
-      , notesHasMore = False
-      , draggedKorpusId = Nothing
-      , draggedOrderItem = Nothing
-      , suppressCardClick = False
-      , uliki = []
-      , notes = []
-      , notesByHive = Dict.empty
-      , performanceTab = "apiaries"
-      , performancePeriod = "last90"
-      , performanceApiaryId = Nothing
-      , performanceCacheKey = ""
-      , errorMessage = Nothing
-      , successMessage = Nothing
-      , darkMode = flags.darkMode
-      , language = languageFromString flags.language
-      , publicProfile = Nothing
-      , publicProfileSlugInput = ""
-      , publicProfileNameInput = ""
-      , publicProfileDescriptionInput = ""
-      , publicProfileAddressInput = ""
-      , publicProfilePhoneInput = ""
-      , publicProfilePublishedInput = False
-      , publicProfileLoading = False
-      , publicProfileError = Nothing
-      , publicDirectory = []
-      , publicDirectoryLoading = False
-      , publicDirectoryError = Nothing
-      , publicDirectoryMapLocations = []
-      , publicDirectoryMapPending = 0
-      , publicDirectoryMapFailed = 0
-      , publicProfilePhotoInput = ""
-      , publicProfilePhotoChanged = False
-      , publicProfileMarkdownHtml = ""
-      , confirmPublicProfileSlugChange = False
-      , showPrivacyPolicy = False
-      , consentDecided = flags.consentDecided
-      , consentAnalytics = flags.consentAnalytics
-      , pendingDeepLink = pending
-      , currentDate = ""
-      , currentEpoch = 0
-      , apiaryFilter = "all"
-      , ulikFilter = "all"
-      , ulikActionRequiredOnly = False
-      , frameTypes = [ "Wielkopolska", "Wielkopolska 18", "Wielkopolska 1/2", "Warszawska zwykła", "MiniPlus", "Dadant" ]
-      , newFrameTypeInput = ""
-      , ulikTypes = [ { name = "Mini plus", chambers = 1 }, { name = "Odkład wielkopolski", chambers = 1 }, { name = "Apidea", chambers = 1 } ]
-      , newUlikTypeInput = ""
-      , breedLines = [ "car. Galicja", "cau. M", "cau. KP", "cau. Woźnica", "car. Słowenka" ]
-      , newBreedLineInput = ""
-      , hatchingToMatingDays = 12
-      , maxUlikHistoryLimit = 40
-      , enableTrutowiska = True
-      , enablePasieczyskaTowarowe = True
-      , enableQueenRearing = False
-      , enableBreedingEvaluation = False
-      , enableVarroaMonitoring = False
-      , enablePollenTrapping = False
-      , defaultGraftCount = 24
-      , starterDurationDays = 1
-      , isolationDay = 10
-      , emergenceDay = 12
-      , trelloApiKey = ""
-      , trelloToken = ""
-      , trelloBoardUrl = ""
-      , trelloBoardId = ""
-      , trelloListId = ""
-      , trelloListStarterId = ""
-      , trelloListFinisherId = ""
-      , trelloListIncubatorId = ""
-      , trelloListCompletedId = ""
-      , trelloBoards = []
-      , trelloLists = []
-      , trelloBusy = False
-      , trelloExportingBatchId = Nothing
-      , menuExpanded = False
-      , previousPrimaryView = Nothing
-      , viewHistory = []
-      , todoItems = []
-      , todoTotalCount = 0
-      , todoUrgentCount = 0
-      , todoLoaded = False
-      , queenRearingData = QR.QueenRearingData [] [] [] [] []
-      , queenRearingLoaded = False
-      , queenRearingSubView = QRSubViewList
-      , queenRearingResourcesTab = QRResourcesTabBreederQueens
-      , queenRearingCalendarWeekOffset = 0
-      , queenRearingBatchSearch = ""
-      , queenRearingBatchStatusFilter = "all"
-      , queenRearingAnalyticsStartDate = ""
-      , queenRearingAnalyticsEndDate = ""
-      , queenRearingAnalyticsBreederId = "all"
-      , queenRearingAvailabilityStartDate = ""
-      , queenRearingAvailabilityEndDate = ""
-      , queenRearingAvailabilitySelectedLines = []
-      , queenRearingAvailabilityExpandedRows = []
-      , queenRearingAvailabilityRangeNotice = Nothing
-      , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "breedingFrameId", "" ), ( "incubatorBar", "" ) ]
-      , combinePopup = Nothing
-      , editingQueenResource = Nothing
-      , activeSettingsTab = TabPublicProfile
-      , expandedHiveSections = []
-      , hiveDetailTab = StateTab
-      , ulikDetailTab = UlikMainTab
-      , activeUlikChamber = Nothing
-      , hiveSpecialNotesHiveId = ""
-      , hiveSpecialNotesKind = Nothing
-      , hiveSpecialNotesStatus = SpecialNotesNotLoaded
-      , breedingEvaluationForm = Dict.empty
-      , breedingEvaluationHoneyFlows = []
-      , breedingEvaluationErrors = Dict.empty
-      , breedingEvaluationSaving = False
-      , breedingExportDialog = Nothing
-      , breedingExportBusy = False
-      , showAccountDeletion = False
-      , deletionPhrase = ""
-      , deletionError = Nothing
-      , deletionBusy = False
-      , showNewApiaryModal = False
-      , newApiaryName = ""
-      , newApiaryType = "towarowe"
-      , newApiaryError = Nothing
-      , showEditApiaryModal = Nothing
-      , editApiaryNameInput = ""
-      , editApiaryVarroaMethodInput = "osyp"
-      , editApiaryPollenBottomInput = "2"
-      , editApiaryPollenTopInput = "7"
-      , editApiaryPollenTrappingEnabled = False
-      , editApiaryBulkPollenTrapInput = ""
-      , editApiaryPollenError = Nothing
-      , webNfcSupported = False
-      , baseUrl = flags.baseUrl
-      , nfcOperation = ""
-      , showDeleteApiaryModal = Nothing
-      , showNewHiveModal = False
-      , newHiveName = ""
-      , newHiveError = Nothing
-      , newHiveType = "korpusowy"
-      , newHiveFrameType = "Wielkopolska"
-      , newHiveBroodFrameType = "Wielkopolska"
-      , newHiveBroodFrameCount = 10
-      , newHiveMaxBroodFrames = 24
-      , newHiveHasSuper = False
-      , newHiveSuperFrameType = "Wielkopolska 1/2"
-      , newHiveSuperCount = 1
-      , newHiveSuperFrameCount = 10
-      , newHiveMaxSuperFrames = 18
-      , newHiveBreedLine = ""
-      , newHiveCustomBreedLine = ""
-      , showNewUlikModal = False
-      , newUlikName = ""
-      , newUlikError = Nothing
-      , newUlikHiveType = "Mini plus"
-      , newUlikTypeChambers = 1
-      , newNoteText = ""
-      , noteTagFilter = Nothing
-      , noteTagPickerNoteId = Nothing
-      , workFrameCutDate = ""
-      , workFrameSelectedSection = 0
-      , workFrameError = Nothing
-      , workFrameSaving = False
-      , isDictating = False
-      , dictationContext = Nothing
-      , editingNoteId = Nothing
-      , editNoteText = ""
-      , showRenameHiveModal = Nothing
-      , renameHiveInput = ""
-      , showDeleteHiveModal = Nothing
-      , showRenameUlikModal = Nothing
-      , renameUlikInput = ""
-      , showDeleteUlikModal = Nothing
-      , showMoveUlikModal = Nothing
-      , moveUlikTargetApiaryId = ""
-      , activeUlikModal = Nothing
-      , modalBreedLine = ""
-      , modalHatchDate = ""
-      , modalIntroducedDate = ""
-      , modalIsOpalitkovana = "Nie"
-      , modalOpalitColor = "Biały"
-      , modalOpalitNumber = ""
-      , ulikIntroDateError = Nothing
-      , zapotrzebowanieLiczbaMatek = ""
-      , zapotrzebowanieTryb = ""
-      , zapotrzebowanieGrupa = False
-      , zapotrzebowaniePunc = False
-      , trutowskActiveTab = "trutowiska"
-      , zapotrzebowanieWynik = []
-      , zapotrzebowanieSearched = False
-      , zapotrzebowanieBlad = Nothing
-      , commercialHiveSubView = CHSubViewHives
-      , matingApiarySubView = MatingSubViewUliki
-      , bulkPollenTrapConfirm = Nothing
-      , varroaSelectedHiveId = Nothing
-      , varroaChartDateFrom = ""
-      , varroaChartDateTo = ""
-      , varroaMeasurements = []
-      , varroaLoading = False
-      , varroaError = Nothing
-      , varroaFormInsertionDate = ""
-      , varroaFormRemovalDate = ""
-      , varroaFormMiteCount = ""
-      , varroaFormBeeCount = 0
-      , varroaFormResultPreview = ""
-      , varroaFormError = Nothing
-      , varroaTreatmentType = VarroaTreatmentForm.Apiwarol
-      , varroaTreatmentDateFrom = ""
-      , varroaTreatmentDateTo = ""
-      , varroaTreatmentAmount = ""
-      , varroaTreatmentErrors = VarroaTreatmentForm.emptyErrors
-      , varroaTreatmentSaving = False
-      , varroaIgnoredCount = 0
-      , varroaLoadedApiaryId = Nothing
-      , varroaChartMethod = Nothing
-      , pollenFormDate = ""
-      , pollenFormGrams = ""
-      , pollenFormError = Nothing
-      , pollenSaving = False
-      , pollenSelectedHiveId = Nothing
-      , pollenChartDateFrom = ""
-      , pollenChartDateTo = ""
-      , pollenCollections = []
-      , pollenLoading = False
-      , pollenError = Nothing
-      , pollenLoadedApiaryId = Nothing
-      , harvestSelectedHiveId = Nothing
-      , harvestHiddenHiveIds = []
-      , harvestChartMode = "Skumulowane"
-      , harvestChartDateFrom = ""
-      , harvestChartDateTo = ""
-      , harvestCollections = []
-      , harvestLoading = False
-      , harvestError = Nothing
-      , harvestLoadedApiaryId = Nothing
-      , varroaThresholds = VarroaThresholds.defaults
-      , varroaThresholdDraft = VarroaThresholds.draftFromThresholds False VarroaThresholds.defaults
-      , varroaThresholdError = Nothing
-      , varroaThresholdNotice = Nothing
-      , varroaThresholdTablesExpanded = []
-      , actionPopup = Nothing
-      , actionError = Nothing
-      , actionReturnFocusTestId = Nothing
-      , accessEmail = ""
-      , accessAdminEmail = ""
-      }
+    ( {
+    shell =
+        {
+            authState = LoggedOut
+            , viewState = initialViewState
+            , key = navKey
+            , url = url
+            , draggedOrderItem = Nothing
+            , suppressCardClick = False
+            , errorMessage = Nothing
+            , successMessage = Nothing
+            , darkMode = flags.darkMode
+            , language = languageFromString flags.language
+            , showPrivacyPolicy = False
+            , consentDecided = flags.consentDecided
+            , consentAnalytics = flags.consentAnalytics
+            , pendingDeepLink = pending
+            , currentDate = ""
+            , currentEpoch = 0
+            , menuExpanded = False
+            , previousPrimaryView = Nothing
+            , viewHistory = []
+            , expandedHiveSections = []
+            , webNfcSupported = False
+            , baseUrl = flags.baseUrl
+            , nfcOperation = ""
+            , accessEmail = ""
+            , accessAdminEmail = ""
+        }
+    , data =
+        {
+            apiaries = []
+            , apiariesLoaded = False
+            , hives = []
+            , hivesHasMore = False
+            , ulikiHasMore = False
+            , notesHasMore = False
+            , uliki = []
+            , notes = []
+            , notesByHive = Dict.empty
+            , queenRearingData = QR.QueenRearingData [] [] [] [] []
+            , queenRearingLoaded = False
+        }
+    , config =
+        {
+            frameTypes = [ "Wielkopolska", "Wielkopolska 18", "Wielkopolska 1/2", "Warszawska zwykła", "MiniPlus", "Dadant" ]
+            , ulikTypes = [ { name = "Mini plus", chambers = 1 }, { name = "Odkład wielkopolski", chambers = 1 }, { name = "Apidea", chambers = 1 } ]
+            , breedLines = [ "car. Galicja", "cau. M", "cau. KP", "cau. Woźnica", "car. Słowenka" ]
+            , hatchingToMatingDays = 12
+            , maxUlikHistoryLimit = 40
+            , enableTrutowiska = True
+            , enablePasieczyskaTowarowe = True
+            , enableQueenRearing = False
+            , enableBreedingEvaluation = False
+            , enableVarroaMonitoring = False
+            , enablePollenTrapping = False
+            , defaultGraftCount = 24
+            , starterDurationDays = 1
+            , isolationDay = 10
+            , emergenceDay = 12
+            , trelloApiKey = ""
+            , trelloToken = ""
+            , trelloBoardUrl = ""
+            , trelloBoardId = ""
+            , trelloListId = ""
+            , trelloListStarterId = ""
+            , trelloListFinisherId = ""
+            , trelloListIncubatorId = ""
+            , trelloListCompletedId = ""
+            , varroaThresholds = VarroaThresholds.defaults
+        }
+    , apiaryList =
+        {
+            apiaryFilter = "all"
+            , showNewApiaryModal = False
+            , newApiaryName = ""
+            , newApiaryType = "towarowe"
+            , newApiaryError = Nothing
+            , showEditApiaryModal = Nothing
+            , editApiaryNameInput = ""
+            , editApiaryVarroaMethodInput = "osyp"
+            , editApiaryPollenBottomInput = "2"
+            , editApiaryPollenTopInput = "7"
+            , editApiaryPollenTrappingEnabled = False
+            , editApiaryBulkPollenTrapInput = ""
+            , editApiaryPollenError = Nothing
+            , showDeleteApiaryModal = Nothing
+            , bulkPollenTrapConfirm = Nothing
+        }
+    , hiveList =
+        {
+            showNewHiveModal = False
+            , newHiveName = ""
+            , newHiveError = Nothing
+            , newHiveType = "korpusowy"
+            , newHiveFrameType = "Wielkopolska"
+            , newHiveBroodFrameType = "Wielkopolska"
+            , newHiveBroodFrameCount = 10
+            , newHiveMaxBroodFrames = 24
+            , newHiveHasSuper = False
+            , newHiveSuperFrameType = "Wielkopolska 1/2"
+            , newHiveSuperCount = 1
+            , newHiveSuperFrameCount = 10
+            , newHiveMaxSuperFrames = 18
+            , newHiveBreedLine = ""
+            , newHiveCustomBreedLine = ""
+            , showRenameHiveModal = Nothing
+            , renameHiveInput = ""
+            , showDeleteHiveModal = Nothing
+        }
+    , hiveDetail =
+        {
+            draggedKorpusId = Nothing
+            , hiveDetailTab = StateTab
+            , hiveSpecialNotesHiveId = ""
+            , hiveSpecialNotesKind = Nothing
+            , hiveSpecialNotesStatus = SpecialNotesNotLoaded
+            , breedingEvaluationForm = Dict.empty
+            , breedingEvaluationHoneyFlows = []
+            , breedingEvaluationErrors = Dict.empty
+            , breedingEvaluationSaving = False
+            , breedingExportDialog = Nothing
+            , breedingExportBusy = False
+            , newNoteText = ""
+            , noteTagFilter = Nothing
+            , noteTagPickerNoteId = Nothing
+            , workFrameCutDate = ""
+            , workFrameSelectedSection = 0
+            , workFrameError = Nothing
+            , workFrameSaving = False
+            , isDictating = False
+            , dictationContext = Nothing
+            , editingNoteId = Nothing
+            , editNoteText = ""
+            , varroaTreatmentType = VarroaTreatmentForm.Apiwarol
+            , varroaTreatmentDateFrom = ""
+            , varroaTreatmentDateTo = ""
+            , varroaTreatmentAmount = ""
+            , varroaTreatmentErrors = VarroaTreatmentForm.emptyErrors
+            , varroaTreatmentSaving = False
+            , actionPopup = Nothing
+            , actionError = Nothing
+            , actionReturnFocusTestId = Nothing
+        }
+    , ulikList =
+        {
+            ulikFilter = "all"
+            , ulikActionRequiredOnly = False
+            , showNewUlikModal = False
+            , newUlikName = ""
+            , newUlikError = Nothing
+            , newUlikHiveType = "Mini plus"
+            , newUlikTypeChambers = 1
+            , showRenameUlikModal = Nothing
+            , renameUlikInput = ""
+            , showDeleteUlikModal = Nothing
+            , showMoveUlikModal = Nothing
+            , moveUlikTargetApiaryId = ""
+            , zapotrzebowanieLiczbaMatek = ""
+            , zapotrzebowanieTryb = ""
+            , zapotrzebowanieGrupa = False
+            , zapotrzebowaniePunc = False
+            , trutowskActiveTab = "trutowiska"
+            , zapotrzebowanieWynik = []
+            , zapotrzebowanieSearched = False
+            , zapotrzebowanieBlad = Nothing
+        }
+    , ulikDetail =
+        {
+            ulikDetailTab = UlikMainTab
+            , activeUlikChamber = Nothing
+            , activeUlikModal = Nothing
+            , modalBreedLine = ""
+            , modalHatchDate = ""
+            , modalIntroducedDate = ""
+            , modalIsOpalitkovana = "Nie"
+            , modalOpalitColor = "Biały"
+            , modalOpalitNumber = ""
+            , ulikIntroDateError = Nothing
+        }
+    , todo =
+        {
+            todoItems = []
+            , todoTotalCount = 0
+            , todoUrgentCount = 0
+            , todoLoaded = False
+        }
+    , queenRearing =
+        {
+            trelloExportingBatchId = Nothing
+            , queenRearingSubView = QRSubViewList
+            , queenRearingResourcesTab = QRResourcesTabBreederQueens
+            , queenRearingCalendarWeekOffset = 0
+            , queenRearingBatchSearch = ""
+            , queenRearingBatchStatusFilter = "all"
+            , queenRearingAnalyticsStartDate = ""
+            , queenRearingAnalyticsEndDate = ""
+            , queenRearingAnalyticsBreederId = "all"
+            , queenRearingAvailabilityStartDate = ""
+            , queenRearingAvailabilityEndDate = ""
+            , queenRearingAvailabilitySelectedLines = []
+            , queenRearingAvailabilityExpandedRows = []
+            , queenRearingAvailabilityRangeNotice = Nothing
+            , queenRearingForm = Dict.fromList [ ( "kind", "breederQueens" ), ( "availability", "PUSTY" ), ( "graftCount", "" ), ( "graftedAt", "" ), ( "timeZone", "Europe/Warsaw" ), ( "count", "" ), ( "starterId", "" ), ( "finisherId", "" ), ( "breedingFrameId", "" ), ( "incubatorBar", "" ) ]
+            , combinePopup = Nothing
+            , editingQueenResource = Nothing
+        }
+    , performance =
+        {
+            performanceTab = "apiaries"
+            , performancePeriod = "last90"
+            , performanceApiaryId = Nothing
+            , performanceCacheKey = ""
+        }
+    , publicProfile =
+        {
+            publicProfile = Nothing
+            , publicProfileSlugInput = ""
+            , publicProfileNameInput = ""
+            , publicProfileDescriptionInput = ""
+            , publicProfileAddressInput = ""
+            , publicProfilePhoneInput = ""
+            , publicProfilePublishedInput = False
+            , publicProfileLoading = False
+            , publicProfileError = Nothing
+            , publicDirectory = []
+            , publicDirectoryLoading = False
+            , publicDirectoryError = Nothing
+            , publicDirectoryMapLocations = []
+            , publicDirectoryMapPending = 0
+            , publicDirectoryMapFailed = 0
+            , publicProfilePhotoInput = ""
+            , publicProfilePhotoChanged = False
+            , publicProfileMarkdownHtml = ""
+            , confirmPublicProfileSlugChange = False
+        }
+    , settings =
+        {
+            newFrameTypeInput = ""
+            , newUlikTypeInput = ""
+            , newBreedLineInput = ""
+            , trelloBoards = []
+            , trelloLists = []
+            , trelloBusy = False
+            , activeSettingsTab = TabPublicProfile
+            , showAccountDeletion = False
+            , deletionPhrase = ""
+            , deletionError = Nothing
+            , deletionBusy = False
+            , varroaThresholdDraft = VarroaThresholds.draftFromThresholds False VarroaThresholds.defaults
+            , varroaThresholdError = Nothing
+            , varroaThresholdNotice = Nothing
+            , varroaThresholdTablesExpanded = []
+        }
+    , commercialHive =
+        {
+            commercialHiveSubView = CHSubViewHives
+            , varroaSelectedHiveId = Nothing
+            , varroaChartDateFrom = ""
+            , varroaChartDateTo = ""
+            , varroaMeasurements = []
+            , varroaLoading = False
+            , varroaError = Nothing
+            , varroaFormInsertionDate = ""
+            , varroaFormRemovalDate = ""
+            , varroaFormMiteCount = ""
+            , varroaFormBeeCount = 0
+            , varroaFormResultPreview = ""
+            , varroaFormError = Nothing
+            , varroaIgnoredCount = 0
+            , varroaLoadedApiaryId = Nothing
+            , varroaChartMethod = Nothing
+            , pollenFormDate = ""
+            , pollenFormGrams = ""
+            , pollenFormError = Nothing
+            , pollenSaving = False
+            , pollenSelectedHiveId = Nothing
+            , pollenChartDateFrom = ""
+            , pollenChartDateTo = ""
+            , pollenCollections = []
+            , pollenLoading = False
+            , pollenError = Nothing
+            , pollenLoadedApiaryId = Nothing
+            , harvestSelectedHiveId = Nothing
+            , harvestHiddenHiveIds = []
+            , harvestChartMode = "Skumulowane"
+            , harvestChartDateFrom = ""
+            , harvestChartDateTo = ""
+            , harvestCollections = []
+            , harvestLoading = False
+            , harvestError = Nothing
+            , harvestLoadedApiaryId = Nothing
+        }
+    , matingApiary =
+        {
+            matingApiarySubView = MatingSubViewUliki
+        }
+    }
     , Cmd.batch
         [ cmd
         , case initialRoute of
@@ -450,11 +496,11 @@ update msg model =
             updateModel msg model
 
         viewChanged =
-            newModel.viewState /= model.viewState
+            newModel.shell.viewState /= model.shell.viewState
 
         sectionCmd =
             if viewChanged then
-                case viewSectionInfo newModel.viewState of
+                case viewSectionInfo newModel.shell.viewState of
                     Just info ->
                         trackSectionViewCmd info.section info.screenName
 
@@ -465,14 +511,14 @@ update msg model =
                 Cmd.none
 
         propsChanged =
-            newModel.language
-                /= model.language
-                || newModel.enableQueenRearing
-                /= model.enableQueenRearing
-                || newModel.enableTrutowiska
-                /= model.enableTrutowiska
-                || newModel.enablePasieczyskaTowarowe
-                /= model.enablePasieczyskaTowarowe
+            newModel.shell.language
+                /= model.shell.language
+                || newModel.config.enableQueenRearing
+                /= model.config.enableQueenRearing
+                || newModel.config.enableTrutowiska
+                /= model.config.enableTrutowiska
+                || newModel.config.enablePasieczyskaTowarowe
+                /= model.config.enablePasieczyskaTowarowe
 
         isSettingsLoadedMsg =
             case msg of
@@ -625,13 +671,13 @@ type Page
 
 pageForModel : Model -> Page
 pageForModel model =
-    if Route.fromUrl model.url == Route.NotFound then
+    if Route.fromUrl model.shell.url == Route.NotFound then
         NotFoundPage
 
     else
-        case model.authState of
+        case model.shell.authState of
             LoggedOut ->
-                case model.viewState of
+                case model.shell.viewState of
                     PublicLandingView ->
                         LandingPage
 
@@ -651,7 +697,7 @@ pageForModel model =
                         LoginPage
 
             LoggedIn _ ->
-                case model.viewState of
+                case model.shell.viewState of
                     LoginView ->
                         ApiariesPage
 
@@ -862,7 +908,7 @@ titleForPage english page =
 
 viewDocument : Model -> Browser.Document Msg
 viewDocument model =
-    { title = titleForPage (model.language == EN) (pageForModel model)
+    { title = titleForPage (model.shell.language == EN) (pageForModel model)
     , body = [ view model ]
     }
 
@@ -871,10 +917,10 @@ view : Model -> Html Msg
 view model =
     let
         t =
-            translationsFor model.language
+            translationsFor model.shell.language
 
         user =
-            case model.authState of
+            case model.shell.authState of
                 LoggedIn loggedUser ->
                     loggedUser
 
@@ -884,7 +930,7 @@ view model =
         pageView =
             case pageForModel model of
                 LandingPage ->
-                    Views.Landing.landingView (model.language == EN) model.darkMode
+                    Views.Landing.landingView (model.shell.language == EN) model.shell.darkMode
 
                 LoginPage ->
                     Views.Login.loginView t.common model
@@ -944,9 +990,9 @@ view model =
                     Views.Performance.performanceView t.common model
 
                 NotFoundPage ->
-                    notFoundView (model.language == EN)
+                    notFoundView (model.shell.language == EN)
     in
-    div [ style "padding" "20px", style "max-width" "800px", style "margin" "0 auto", style "background-color" (if model.darkMode then "#121212" else "#f0fdf4"), style "color" (if model.darkMode then "#e0e0e0" else "#333333"), style "min-height" "100vh", style "position" "relative" ]
+    div [ style "padding" "20px", style "max-width" "800px", style "margin" "0 auto", style "background-color" (if model.shell.darkMode then "#121212" else "#f0fdf4"), style "color" (if model.shell.darkMode then "#e0e0e0" else "#333333"), style "min-height" "100vh", style "position" "relative" ]
         [ Views.Header.headerView t.common model
         , Views.Notifications.notificationsView t.common model
         , pageView

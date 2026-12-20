@@ -14,21 +14,21 @@ korpusItemView : HiveDetailTranslations -> String -> String -> Int -> Model -> K
 korpusItemView t apiaryId hiveId totalCount model korpus =
     let
         boxBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#242424"
 
             else
                 "#fdfefe"
 
         borderColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#444"
 
             else
                 "#dcdde1"
 
         textColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#e0e0e0"
 
             else
@@ -37,7 +37,7 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
     div
         [ class
             ("transform-gpu transition-[transform,opacity,box-shadow] duration-300 ease-out "
-                ++ (if model.draggedKorpusId == Just korpus.id then
+                ++ (if model.hiveDetail.draggedKorpusId == Just korpus.id then
                         "scale-[1.02] -rotate-1 opacity-60 shadow-xl ring-2 ring-amber-400 z-10"
 
                     else
@@ -54,14 +54,14 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
                 , style "justify-content" "center"
                 , style "padding" "6px"
                 , style "background"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#332200"
 
                      else
                         "#fcf3cf"
                     )
                 , style "border"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "1px dashed #f39c12"
 
                      else
@@ -72,7 +72,7 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
                 , style "font-size" "13px"
                 , style "font-weight" "bold"
                 , style "color"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#f1c40f"
 
                      else
@@ -90,14 +90,14 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
                 , style "justify-content" "center"
                 , style "padding" "6px"
                 , style "background"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#173344"
 
                      else
                         "#eaf2f8"
                     )
                 , style "border"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "1px dashed #5dade2"
 
                      else
@@ -108,7 +108,7 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
                 , style "font-size" "13px"
                 , style "font-weight" "bold"
                 , style "color"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#85c1e9"
 
                      else
@@ -125,14 +125,14 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
             , title (t.localize "Upuść tutaj, aby przenieść korpus nad ten korpus")
             , style "height" "24px"
             , style "background"
-                (if model.draggedKorpusId == Nothing then
+                (if model.hiveDetail.draggedKorpusId == Nothing then
                     "transparent"
 
                  else
                     "#85c1e9"
                 )
             , style "opacity"
-                (if model.draggedKorpusId == Nothing then
+                (if model.hiveDetail.draggedKorpusId == Nothing then
                     "0.35"
 
                  else
@@ -167,7 +167,7 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
                                 )
                         )
                     , style "cursor"
-                        (if model.draggedKorpusId == Just korpus.id then
+                        (if model.hiveDetail.draggedKorpusId == Just korpus.id then
                             "grabbing"
 
                          else
@@ -208,7 +208,7 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
                         , style "cursor" "help"
                         , style "font-size" "12px"
                         , style "color"
-                            (if model.darkMode then
+                            (if model.shell.darkMode then
                                 "#888"
 
                              else
@@ -240,7 +240,7 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
                         , style "cursor" "help"
                         , style "font-size" "12px"
                         , style "color"
-                            (if model.darkMode then
+                            (if model.shell.darkMode then
                                 "#888"
 
                              else
@@ -266,7 +266,7 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
                         , style "cursor" "help"
                         , style "font-size" "12px"
                         , style "color"
-                            (if model.darkMode then
+                            (if model.shell.darkMode then
                                 "#888"
 
                              else
@@ -288,14 +288,14 @@ korpusItemView t apiaryId hiveId totalCount model korpus =
                     , title (t.localize "Upuść tutaj, aby przenieść korpus pod ten korpus")
                     , style "height" "24px"
                     , style "background"
-                        (if model.draggedKorpusId == Nothing then
+                        (if model.hiveDetail.draggedKorpusId == Nothing then
                             "transparent"
 
                          else
                             "#82e0aa"
                         )
                     , style "opacity"
-                        (if model.draggedKorpusId == Nothing then
+                        (if model.hiveDetail.draggedKorpusId == Nothing then
                             "0.35"
 
                          else

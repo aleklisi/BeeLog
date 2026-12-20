@@ -1,5 +1,6 @@
 module Update.QueenRearingFilters exposing (updateQueenRearingFilters)
 
+import ModelUpdate
 import Analytics exposing (..)
 import Ports exposing (..)
 import QueenRearing.Csv as QueenCsv
@@ -19,36 +20,36 @@ updateQueenRearingFilters msg model =
             Just
                 (let
                     content =
-                        QueenCsv.series (model.language == EN) model.queenRearingData
+                        QueenCsv.series (model.shell.language == EN) model.data.queenRearingData
                  in
-                 if List.isEmpty model.queenRearingData.rearingBatches || model.currentDate == "" then
+                 if List.isEmpty model.data.queenRearingData.rearingBatches || model.shell.currentDate == "" then
                     ( model, Cmd.none )
 
                  else
-                    ( model, jsDownloadCsv { fileName = "beelog-hodowla-matek-serie-" ++ model.currentDate ++ ".csv", content = content } )
+                    ( model, jsDownloadCsv { fileName = "beelog-hodowla-matek-serie-" ++ model.shell.currentDate ++ ".csv", content = content } )
                 )
 
         ExportQueenRearingResources ->
             Just
                 (let
                     data =
-                        model.queenRearingData
+                        model.data.queenRearingData
 
                     hasResources =
                         not (List.isEmpty data.breederQueens && List.isEmpty data.starterColonies && List.isEmpty data.finisherColonies && List.isEmpty data.breedingFrames)
                  in
-                 if not hasResources || model.currentDate == "" then
+                 if not hasResources || model.shell.currentDate == "" then
                     ( model, Cmd.none )
 
                  else
-                    ( model, jsDownloadCsv { fileName = "beelog-hodowla-matek-zasoby-" ++ model.currentDate ++ ".csv", content = QueenCsv.resources (model.language == EN) data } )
+                    ( model, jsDownloadCsv { fileName = "beelog-hodowla-matek-zasoby-" ++ model.shell.currentDate ++ ".csv", content = QueenCsv.resources (model.shell.language == EN) data } )
                 )
 
         ExportQueenRearingAvailability ->
             Just
                 (let
                     english =
-                        model.language == EN
+                        model.shell.language == EN
 
                     missingLineLabel =
                         if english then
@@ -59,66 +60,66 @@ updateQueenRearingFilters msg model =
 
                     availability =
                         Availability.calculateLineAvailability
-                            { currentDate = model.currentDate
-                            , startDate = model.queenRearingAvailabilityStartDate
-                            , endDate = model.queenRearingAvailabilityEndDate
-                            , hatchingToMatingDays = model.hatchingToMatingDays
-                            , selectedLines = model.queenRearingAvailabilitySelectedLines
+                            { currentDate = model.shell.currentDate
+                            , startDate = model.queenRearing.queenRearingAvailabilityStartDate
+                            , endDate = model.queenRearing.queenRearingAvailabilityEndDate
+                            , hatchingToMatingDays = model.config.hatchingToMatingDays
+                            , selectedLines = model.queenRearing.queenRearingAvailabilitySelectedLines
                             , missingLineLabel = missingLineLabel
                             }
-                            model.queenRearingData.breederQueens
-                            model.queenRearingData.rearingBatches
+                            model.data.queenRearingData.breederQueens
+                            model.data.queenRearingData.rearingBatches
                  in
-                 if List.isEmpty availability.rows || model.currentDate == "" then
+                 if List.isEmpty availability.rows || model.shell.currentDate == "" then
                     ( model, Cmd.none )
 
                  else
-                    ( model, jsDownloadCsv { fileName = "beelog-dostepnosc-matek-" ++ model.currentDate ++ ".csv", content = QueenCsv.availability english availability.rows } )
+                    ( model, jsDownloadCsv { fileName = "beelog-dostepnosc-matek-" ++ model.shell.currentDate ++ ".csv", content = QueenCsv.availability english availability.rows } )
                 )
 
         ShowCombinePopup batchId ->
             Just
-                ( { model | combinePopup = Just { sourceBatchId = batchId, selectedTargetId = Nothing, acceptedCountInput = "" }, errorMessage = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate828 -> { sliceShellUpdate828 | errorMessage = Nothing }) ((ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate358 -> { sliceQueenRearingUpdate358 | combinePopup = Just { sourceBatchId = batchId, selectedTargetId = Nothing, acceptedCountInput = "" } }) (model)))), Cmd.none )
 
         HideCombinePopup ->
             Just
-                ( { model | combinePopup = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate357 -> { sliceQueenRearingUpdate357 | combinePopup = Nothing }) (model)), Cmd.none )
 
         SelectCombineTarget targetId ->
             Just
-                ( { model | combinePopup = Maybe.map (\popup -> { popup | selectedTargetId = Just targetId }) model.combinePopup }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate355 -> { sliceQueenRearingUpdate355 | combinePopup = Maybe.map (\popup -> { popup | selectedTargetId = Just targetId }) model.queenRearing.combinePopup }) (model)), Cmd.none )
 
         SetCombineAcceptedCount value ->
             Just
-                ( { model | combinePopup = Maybe.map (\popup -> { popup | acceptedCountInput = value }) model.combinePopup }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate352 -> { sliceQueenRearingUpdate352 | combinePopup = Maybe.map (\popup -> { popup | acceptedCountInput = value }) model.queenRearing.combinePopup }) (model)), Cmd.none )
 
         CombineBatches sourceId targetId ->
             Just
                 (case
-                    ( model.authState
-                    , List.filter (\b -> b.id == sourceId) model.queenRearingData.rearingBatches |> List.head
-                    , List.filter (\b -> b.id == targetId) model.queenRearingData.rearingBatches |> List.head
+                    ( model.shell.authState
+                    , List.filter (\b -> b.id == sourceId) model.data.queenRearingData.rearingBatches |> List.head
+                    , List.filter (\b -> b.id == targetId) model.data.queenRearingData.rearingBatches |> List.head
                     )
                  of
                     ( LoggedIn user, Just sourceBatch, Just targetBatch ) ->
                         case Batches.validateCombine sourceBatch targetBatch of
                             Err err ->
-                                ( { model | errorMessage = Just err }, Cmd.none )
+                                ( (ModelUpdate.updateShell (\sliceShellUpdate827 -> { sliceShellUpdate827 | errorMessage = Just err }) (model)), Cmd.none )
 
                             Ok () ->
                                 let
                                     acceptedCountInput =
-                                        model.combinePopup
+                                        model.queenRearing.combinePopup
                                             |> Maybe.map .acceptedCountInput
                                             |> Maybe.withDefault ""
                                 in
                                 case String.toInt (String.trim acceptedCountInput) of
                                     Nothing ->
-                                        ( { model | errorMessage = Just "Enter the accepted cell count for the source series." }, Cmd.none )
+                                        ( (ModelUpdate.updateShell (\sliceShellUpdate825 -> { sliceShellUpdate825 | errorMessage = Just "Enter the accepted cell count for the source series." }) (model)), Cmd.none )
 
                                     Just sourceAcceptedCount ->
                                         if not (Schedule.validAcceptedCount sourceBatch.graftCount sourceAcceptedCount) then
-                                            ( { model | errorMessage = Just "Accepted cell count must be between 0 and the graft count." }, Cmd.none )
+                                            ( (ModelUpdate.updateShell (\sliceShellUpdate822 -> { sliceShellUpdate822 | errorMessage = Just "Accepted cell count must be between 0 and the graft count." }) (model)), Cmd.none )
 
                                         else
                                             let
@@ -174,131 +175,115 @@ updateQueenRearingFilters msg model =
                             QRSubViewAvailability ->
                                 trackFeatureUsedCmd "queen_rearing" "view_availability"
                  in
-                 ( { model | queenRearingSubView = subView }, subViewCmd )
+                 ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate348 -> { sliceQueenRearingUpdate348 | queenRearingSubView = subView }) (model)), subViewCmd )
                 )
 
         ChangeQueenRearingCalendarWeek delta ->
             Just
-                ( { model | queenRearingCalendarWeekOffset = model.queenRearingCalendarWeekOffset + delta }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate343 -> { sliceQueenRearingUpdate343 | queenRearingCalendarWeekOffset = model.queenRearing.queenRearingCalendarWeekOffset + delta }) (model)), Cmd.none )
 
         ResetQueenRearingCalendarWeek ->
             Just
-                ( { model | queenRearingCalendarWeekOffset = 0 }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate337 -> { sliceQueenRearingUpdate337 | queenRearingCalendarWeekOffset = 0 }) (model)), Cmd.none )
 
         SetQueenRearingBatchSearch search ->
             Just
-                ( { model | queenRearingBatchSearch = search }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate330 -> { sliceQueenRearingUpdate330 | queenRearingBatchSearch = search }) (model)), Cmd.none )
 
         SetQueenRearingBatchStatusFilter statusFilter ->
             Just
-                ( { model | queenRearingBatchStatusFilter = statusFilter }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate322 -> { sliceQueenRearingUpdate322 | queenRearingBatchStatusFilter = statusFilter }) (model)), Cmd.none )
 
         ResetQueenRearingBatchFilters ->
             Just
-                ( { model | queenRearingBatchSearch = "", queenRearingBatchStatusFilter = "all" }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate313 -> { sliceQueenRearingUpdate313 | queenRearingBatchSearch = "", queenRearingBatchStatusFilter = "all" }) (model)), Cmd.none )
 
         SetQueenRearingAnalyticsStartDate startDate ->
             Just
-                ( { model | queenRearingAnalyticsStartDate = startDate }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate303 -> { sliceQueenRearingUpdate303 | queenRearingAnalyticsStartDate = startDate }) (model)), Cmd.none )
 
         SetQueenRearingAnalyticsEndDate endDate ->
             Just
-                ( { model | queenRearingAnalyticsEndDate = endDate }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate292 -> { sliceQueenRearingUpdate292 | queenRearingAnalyticsEndDate = endDate }) (model)), Cmd.none )
 
         SetQueenRearingAnalyticsBreederId breederId ->
             Just
-                ( { model | queenRearingAnalyticsBreederId = breederId }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate280 -> { sliceQueenRearingUpdate280 | queenRearingAnalyticsBreederId = breederId }) (model)), Cmd.none )
 
         ResetQueenRearingAnalyticsFilters ->
             Just
-                ( { model | queenRearingAnalyticsStartDate = "", queenRearingAnalyticsEndDate = "", queenRearingAnalyticsBreederId = "all" }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate267 -> { sliceQueenRearingUpdate267 | queenRearingAnalyticsStartDate = "", queenRearingAnalyticsEndDate = "", queenRearingAnalyticsBreederId = "all" }) (model)), Cmd.none )
 
         SetQueenRearingAvailabilityStartDate startDate ->
             Just
                 (if String.trim startDate == "" then
-                    ( { model | queenRearingAvailabilityStartDate = "", queenRearingAvailabilityRangeNotice = Nothing }, Cmd.none )
+                    ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate253 -> { sliceQueenRearingUpdate253 | queenRearingAvailabilityStartDate = "", queenRearingAvailabilityRangeNotice = Nothing }) (model)), Cmd.none )
 
-                 else if Dates.isValidDateStr model.currentDate then
+                 else if Dates.isValidDateStr model.shell.currentDate then
                     let
                         normalized =
                             Availability.normalizeAvailabilityRange
-                                model.currentDate
+                                model.shell.currentDate
                                 startDate
-                                model.queenRearingAvailabilityEndDate
+                                model.queenRearing.queenRearingAvailabilityEndDate
                     in
-                    ( { model
-                        | queenRearingAvailabilityStartDate = normalized.startDate
-                        , queenRearingAvailabilityEndDate = normalized.endDate
-                        , queenRearingAvailabilityRangeNotice =
-                            if normalized.wasClamped || normalized.wasNormalized then
+                    ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate238 -> { sliceQueenRearingUpdate238 | queenRearingAvailabilityStartDate = normalized.startDate, queenRearingAvailabilityEndDate = normalized.endDate, queenRearingAvailabilityRangeNotice = if normalized.wasClamped || normalized.wasNormalized then
                                 Just { wasClamped = normalized.wasClamped, wasNormalized = normalized.wasNormalized }
 
                             else
-                                Nothing
-                      }
+                                Nothing }) (model))
                     , Cmd.none
                     )
 
                  else
-                    ( { model | queenRearingAvailabilityStartDate = startDate, queenRearingAvailabilityRangeNotice = Nothing }, Cmd.none )
+                    ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate222 -> { sliceQueenRearingUpdate222 | queenRearingAvailabilityStartDate = startDate, queenRearingAvailabilityRangeNotice = Nothing }) (model)), Cmd.none )
                 )
 
         SetQueenRearingAvailabilityEndDate endDate ->
             Just
                 (if String.trim endDate == "" then
-                    ( { model | queenRearingAvailabilityEndDate = "", queenRearingAvailabilityRangeNotice = Nothing }, Cmd.none )
+                    ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate205 -> { sliceQueenRearingUpdate205 | queenRearingAvailabilityEndDate = "", queenRearingAvailabilityRangeNotice = Nothing }) (model)), Cmd.none )
 
-                 else if Dates.isValidDateStr model.currentDate then
+                 else if Dates.isValidDateStr model.shell.currentDate then
                     let
                         normalized =
                             Availability.normalizeAvailabilityRange
-                                model.currentDate
-                                model.queenRearingAvailabilityStartDate
+                                model.shell.currentDate
+                                model.queenRearing.queenRearingAvailabilityStartDate
                                 endDate
                     in
-                    ( { model
-                        | queenRearingAvailabilityStartDate = normalized.startDate
-                        , queenRearingAvailabilityEndDate = normalized.endDate
-                        , queenRearingAvailabilityRangeNotice =
-                            if normalized.wasClamped || normalized.wasNormalized then
+                    ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate187 -> { sliceQueenRearingUpdate187 | queenRearingAvailabilityStartDate = normalized.startDate, queenRearingAvailabilityEndDate = normalized.endDate, queenRearingAvailabilityRangeNotice = if normalized.wasClamped || normalized.wasNormalized then
                                 Just { wasClamped = normalized.wasClamped, wasNormalized = normalized.wasNormalized }
 
                             else
-                                Nothing
-                      }
+                                Nothing }) (model))
                     , Cmd.none
                     )
 
                  else
-                    ( { model | queenRearingAvailabilityEndDate = endDate, queenRearingAvailabilityRangeNotice = Nothing }, Cmd.none )
+                    ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate168 -> { sliceQueenRearingUpdate168 | queenRearingAvailabilityEndDate = endDate, queenRearingAvailabilityRangeNotice = Nothing }) (model)), Cmd.none )
                 )
 
         ToggleQueenRearingAvailabilityLine line ->
             Just
                 (let
                     nextLines =
-                        if List.member line model.queenRearingAvailabilitySelectedLines then
-                            List.filter ((/=) line) model.queenRearingAvailabilitySelectedLines
+                        if List.member line model.queenRearing.queenRearingAvailabilitySelectedLines then
+                            List.filter ((/=) line) model.queenRearing.queenRearingAvailabilitySelectedLines
 
                         else
-                            line :: model.queenRearingAvailabilitySelectedLines
+                            line :: model.queenRearing.queenRearingAvailabilitySelectedLines
                  in
-                 ( { model | queenRearingAvailabilitySelectedLines = nextLines }, Cmd.none )
+                 ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate148 -> { sliceQueenRearingUpdate148 | queenRearingAvailabilitySelectedLines = nextLines }) (model)), Cmd.none )
                 )
 
         ClearQueenRearingAvailabilityLines ->
             Just
-                ( { model | queenRearingAvailabilitySelectedLines = [] }, Cmd.none )
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate127 -> { sliceQueenRearingUpdate127 | queenRearingAvailabilitySelectedLines = [] }) (model)), Cmd.none )
 
         ResetQueenRearingAvailabilityFilters ->
             Just
-                ( { model
-                    | queenRearingAvailabilityStartDate = ""
-                    , queenRearingAvailabilityEndDate = ""
-                    , queenRearingAvailabilitySelectedLines = []
-                    , queenRearingAvailabilityExpandedRows = []
-                    , queenRearingAvailabilityRangeNotice = Nothing
-                  }
+                ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate105 -> { sliceQueenRearingUpdate105 | queenRearingAvailabilityStartDate = "", queenRearingAvailabilityEndDate = "", queenRearingAvailabilitySelectedLines = [], queenRearingAvailabilityExpandedRows = [], queenRearingAvailabilityRangeNotice = Nothing }) (model))
                 , Cmd.none
                 )
 
@@ -306,13 +291,13 @@ updateQueenRearingFilters msg model =
             Just
                 (let
                     nextExpanded =
-                        if List.member rowKey model.queenRearingAvailabilityExpandedRows then
-                            List.filter ((/=) rowKey) model.queenRearingAvailabilityExpandedRows
+                        if List.member rowKey model.queenRearing.queenRearingAvailabilityExpandedRows then
+                            List.filter ((/=) rowKey) model.queenRearing.queenRearingAvailabilityExpandedRows
 
                         else
-                            rowKey :: model.queenRearingAvailabilityExpandedRows
+                            rowKey :: model.queenRearing.queenRearingAvailabilityExpandedRows
                  in
-                 ( { model | queenRearingAvailabilityExpandedRows = nextExpanded }, Cmd.none )
+                 ( (ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate82 -> { sliceQueenRearingUpdate82 | queenRearingAvailabilityExpandedRows = nextExpanded }) (model)), Cmd.none )
                 )
 
         _ ->

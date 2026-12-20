@@ -25,10 +25,10 @@ calendarView t model =
     in
     let
         allEvents =
-            Schedule.calculateCalendarEvents model.queenRearingData.rearingBatches
+            Schedule.calculateCalendarEvents model.data.queenRearingData.rearingBatches
 
         calendarWeek =
-            Schedule.getCalendarWeek model.currentDate model.queenRearingCalendarWeekOffset allEvents
+            Schedule.getCalendarWeek model.shell.currentDate model.queenRearing.queenRearingCalendarWeekOffset allEvents
 
         totalWeekEvents =
             List.sum (List.map (List.length << .events) calendarWeek.days)
@@ -68,25 +68,25 @@ calendarView t model =
         renderEvent event =
             let
                 timing =
-                    Schedule.classifyEventTiming model.currentDate event.date
+                    Schedule.classifyEventTiming model.shell.currentDate event.date
 
                 styleConfig =
                     case timing of
                         Schedule.EventOverdue ->
                             { cardBg =
-                                if model.darkMode then
+                                if model.shell.darkMode then
                                     "bg-red-950/40"
 
                                 else
                                     "bg-red-50"
                             , cardBorder =
-                                if model.darkMode then
+                                if model.shell.darkMode then
                                     "border-red-800/80"
 
                                 else
                                     "border-red-300"
                             , textCol =
-                                if model.darkMode then
+                                if model.shell.darkMode then
                                     "text-red-200"
 
                                 else
@@ -94,24 +94,24 @@ calendarView t model =
                             , badgeBg = "bg-red-600 text-white"
                             , badgeLabel = tr "Overdue" "Zaległe"
                             , timingTestId = "qr-event-overdue"
-                            , bgColor = if model.darkMode then "#7f1d1d" else "#fef2f2"
+                            , bgColor = if model.shell.darkMode then "#7f1d1d" else "#fef2f2"
                             }
 
                         Schedule.EventToday ->
                             { cardBg =
-                                if model.darkMode then
+                                if model.shell.darkMode then
                                     "bg-amber-950/40"
 
                                 else
                                     "bg-amber-50"
                             , cardBorder =
-                                if model.darkMode then
+                                if model.shell.darkMode then
                                     "border-amber-800/80"
 
                                 else
                                     "border-amber-300"
                             , textCol =
-                                if model.darkMode then
+                                if model.shell.darkMode then
                                     "text-amber-200"
 
                                 else
@@ -119,37 +119,37 @@ calendarView t model =
                             , badgeBg = "bg-amber-600 text-white"
                             , badgeLabel = tr "Today" "Dziś"
                             , timingTestId = "qr-event-today"
-                            , bgColor = if model.darkMode then "#78350f" else "#fffbeb"
+                            , bgColor = if model.shell.darkMode then "#78350f" else "#fffbeb"
                             }
 
                         Schedule.EventFuture ->
                             { cardBg =
-                                if model.darkMode then
+                                if model.shell.darkMode then
                                     "bg-slate-800/80"
 
                                 else
                                     "bg-slate-50"
                             , cardBorder =
-                                if model.darkMode then
+                                if model.shell.darkMode then
                                     "border-slate-700"
 
                                 else
                                     "border-slate-200"
                             , textCol =
-                                if model.darkMode then
+                                if model.shell.darkMode then
                                     "text-slate-100"
 
                                 else
                                     "text-slate-900"
                             , badgeBg =
-                                if model.darkMode then
+                                if model.shell.darkMode then
                                     "bg-slate-700 text-slate-200"
 
                                 else
                                     "bg-slate-200 text-slate-700"
                             , badgeLabel = tr "Upcoming" "Planowane"
                             , timingTestId = "qr-event-future"
-                            , bgColor = if model.darkMode then "#1e293b" else "#f8fafc"
+                            , bgColor = if model.shell.darkMode then "#1e293b" else "#f8fafc"
                             }
 
                 stage =
@@ -188,7 +188,7 @@ calendarView t model =
                     day.isToday
 
                 dayBg =
-                    if model.darkMode then
+                    if model.shell.darkMode then
                         if isToday then
                             "bg-slate-900 border-blue-500 ring-2 ring-blue-500/30"
 

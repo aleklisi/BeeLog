@@ -1,5 +1,6 @@
 module HiveActionsTest exposing (suite)
 
+import ModelUpdate
 import Expect
 import Main exposing (Flags, init)
 import Test exposing (..)
@@ -37,11 +38,7 @@ baseModel =
         model =
             Tuple.first (init baseFlags rootUrl)
     in
-    { model
-        | currentDate = "2026-06-10"
-        , authState = LoggedIn { uid = "user-1", email = "user@example.test" }
-        , language = PL
-    }
+    (ModelUpdate.updateShell (\sliceShellUpdate905 -> { sliceShellUpdate905 | currentDate = "2026-06-10", authState = LoggedIn { uid = "user-1", email = "user@example.test" }, language = PL }) (model))
 
 
 apply : Msg -> Model -> Model
@@ -150,7 +147,7 @@ suite =
                         model =
                             apply (OpenActionPopup OdkladBezMatki Nothing) baseModel
                     in
-                    Expect.equal (Just ( OdkladBezMatki, "" )) model.actionPopup
+                    Expect.equal (Just ( OdkladBezMatki, "" )) model.hiveDetail.actionPopup
 
             , test "OpenActionPopup stores the return-focus test id" <|
                 \_ ->
@@ -158,7 +155,7 @@ suite =
                         model =
                             apply (OpenActionPopup Miodobranie (Just "hive-action-miodobranie")) baseModel
                     in
-                    Expect.equal (Just "hive-action-miodobranie") model.actionReturnFocusTestId
+                    Expect.equal (Just "hive-action-miodobranie") model.hiveDetail.actionReturnFocusTestId
 
             , test "CloseActionPopup closes the popup and clears error" <|
                 \_ ->
@@ -169,7 +166,7 @@ suite =
                         closed =
                             apply CloseActionPopup opened
                     in
-                    Expect.equal Nothing closed.actionPopup
+                    Expect.equal Nothing closed.hiveDetail.actionPopup
 
             , test "UpdateFrameCount updates the popup input" <|
                 \_ ->
@@ -180,7 +177,7 @@ suite =
                         updated =
                             apply (UpdateFrameCount "7") opened
                     in
-                    Expect.equal (Just ( OdkladBezMatki, "7" )) updated.actionPopup
+                    Expect.equal (Just ( OdkladBezMatki, "7" )) updated.hiveDetail.actionPopup
 
             , test "SaveAction with valid frame count closes popup and saves" <|
                 \_ ->
@@ -191,7 +188,7 @@ suite =
                         saved =
                             apply (SaveAction "apiary-1" "hive-1" OdkladBezMatki "3") opened
                     in
-                    Expect.equal Nothing saved.actionPopup
+                    Expect.equal Nothing saved.hiveDetail.actionPopup
 
             , test "SaveAction with invalid frame count keeps popup open and sets error" <|
                 \_ ->
@@ -206,7 +203,7 @@ suite =
                         ( Just ( OdkladBezMatki, "0" )
                         , Just "Liczba ramek musi być liczbą całkowitą większą lub równą 1."
                         )
-                        ( saved.actionPopup, saved.actionError )
+                        ( saved.hiveDetail.actionPopup, saved.hiveDetail.actionError )
 
             , test "SaveAction for non-frame action closes popup directly" <|
                 \_ ->
@@ -214,7 +211,7 @@ suite =
                         saved =
                             apply (SaveAction "apiary-1" "hive-1" Zsyaniec "") baseModel
                     in
-                    Expect.equal Nothing saved.actionPopup
+                    Expect.equal Nothing saved.hiveDetail.actionPopup
 
             , test "unhandled message leaves model unchanged" <|
                 \_ ->

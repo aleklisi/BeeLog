@@ -1,5 +1,6 @@
 module Update.Notes exposing (updateNotes)
 
+import ModelUpdate
 import Analytics exposing (..)
 import Dict
 import ModelSync exposing (..)
@@ -18,39 +19,36 @@ updateNotes msg model =
     case msg of
         UpdateNewNoteText text ->
             Just
-                ( { model | newNoteText = text }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate379 -> { sliceHiveDetailUpdate379 | newNoteText = text }) (model)), Cmd.none )
 
         StartSpeechDictation apiaryId hiveId authorId authorEmail ->
             Just
-                (if model.isDictating then
+                (if model.hiveDetail.isDictating then
                     ( model, jsStopSpeechRecognition () )
 
                  else
-                    ( { model
-                        | isDictating = True
-                        , dictationContext = Just { apiaryId = apiaryId, hiveId = hiveId, authorId = authorId, authorEmail = authorEmail }
-                      }
+                    ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate378 -> { sliceHiveDetailUpdate378 | isDictating = True, dictationContext = Just { apiaryId = apiaryId, hiveId = hiveId, authorId = authorId, authorEmail = authorEmail } }) (model))
                     , jsStartSpeechRecognition ()
                     )
                 )
 
         SpeechResultReceived text ->
             Just
-                ( { model | newNoteText = model.newNoteText ++ " " ++ text }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate376 -> { sliceHiveDetailUpdate376 | newNoteText = model.hiveDetail.newNoteText ++ " " ++ text }) (model)), Cmd.none )
 
         SpeechRecognitionEnded ->
             Just
                 (let
                     idleModel =
-                        { model | isDictating = False, dictationContext = Nothing }
+                        (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate373 -> { sliceHiveDetailUpdate373 | isDictating = False, dictationContext = Nothing }) (model))
                  in
-                 case ( model.isDictating, model.dictationContext ) of
+                 case ( model.hiveDetail.isDictating, model.hiveDetail.dictationContext ) of
                     ( True, Just context ) ->
-                        if String.trim model.newNoteText == "" then
+                        if String.trim model.hiveDetail.newNoteText == "" then
                             ( idleModel, Cmd.none )
 
                         else
-                            case updateNotes (SubmitSaveNote context.apiaryId context.hiveId model.newNoteText context.authorId context.authorEmail) idleModel of
+                            case updateNotes (SubmitSaveNote context.apiaryId context.hiveId model.hiveDetail.newNoteText context.authorId context.authorEmail) idleModel of
                                 Just result ->
                                     result
 
@@ -67,11 +65,11 @@ updateNotes msg model =
                     ( model, Cmd.none )
 
                  else
-                    ( { model | newNoteText = "", isDictating = False, dictationContext = Nothing }
+                    ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate369 -> { sliceHiveDetailUpdate369 | newNoteText = "", isDictating = False, dictationContext = Nothing }) (model))
                     , Cmd.batch
                         [ jsSaveNote { apiaryId = apiaryId, hiveId = hiveId, text = text, authorId = authorId, authorEmail = authorEmail, tags = [] }
                         , trackFeatureUsedCmd "commercial_hives" "log_inspection"
-                        , if model.isDictating then
+                        , if model.hiveDetail.isDictating then
                             jsStopSpeechRecognition ()
 
                           else
@@ -82,25 +80,25 @@ updateNotes msg model =
 
         StartEditNote note ->
             Just
-                ( { model | editingNoteId = Just note.id, editNoteText = note.text, noteTagPickerNoteId = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate364 -> { sliceHiveDetailUpdate364 | editingNoteId = Just note.id, editNoteText = note.text, noteTagPickerNoteId = Nothing }) (model)), Cmd.none )
 
         CancelEditNote ->
             Just
-                ( { model | editingNoteId = Nothing, editNoteText = "" }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate358 -> { sliceHiveDetailUpdate358 | editingNoteId = Nothing, editNoteText = "" }) (model)), Cmd.none )
 
         UpdateEditNoteText text ->
             Just
-                ( { model | editNoteText = text }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate351 -> { sliceHiveDetailUpdate351 | editNoteText = text }) (model)), Cmd.none )
 
         SubmitUpdateNote apiaryId hiveId noteId ->
             Just
-                (if String.isEmpty model.editNoteText then
+                (if String.isEmpty model.hiveDetail.editNoteText then
                     ( model, Cmd.none )
 
                  else
                     let
                         slotNotes =
-                            case model.hiveSpecialNotesStatus of
+                            case model.hiveDetail.hiveSpecialNotesStatus of
                                 SpecialNotesLoaded notes ->
                                     notes
 
@@ -108,37 +106,30 @@ updateNotes msg model =
                                     []
 
                         currentTags =
-                            (model.notes ++ slotNotes)
+                            (model.data.notes ++ slotNotes)
                                 |> List.filter (\n -> n.id == noteId)
                                 |> List.head
                                 |> Maybe.map .tags
                                 |> Maybe.withDefault []
                     in
-                    ( { model
-                        | editingNoteId = Nothing
-                        , editNoteText = ""
-                        , hiveSpecialNotesStatus = mapSpecialNotes hiveId (\n -> if n.id == noteId then { n | text = model.editNoteText } else n) model
-                      }
-                    , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = model.editNoteText, tags = currentTags }
+                    ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate343 -> { sliceHiveDetailUpdate343 | editingNoteId = Nothing, editNoteText = "", hiveSpecialNotesStatus = mapSpecialNotes hiveId (\n -> if n.id == noteId then { n | text = model.hiveDetail.editNoteText } else n) model }) (model))
+                    , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = model.hiveDetail.editNoteText, tags = currentTags }
                     )
                 )
 
         SubmitDeleteNote apiaryId hiveId noteId ->
             Just
-                ( { model | hiveSpecialNotesStatus = filterSpecialNotes hiveId (\n -> n.id /= noteId) model }
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate334 -> { sliceHiveDetailUpdate334 | hiveSpecialNotesStatus = filterSpecialNotes hiveId (\n -> n.id /= noteId) model }) (model))
                 , jsDeleteNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId }
                 )
 
         ToggleNoteTagPicker noteId ->
             Just
-                ( { model
-                    | noteTagPickerNoteId =
-                        if model.noteTagPickerNoteId == Just noteId then
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate324 -> { sliceHiveDetailUpdate324 | noteTagPickerNoteId = if model.hiveDetail.noteTagPickerNoteId == Just noteId then
                             Nothing
 
                         else
-                            Just noteId
-                  }
+                            Just noteId }) (model))
                 , Cmd.none
                 )
 
@@ -158,9 +149,9 @@ updateNotes msg model =
                                                 else
                                                     n
                                             )
-                                            model.notes
+                                            model.data.notes
                                 in
-                                ( refreshTodo { model | hiveSpecialNotesStatus = mapSpecialNotes hiveId (\n -> if n.id == noteId then { n | tags = tags } else n) model, notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
+                                ( refreshTodo (ModelUpdate.updateData (\sliceDataUpdate50 -> { sliceDataUpdate50 | notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.data.notesByHive }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate313 -> { sliceHiveDetailUpdate313 | hiveSpecialNotesStatus = mapSpecialNotes hiveId (\n -> if n.id == noteId then { n | tags = tags } else n) model }) (model))))
                                 , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = note.text, tags = tags }
                                 )
 
@@ -193,9 +184,9 @@ updateNotes msg model =
                                             else
                                                 n
                                         )
-                                        model.notes
+                                        model.data.notes
                             in
-                            ( refreshTodo { model | hiveSpecialNotesStatus = mapSpecialNotes hiveId (\n -> if n.id == noteId then { n | tags = tags } else n) model, notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.notesByHive }
+                            ( refreshTodo (ModelUpdate.updateData (\sliceDataUpdate49 -> { sliceDataUpdate49 | notes = updatedNotes, notesByHive = Dict.insert hiveId updatedNotes model.data.notesByHive }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate301 -> { sliceHiveDetailUpdate301 | hiveSpecialNotesStatus = mapSpecialNotes hiveId (\n -> if n.id == noteId then { n | tags = tags } else n) model }) (model))))
                             , jsUpdateNote { apiaryId = apiaryId, hiveId = hiveId, noteId = noteId, text = note.text, tags = tags }
                             )
 
@@ -205,11 +196,11 @@ updateNotes msg model =
 
         SetNoteTagFilter maybeTag ->
             Just
-                ( { model | noteTagFilter = maybeTag }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate288 -> { sliceHiveDetailUpdate288 | noteTagFilter = maybeTag }) (model)), Cmd.none )
 
         ToggleWorkFrame apiaryId hiveId ->
             Just
-                (case List.head (List.filter (\h -> h.id == hiveId) model.hives) of
+                (case List.head (List.filter (\h -> h.id == hiveId) model.data.hives) of
                     Just hive ->
                         let
                             enabling =
@@ -220,7 +211,7 @@ updateNotes msg model =
 
                             enabledAt =
                                 if setEnabledAt then
-                                    model.currentDate
+                                    model.shell.currentDate
 
                                 else
                                     hive.workFrameEnabledAt
@@ -234,17 +225,10 @@ updateNotes msg model =
                                         else
                                             h
                                     )
-                                    model.hives
+                                    model.data.hives
                         in
                         ( refreshTodo
-                            { model
-                                | hives = updatedHives
-                                , apiaries = syncApiaryContents { model | hives = updatedHives }
-                                , performanceCacheKey = ""
-                                , workFrameCutDate = ""
-                                , workFrameSelectedSection = 0
-                                , workFrameError = Nothing
-                            }
+                            (ModelUpdate.updateData (\sliceDataUpdate47 -> { sliceDataUpdate47 | hives = updatedHives, apiaries = syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate44 -> { sliceDataUpdate44 | hives = updatedHives }) (model)) }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate20 -> { slicePerformanceUpdate20 | performanceCacheKey = "" }) (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate274 -> { sliceHiveDetailUpdate274 | workFrameCutDate = "", workFrameSelectedSection = 0, workFrameError = Nothing }) (model)))))
                         , Cmd.batch
                             [ jsUpdateHive
                                 { apiaryId = apiaryId
@@ -271,30 +255,30 @@ updateNotes msg model =
 
         UpdateWorkFrameCutDate value ->
             Just
-                ( { model | workFrameCutDate = value, workFrameError = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate259 -> { sliceHiveDetailUpdate259 | workFrameCutDate = value, workFrameError = Nothing }) (model)), Cmd.none )
 
         UpdateWorkFrameSection value ->
             Just
-                ( { model | workFrameSelectedSection = value, workFrameError = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate243 -> { sliceHiveDetailUpdate243 | workFrameSelectedSection = value, workFrameError = Nothing }) (model)), Cmd.none )
 
         CutWorkFrameSection apiaryId hiveId ->
             Just
-                (case List.head (List.filter (\h -> h.id == hiveId) model.hives) of
+                (case List.head (List.filter (\h -> h.id == hiveId) model.data.hives) of
                     Just hive ->
                         let
                             english =
-                                model.language == EN
+                                model.shell.language == EN
 
                             cutDate =
-                                if String.trim model.workFrameCutDate == "" then
-                                    model.currentDate
+                                if String.trim model.hiveDetail.workFrameCutDate == "" then
+                                    model.shell.currentDate
 
                                 else
-                                    String.trim model.workFrameCutDate
+                                    String.trim model.hiveDetail.workFrameCutDate
 
                             section =
-                                if model.workFrameSelectedSection >= 1 && model.workFrameSelectedSection <= 3 then
-                                    model.workFrameSelectedSection
+                                if model.hiveDetail.workFrameSelectedSection >= 1 && model.hiveDetail.workFrameSelectedSection <= 3 then
+                                    model.hiveDetail.workFrameSelectedSection
 
                                 else
                                     nextWorkFrameSection hive.lastWorkFrameSection
@@ -309,7 +293,7 @@ updateNotes msg model =
                                             "Podaj prawidłową datę wycięcia."
                                         )
 
-                                else if isFutureWorkFrameDate model.currentDate cutDate then
+                                else if isFutureWorkFrameDate model.shell.currentDate cutDate then
                                     Just
                                         (if english then
                                             "The cut date cannot be in the future."
@@ -332,12 +316,12 @@ updateNotes msg model =
                         in
                         case errorMessage of
                             Just message ->
-                                ( { model | workFrameError = Just message }, Cmd.none )
+                                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate226 -> { sliceHiveDetailUpdate226 | workFrameError = Just message }) (model)), Cmd.none )
 
                             Nothing ->
-                                case model.authState of
+                                case model.shell.authState of
                                     LoggedIn user ->
-                                        ( { model | workFrameError = Nothing, workFrameSaving = True }
+                                        ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate208 -> { sliceHiveDetailUpdate208 | workFrameError = Nothing, workFrameSaving = True }) (model))
                                         , jsCutWorkFrameSection
                                             { apiaryId = apiaryId
                                             , hiveId = hiveId
@@ -361,7 +345,7 @@ updateNotes msg model =
             Just
                 (let
                     english =
-                        model.language == EN
+                        model.shell.language == EN
 
                     updatedHives =
                         List.map
@@ -372,29 +356,19 @@ updateNotes msg model =
                                 else
                                     h
                             )
-                            model.hives
+                            model.data.hives
                  in
                  refreshSpecialNotesForHive apiaryId
                     hiveId
                     (Just WorkFrameTab)
                     (refreshTodo
-                        { model
-                            | hives = updatedHives
-                            , apiaries = syncApiaryContents { model | hives = updatedHives }
-                            , performanceCacheKey = ""
-                            , workFrameCutDate = ""
-                            , workFrameSelectedSection = 0
-                            , workFrameError = Nothing
-                            , workFrameSaving = False
-                            , successMessage =
-                                Just
+                        (ModelUpdate.updateData (\sliceDataUpdate41 -> { sliceDataUpdate41 | hives = updatedHives, apiaries = syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate37 -> { sliceDataUpdate37 | hives = updatedHives }) (model)) }) (ModelUpdate.updateShell (\sliceShellUpdate235 -> { sliceShellUpdate235 | successMessage = Just
                                     (if english then
                                         "Saved cut of work frame section " ++ String.fromInt section ++ "."
 
                                      else
                                         "Zapisano wycięcie sekcji " ++ String.fromInt section ++ " ramki pracy."
-                                    )
-                        }
+                                    ) }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate15 -> { slicePerformanceUpdate15 | performanceCacheKey = "" }) (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate189 -> { sliceHiveDetailUpdate189 | workFrameCutDate = "", workFrameSelectedSection = 0, workFrameError = Nothing, workFrameSaving = False }) (model))))))
                     )
                 )
 
@@ -404,11 +378,11 @@ updateNotes msg model =
 
 mapSpecialNotes : String -> (Note -> Note) -> Model -> HiveSpecialNotesStatus
 mapSpecialNotes hiveId fn model =
-    if model.hiveSpecialNotesHiveId /= hiveId then
-        model.hiveSpecialNotesStatus
+    if model.hiveDetail.hiveSpecialNotesHiveId /= hiveId then
+        model.hiveDetail.hiveSpecialNotesStatus
 
     else
-        case model.hiveSpecialNotesStatus of
+        case model.hiveDetail.hiveSpecialNotesStatus of
             SpecialNotesLoaded notes ->
                 SpecialNotesLoaded (List.map fn notes)
 
@@ -418,11 +392,11 @@ mapSpecialNotes hiveId fn model =
 
 filterSpecialNotes : String -> (Note -> Bool) -> Model -> HiveSpecialNotesStatus
 filterSpecialNotes hiveId pred model =
-    if model.hiveSpecialNotesHiveId /= hiveId then
-        model.hiveSpecialNotesStatus
+    if model.hiveDetail.hiveSpecialNotesHiveId /= hiveId then
+        model.hiveDetail.hiveSpecialNotesStatus
 
     else
-        case model.hiveSpecialNotesStatus of
+        case model.hiveDetail.hiveSpecialNotesStatus of
             SpecialNotesLoaded notes ->
                 SpecialNotesLoaded (List.filter pred notes)
 
@@ -434,13 +408,13 @@ findNote : Model -> String -> Maybe Note
 findNote model noteId =
     let
         slotNotes =
-            case model.hiveSpecialNotesStatus of
+            case model.hiveDetail.hiveSpecialNotesStatus of
                 SpecialNotesLoaded notes ->
                     notes
 
                 _ ->
                     []
     in
-    (model.notes ++ slotNotes)
+    (model.data.notes ++ slotNotes)
         |> List.filter (\note -> note.id == noteId)
         |> List.head

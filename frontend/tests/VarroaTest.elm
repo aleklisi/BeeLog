@@ -1,5 +1,6 @@
 module VarroaTest exposing (suite)
 
+import ModelUpdate
 import Dict
 import Expect
 import Html exposing (Html)
@@ -107,14 +108,7 @@ baseModel method =
         model =
             Tuple.first (init baseFlags rootUrl)
     in
-    { model
-        | hives = [ baseHive ]
-        , apiaries = [ baseApiary method ]
-        , currentDate = "2026-06-10"
-        , authState = LoggedIn { uid = "user-1", email = "user@example.test" }
-        , enableVarroaMonitoring = True
-        , viewState = HiveDetailView { apiaryId = "apiary-1", hiveId = "h-1", hiveName = "Ul 1" }
-    }
+    (ModelUpdate.updateConfig (\sliceConfigUpdate500 -> { sliceConfigUpdate500 | enableVarroaMonitoring = True }) (ModelUpdate.updateData (\sliceDataUpdate427 -> { sliceDataUpdate427 | hives = [ baseHive ], apiaries = [ baseApiary method ] }) (ModelUpdate.updateShell (\sliceShellUpdate932 -> { sliceShellUpdate932 | currentDate = "2026-06-10", authState = LoggedIn { uid = "user-1", email = "user@example.test" }, viewState = HiveDetailView { apiaryId = "apiary-1", hiveId = "h-1", hiveName = "Ul 1" } }) (model))))
 
 
 applyMsgs : List Msg -> Model -> Model
@@ -217,10 +211,10 @@ suite =
                             applyMsgs [ ToggleVarroaSubView "apiary-1" CHSubViewVarroa ] (baseModel "osyp")
                     in
                     Expect.all
-                        [ \m -> Expect.equal CHSubViewVarroa m.commercialHiveSubView
-                        , \m -> Expect.equal (Just "apiary-1") m.varroaLoadedApiaryId
-                        , \m -> Expect.equal True m.varroaLoading
-                        , \m -> Expect.equal Nothing m.varroaSelectedHiveId
+                        [ \m -> Expect.equal CHSubViewVarroa m.commercialHive.commercialHiveSubView
+                        , \m -> Expect.equal (Just "apiary-1") m.commercialHive.varroaLoadedApiaryId
+                        , \m -> Expect.equal True m.commercialHive.varroaLoading
+                        , \m -> Expect.equal Nothing m.commercialHive.varroaSelectedHiveId
                         ]
                         model
             , test "returning to the same apiary reuses cached measurements" <|
@@ -237,6 +231,7 @@ suite =
                         , ToggleVarroaSubView "apiary-1" CHSubViewVarroa
                         ]
                         base
+                        |> .commercialHive
                         |> .varroaLoading
                         |> Expect.equal False
             , test "selecting empty hive id clears chart filter" <|
@@ -245,14 +240,14 @@ suite =
                         model =
                             applyMsgs [ SelectVarroaHive "h-1", SelectVarroaHive "" ] (baseModel "osyp")
                     in
-                    Expect.equal Nothing model.varroaSelectedHiveId
+                    Expect.equal Nothing model.commercialHive.varroaSelectedHiveId
             , test "selecting a hive filters the chart to that hive" <|
                 \_ ->
                     let
                         model =
                             applyMsgs [ SelectVarroaHive "h-1" ] (baseModel "osyp")
                     in
-                    Expect.equal (Just "h-1") model.varroaSelectedHiveId
+                    Expect.equal (Just "h-1") model.commercialHive.varroaSelectedHiveId
             , test "received measurements are stored with ignored count" <|
                 \_ ->
                     let
@@ -273,14 +268,14 @@ suite =
                                     base =
                                         baseModel "osyp"
                                  in
-                                 { base | varroaLoading = True }
+                                 ModelUpdate.updateCommercialHive (\commercialHive -> { commercialHive | varroaLoading = True }) base
                                 )
                     in
                     Expect.all
-                        [ \m -> Expect.equal payload.hives m.varroaMeasurements
-                        , \m -> Expect.equal 1 m.varroaIgnoredCount
-                        , \m -> Expect.equal False m.varroaLoading
-                        , \m -> Expect.equal (Just "apiary-1") m.varroaLoadedApiaryId
+                        [ \m -> Expect.equal payload.hives m.commercialHive.varroaMeasurements
+                        , \m -> Expect.equal 1 m.commercialHive.varroaIgnoredCount
+                        , \m -> Expect.equal False m.commercialHive.varroaLoading
+                        , \m -> Expect.equal (Just "apiary-1") m.commercialHive.varroaLoadedApiaryId
                         ]
                         model
             ]
@@ -296,8 +291,8 @@ suite =
                                 (baseModel "osyp")
                     in
                     Expect.all
-                        [ \m -> Expect.equal "2026-05-01" m.varroaChartDateFrom
-                        , \m -> Expect.equal "2026-05-31" m.varroaChartDateTo
+                        [ \m -> Expect.equal "2026-05-01" m.commercialHive.varroaChartDateFrom
+                        , \m -> Expect.equal "2026-05-31" m.commercialHive.varroaChartDateTo
                         ]
                         model
             , test "clearing the range resets both bounds" <|
@@ -312,8 +307,8 @@ suite =
                                 (baseModel "osyp")
                     in
                     Expect.all
-                        [ \m -> Expect.equal "" m.varroaChartDateFrom
-                        , \m -> Expect.equal "" m.varroaChartDateTo
+                        [ \m -> Expect.equal "" m.commercialHive.varroaChartDateFrom
+                        , \m -> Expect.equal "" m.commercialHive.varroaChartDateTo
                         ]
                         model
             , test "switching the subview resets the range" <|
@@ -326,7 +321,7 @@ suite =
                                 ]
                                 (baseModel "osyp")
                     in
-                    Expect.equal "" model.varroaChartDateFrom
+                    Expect.equal "" model.commercialHive.varroaChartDateFrom
             , test "dateInRange includes both bounds and open ends" <|
                 \_ ->
                     Expect.all
@@ -390,8 +385,8 @@ suite =
                                 (baseModel "osyp")
                     in
                     Expect.all
-                        [ \m -> Expect.equal Nothing m.varroaFormError
-                        , \m -> Expect.equal "12 roztoczy/dzień" m.varroaFormResultPreview
+                        [ \m -> Expect.equal Nothing m.commercialHive.varroaFormError
+                        , \m -> Expect.equal "12 roztoczy/dzień" m.commercialHive.varroaFormResultPreview
                         ]
                         model
             , test "removal before insertion is rejected" <|
@@ -406,7 +401,7 @@ suite =
                                 ]
                                 (baseModel "osyp")
                     in
-                    Expect.equal True (model.varroaFormError /= Nothing)
+                    Expect.equal True (model.commercialHive.varroaFormError /= Nothing)
             , test "same-day natural drop is rejected" <|
                 \_ ->
                     let
@@ -419,7 +414,7 @@ suite =
                                 ]
                                 (baseModel "osyp")
                     in
-                    Expect.equal True (model.varroaFormError /= Nothing)
+                    Expect.equal True (model.commercialHive.varroaFormError /= Nothing)
             , test "future natural drop date is rejected" <|
                 \_ ->
                     let
@@ -432,7 +427,7 @@ suite =
                                 ]
                                 (baseModel "osyp")
                     in
-                    Expect.equal True (model.varroaFormError /= Nothing)
+                    Expect.equal True (model.commercialHive.varroaFormError /= Nothing)
             , test "invalid natural drop date is rejected" <|
                 \_ ->
                     let
@@ -445,7 +440,7 @@ suite =
                                 ]
                                 (baseModel "osyp")
                     in
-                    Expect.equal True (model.varroaFormError /= Nothing)
+                    Expect.equal True (model.commercialHive.varroaFormError /= Nothing)
             , test "future powder date is rejected" <|
                 \_ ->
                     let
@@ -458,7 +453,7 @@ suite =
                                 ]
                                 (baseModel "na100pszczol")
                     in
-                    Expect.equal True (model.varroaFormError /= Nothing)
+                    Expect.equal True (model.commercialHive.varroaFormError /= Nothing)
             , test "measurement is rejected when monitoring is disabled for the hive" <|
                 \_ ->
                     let
@@ -473,10 +468,10 @@ suite =
                                     base =
                                         baseModel "osyp"
                                  in
-                                 { base | hives = [ { baseHive | varroaMonitoringEnabled = False } ] }
+                                 ModelUpdate.updateData (\data -> { data | hives = [ { baseHive | varroaMonitoringEnabled = False } ] }) base
                                 )
                     in
-                    Expect.equal True (model.varroaFormError /= Nothing)
+                    Expect.equal True (model.commercialHive.varroaFormError /= Nothing)
             , test "powder test rounds up mites per 100 bees and defaults to today" <|
                 \_ ->
                     let
@@ -489,8 +484,8 @@ suite =
                                 (baseModel "na100pszczol")
                     in
                     Expect.all
-                        [ \m -> Expect.equal Nothing m.varroaFormError
-                        , \m -> Expect.equal "2 %" m.varroaFormResultPreview
+                        [ \m -> Expect.equal Nothing m.commercialHive.varroaFormError
+                        , \m -> Expect.equal "2 %" m.commercialHive.varroaFormResultPreview
                         ]
                         model
             , test "powder test without bee count is rejected" <|
@@ -503,7 +498,7 @@ suite =
                                 ]
                                 (baseModel "na100pszczol")
                     in
-                    Expect.equal True (model.varroaFormError /= Nothing)
+                    Expect.equal True (model.commercialHive.varroaFormError /= Nothing)
             ]
         , describe "method selection in hive card"
             [ test "selecting powder method in the hive card updates the apiary method" <|
@@ -513,7 +508,7 @@ suite =
                             applyMsgs [ SetApiaryVarroaMethod "apiary-1" "na100pszczol" ] (baseModel "osyp")
                     in
                     Expect.equal "na100pszczol"
-                        (List.head model.apiaries |> Maybe.map .varroaMonitoringMethod |> Maybe.withDefault "")
+                        (List.head model.data.apiaries |> Maybe.map .varroaMonitoringMethod |> Maybe.withDefault "")
             , test "unknown method falls back to natural drop" <|
                 \_ ->
                     let
@@ -521,7 +516,7 @@ suite =
                             applyMsgs [ SetApiaryVarroaMethod "apiary-1" "nieznana" ] (baseModel "na100pszczol")
                     in
                     Expect.equal "osyp"
-                        (List.head model.apiaries |> Maybe.map .varroaMonitoringMethod |> Maybe.withDefault "")
+                        (List.head model.data.apiaries |> Maybe.map .varroaMonitoringMethod |> Maybe.withDefault "")
             , test "method cannot be changed for a mating apiary" <|
                 \_ ->
                     let
@@ -533,10 +528,10 @@ suite =
 
                         model =
                             applyMsgs [ SetApiaryVarroaMethod "apiary-1" "na100pszczol" ]
-                                { base | apiaries = [ { matingApiary | apiaryType = "trutowisko" } ] }
+                                (ModelUpdate.updateData (\data -> { data | apiaries = [ { matingApiary | apiaryType = "trutowisko" } ] }) base)
                     in
                     Expect.equal "osyp"
-                        (List.head model.apiaries |> Maybe.map .varroaMonitoringMethod |> Maybe.withDefault "")
+                        (List.head model.data.apiaries |> Maybe.map .varroaMonitoringMethod |> Maybe.withDefault "")
             ]
         , describe "hive decoder flag"
             [ test "decodes saved varroaMonitoringEnabled true from a snapshot payload" <|
@@ -559,10 +554,10 @@ suite =
 
                         model =
                             applyMsgs [ UpdateHiveField "apiary-1" "h-1" "varroaMonitoringEnabled" "true" ]
-                                { base | hives = [ unmonitored ] }
+                                (ModelUpdate.updateData (\data -> { data | hives = [ unmonitored ] }) base)
                     in
                     Expect.equal True
-                        (List.head model.hives |> Maybe.map .varroaMonitoringEnabled |> Maybe.withDefault False)
+                        (List.head model.data.hives |> Maybe.map .varroaMonitoringEnabled |> Maybe.withDefault False)
             ]
         , describe "measurement note format" <|
             let
@@ -648,12 +643,12 @@ suite =
                             applyMsgs [ UpdateVarroaThresholdDraft 6 "osyp" "safe" "2,5" ] (baseModel "osyp")
 
                         june =
-                            List.filter (\row -> row.month == 6) model.varroaThresholdDraft
+                            List.filter (\row -> row.month == 6) model.settings.varroaThresholdDraft
                     in
                     Expect.all
-                        [ \m -> Expect.equal VarroaThresholds.defaults m.varroaThresholds
+                        [ \m -> Expect.equal VarroaThresholds.defaults m.config.varroaThresholds
                         , \_ -> Expect.equal (Just "2,5") (List.head june |> Maybe.map .osypSafe)
-                        , \m -> Expect.equal Nothing m.varroaThresholdError
+                        , \m -> Expect.equal Nothing m.settings.varroaThresholdError
                         ]
                         model
             , test "saving valid thresholds updates saved values, draft and notice" <|
@@ -667,12 +662,12 @@ suite =
                                 (baseModel "osyp")
 
                         june =
-                            List.filter (\row -> row.month == 6) model.varroaThresholdDraft
+                            List.filter (\row -> row.month == 6) model.settings.varroaThresholdDraft
                     in
                     Expect.all
-                        [ \m -> Expect.equal 5 (round (VarroaThresholds.monthValue "osyp" "safe" 6 m.varroaThresholds * 2))
-                        , \m -> Expect.equal Nothing m.varroaThresholdError
-                        , \m -> Expect.equal (Just "Zapisano progi.") m.varroaThresholdNotice
+                        [ \m -> Expect.equal 5 (round (VarroaThresholds.monthValue "osyp" "safe" 6 m.config.varroaThresholds * 2))
+                        , \m -> Expect.equal Nothing m.settings.varroaThresholdError
+                        , \m -> Expect.equal (Just "Zapisano progi.") m.settings.varroaThresholdNotice
                         , \_ -> Expect.equal (Just "2,5") (List.head june |> Maybe.map .osypSafe)
                         ]
                         model
@@ -688,9 +683,9 @@ suite =
                                 (baseModel "osyp")
                     in
                     Expect.all
-                        [ \m -> Expect.equal VarroaThresholds.defaults m.varroaThresholds
-                        , \m -> Expect.equal True (m.varroaThresholdError /= Nothing)
-                        , \m -> Expect.equal Nothing m.varroaThresholdNotice
+                        [ \m -> Expect.equal VarroaThresholds.defaults m.config.varroaThresholds
+                        , \m -> Expect.equal True (m.settings.varroaThresholdError /= Nothing)
+                        , \m -> Expect.equal Nothing m.settings.varroaThresholdNotice
                         ]
                         model
             , test "saving with a non-numeric draft value shows an error" <|
@@ -703,7 +698,7 @@ suite =
                                 ]
                                 (baseModel "osyp")
                     in
-                    Expect.equal True (model.varroaThresholdError /= Nothing && model.varroaThresholds == VarroaThresholds.defaults)
+                    Expect.equal True (model.settings.varroaThresholdError /= Nothing && model.config.varroaThresholds == VarroaThresholds.defaults)
             , test "restoring defaults refills only the draft" <|
                 \_ ->
                     let
@@ -715,10 +710,10 @@ suite =
                                 (baseModel "osyp")
 
                         june =
-                            List.filter (\row -> row.month == 6) model.varroaThresholdDraft
+                            List.filter (\row -> row.month == 6) model.settings.varroaThresholdDraft
                     in
                     Expect.all
-                        [ \m -> Expect.equal VarroaThresholds.defaults m.varroaThresholds
+                        [ \m -> Expect.equal VarroaThresholds.defaults m.config.varroaThresholds
                         , \_ -> Expect.equal (Just "2") (List.head june |> Maybe.map .osypSafe)
                         ]
                         model
@@ -733,7 +728,7 @@ suite =
                                 ]
                                 (baseModel "osyp")
                     in
-                    Expect.equal [ "osyp" ] model.varroaThresholdTablesExpanded
+                    Expect.equal [ "osyp" ] model.settings.varroaThresholdTablesExpanded
             , test "draft cannot be edited while varroa monitoring is disabled" <|
                 \_ ->
                     let
@@ -742,10 +737,10 @@ suite =
 
                         model =
                             applyMsgs [ UpdateVarroaThresholdDraft 6 "osyp" "safe" "9" ]
-                                { base | enableVarroaMonitoring = False }
+                                (ModelUpdate.updateConfig (\config -> { config | enableVarroaMonitoring = False }) base)
 
                         june =
-                            List.filter (\row -> row.month == 6) model.varroaThresholdDraft
+                            List.filter (\row -> row.month == 6) model.settings.varroaThresholdDraft
                     in
                     Expect.equal (Just "2") (List.head june |> Maybe.map .osypSafe)
             ]
@@ -868,7 +863,7 @@ suite =
                             baseModel method
                     in
                     VarroaPanel.varroaMonitoringPanel (translationsFor PL).hiveDetail
-                        { base | notes = notes, hiveDetailTab = VarroaTab }
+                        (ModelUpdate.updateData (\data -> { data | notes = notes }) (ModelUpdate.updateHiveDetail (\hiveDetail -> { hiveDetail | hiveDetailTab = VarroaTab }) base))
                         baseHive
                         "apiary-1"
                         method
@@ -1105,10 +1100,10 @@ suite =
                             applyMsgs [ SelectVarroaChartMethod "na100pszczol" ] base
 
                         apiaryMethod =
-                            List.head model.apiaries |> Maybe.map .varroaMonitoringMethod
+                            List.head model.data.apiaries |> Maybe.map .varroaMonitoringMethod
                     in
                     Expect.all
-                        [ \m -> Expect.equal (Just "na100pszczol") m.varroaChartMethod
+                        [ \m -> Expect.equal (Just "na100pszczol") m.commercialHive.varroaChartMethod
                         , \_ -> Expect.equal (Just "osyp") apiaryMethod
                         ]
                         model
@@ -1122,8 +1117,8 @@ suite =
                             applyMsgs [ SelectVarroaChartMethod "wszystkie" ] (baseModel "na100pszczol")
                     in
                     Expect.all
-                        [ \_ -> Expect.equal (Just "osyp") modelBogus.varroaChartMethod
-                        , \_ -> Expect.equal (Just "osyp") modelWszystkie.varroaChartMethod
+                        [ \_ -> Expect.equal (Just "osyp") modelBogus.commercialHive.varroaChartMethod
+                        , \_ -> Expect.equal (Just "osyp") modelWszystkie.commercialHive.varroaChartMethod
                         ]
                         ()
             , test "entering the varroa subview resets the preview override" <|
@@ -1136,7 +1131,7 @@ suite =
                                 ]
                                 (baseModel "osyp")
                     in
-                    Expect.equal Nothing model.varroaChartMethod
+                    Expect.equal Nothing model.commercialHive.varroaChartMethod
             , test "changing the apiary method clears the preview override" <|
                 \_ ->
                     let
@@ -1151,8 +1146,8 @@ suite =
                             applyMsgs [ SelectVarroaChartMethod "osyp", SetApiaryVarroaMethod "apiary-1" "na100pszczol" ] (baseModel "osyp")
                     in
                     Expect.all
-                        [ \m -> Expect.equal Nothing m.varroaChartMethod
-                        , \_ -> Expect.equal (Just "na100pszczol") (List.head model2.apiaries |> Maybe.map .varroaMonitoringMethod)
+                        [ \m -> Expect.equal Nothing m.commercialHive.varroaChartMethod
+                        , \_ -> Expect.equal (Just "na100pszczol") (List.head model2.data.apiaries |> Maybe.map .varroaMonitoringMethod)
                         ]
                         model
             , test "chart renders method options with the current method pressed" <|
@@ -1180,7 +1175,8 @@ suite =
                             baseModel "osyp"
 
                         model =
-                            { base
+                            ModelUpdate.updateCommercialHive (\commercialHive ->
+                                { commercialHive
                                 | commercialHiveSubView = CHSubViewVarroa
                                 , varroaLoadedApiaryId = Just "apiary-1"
                                 , varroaMeasurements =
@@ -1193,7 +1189,7 @@ suite =
                                       }
                                     ]
                                 , varroaIgnoredCount = 0
-                            }
+                                }) base
 
                         user =
                             { uid = "user-1", email = "user@example.test" }
@@ -1205,7 +1201,7 @@ suite =
                             Query.fromHtml (PasieczyskoTowarowe.hiveListView t user { apiaryId = "apiary-1", apiaryName = "Pasieka 1" } model)
 
                         modelWithInvalid =
-                            { model | varroaIgnoredCount = 1 }
+                            (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate1498 -> { sliceCommercialHiveUpdate1498 | varroaIgnoredCount = 1 }) (model))
 
                         queryWithInvalid =
                             Query.fromHtml (PasieczyskoTowarowe.hiveListView t user { apiaryId = "apiary-1", apiaryName = "Pasieka 1" } modelWithInvalid)

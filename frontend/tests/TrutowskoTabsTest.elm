@@ -1,5 +1,6 @@
 module TrutowskoTabsTest exposing (suite)
 
+import ModelUpdate
 import Dict
 import Expect
 import Html.Attributes as Attr
@@ -88,15 +89,7 @@ baseModel =
         model =
             Tuple.first (init baseFlags rootUrl)
     in
-    { model
-        | authState = LoggedIn baseUser
-        , language = PL
-        , apiaries = [ baseApiary ]
-        , apiariesLoaded = True
-        , apiaryFilter = "trutowisko"
-        , enableTrutowiska = True
-        , currentDate = "2026-12-16"
-    }
+    (ModelUpdate.updateConfig (\sliceConfigUpdate501 -> { sliceConfigUpdate501 | enableTrutowiska = True }) (ModelUpdate.updateData (\sliceDataUpdate434 -> { sliceDataUpdate434 | apiaries = [ baseApiary ], apiariesLoaded = True }) (ModelUpdate.updateShell (\sliceShellUpdate936 -> { sliceShellUpdate936 | authState = LoggedIn baseUser, language = PL, currentDate = "2026-12-16" }) ((ModelUpdate.updateApiaryList (\sliceApiaryListUpdate419 -> { sliceApiaryListUpdate419 | apiaryFilter = "trutowisko" }) (model))))))
 
 
 testId : String -> Selector.Selector
@@ -138,10 +131,7 @@ suite =
             \_ ->
                 let
                     withForm =
-                        { baseModel
-                            | zapotrzebowanieLiczbaMatek = "5"
-                            , zapotrzebowanieTryb = "szukajUliki"
-                        }
+                        (ModelUpdate.updateUlikList (\sliceUlikListUpdate669 -> { sliceUlikListUpdate669 | zapotrzebowanieLiczbaMatek = "5", zapotrzebowanieTryb = "szukajUliki" }) (baseModel))
 
                     demandTab =
                         Tuple.first (update (SetTrutowskActiveTab "zapotrzebowanie") withForm)
@@ -154,6 +144,6 @@ suite =
                         [ \q -> Query.has [ testId "trutowsk-tab-trutowiska", Selector.attribute (Attr.attribute "aria-selected" "true") ] q
                         , \q -> Query.has [ testId "apiary-card" ] q
                         , \q -> Query.hasNot [ testId "zapotrzebowanie-search" ] q
-                        , \_ -> Expect.equal "5" listTab.zapotrzebowanieLiczbaMatek
+                        , \_ -> Expect.equal "5" listTab.ulikList.zapotrzebowanieLiczbaMatek
                         ]
         ]

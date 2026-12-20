@@ -76,7 +76,7 @@ batchView t model batch =
             Maybe.withDefault (Dates.addCalendarDays batch.emergenceDay graftDate) batch.emergenceAt
 
         timeline =
-            batchTimeline english model.currentDate batch graftDate starterDate finisherDate emergenceDate
+            batchTimeline english model.shell.currentDate batch graftDate starterDate finisherDate emergenceDate
 
         statusText =
             case batch.status of
@@ -96,11 +96,11 @@ batchView t model batch =
                     tr "Completed" "Zakończona"
 
         maybeAlert =
-            Batches.batchActionAlert model.currentDate batch
+            Batches.batchActionAlert model.shell.currentDate batch
 
         eligibleTargets =
             if batch.status == Schedule.InStarter then
-                Batches.eligibleCombineTargets batch model.queenRearingData.rearingBatches
+                Batches.eligibleCombineTargets batch model.data.queenRearingData.rearingBatches
 
             else
                 []
@@ -216,7 +216,7 @@ batchView t model batch =
                     Nothing
 
         urgency =
-            Batches.classifyUrgency model.currentEpoch batch.deadlineEpoch
+            Batches.classifyUrgency model.shell.currentEpoch batch.deadlineEpoch
 
         urgencyColor =
             case urgency of
@@ -235,13 +235,13 @@ batchView t model batch =
         deadlineText =
             case ( urgency, batch.deadlineEpoch ) of
                 ( Batches.Overdue, Just due ) ->
-                    tr "Overdue by " "Opóźnienie: " ++ remainingText (model.currentEpoch - due)
+                    tr "Overdue by " "Opóźnienie: " ++ remainingText (model.shell.currentEpoch - due)
 
                 ( Batches.DueWithin24Hours, Just due ) ->
-                    tr "Due in " "Termin za " ++ remainingText (due - model.currentEpoch)
+                    tr "Due in " "Termin za " ++ remainingText (due - model.shell.currentEpoch)
 
                 ( Batches.Later, Just due ) ->
-                    tr "Due in " "Termin za " ++ remainingText (due - model.currentEpoch)
+                    tr "Due in " "Termin za " ++ remainingText (due - model.shell.currentEpoch)
 
                 _ ->
                     tr "No upcoming action" "Brak nadchodzących działań"
@@ -259,10 +259,10 @@ batchView t model batch =
                         String.left 10 (String.trim batch.graftedAt)
 
                     else
-                        model.currentDate
+                        model.shell.currentDate
             in
             { startDate = effectiveGraftDate
-            , endDate = Schedule.resolveMilestoneDate Nothing model.starterDurationDays effectiveGraftDate
+            , endDate = Schedule.resolveMilestoneDate Nothing model.config.starterDurationDays effectiveGraftDate
             }
 
         candidateFinisherPeriod =
@@ -289,7 +289,7 @@ batchView t model batch =
                         , selectFieldWithDefault "breedingFrameId"
                             (Maybe.withDefault "" batch.breedingFrameId)
                             ("qr-breeding-frame-" ++ batch.id)
-                            (option [ value "" ] [ text (tr "Choose a breeding frame" "Wybierz ramkę hodowlaną") ] :: List.map (\frame -> option [ value frame.id ] [ text (breedingFrameLabel frame) ]) model.queenRearingData.breedingFrames)
+                            (option [ value "" ] [ text (tr "Choose a breeding frame" "Wybierz ramkę hodowlaną") ] :: List.map (\frame -> option [ value frame.id ] [ text (breedingFrameLabel frame) ]) model.data.queenRearingData.breedingFrames)
                         ]
                     , input "graftCount" (tr "Grafts" "Liczba przełożonych larw") "number"
                     , label []
@@ -297,7 +297,7 @@ batchView t model batch =
                         , selectFieldWithDefault "starterId"
                             (Maybe.withDefault "" batch.starterColonyId)
                             ("qr-starter-" ++ batch.id)
-                            (option [ value "" ] [ text (tr "Choose a free starter" "Wybierz wolny starter") ] :: List.map (\colony -> option [ value colony.id ] [ text (String.fromInt colony.hiveNumber) ]) model.queenRearingData.starterColonies)
+                            (option [ value "" ] [ text (tr "Choose a free starter" "Wybierz wolny starter") ] :: List.map (\colony -> option [ value colony.id ] [ text (String.fromInt colony.hiveNumber) ]) model.data.queenRearingData.starterColonies)
                         ]
                     , div [ class "mb-3 rounded border border-slate-200 p-2 text-xs", attribute "data-testid" ("qr-starter-availability-" ++ batch.id) ]
                         [ strong [ class "block mb-1 text-slate-700" ] [ text (tr "Starter availability (" "Dostępność starterów (" ++ candidateStarterPeriod.startDate ++ " – " ++ candidateStarterPeriod.endDate ++ "):") ]
@@ -306,11 +306,11 @@ batchView t model batch =
                                 (\colony ->
                                     let
                                         isAvailable =
-                                            Occupancy.isColonyAvailableForPeriod colony.id True (Just batch.id) candidateStarterPeriod model.queenRearingData.rearingBatches
+                                            Occupancy.isColonyAvailableForPeriod colony.id True (Just batch.id) candidateStarterPeriod model.data.queenRearingData.rearingBatches
                                                 && (colony.activeBatchId == Nothing || colony.activeBatchId == Just batch.id)
 
                                         periods =
-                                            Occupancy.colonyOccupancyPeriods colony.id True model.queenRearingData.rearingBatches
+                                            Occupancy.colonyOccupancyPeriods colony.id True model.data.queenRearingData.rearingBatches
 
                                         colonyName =
                                             (if colony.name == "" then
@@ -340,7 +340,7 @@ batchView t model batch =
                                                 ]
                                         ]
                                 )
-                                model.queenRearingData.starterColonies
+                                model.data.queenRearingData.starterColonies
                             )
                         ]
                     , input "graftedAt" (tr "Graft date" "Data przekładania") "date"
@@ -354,7 +354,7 @@ batchView t model batch =
                         , selectFieldWithDefault "finisherId"
                             (Maybe.withDefault "" batch.finisherColonyId)
                             "qr-finisher-select"
-                            (option [ value "" ] [ text (tr "Choose a free finisher" "Wybierz wolny finisher") ] :: List.map (\colony -> option [ value colony.id ] [ text (String.fromInt colony.hiveNumber) ]) model.queenRearingData.finisherColonies)
+                            (option [ value "" ] [ text (tr "Choose a free finisher" "Wybierz wolny finisher") ] :: List.map (\colony -> option [ value colony.id ] [ text (String.fromInt colony.hiveNumber) ]) model.data.queenRearingData.finisherColonies)
                         ]
                     , div [ class "mb-3 rounded border border-slate-200 p-2 text-xs", attribute "data-testid" ("qr-finisher-availability-" ++ batch.id) ]
                         [ strong [ class "block mb-1 text-slate-700" ] [ text (tr "Finisher availability (" "Dostępność finisherów (" ++ candidateFinisherPeriod.startDate ++ " – " ++ candidateFinisherPeriod.endDate ++ "):") ]
@@ -363,11 +363,11 @@ batchView t model batch =
                                 (\colony ->
                                     let
                                         isAvailable =
-                                            Occupancy.isColonyAvailableForPeriod colony.id False (Just batch.id) candidateFinisherPeriod model.queenRearingData.rearingBatches
+                                            Occupancy.isColonyAvailableForPeriod colony.id False (Just batch.id) candidateFinisherPeriod model.data.queenRearingData.rearingBatches
                                                 && (colony.activeBatchId == Nothing || colony.activeBatchId == Just batch.id)
 
                                         periods =
-                                            Occupancy.colonyOccupancyPeriods colony.id False model.queenRearingData.rearingBatches
+                                            Occupancy.colonyOccupancyPeriods colony.id False model.data.queenRearingData.rearingBatches
 
                                         colonyName =
                                             (if colony.name == "" then
@@ -397,7 +397,7 @@ batchView t model batch =
                                                 ]
                                         ]
                                 )
-                                model.queenRearingData.finisherColonies
+                                model.data.queenRearingData.finisherColonies
                             )
                         ]
                     , Ui.actionButton Ui.Primary [ onClick (TransitionRearingBatch batch.id "toFinisher") ] [ text (tr "Move to finisher" "Przenieś do finishera") ]
@@ -431,10 +431,10 @@ batchView t model batch =
         )
         (if detailId == Just batch.id then
             [ batchHeader
-            , p [] [ text (tr "Breeder queen: " "Matka reprodukcyjna: " ++ (model.queenRearingData.breederQueens |> List.filter (\queen -> queen.id == batch.breederQueenId) |> List.head |> Maybe.map (\queen -> String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line ++ " · " ++ markingColorLabel queen.markingColor ++ " " ++ queen.markingCode) |> Maybe.withDefault batch.breederQueenId)) ]
-            , p [ attribute "data-testid" ("qr-batch-frame-" ++ batch.id) ] [ text (tr "Breeding frame: " "Ramka hodowlana: " ++ (batch.breedingFrameId |> Maybe.andThen (\identifier -> model.queenRearingData.breedingFrames |> List.filter (\frame -> frame.id == identifier) |> List.head) |> Maybe.map breedingFrameLabel |> Maybe.withDefault "—")) ]
+            , p [] [ text (tr "Breeder queen: " "Matka reprodukcyjna: " ++ (model.data.queenRearingData.breederQueens |> List.filter (\queen -> queen.id == batch.breederQueenId) |> List.head |> Maybe.map (\queen -> String.fromInt queen.hiveNumber ++ " · " ++ queen.breed ++ " " ++ queen.line ++ " · " ++ markingColorLabel queen.markingColor ++ " " ++ queen.markingCode) |> Maybe.withDefault batch.breederQueenId)) ]
+            , p [ attribute "data-testid" ("qr-batch-frame-" ++ batch.id) ] [ text (tr "Breeding frame: " "Ramka hodowlana: " ++ (batch.breedingFrameId |> Maybe.andThen (\identifier -> model.data.queenRearingData.breedingFrames |> List.filter (\frame -> frame.id == identifier) |> List.head) |> Maybe.map breedingFrameLabel |> Maybe.withDefault "—")) ]
             , p [] [ text (tr "Grafts: " "Przełożone larwy: " ++ String.fromInt batch.graftCount ++ tr " · Accepted: " " · Przyjęte: " ++ Maybe.withDefault "—" (Maybe.map String.fromInt batch.acceptedCount) ++ tr " · Emerged: " " · Wygryzione: " ++ Maybe.withDefault "—" (Maybe.map String.fromInt batch.emergedCount)) ]
-            , p [] [ text (tr "Starter colony: " "Starter: " ++ (batch.starterColonyId |> Maybe.andThen (\identifier -> model.queenRearingData.starterColonies |> List.filter (\colony -> colony.id == identifier) |> List.head) |> Maybe.map (.hiveNumber >> String.fromInt) |> Maybe.withDefault "—") ++ tr " · Finisher colony: " " · Finisher: " ++ (batch.finisherColonyId |> Maybe.andThen (\identifier -> model.queenRearingData.finisherColonies |> List.filter (\colony -> colony.id == identifier) |> List.head) |> Maybe.map (.hiveNumber >> String.fromInt) |> Maybe.withDefault "—")) ]
+            , p [] [ text (tr "Starter colony: " "Starter: " ++ (batch.starterColonyId |> Maybe.andThen (\identifier -> model.data.queenRearingData.starterColonies |> List.filter (\colony -> colony.id == identifier) |> List.head) |> Maybe.map (.hiveNumber >> String.fromInt) |> Maybe.withDefault "—") ++ tr " · Finisher colony: " " · Finisher: " ++ (batch.finisherColonyId |> Maybe.andThen (\identifier -> model.data.queenRearingData.finisherColonies |> List.filter (\colony -> colony.id == identifier) |> List.head) |> Maybe.map (.hiveNumber >> String.fromInt) |> Maybe.withDefault "—")) ]
             , p [] [ text (tr "Incubator bar: " "Listwa inkubatorowa: " ++ Maybe.withDefault "—" batch.incubatorBar) ]
             , p [] [ text (tr "Starter duration: " "Czas w starterze: " ++ String.fromInt batch.starterDurationDays ++ tr " days · Isolation day: " " dni · Dzień izolacji: " ++ String.fromInt batch.isolationDay ++ tr " · Emergence day: " " · Dzień wygryzienia: " ++ String.fromInt batch.emergenceDay) ]
             , p [] [ text scheduleDetails ]
@@ -454,7 +454,7 @@ batchView t model batch =
                             "notes." ++ batch.id
 
                         notesValue =
-                            Dict.get notesKey model.queenRearingForm
+                            Dict.get notesKey model.queenRearing.queenRearingForm
                                 |> Maybe.withDefault batch.notes
                      in
                      div [ attribute "data-testid" ("qr-batch-notes-" ++ batch.id), style "margin" "12px 0", style "padding" "10px", style "border" inputBorder, style "border-radius" "6px" ]

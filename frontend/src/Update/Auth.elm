@@ -1,5 +1,6 @@
 module Update.Auth exposing (updateAuth)
 
+import ModelUpdate
 import Dict
 import ModelSync exposing (isPublicView)
 import Navigation exposing (pushPathCmd)
@@ -14,16 +15,7 @@ updateAuth msg model =
     case msg of
         ClickLogout ->
             Just
-                ( { model
-                    | authState = LoggedOut
-                    , viewState = LoginView
-                    , apiaries = []
-                    , notes = []
-                    , notesByHive = Dict.empty
-                    , viewHistory = []
-                    , accessEmail = ""
-                    , accessAdminEmail = ""
-                  }
+                ( (ModelUpdate.updateData (\sliceDataUpdate29 -> { sliceDataUpdate29 | apiaries = [], notes = [], notesByHive = Dict.empty }) (ModelUpdate.updateShell (\sliceShellUpdate72 -> { sliceShellUpdate72 | authState = LoggedOut, viewState = LoginView, viewHistory = [], accessEmail = "", accessAdminEmail = "" }) (model)))
                 , Cmd.batch [ jsLogout (), pushPathCmd model "/login" ]
                 )
 
@@ -35,15 +27,15 @@ updateAuth msg model =
 
         OpenPrivacyPolicy ->
             Just
-                ( { model | showPrivacyPolicy = True }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate71 -> { sliceShellUpdate71 | showPrivacyPolicy = True }) (model)), Cmd.none )
 
         ClosePrivacyPolicy ->
             Just
-                ( { model | showPrivacyPolicy = False }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate69 -> { sliceShellUpdate69 | showPrivacyPolicy = False }) (model)), Cmd.none )
 
         SetConsent consent ->
             Just
-                ( { model | consentDecided = True, consentAnalytics = consent.analytics }
+                ( (ModelUpdate.updateShell (\sliceShellUpdate66 -> { sliceShellUpdate66 | consentDecided = True, consentAnalytics = consent.analytics }) (model))
                 , jsSaveConsent { necessary = consent.necessary, analytics = consent.analytics }
                 )
 
@@ -51,66 +43,58 @@ updateAuth msg model =
             Just
                 (let
                     newAnalytics =
-                        not model.consentAnalytics
+                        not model.shell.consentAnalytics
                  in
-                 ( { model | consentAnalytics = newAnalytics }
+                 ( (ModelUpdate.updateShell (\sliceShellUpdate62 -> { sliceShellUpdate62 | consentAnalytics = newAnalytics }) (model))
                  , jsSaveConsent { necessary = True, analytics = newAnalytics }
                  )
                 )
 
         OpenAccountDeletion ->
             Just
-                ( { model | showAccountDeletion = True, deletionPhrase = "", deletionError = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateSettings (\sliceSettingsUpdate36 -> { sliceSettingsUpdate36 | showAccountDeletion = True, deletionPhrase = "", deletionError = Nothing }) (model)), Cmd.none )
 
         CloseAccountDeletion ->
             Just
-                (if model.deletionBusy then
+                (if model.settings.deletionBusy then
                     ( model, Cmd.none )
 
                  else
-                    ( { model | showAccountDeletion = False, deletionError = Nothing }, Cmd.none )
+                    ( (ModelUpdate.updateSettings (\sliceSettingsUpdate35 -> { sliceSettingsUpdate35 | showAccountDeletion = False, deletionError = Nothing }) (model)), Cmd.none )
                 )
 
         UpdateDeletionPhrase phrase ->
             Just
-                ( { model | deletionPhrase = phrase, deletionError = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateSettings (\sliceSettingsUpdate33 -> { sliceSettingsUpdate33 | deletionPhrase = phrase, deletionError = Nothing }) (model)), Cmd.none )
 
         SubmitAccountDeletion ->
             Just
-                (if model.deletionBusy then
+                (if model.settings.deletionBusy then
                     ( model, Cmd.none )
 
-                 else if model.deletionPhrase /= "Tak, usuwam konto!" then
-                    ( { model | deletionError = Just "Wpisana fraza jest nieprawidłowa." }, Cmd.none )
+                 else if model.settings.deletionPhrase /= "Tak, usuwam konto!" then
+                    ( (ModelUpdate.updateSettings (\sliceSettingsUpdate30 -> { sliceSettingsUpdate30 | deletionError = Just "Wpisana fraza jest nieprawidłowa." }) (model)), Cmd.none )
 
                  else
-                    ( { model | deletionBusy = True, deletionError = Nothing }, jsDeleteAccount model.deletionPhrase )
+                    ( (ModelUpdate.updateSettings (\sliceSettingsUpdate26 -> { sliceSettingsUpdate26 | deletionBusy = True, deletionError = Nothing }) (model)), jsDeleteAccount model.settings.deletionPhrase )
                 )
 
         AccountDeletionFinished result ->
             Just
                 (case result of
                     Ok _ ->
-                        ( { model
-                            | showAccountDeletion = False
-                            , deletionBusy = False
-                            , authState = LoggedOut
-                            , viewState = LoginView
-                            , viewHistory = []
-                            , successMessage =
-                                Just
-                                    (if model.language == EN then
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate57 -> { sliceShellUpdate57 | authState = LoggedOut, viewState = LoginView, viewHistory = [], successMessage = Just
+                                    (if model.shell.language == EN then
                                         "Your account and data were deleted."
 
                                      else
                                         "Konto i dane zostały usunięte."
-                                    )
-                          }
+                                    ) }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate21 -> { sliceSettingsUpdate21 | showAccountDeletion = False, deletionBusy = False }) (model))))
                         , jsLogout ()
                         )
 
                     Err err ->
-                        ( { model | deletionBusy = False, deletionError = Just err }, Cmd.none )
+                        ( (ModelUpdate.updateSettings (\sliceSettingsUpdate15 -> { sliceSettingsUpdate15 | deletionBusy = False, deletionError = Just err }) (model)), Cmd.none )
                 )
 
         _ ->
@@ -119,28 +103,10 @@ updateAuth msg model =
 
 restrictedAccess : Model -> String -> String -> ViewState -> ( Model, Cmd Msg )
 restrictedAccess model email adminEmail restrictedView =
-    ( { model
-        | authState = LoggedOut
-        , viewState =
-            if isPublicView model.viewState then
-                model.viewState
+    ( (ModelUpdate.updateData (\sliceDataUpdate23 -> { sliceDataUpdate23 | apiaries = [], apiariesLoaded = False, hives = [], uliki = [], notes = [], notesByHive = Dict.empty, queenRearingLoaded = False }) (ModelUpdate.updateShell (\sliceShellUpdate51 -> { sliceShellUpdate51 | authState = LoggedOut, viewState = if isPublicView model.shell.viewState then
+                model.shell.viewState
 
             else
-                restrictedView
-        , apiaries = []
-        , apiariesLoaded = False
-        , hives = []
-        , uliki = []
-        , notes = []
-        , notesByHive = Dict.empty
-        , todoItems = []
-        , todoTotalCount = 0
-        , todoUrgentCount = 0
-        , todoLoaded = False
-        , queenRearingLoaded = False
-        , viewHistory = []
-        , accessEmail = email
-        , accessAdminEmail = adminEmail
-      }
+                restrictedView, viewHistory = [], accessEmail = email, accessAdminEmail = adminEmail }) ((ModelUpdate.updateTodo (\sliceTodoUpdate2 -> { sliceTodoUpdate2 | todoItems = [], todoTotalCount = 0, todoUrgentCount = 0, todoLoaded = False }) (model)))))
     , Cmd.none
     )

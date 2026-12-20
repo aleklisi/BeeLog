@@ -9,7 +9,7 @@ import Ui.Components as Ui
 
 privacyPolicyView : CommonTranslations -> Model -> Html Msg
 privacyPolicyView t model =
-    if not model.showPrivacyPolicy then
+    if not model.shell.showPrivacyPolicy then
         text ""
 
     else
@@ -50,14 +50,14 @@ privacyPolicyView t model =
                 , attribute "aria-labelledby" "privacy-policy-title"
                 , style "position" "relative"
                 , style "background"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#1e1e1e"
 
                      else
                         "white"
                     )
                 , style "color"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#eee"
 
                      else

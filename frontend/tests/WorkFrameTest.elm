@@ -1,5 +1,6 @@
 module WorkFrameTest exposing (suite)
 
+import ModelUpdate
 import Expect
 import Main exposing (Flags, init, update)
 import Url
@@ -69,11 +70,7 @@ baseModel =
         model =
             Tuple.first (init baseFlags rootUrl)
     in
-    { model
-        | hives = [ baseHive "h-1" ]
-        , currentDate = "2026-06-10"
-        , authState = LoggedIn { uid = "user-1", email = "user@example.test" }
-    }
+    (ModelUpdate.updateData (\sliceDataUpdate433 -> { sliceDataUpdate433 | hives = [ baseHive "h-1" ] }) (ModelUpdate.updateShell (\sliceShellUpdate935 -> { sliceShellUpdate935 | currentDate = "2026-06-10", authState = LoggedIn { uid = "user-1", email = "user@example.test" } }) (model)))
 
 
 applyMsgs : List Msg -> Model -> Model
@@ -123,7 +120,7 @@ suite =
                             applyMsgs [ ToggleWorkFrame "apiary-1" "h-1" ] baseModel
 
                         hive =
-                            List.head model.hives
+                            List.head model.data.hives
                     in
                     Expect.equal ( Just ( True, "2026-06-10" ) )
                         (Maybe.map (\h -> ( h.usesWorkFrame, h.workFrameEnabledAt )) hive)
@@ -135,22 +132,19 @@ suite =
                                 base =
                                     baseHive "h-1"
                             in
-                            { baseModel
-                                | hives =
-                                    [ { base
+                            (ModelUpdate.updateData (\sliceDataUpdate432 -> { sliceDataUpdate432 | hives = [ { base
                                         | usesWorkFrame = True
                                         , workFrameEnabledAt = "2026-06-01"
                                         , lastWorkFrameSection = 2
                                         , lastWorkFrameCutDate = "2026-06-08"
                                       }
-                                    ]
-                            }
+                                    ] }) (baseModel))
 
                         model =
                             applyMsgs [ ToggleWorkFrame "apiary-1" "h-1" ] enabled
 
                         hive =
-                            List.head model.hives
+                            List.head model.data.hives
                     in
                     case hive of
                         Just h ->
@@ -177,16 +171,14 @@ suite =
                                 , UpdateWorkFrameCutDate "2026-06-11"
                                 , CutWorkFrameSection "apiary-1" "h-1"
                                 ]
-                                { baseModel
-                                    | hives = [ { base | usesWorkFrame = True, workFrameEnabledAt = "2026-06-01" } ]
-                                }
+                                (ModelUpdate.updateData (\sliceDataUpdate430 -> { sliceDataUpdate430 | hives = [ { base | usesWorkFrame = True, workFrameEnabledAt = "2026-06-01" } ] }) (baseModel))
 
                         hive =
-                            List.head model.hives
+                            List.head model.data.hives
                     in
                     Expect.all
-                        [ \_ -> Expect.equal True (model.workFrameError /= Nothing)
-                        , \_ -> Expect.equal False model.workFrameSaving
+                        [ \_ -> Expect.equal True (model.hiveDetail.workFrameError /= Nothing)
+                        , \_ -> Expect.equal False model.hiveDetail.workFrameSaving
                         , \_ -> Expect.equal (Just ( 0, "" )) (Maybe.map (\h -> ( h.lastWorkFrameSection, h.lastWorkFrameCutDate )) hive)
                         ]
                         ()
@@ -196,20 +188,16 @@ suite =
                         model =
                             applyMsgs
                                 [ WorkFrameCutSaved { apiaryId = "apiary-1", hiveId = "h-1", section = 2, cutDate = "2026-06-10" } ]
-                                { baseModel
-                                    | workFrameCutDate = "2026-06-10"
-                                    , workFrameSelectedSection = 2
-                                    , workFrameSaving = True
-                                }
+                                (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate592 -> { sliceHiveDetailUpdate592 | workFrameCutDate = "2026-06-10", workFrameSelectedSection = 2, workFrameSaving = True }) (baseModel))
 
                         hive =
-                            List.head model.hives
+                            List.head model.data.hives
                     in
                     Expect.all
                         [ \_ -> Expect.equal (Just ( 2, "2026-06-10" )) (Maybe.map (\h -> ( h.lastWorkFrameSection, h.lastWorkFrameCutDate )) hive)
-                        , \_ -> Expect.equal "" model.workFrameCutDate
-                        , \_ -> Expect.equal 0 model.workFrameSelectedSection
-                        , \_ -> Expect.equal False model.workFrameSaving
+                        , \_ -> Expect.equal "" model.hiveDetail.workFrameCutDate
+                        , \_ -> Expect.equal 0 model.hiveDetail.workFrameSelectedSection
+                        , \_ -> Expect.equal False model.hiveDetail.workFrameSaving
                         ]
                         ()
             ]

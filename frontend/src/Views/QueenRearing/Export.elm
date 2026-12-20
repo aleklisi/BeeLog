@@ -24,10 +24,10 @@ exportView t model =
         , div [ class "flex flex-wrap gap-3" ]
             [ let
                 empty =
-                    List.isEmpty model.queenRearingData.rearingBatches || model.currentDate == ""
+                    List.isEmpty model.data.queenRearingData.rearingBatches || model.shell.currentDate == ""
 
                 reason =
-                    if model.currentDate == "" then
+                    if model.shell.currentDate == "" then
                         tr "Waiting for today's date." "Oczekiwanie na dzisiejszą datę."
 
                     else
@@ -56,13 +56,13 @@ exportView t model =
                 [ text (tr "Queen series CSV" "Serie matek CSV") ]
             , let
                 data =
-                    model.queenRearingData
+                    model.data.queenRearingData
 
                 empty =
-                    (List.isEmpty data.breederQueens && List.isEmpty data.starterColonies && List.isEmpty data.finisherColonies && List.isEmpty data.breedingFrames) || model.currentDate == ""
+                    (List.isEmpty data.breederQueens && List.isEmpty data.starterColonies && List.isEmpty data.finisherColonies && List.isEmpty data.breedingFrames) || model.shell.currentDate == ""
 
                 reason =
-                    if model.currentDate == "" then
+                    if model.shell.currentDate == "" then
                         tr "Waiting for today's date." "Oczekiwanie na dzisiejszą datę."
 
                     else

@@ -16,11 +16,11 @@ varroaMonitoringPanel : HiveDetailTranslations -> Model -> Hive -> String -> Str
 varroaMonitoringPanel t model hive apiaryId method =
     let
         powderDate =
-            if String.trim model.varroaFormInsertionDate == "" then
-                model.currentDate
+            if String.trim model.commercialHive.varroaFormInsertionDate == "" then
+                model.shell.currentDate
 
             else
-                model.varroaFormInsertionDate
+                model.commercialHive.varroaFormInsertionDate
 
         normalizedMethod =
             if method == "na100pszczol" then
@@ -42,7 +42,7 @@ varroaMonitoringPanel t model hive apiaryId method =
         miteCountField =
             label [ class "flex flex-col gap-1 text-sm" ]
                 [ text (t.localize "Liczba roztoczy")
-                , input [ class Ui.inputClass, type_ "number", Html.Attributes.min "0", Html.Attributes.step "any", value model.varroaFormMiteCount, onInput UpdateVarroaFormMiteCount, attribute "data-testid" "varroa-mite-count" ] []
+                , input [ class Ui.inputClass, type_ "number", Html.Attributes.min "0", Html.Attributes.step "any", value model.commercialHive.varroaFormMiteCount, onInput UpdateVarroaFormMiteCount, attribute "data-testid" "varroa-mite-count" ] []
                 ]
 
         fields =
@@ -53,7 +53,7 @@ varroaMonitoringPanel t model hive apiaryId method =
                     ]
                 , label [ class "flex flex-col gap-1 text-sm" ]
                     [ text (t.localize "Liczba pszczół")
-                    , input [ class Ui.inputClass, type_ "number", Html.Attributes.min "1", Html.Attributes.step "1", value (String.fromInt model.varroaFormBeeCount), onInput (\value -> UpdateVarroaFormBeeCount (String.toInt value |> Maybe.withDefault 0)), attribute "data-testid" "varroa-bee-count" ] []
+                    , input [ class Ui.inputClass, type_ "number", Html.Attributes.min "1", Html.Attributes.step "1", value (String.fromInt model.commercialHive.varroaFormBeeCount), onInput (\value -> UpdateVarroaFormBeeCount (String.toInt value |> Maybe.withDefault 0)), attribute "data-testid" "varroa-bee-count" ] []
                     , span [ style "font-size" "12px", style "opacity" "0.85" ] [ text (t.localize "np. 300 (85 ml) albo 400 (100 ml)") ]
                     ]
                 , miteCountField
@@ -62,11 +62,11 @@ varroaMonitoringPanel t model hive apiaryId method =
             else
                 [ label [ class "flex flex-col gap-1 text-sm" ]
                     [ text (t.localize "Data włożenia wkładki")
-                    , input [ class Ui.inputClass, type_ "date", value model.varroaFormInsertionDate, onInput UpdateVarroaFormInsertionDate, attribute "data-testid" "varroa-insertion-date" ] []
+                    , input [ class Ui.inputClass, type_ "date", value model.commercialHive.varroaFormInsertionDate, onInput UpdateVarroaFormInsertionDate, attribute "data-testid" "varroa-insertion-date" ] []
                     ]
                 , label [ class "flex flex-col gap-1 text-sm" ]
                     [ text (t.localize "Data wyjęcia wkładki")
-                    , input [ class Ui.inputClass, type_ "date", value model.varroaFormRemovalDate, onInput UpdateVarroaFormRemovalDate, attribute "data-testid" "varroa-removal-date" ] []
+                    , input [ class Ui.inputClass, type_ "date", value model.commercialHive.varroaFormRemovalDate, onInput UpdateVarroaFormRemovalDate, attribute "data-testid" "varroa-removal-date" ] []
                     ]
                 , miteCountField
                 ]
@@ -79,10 +79,10 @@ varroaMonitoringPanel t model hive apiaryId method =
                 t.localize " szt./dzień"
 
         measurements =
-            List.filterMap VarroaMeasurement.parseNote model.notes
+            List.filterMap VarroaMeasurement.parseNote model.data.notes
 
         treatments =
-            List.filterMap VarroaTreatmentForm.parseNote model.notes
+            List.filterMap VarroaTreatmentForm.parseNote model.data.notes
 
         summaryLine measurement =
             p [ style "margin" "0" ]
@@ -167,14 +167,14 @@ varroaMonitoringPanel t model hive apiaryId method =
         ([ methodSelector
          ]
             ++ fields
-            ++ [ case model.varroaFormError of
+            ++ [ case model.commercialHive.varroaFormError of
                         Just message ->
                             p [ style "color" "#dc2626", style "margin" "0", style "font-size" "13px", attribute "role" "alert", attribute "data-testid" "varroa-form-error" ] [ text message ]
 
                         Nothing ->
                             text ""
-                   , if String.trim model.varroaFormResultPreview /= "" then
-                        p [ style "margin" "0", style "font-weight" "600", attribute "data-testid" "varroa-result-preview" ] [ text (t.localize "Wynik: " ++ model.varroaFormResultPreview) ]
+                   , if String.trim model.commercialHive.varroaFormResultPreview /= "" then
+                        p [ style "margin" "0", style "font-weight" "600", attribute "data-testid" "varroa-result-preview" ] [ text (t.localize "Wynik: " ++ model.commercialHive.varroaFormResultPreview) ]
 
                      else
                         text ""

@@ -1,5 +1,6 @@
 module Update.System exposing (updateSystem)
 
+import ModelUpdate
 import Analytics exposing (..)
 import Dict
 import Navigation exposing (navigateToView, recordHistory)
@@ -14,25 +15,15 @@ updateSystem msg model =
     case msg of
         OpenPerformance tab selectedApiary ->
             Just
-                ( { model
-                    | viewState = PerformanceView
-                    , performanceTab =
-                        if tab == "series" then
+                ( (ModelUpdate.updateShell (\sliceShellUpdate234 -> { sliceShellUpdate234 | viewState = PerformanceView, menuExpanded = False, viewHistory = if model.shell.viewState == PerformanceView then
+                            model.shell.viewHistory
+
+                        else
+                            recordHistory model }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate13 -> { slicePerformanceUpdate13 | performanceTab = if tab == "series" then
                             "series"
 
                         else
-                            "apiaries"
-                    , performancePeriod = "last90"
-                    , performanceApiaryId = selectedApiary
-                    , performanceCacheKey = ""
-                    , menuExpanded = False
-                    , viewHistory =
-                        if model.viewState == PerformanceView then
-                            model.viewHistory
-
-                        else
-                            recordHistory model
-                  }
+                            "apiaries", performancePeriod = "last90", performanceApiaryId = selectedApiary, performanceCacheKey = "" }) (model))))
                 , Cmd.batch
                     [ jsSetActiveView [ "apiaries-details" ]
                     , jsLoadApiariesDetails ()
@@ -41,48 +32,44 @@ updateSystem msg model =
 
         SetPerformanceTab tab ->
             Just
-                ( { model
-                    | performanceTab =
-                        if tab == "series" then
+                ( (ModelUpdate.updatePerformance (\slicePerformanceUpdate12 -> { slicePerformanceUpdate12 | performanceTab = if tab == "series" then
                             "series"
 
                         else
-                            "apiaries"
-                    , performanceCacheKey = ""
-                  }
+                            "apiaries", performanceCacheKey = "" }) (model))
                 , Cmd.none
                 )
 
         SetPerformancePeriod period ->
             Just
-                ( { model | performancePeriod = period, performanceCacheKey = "" }, Cmd.none )
+                ( (ModelUpdate.updatePerformance (\slicePerformanceUpdate10 -> { slicePerformanceUpdate10 | performancePeriod = period, performanceCacheKey = "" }) (model)), Cmd.none )
 
         ExportPerformanceCsv ->
             Just
                 (let
                     period =
-                        Performance.periodFromString model.performancePeriod
+                        Performance.periodFromString model.performance.performancePeriod
 
                     english =
-                        model.language == EN
+                        model.shell.language == EN
 
                     csvData =
-                        if model.performanceTab == "series" then
-                            Performance.exportSeries english model.currentDate period model.queenRearingData
+                        if model.performance.performanceTab == "series" then
+                            Performance.exportSeries english model.shell.currentDate period model.data.queenRearingData
 
                         else
-                            Performance.exportApiaries english model.currentDate period model.apiaries (Dict.toList model.notesByHive) model.performanceApiaryId
+                            Performance.exportApiaries english model.shell.currentDate period model.data.apiaries (Dict.toList model.data.notesByHive) model.performance.performanceApiaryId
                  in
-                 if String.isEmpty csvData || model.currentDate == "" then
+                 if String.isEmpty csvData || model.shell.currentDate == "" then
                     ( model, Cmd.none )
 
                  else
-                    ( model, jsDownloadCsv { fileName = "beelog-performance-" ++ model.performanceTab ++ "-" ++ model.currentDate ++ ".csv", content = csvData } )
+                    ( model, jsDownloadCsv { fileName = "beelog-performance-" ++ model.performance.performanceTab ++ "-" ++ model.shell.currentDate ++ ".csv", content = csvData } )
                 )
 
         NavigateCard state ->
-            if model.suppressCardClick then
-                Just ( { model | suppressCardClick = False }, Cmd.none )
+            if model.shell.suppressCardClick then
+                Just ( (ModelUpdate.updateShell (\sliceShellUpdate233 -> { sliceShellUpdate233 | suppressCardClick = False }) (model)), Cmd.none )
 
             else
                 let
@@ -90,8 +77,8 @@ updateSystem msg model =
                         navigateToView state model
 
                     sectionCmd =
-                        if newModel.viewState /= model.viewState then
-                            case viewSectionInfo newModel.viewState of
+                        if newModel.shell.viewState /= model.shell.viewState then
+                            case viewSectionInfo newModel.shell.viewState of
                                 Just info ->
                                     trackSectionViewCmd info.section info.screenName
 
@@ -102,14 +89,14 @@ updateSystem msg model =
                             Cmd.none
 
                     propsChanged =
-                        newModel.language
-                            /= model.language
-                            || newModel.enableQueenRearing
-                            /= model.enableQueenRearing
-                            || newModel.enableTrutowiska
-                            /= model.enableTrutowiska
-                            || newModel.enablePasieczyskaTowarowe
-                            /= model.enablePasieczyskaTowarowe
+                        newModel.shell.language
+                            /= model.shell.language
+                            || newModel.config.enableQueenRearing
+                            /= model.config.enableQueenRearing
+                            || newModel.config.enableTrutowiska
+                            /= model.config.enableTrutowiska
+                            || newModel.config.enablePasieczyskaTowarowe
+                            /= model.config.enablePasieczyskaTowarowe
 
                     propsCmd =
                         if propsChanged then
@@ -122,7 +109,7 @@ updateSystem msg model =
 
         ResetCardClickSuppression ->
             Just
-                ( { model | suppressCardClick = False }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate231 -> { sliceShellUpdate231 | suppressCardClick = False }) (model)), Cmd.none )
 
         CopyText text ->
             Just

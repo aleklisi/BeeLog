@@ -1,5 +1,6 @@
 module NavigationTest exposing (suite)
 
+import ModelUpdate
 import Expect
 import Main exposing (Flags, init, update)
 import Url
@@ -74,7 +75,7 @@ suite =
                         model =
                             navigate MatingApiariesView signedInModel
                     in
-                    Expect.equal [ TodoView ] model.viewHistory
+                    Expect.equal [ TodoView ] model.shell.viewHistory
             , test "records a projection before opening a detail" <|
                 \_ ->
                     let
@@ -84,7 +85,7 @@ suite =
                                 |> navigate ulikList
                                 |> navigate ulikDetail
                     in
-                    Expect.equal [ ulikList, MatingApiariesView, TodoView ] model.viewHistory
+                    Expect.equal [ ulikList, MatingApiariesView, TodoView ] model.shell.viewHistory
             , test "does not duplicate the current view" <|
                 \_ ->
                     let
@@ -93,7 +94,7 @@ suite =
                                 |> navigate MatingApiariesView
                                 |> navigate MatingApiariesView
                     in
-                    Expect.equal [ TodoView ] model.viewHistory
+                    Expect.equal [ TodoView ] model.shell.viewHistory
             , test "caps the history at 20 entries" <|
                 \_ ->
                     let
@@ -107,7 +108,7 @@ suite =
                                     )
                                     signedInModel
                     in
-                    Expect.equal 20 (List.length model.viewHistory)
+                    Expect.equal 20 (List.length model.shell.viewHistory)
             ]
         , describe "back navigation"
             [ test "pops the most recent view without recording the current one" <|
@@ -129,8 +130,8 @@ suite =
                         [ ( ulikList, [ MatingApiariesView, TodoView ] )
                         , ( MatingApiariesView, [ TodoView ] )
                         ]
-                        [ ( afterBack.viewState, afterBack.viewHistory )
-                        , ( afterSecondBack.viewState, afterSecondBack.viewHistory )
+                        [ ( afterBack.shell.viewState, afterBack.shell.viewHistory )
+                        , ( afterSecondBack.shell.viewState, afterSecondBack.shell.viewHistory )
                         ]
             , test "returns to the detail's projection after opening it from a projection" <|
                 \_ ->
@@ -142,47 +143,47 @@ suite =
                                 |> navigate ulikDetail
                                 |> goBack TodoView
                     in
-                    Expect.equal ulikList model.viewState
+                    Expect.equal ulikList model.shell.viewState
             , test "uses the context fallback when history is empty" <|
                 \_ ->
                     let
                         model =
                             goBack TodoView signedInModel
                     in
-                    Expect.equal ( TodoView, [] ) ( model.viewState, model.viewHistory )
+                    Expect.equal ( TodoView, [] ) ( model.shell.viewState, model.shell.viewHistory )
             ]
         , describe "history exclusions and resets"
             [ test "does not record the login view" <|
                 \_ ->
-                    Expect.equal [] (navigate TodoView baseModel).viewHistory
+                    Expect.equal [] (navigate TodoView baseModel).shell.viewHistory
             , test "does not record public views" <|
                 \_ ->
                     let
                         model =
-                            { signedInModel | viewState = PublicProfileView "beekeeper" }
+                            (ModelUpdate.updateShell (\sliceShellUpdate915 -> { sliceShellUpdate915 | viewState = PublicProfileView "beekeeper" }) (signedInModel))
                     in
-                    Expect.equal [] (navigate TodoView model).viewHistory
+                    Expect.equal [] (navigate TodoView model).shell.viewHistory
             , test "clears the history on sign-in" <|
                 \_ ->
                     let
                         model =
-                            { baseModel | viewHistory = [ ulikList, TodoView ] }
+                            (ModelUpdate.updateShell (\sliceShellUpdate914 -> { sliceShellUpdate914 | viewHistory = [ ulikList, TodoView ] }) (baseModel))
                     in
-                    Expect.equal [] (Tuple.first (update (AuthStateUpdated { uid = "user-1", email = "user@example.test" }) model)).viewHistory
+                    Expect.equal [] ((Tuple.first (update (AuthStateUpdated { uid = "user-1", email = "user@example.test" }) model)).shell.viewHistory)
             , test "clears the history on sign-out" <|
                 \_ ->
                     let
                         model =
-                            { signedInModel | viewHistory = [ ulikList, TodoView ] }
+                            (ModelUpdate.updateShell (\sliceShellUpdate912 -> { sliceShellUpdate912 | viewHistory = [ ulikList, TodoView ] }) (signedInModel))
                     in
-                    Expect.equal [] (Tuple.first (update ClickLogout model)).viewHistory
+                    Expect.equal [] ((Tuple.first (update ClickLogout model)).shell.viewHistory)
             , test "clears the history when a module is disabled" <|
                 \_ ->
                     let
                         model =
-                            { signedInModel | viewHistory = [ ulikList, TodoView ] }
+                            (ModelUpdate.updateShell (\sliceShellUpdate909 -> { sliceShellUpdate909 | viewHistory = [ ulikList, TodoView ] }) (signedInModel))
                     in
-                    Expect.equal [] (Tuple.first (update ToggleEnableTrutowiska model)).viewHistory
+                    Expect.equal [] ((Tuple.first (update ToggleEnableTrutowiska model)).shell.viewHistory)
             ]
         , describe "browser URL navigation"
             [ test "treats the URL change caused by NavigateTo as an echo" <|
@@ -194,7 +195,7 @@ suite =
                                 |> onUrlChange "/panel/trutowiska"
                     in
                     Expect.equal ( MatingApiariesView, [ TodoView ], "/panel/trutowiska" )
-                        ( model.viewState, model.viewHistory, model.url.path )
+                        ( model.shell.viewState, model.shell.viewHistory, model.shell.url.path )
             , test "browser Back pops the matching head of the history" <|
                 \_ ->
                     let
@@ -205,7 +206,7 @@ suite =
                                 |> onUrlChange "/panel/trutowiska"
                     in
                     Expect.equal ( MatingApiariesView, [ TodoView ] )
-                        ( model.viewState, model.viewHistory )
+                        ( model.shell.viewState, model.shell.viewHistory )
             , test "browser Forward records the current view" <|
                 \_ ->
                     let
@@ -218,7 +219,7 @@ suite =
                     in
                     Expect.equal
                         ( UlikListView { apiaryId = "apiary-1", apiaryName = "" }, [ MatingApiariesView, TodoView ] )
-                        ( model.viewState, model.viewHistory )
+                        ( model.shell.viewState, model.shell.viewHistory )
             , test "unknown URL only updates the stored URL" <|
                 \_ ->
                     let
@@ -226,6 +227,6 @@ suite =
                             onUrlChange "/foo/bar" signedInModel
                     in
                     Expect.equal ( TodoView, "/foo/bar" )
-                        ( model.viewState, model.url.path )
+                        ( model.shell.viewState, model.shell.url.path )
             ]
         ]

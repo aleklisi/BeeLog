@@ -14,9 +14,9 @@ accessDeniedView t model =
         model
         { testId = "access-denied"
         , title = t.accessDeniedTitle
-        , message = t.accessDeniedMessage model.accessAdminEmail
+        , message = t.accessDeniedMessage model.shell.accessAdminEmail
         , headingColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#f87171"
 
             else
@@ -32,7 +32,7 @@ accessConfigErrorView t model =
         , title = t.accessConfigErrorTitle
         , message = t.accessConfigErrorMessage
         , headingColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#fbbf24"
 
             else
@@ -44,21 +44,21 @@ accessScreen : CommonTranslations -> Model -> { testId : String, title : String,
 accessScreen t model config =
     let
         cardBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#1e1e1e"
 
             else
                 "white"
 
         textColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#e0e0e0"
 
             else
                 "#333333"
 
         mutedColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#b0b0b0"
 
             else
@@ -93,7 +93,7 @@ accessScreen t model config =
             , style "color" mutedColor
             ]
             [ text (t.loggedInAs ++ " ")
-            , strong [ attribute "data-testid" (config.testId ++ "-email") ] [ text model.accessEmail ]
+            , strong [ attribute "data-testid" (config.testId ++ "-email") ] [ text model.shell.accessEmail ]
             ]
         , Ui.actionButton Ui.Secondary
             [ attribute "data-testid" (config.testId ++ "-logout")

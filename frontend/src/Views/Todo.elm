@@ -16,10 +16,10 @@ todoView : CommonTranslations -> Model -> Html Msg
 todoView t model =
     let
         english =
-            model.language == EN
+            model.shell.language == EN
 
         dark =
-            model.darkMode
+            model.shell.darkMode
 
         cardBg =
             if dark then "#17231b" else "#f0fdf4"
@@ -34,16 +34,16 @@ todoView t model =
             if dark then "#333" else "#eee"
 
         items =
-            model.todoItems
+            model.todo.todoItems
 
         isDataLoaded =
-            model.apiariesLoaded && model.queenRearingLoaded && model.todoLoaded
+            model.data.apiariesLoaded && model.data.queenRearingLoaded && model.todo.todoLoaded
 
         urgentCount =
-            model.todoUrgentCount
+            model.todo.todoUrgentCount
 
         currentDate =
-            model.currentDate
+            model.shell.currentDate
 
         timeSections =
             TodoRules.groupItemsByTimeCategory english currentDate items
@@ -62,7 +62,7 @@ todoView t model =
 
           else
             div [ style "display" "flex", style "flex-direction" "column", style "gap" "16px", style "margin-bottom" "20px" ]
-                (capNotice english model.todoTotalCount dark
+                (capNotice english model.todo.todoTotalCount dark
                     :: List.map (timeCategorySection t english cardBg textColor headingColor borderColor currentDate) timeSections
                     ++ [ summaryBar english urgentCount dark ]
                 )

@@ -9,7 +9,7 @@ import Types.Core exposing (Model, Msg(..))
 
 consentBannerView : CommonTranslations -> Model -> Html Msg
 consentBannerView t model =
-    if model.consentDecided then
+    if model.shell.consentDecided then
         text ""
 
     else
@@ -21,14 +21,14 @@ consentBannerView t model =
             , style "z-index" "1500"
             , style "padding" "16px"
             , style "background"
-                (if model.darkMode then
+                (if model.shell.darkMode then
                     "#202a35"
 
                  else
                     "#fff"
                 )
             , style "color"
-                (if model.darkMode then
+                (if model.shell.darkMode then
                     "#f1f5f9"
 
                  else

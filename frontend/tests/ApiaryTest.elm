@@ -1,5 +1,6 @@
 module ApiaryTest exposing (suite)
 
+import ModelUpdate
 import Expect
 import Hive.Korpus exposing (addKorpusAbove, addKorpusBelow, deleteKorpus, toggleKorpusEntrance, toggleKorpusExcluder, toggleKorpusFoil, toggleKorpusQueen)
 import Json.Decode as Decode
@@ -316,12 +317,12 @@ suite =
                             update (UpdateMaxUlikHistoryLimitInput "80") baseModel
 
                         ( invalid, _ ) =
-                            update (UpdateMaxUlikHistoryLimitInput "abc") { baseModel | maxUlikHistoryLimit = 42 }
+                            update (UpdateMaxUlikHistoryLimitInput "abc") (ModelUpdate.updateConfig (\sliceConfigUpdate499 -> { sliceConfigUpdate499 | maxUlikHistoryLimit = 42 }) (baseModel))
                     in
                     Expect.equal ( 10, 60, 42 )
-                        ( belowMinimum.maxUlikHistoryLimit
-                        , aboveMaximum.maxUlikHistoryLimit
-                        , invalid.maxUlikHistoryLimit
+                        ( belowMinimum.config.maxUlikHistoryLimit
+                        , aboveMaximum.config.maxUlikHistoryLimit
+                        , invalid.config.maxUlikHistoryLimit
                         )
             ]
         , describe "Ulik History & State Labels"
@@ -390,12 +391,12 @@ suite =
                             }
 
                         model =
-                            { emptyModel | uliki = [ ulik ], maxUlikHistoryLimit = 2, currentDate = "2026-01-04" }
+                            (ModelUpdate.updateConfig (\sliceConfigUpdate498 -> { sliceConfigUpdate498 | maxUlikHistoryLimit = 2 }) (ModelUpdate.updateData (\sliceDataUpdate426 -> { sliceDataUpdate426 | uliki = [ ulik ] }) (ModelUpdate.updateShell (\sliceShellUpdate931 -> { sliceShellUpdate931 | currentDate = "2026-01-04" }) (emptyModel))))
 
                         ( updated, _ ) =
                             update (TransitionUlikState "apiary-1" "ulik-1" ZMatecznikiem) model
                     in
-                    case List.head updated.uliki of
+                    case List.head updated.data.uliki of
                         Just updatedUlik ->
                             Expect.all
                                 [ \u -> Expect.equal 2 (List.length u.history)

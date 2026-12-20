@@ -65,13 +65,13 @@ statusBadge localize state =
 ulikTimelineView : UlikDetailTranslations -> Model -> UlikWeselny -> Html Msg
 ulikTimelineView t model ulik =
     if ulik.expectedHatchDate == "" then
-        div [ style "font-size" "12px", style "color" (if model.darkMode then "#888" else "#777"), style "font-style" "italic", style "margin-top" "5px" ]
+        div [ style "font-size" "12px", style "color" (if model.shell.darkMode then "#888" else "#777"), style "font-style" "italic", style "margin-top" "5px" ]
             [ text (t.localize "Oś czasu: brak daty wygryzienia") ]
     else
         let
             maybeHatch = parseDate ulik.expectedHatchDate
             maybeMating = if ulik.expectedMatingDate /= "" then parseDate ulik.expectedMatingDate else Nothing
-            maybeNow = if model.currentDate /= "" then parseDate model.currentDate else Nothing
+            maybeNow = if model.shell.currentDate /= "" then parseDate model.shell.currentDate else Nothing
             maybeIntro = ulik.queenIntroducedAt |> Maybe.andThen parseDate
         in
         case maybeHatch of
@@ -80,7 +80,7 @@ ulikTimelineView t model ulik =
                     hDays = dateToDays hy hm hd
                     mDays = case maybeMating of
                         Just (my, mm, md) -> dateToDays my mm md
-                        Nothing -> hDays + model.hatchingToMatingDays
+                        Nothing -> hDays + model.config.hatchingToMatingDays
                     d30Days = hDays + 30
                     nowDays = case maybeNow of
                         Just (ty, tm, td) -> dateToDays ty tm td
@@ -106,9 +106,9 @@ ulikTimelineView t model ulik =
                     nowPct = toPct nowDays
                 in
                 div [ style "margin-top" "10px", style "font-size" "12px", attribute "data-testid" "ulik-timeline" ]
-                    [ div [ style "font-weight" "bold", style "margin-bottom" "3px", style "color" (if model.darkMode then "#ccc" else "#555") ]
+                    [ div [ style "font-weight" "bold", style "margin-bottom" "3px", style "color" (if model.shell.darkMode then "#ccc" else "#555") ]
                         [ text (t.localize "Oś czasu cyklu matki:") ]
-                    , div [ style "position" "relative", style "height" "14px", style "background" (if model.darkMode then "#333" else "#e0e0e0"), style "border-radius" "7px", style "overflow" "hidden", style "margin-bottom" "5px" ]
+                    , div [ style "position" "relative", style "height" "14px", style "background" (if model.shell.darkMode then "#333" else "#e0e0e0"), style "border-radius" "7px", style "overflow" "hidden", style "margin-bottom" "5px" ]
                         [ div [ style "position" "absolute", style "top" "0", style "left" "0", style "width" (String.fromFloat hPct ++ "%"), style "height" "100%", style "background" "#f7dc6f", title (t.localize "Do wygryzienia (jasno żółty)") ] []
                         , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat hPct ++ "%"), style "width" (String.fromFloat (Basics.max 0 (mPct - hPct)) ++ "%"), style "height" "100%", style "background" "#d4ac0d", title (t.localize "Wygryzienie do unasiennienia (ciemno żółty)") ] []
                         , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat mPct ++ "%"), style "width" (String.fromFloat (Basics.max 0 (d30Pct - mPct)) ++ "%"), style "height" "100%", style "background" "#27ae60", title (t.localize "Okres po unasiennieniu") ] []
@@ -118,10 +118,10 @@ ulikTimelineView t model ulik =
                                 div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat (toPct iDays) ++ "%"), style "width" "3px", style "height" "100%", style "background" "#8e44ad", style "z-index" "2", title (t.localize "Podłożenie matki: " ++ introStr), attribute "data-testid" "timeline-intro-marker" ] []
                             _ ->
                                 text ""
-                        , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat nowPct ++ "%"), style "width" "3px", style "height" "100%", style "background" "#3498db", style "z-index" "2", title ("Teraz: " ++ model.currentDate) ] []
+                        , div [ style "position" "absolute", style "top" "0", style "left" (String.fromFloat nowPct ++ "%"), style "width" "3px", style "height" "100%", style "background" "#3498db", style "z-index" "2", title ("Teraz: " ++ model.shell.currentDate) ] []
                         ]
-                    , div [ style "display" "flex", style "justify-content" "space-between", style "flex-wrap" "wrap", style "gap" "6px", style "font-size" "10px", style "color" (if model.darkMode then "#aaa" else "#666") ]
-                        [ span [] [ text ("Teraz: " ++ (if model.currentDate == "" then "-" else model.currentDate)) ]
+                    , div [ style "display" "flex", style "justify-content" "space-between", style "flex-wrap" "wrap", style "gap" "6px", style "font-size" "10px", style "color" (if model.shell.darkMode then "#aaa" else "#666") ]
+                        [ span [] [ text ("Teraz: " ++ (if model.shell.currentDate == "" then "-" else model.shell.currentDate)) ]
                         , case ulik.queenIntroducedAt of
                             Just introStr ->
                                 span [] [ text ("Podłoż.: " ++ introStr) ]
@@ -140,7 +140,7 @@ ulikDetailTabsBar : UlikDetailTranslations -> Model -> Html Msg
 ulikDetailTabsBar t model =
     let
         isMain =
-            model.ulikDetailTab == UlikMainTab
+            model.ulikDetail.ulikDetailTab == UlikMainTab
     in
     div [ attribute "data-testid" "ulik-detail-tabs", class "flex flex-wrap gap-2", attribute "role" "tablist" ]
         [ ulikDetailTabButton t model UlikMainTab isMain
@@ -152,7 +152,7 @@ ulikChamberTabsBar : UlikDetailTranslations -> Model -> UlikWeselny -> Html Msg
 ulikChamberTabsBar t model ulik =
     let
         activeId =
-            model.activeUlikChamber |> Maybe.withDefault (List.head ulik.chambers |> Maybe.map .id |> Maybe.withDefault "")
+            model.ulikDetail.activeUlikChamber |> Maybe.withDefault (List.head ulik.chambers |> Maybe.map .id |> Maybe.withDefault "")
     in
     if List.length ulik.chambers <= 1 then
         text ""
@@ -176,7 +176,7 @@ ulikChamberTabsBar t model ulik =
                                 ++ (if isActive then
                                         "bg-emerald-700 text-white shadow-sm"
 
-                                    else if model.darkMode then
+                                    else if model.shell.darkMode then
                                         "bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/50 border border-emerald-800"
 
                                     else
@@ -218,7 +218,7 @@ ulikDetailTabButton t model tab isActive =
                 ++ (if isActive then
                         "bg-emerald-700 text-white shadow-sm"
 
-                    else if model.darkMode then
+                    else if model.shell.darkMode then
                         "bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/50 border border-emerald-800"
 
                     else
@@ -236,7 +236,7 @@ ulikSettingsView t model ulik actualApiaryId headingColor inputBg inputColor inp
         , input [ type_ "text", value ulik.name, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "name" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
         , label [] [ text (t.localize "Typ ula:") ]
         , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hiveType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-            (List.map (\ut -> option [ value ut.name, selected (ulik.hiveType == ut.name) ] [ text ut.name ]) model.ulikTypes)
+            (List.map (\ut -> option [ value ut.name, selected (ulik.hiveType == ut.name) ] [ text ut.name ]) model.config.ulikTypes)
         , label [] [ text (t.localize "Liczba komór:") ]
         , input [ type_ "number", Html.Attributes.min "1", Html.Attributes.max "4", value (String.fromInt ulik.chambersCount), onInput (\val -> UpdateUlikField actualApiaryId ulik.id "chambersCount" (String.toInt val |> Maybe.withDefault 1 |> String.fromInt)), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
         , label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
@@ -253,7 +253,7 @@ ulikSettingsView t model ulik actualApiaryId headingColor inputBg inputColor inp
                 , value (Maybe.withDefault "" ulik.queenIntroducedAt)
                 , onInput (\val -> UpdateUlikQueenIntroducedAt actualApiaryId ulik.id (if val == "" then Nothing else Just val))
                 , attribute "data-testid" "ulik-queen-introduced-at"
-                , if model.currentDate /= "" then Html.Attributes.max model.currentDate else class ""
+                , if model.shell.currentDate /= "" then Html.Attributes.max model.shell.currentDate else class ""
                 , style "flex" "1"
                 , style "min-width" "180px"
                 , style "padding" "10px"
@@ -266,7 +266,7 @@ ulikSettingsView t model ulik actualApiaryId headingColor inputBg inputColor inp
                 []
             , Ui.actionButton Ui.Secondary
                 [ attribute "data-testid" "set-intro-today-btn"
-                , onClick (UpdateUlikQueenIntroducedAt actualApiaryId ulik.id (if model.currentDate /= "" then Just model.currentDate else Nothing))
+                , onClick (UpdateUlikQueenIntroducedAt actualApiaryId ulik.id (if model.shell.currentDate /= "" then Just model.shell.currentDate else Nothing))
                 ]
                 [ text (t.localize "Ustaw na dzisiaj") ]
             , if ulik.queenIntroducedAt /= Nothing then
@@ -278,7 +278,7 @@ ulikSettingsView t model ulik actualApiaryId headingColor inputBg inputColor inp
               else
                 text ""
             ]
-        , case model.ulikIntroDateError of
+        , case model.ulikDetail.ulikIntroDateError of
             Just errMsg ->
                 p [ style "color" "#e74c3c", style "font-size" "13px", style "margin" "0 0 10px 0", attribute "data-testid" "intro-date-validation-error" ]
                     [ text (t.localize errMsg) ]
@@ -294,10 +294,10 @@ ulikSettingsView t model ulik actualApiaryId headingColor inputBg inputColor inp
                 [ label [] [ text (t.localize "Rasa i linia matki:") ]
                 , let
                     allBreedLines =
-                        if List.member ulik.queen.breedLine model.breedLines || ulik.queen.breedLine == "" then
-                            model.breedLines
+                        if List.member ulik.queen.breedLine model.config.breedLines || ulik.queen.breedLine == "" then
+                            model.config.breedLines
                         else
-                            model.breedLines ++ [ ulik.queen.breedLine ]
+                            model.config.breedLines ++ [ ulik.queen.breedLine ]
                   in
                   select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "queen.breedLine" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
                     (List.map (\bl -> option [ value bl, selected (ulik.queen.breedLine == bl) ] [ text bl ]) allBreedLines)
@@ -316,10 +316,10 @@ ulikSettingsView t model ulik actualApiaryId headingColor inputBg inputColor inp
 
 matingDateHint : UlikDetailTranslations -> Model -> UlikWeselny -> Html Msg
 matingDateHint t model ulik =
-    if getUlikState ulik == MatkaWygryziona && ulik.expectedHatchDate /= "" && model.currentDate /= "" then
+    if getUlikState ulik == MatkaWygryziona && ulik.expectedHatchDate /= "" && model.shell.currentDate /= "" then
         let
             hatchParsed = parseDate ulik.expectedHatchDate
-            todayParsed = parseDate model.currentDate
+            todayParsed = parseDate model.shell.currentDate
         in
         case (hatchParsed, todayParsed) of
             (Just (hy, hm, hd), Just (ty, tm, td)) ->
@@ -410,18 +410,18 @@ getActiveChamber maybeId ulik =
 ulikDetailView : UlikDetailTranslations -> User -> { apiaryId : String, ulikId : String, ulikName : String } -> Model -> Html Msg
 ulikDetailView t user info model =
     let
-        maybeUlik = List.head (List.filter (\u -> u.id == info.ulikId) model.uliki)
+        maybeUlik = List.head (List.filter (\u -> u.id == info.ulikId) model.data.uliki)
         actualApiaryId = case maybeUlik of
             Just ulik -> if ulik.apiaryId /= "" then ulik.apiaryId else info.apiaryId
             Nothing -> info.apiaryId
-        maybeApiary = List.head (List.filter (\a -> a.id == actualApiaryId) model.apiaries)
+        maybeApiary = List.head (List.filter (\a -> a.id == actualApiaryId) model.data.apiaries)
         apiaryName = case maybeApiary of
             Just a -> a.name
             Nothing -> "Trutowisko"
-        headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
-        inputBg = if model.darkMode then "#2a2a2a" else "white"
-        inputColor = if model.darkMode then "#e0e0e0" else "#333"
-        inputBorder = if model.darkMode then "1px solid #444" else "1px solid #ccc"
+        headingColor = if model.shell.darkMode then "#ffffff" else "#2c3e50"
+        inputBg = if model.shell.darkMode then "#2a2a2a" else "white"
+        inputColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        inputBorder = if model.shell.darkMode then "1px solid #444" else "1px solid #ccc"
     in
     case maybeUlik of
         Just ulik ->
@@ -434,11 +434,11 @@ ulikDetailView t user info model =
                 , div [ style "display" "flex", style "flex-direction" "column", style "gap" "20px", style "margin-bottom" "20px" ]
                     [ ulikDetailTabsBar t model
                     , ulikChamberTabsBar t model ulik
-                    , case model.ulikDetailTab of
+                    , case model.ulikDetail.ulikDetailTab of
                         UlikMainTab ->
                             let
                                 activeChamber =
-                                    getActiveChamber model.activeUlikChamber ulik
+                                    getActiveChamber model.ulikDetail.activeUlikChamber ulik
                             in
                             div []
                                 [ ulikTimelineView t model { ulik | state = activeChamber.state, expectedHatchDate = activeChamber.expectedHatchDate, expectedMatingDate = activeChamber.expectedMatingDate, queen = activeChamber.queen, queenIntroducedAt = ulik.queenIntroducedAt }
@@ -517,10 +517,10 @@ ulikDetailView t user info model =
                         UlikSettingsTab ->
                             ulikSettingsView t model ulik actualApiaryId headingColor inputBg inputColor inputBorder
                     ]
-                , div [ style "margin-top" "20px", style "border-top" ("1px solid " ++ (if model.darkMode then "#333" else "#eee")), style "padding-top" "15px" ]
+                , div [ style "margin-top" "20px", style "border-top" ("1px solid " ++ (if model.shell.darkMode then "#333" else "#eee")), style "padding-top" "15px" ]
                     [ h3 [ style "color" headingColor, style "margin-bottom" "10px" ] [ text (t.localize "Historia zmian uliku") ]
                     , if List.isEmpty ulik.history then
-                        div [ style "font-size" "13px", style "color" (if model.darkMode then "#888" else "#777"), style "font-style" "italic" ]
+                        div [ style "font-size" "13px", style "color" (if model.shell.darkMode then "#888" else "#777"), style "font-style" "italic" ]
                             [ text (t.localize "Brak wpisów w historii") ]
                       else
                         div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
@@ -534,9 +534,9 @@ ulikDetailView t user info model =
 historyEntryView : UlikDetailTranslations -> Model -> UlikHistoryEntry -> Html Msg
 historyEntryView t model entry =
     let
-        cardBg = if model.darkMode then "#1f3326" else "#ecfccb"
-        textColor = if model.darkMode then "#e0e0e0" else "#333"
-        mutedColor = if model.darkMode then "#95a5a6" else "#7f8c8d"
+        cardBg = if model.shell.darkMode then "#1f3326" else "#ecfccb"
+        textColor = if model.shell.darkMode then "#e0e0e0" else "#333"
+        mutedColor = if model.shell.darkMode then "#95a5a6" else "#7f8c8d"
         prevLabel = ulikStateShortLabel entry.prevState
         newLabel = ulikStateShortLabel entry.state
         matkaText =

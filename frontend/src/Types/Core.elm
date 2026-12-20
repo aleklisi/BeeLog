@@ -166,121 +166,52 @@ type SettingsTab
     | TabMatingApiaries
     | TabQueenRearing
 
-type alias Model =
+type alias ShellModel =
     { authState : AuthState
     , viewState : ViewState
     , key : Maybe Nav.Key
     , url : Url.Url
-    , apiaries : List Apiary
+    , draggedOrderItem : Maybe { collection : OrderCollection, apiaryId : String, id : String }
+    , suppressCardClick : Bool
+    , errorMessage : Maybe String
+    , successMessage : Maybe String
+    , darkMode : Bool
+    , language : Language
+    , showPrivacyPolicy : Bool
+    , consentDecided : Bool
+    , consentAnalytics : Bool
+    , pendingDeepLink : Maybe PendingDeepLink
+    , webNfcSupported : Bool
+    , baseUrl : String
+    , nfcOperation : String
+    , currentDate : String
+    , currentEpoch : Int
+    , menuExpanded : Bool
+    , previousPrimaryView : Maybe ViewState
+    , viewHistory : List ViewState
+    , expandedHiveSections : List String
+    , accessEmail : String
+    , accessAdminEmail : String
+    }
+
+type alias DataModel =
+    { apiaries : List Apiary
     , apiariesLoaded : Bool
     , hives : List Hive
     , hivesHasMore : Bool
     , ulikiHasMore : Bool
     , notesHasMore : Bool
-    , draggedKorpusId : Maybe String
-    , draggedOrderItem : Maybe { collection : OrderCollection, apiaryId : String, id : String }
-    , suppressCardClick : Bool
     , uliki : List UlikWeselny
     , notes : List Note
     , notesByHive : Dict String (List Note)
-    , performanceTab : String
-    , performancePeriod : String
-    , performanceApiaryId : Maybe String
-    , performanceCacheKey : String
-    , errorMessage : Maybe String
-    , successMessage : Maybe String
-    , darkMode : Bool
-    , language : Language
-    , publicProfile : Maybe PublicProfile
-    , publicProfileSlugInput : String
-    , publicProfileNameInput : String
-    , publicProfileDescriptionInput : String
-    , publicProfileAddressInput : String
-    , publicProfilePhoneInput : String
-    , publicProfilePublishedInput : Bool
-    , publicProfileLoading : Bool
-    , publicProfileError : Maybe String
-    , publicDirectory : List PublicProfile
-    , publicDirectoryLoading : Bool
-    , publicDirectoryError : Maybe String
-    , publicDirectoryMapLocations : List ApiaryMapLocation
-    , publicDirectoryMapPending : Int
-    , publicDirectoryMapFailed : Int
-    , publicProfilePhotoInput : String
-    , publicProfilePhotoChanged : Bool
-    , publicProfileMarkdownHtml : String
-    , confirmPublicProfileSlugChange : Bool
-    , showPrivacyPolicy : Bool
-    , consentDecided : Bool
-    , consentAnalytics : Bool
-    , pendingDeepLink : Maybe PendingDeepLink
-    , showNewApiaryModal : Bool
-    , newApiaryName : String
-    , newApiaryType : String
-    , newApiaryError : Maybe String
-    , showEditApiaryModal : Maybe Apiary
-    , editApiaryNameInput : String
-    , editApiaryVarroaMethodInput : String
-     , editApiaryPollenBottomInput : String
-     , editApiaryPollenTopInput : String
-     , editApiaryPollenTrappingEnabled : Bool
-     , editApiaryPollenError : Maybe String
-     , editApiaryBulkPollenTrapInput : String
-     , bulkPollenTrapConfirm : Maybe { apiaryId : String, trap : String, hiveCount : Int }
-     , webNfcSupported : Bool
-    , baseUrl : String
-    , nfcOperation : String
-    , showDeleteApiaryModal : Maybe Apiary
-    , showNewHiveModal : Bool
-    , newHiveName : String
-    , newHiveError : Maybe String
-    , newHiveType : String
-    , newHiveFrameType : String
-    , newHiveBroodFrameType : String
-    , newHiveBroodFrameCount : Int
-    , newHiveMaxBroodFrames : Int
-    , newHiveHasSuper : Bool
-    , newHiveSuperFrameType : String
-    , newHiveSuperCount : Int
-    , newHiveSuperFrameCount : Int
-    , newHiveMaxSuperFrames : Int
-    , newHiveBreedLine : String
-    , newHiveCustomBreedLine : String
-    , showNewUlikModal : Bool
-    , newUlikName : String
-    , newUlikError : Maybe String
-    , newUlikHiveType : String
-    , newUlikTypeChambers : Int
-    , newNoteText : String
-    , noteTagFilter : Maybe String
-    , noteTagPickerNoteId : Maybe String
-    , workFrameCutDate : String
-    , workFrameSelectedSection : Int
-    , workFrameError : Maybe String
-    , workFrameSaving : Bool
-    , isDictating : Bool
-    , dictationContext : Maybe { apiaryId : String, hiveId : String, authorId : String, authorEmail : String }
-    , editingNoteId : Maybe String
-    , editNoteText : String
-    , showRenameHiveModal : Maybe { apiaryId : String, hiveId : String, hiveName : String }
-    , renameHiveInput : String
-    , showDeleteHiveModal : Maybe { apiaryId : String, hiveId : String, hiveName : String }
-    , showRenameUlikModal : Maybe { apiaryId : String, ulikId : String, ulikName : String }
-    , renameUlikInput : String
-    , showDeleteUlikModal : Maybe { apiaryId : String, ulikId : String, ulikName : String }
-    , showMoveUlikModal : Maybe { sourceApiaryId : String, ulikId : String, ulikName : String }
-    , moveUlikTargetApiaryId : String
-    , currentDate : String
-    , currentEpoch : Int
-    , apiaryFilter : String
-    , ulikFilter : String
-    , ulikActionRequiredOnly : Bool
-    , frameTypes : List String
-    , newFrameTypeInput : String
+    , queenRearingData : QR.QueenRearingData
+    , queenRearingLoaded : Bool
+    }
+
+type alias ConfigModel =
+    { frameTypes : List String
     , ulikTypes : List UlikType
-    , newUlikTypeInput : String
     , breedLines : List String
-    , newBreedLineInput : String
     , hatchingToMatingDays : Int
     , maxUlikHistoryLimit : Int
     , enableTrutowiska : Bool
@@ -300,19 +231,129 @@ type alias Model =
     , trelloListFinisherId : String
     , trelloListIncubatorId : String
     , trelloListCompletedId : String
-    , trelloBoards : List { id : String, name : String }
-    , trelloLists : List { id : String, name : String }
-    , trelloBusy : Bool
-    , trelloExportingBatchId : Maybe String
-    , menuExpanded : Bool
-    , previousPrimaryView : Maybe ViewState
-    , viewHistory : List ViewState
-    , todoItems : List Types.Todo.TodoItem
+    , enableVarroaMonitoring : Bool
+    , enablePollenTrapping : Bool
+    , varroaThresholds : VarroaThresholds.Thresholds
+    }
+
+type alias ApiaryListModel =
+    { showNewApiaryModal : Bool
+    , newApiaryName : String
+    , newApiaryType : String
+    , newApiaryError : Maybe String
+    , showEditApiaryModal : Maybe Apiary
+    , editApiaryNameInput : String
+    , editApiaryVarroaMethodInput : String
+    , editApiaryPollenBottomInput : String
+    , editApiaryPollenTopInput : String
+    , editApiaryPollenTrappingEnabled : Bool
+    , editApiaryPollenError : Maybe String
+    , editApiaryBulkPollenTrapInput : String
+    , bulkPollenTrapConfirm : Maybe { apiaryId : String, trap : String, hiveCount : Int }
+    , showDeleteApiaryModal : Maybe Apiary
+    , apiaryFilter : String
+    }
+
+type alias HiveListModel =
+    { showNewHiveModal : Bool
+    , newHiveName : String
+    , newHiveError : Maybe String
+    , newHiveType : String
+    , newHiveFrameType : String
+    , newHiveBroodFrameType : String
+    , newHiveBroodFrameCount : Int
+    , newHiveMaxBroodFrames : Int
+    , newHiveHasSuper : Bool
+    , newHiveSuperFrameType : String
+    , newHiveSuperCount : Int
+    , newHiveSuperFrameCount : Int
+    , newHiveMaxSuperFrames : Int
+    , newHiveBreedLine : String
+    , newHiveCustomBreedLine : String
+    , showRenameHiveModal : Maybe { apiaryId : String, hiveId : String, hiveName : String }
+    , renameHiveInput : String
+    , showDeleteHiveModal : Maybe { apiaryId : String, hiveId : String, hiveName : String }
+    }
+
+type alias HiveDetailModel =
+    { draggedKorpusId : Maybe String
+    , newNoteText : String
+    , noteTagFilter : Maybe String
+    , noteTagPickerNoteId : Maybe String
+    , workFrameCutDate : String
+    , workFrameSelectedSection : Int
+    , workFrameError : Maybe String
+    , workFrameSaving : Bool
+    , isDictating : Bool
+    , dictationContext : Maybe { apiaryId : String, hiveId : String, authorId : String, authorEmail : String }
+    , editingNoteId : Maybe String
+    , editNoteText : String
+    , breedingEvaluationForm : Dict String String
+    , breedingEvaluationHoneyFlows : List BreedingHoneyFlow
+    , breedingEvaluationErrors : Dict String String
+    , breedingEvaluationSaving : Bool
+    , breedingExportDialog : Maybe BreedingExportDialog
+    , breedingExportBusy : Bool
+    , varroaTreatmentType : VarroaTreatmentForm.TreatmentType
+    , varroaTreatmentDateFrom : String
+    , varroaTreatmentDateTo : String
+    , varroaTreatmentAmount : String
+    , varroaTreatmentErrors : VarroaTreatmentForm.FormErrors
+    , varroaTreatmentSaving : Bool
+    , hiveDetailTab : HiveDetailTab
+    , hiveSpecialNotesHiveId : String
+    , hiveSpecialNotesKind : Maybe HiveDetailTab
+    , hiveSpecialNotesStatus : HiveSpecialNotesStatus
+    , actionPopup : Maybe ( HiveAction, String )
+    , actionError : Maybe String
+    , actionReturnFocusTestId : Maybe String
+    }
+
+type alias UlikListModel =
+    { showNewUlikModal : Bool
+    , newUlikName : String
+    , newUlikError : Maybe String
+    , newUlikHiveType : String
+    , newUlikTypeChambers : Int
+    , showRenameUlikModal : Maybe { apiaryId : String, ulikId : String, ulikName : String }
+    , renameUlikInput : String
+    , showDeleteUlikModal : Maybe { apiaryId : String, ulikId : String, ulikName : String }
+    , showMoveUlikModal : Maybe { sourceApiaryId : String, ulikId : String, ulikName : String }
+    , moveUlikTargetApiaryId : String
+    , ulikFilter : String
+    , ulikActionRequiredOnly : Bool
+    , zapotrzebowanieLiczbaMatek : String
+    , zapotrzebowanieTryb : String
+    , zapotrzebowanieGrupa : Bool
+    , zapotrzebowaniePunc : Bool
+    , trutowskActiveTab : String
+    , zapotrzebowanieWynik : List ZapotrzebowanieEntry
+    , zapotrzebowanieSearched : Bool
+    , zapotrzebowanieBlad : Maybe String
+    }
+
+type alias UlikDetailModel =
+    { ulikDetailTab : UlikDetailTab
+    , activeUlikChamber : Maybe String
+    , activeUlikModal : Maybe { apiaryId : String, ulikId : String, modalType : UlikModalType }
+    , modalBreedLine : String
+    , modalHatchDate : String
+    , modalIntroducedDate : String
+    , modalIsOpalitkovana : String
+    , modalOpalitColor : String
+    , modalOpalitNumber : String
+    , ulikIntroDateError : Maybe String
+    }
+
+type alias TodoModel =
+    { todoItems : List Types.Todo.TodoItem
     , todoTotalCount : Int
     , todoUrgentCount : Int
     , todoLoaded : Bool
-    , queenRearingData : QR.QueenRearingData
-    , queenRearingLoaded : Bool
+    }
+
+type alias QueenRearingModel =
+    { trelloExportingBatchId : Maybe String
     , queenRearingSubView : QueenRearingSubView
     , queenRearingResourcesTab : QueenRearingResourcesTab
     , queenRearingCalendarWeekOffset : Int
@@ -327,46 +368,59 @@ type alias Model =
     , queenRearingAvailabilityExpandedRows : List String
     , queenRearingAvailabilityRangeNotice : Maybe { wasClamped : Bool, wasNormalized : Bool }
     , queenRearingForm : Dict String String
-    , breedingEvaluationForm : Dict String String
-    , breedingEvaluationHoneyFlows : List BreedingHoneyFlow
-    , breedingEvaluationErrors : Dict String String
-    , breedingEvaluationSaving : Bool
-    , breedingExportDialog : Maybe BreedingExportDialog
-    , breedingExportBusy : Bool
     , combinePopup : Maybe CombinePopupState
     , editingQueenResource : Maybe { kind : String, id : String }
+    }
+
+type alias PerformanceModel =
+    { performanceTab : String
+    , performancePeriod : String
+    , performanceApiaryId : Maybe String
+    , performanceCacheKey : String
+    }
+
+type alias PublicProfileModel =
+    { publicProfile : Maybe PublicProfile
+    , publicProfileSlugInput : String
+    , publicProfileNameInput : String
+    , publicProfileDescriptionInput : String
+    , publicProfileAddressInput : String
+    , publicProfilePhoneInput : String
+    , publicProfilePublishedInput : Bool
+    , publicProfileLoading : Bool
+    , publicProfileError : Maybe String
+    , publicDirectory : List PublicProfile
+    , publicDirectoryLoading : Bool
+    , publicDirectoryError : Maybe String
+    , publicDirectoryMapLocations : List ApiaryMapLocation
+    , publicDirectoryMapPending : Int
+    , publicDirectoryMapFailed : Int
+    , publicProfilePhotoInput : String
+    , publicProfilePhotoChanged : Bool
+    , publicProfileMarkdownHtml : String
+    , confirmPublicProfileSlugChange : Bool
+    }
+
+type alias SettingsModel =
+    { newFrameTypeInput : String
+    , newUlikTypeInput : String
+    , newBreedLineInput : String
+    , varroaThresholdDraft : List VarroaThresholds.DraftRow
+    , varroaThresholdError : Maybe String
+    , varroaThresholdNotice : Maybe String
+    , varroaThresholdTablesExpanded : List String
+    , trelloBoards : List { id : String, name : String }
+    , trelloLists : List { id : String, name : String }
+    , trelloBusy : Bool
     , activeSettingsTab : SettingsTab
-    , expandedHiveSections : List String
-    , hiveDetailTab : HiveDetailTab
-    , ulikDetailTab : UlikDetailTab
-    , activeUlikChamber : Maybe String
-    , hiveSpecialNotesHiveId : String
-    , hiveSpecialNotesKind : Maybe HiveDetailTab
-    , hiveSpecialNotesStatus : HiveSpecialNotesStatus
     , showAccountDeletion : Bool
     , deletionPhrase : String
     , deletionError : Maybe String
     , deletionBusy : Bool
-    , activeUlikModal : Maybe { apiaryId : String, ulikId : String, modalType : UlikModalType }
-    , modalBreedLine : String
-    , modalHatchDate : String
-    , modalIntroducedDate : String
-    , modalIsOpalitkovana : String
-    , modalOpalitColor : String
-    , modalOpalitNumber : String
-    , ulikIntroDateError : Maybe String
-    , zapotrzebowanieLiczbaMatek : String
-    , zapotrzebowanieTryb : String
-    , zapotrzebowanieGrupa : Bool
-    , zapotrzebowaniePunc : Bool
-    , trutowskActiveTab : String
-    , zapotrzebowanieWynik : List ZapotrzebowanieEntry
-    , zapotrzebowanieSearched : Bool
-    , zapotrzebowanieBlad : Maybe String
-    , enableVarroaMonitoring : Bool
-    , enablePollenTrapping : Bool
-    , commercialHiveSubView : CommercialHiveSubView
-    , matingApiarySubView : MatingSubView
+    }
+
+type alias CommercialHiveModel =
+    { commercialHiveSubView : CommercialHiveSubView
     , varroaSelectedHiveId : Maybe String
     , varroaChartDateFrom : String
     , varroaChartDateTo : String
@@ -379,12 +433,6 @@ type alias Model =
     , varroaFormBeeCount : Int
     , varroaFormResultPreview : String
     , varroaFormError : Maybe String
-    , varroaTreatmentType : VarroaTreatmentForm.TreatmentType
-    , varroaTreatmentDateFrom : String
-    , varroaTreatmentDateTo : String
-    , varroaTreatmentAmount : String
-    , varroaTreatmentErrors : VarroaTreatmentForm.FormErrors
-    , varroaTreatmentSaving : Bool
     , varroaIgnoredCount : Int
     , varroaLoadedApiaryId : Maybe String
     , varroaChartMethod : Maybe String
@@ -408,18 +456,29 @@ type alias Model =
     , harvestLoading : Bool
     , harvestError : Maybe String
     , harvestLoadedApiaryId : Maybe String
-    , varroaThresholds : VarroaThresholds.Thresholds
-    , varroaThresholdDraft : List VarroaThresholds.DraftRow
-    , varroaThresholdError : Maybe String
-    , varroaThresholdNotice : Maybe String
-    , varroaThresholdTablesExpanded : List String
-    , actionPopup : Maybe ( HiveAction, String )
-    , actionError : Maybe String
-    , actionReturnFocusTestId : Maybe String
-    , accessEmail : String
-    , accessAdminEmail : String
     }
 
+type alias MatingApiaryModel =
+    { matingApiarySubView : MatingSubView
+    }
+
+type alias Model =
+    { shell : ShellModel
+    , data : DataModel
+    , config : ConfigModel
+    , apiaryList : ApiaryListModel
+    , hiveList : HiveListModel
+    , hiveDetail : HiveDetailModel
+    , ulikList : UlikListModel
+    , ulikDetail : UlikDetailModel
+    , todo : TodoModel
+    , queenRearing : QueenRearingModel
+    , performance : PerformanceModel
+    , publicProfile : PublicProfileModel
+    , settings : SettingsModel
+    , commercialHive : CommercialHiveModel
+    , matingApiary : MatingApiaryModel
+    }
 type alias BreedingHoneyFlow =
     { name : String
     , kg : String

@@ -1,5 +1,6 @@
 module Update.Data exposing (updateData)
 
+import ModelUpdate
 import Dict
 import ModelSync exposing (..)
 import Navigation exposing (NavigationHistoryMode(..), applyNavigation, loadVarroaTreatmentsCmds)
@@ -17,21 +18,11 @@ updateData msg model =
         AuthStateUpdated { uid, email } ->
             Just
                 (if uid == "" then
-                    ( { model
-                        | authState = LoggedOut
-                        , viewState =
-                            if isPublicView model.viewState then
-                                model.viewState
+                    ( (ModelUpdate.updateData (\sliceDataUpdate349 -> { sliceDataUpdate349 | apiaries = [], notes = [], notesByHive = Dict.empty }) (ModelUpdate.updateShell (\sliceShellUpdate818 -> { sliceShellUpdate818 | authState = LoggedOut, viewState = if isPublicView model.shell.viewState then
+                                model.shell.viewState
 
                             else
-                                LoginView
-                        , apiaries = []
-                        , notes = []
-                        , notesByHive = Dict.empty
-                        , viewHistory = []
-                        , accessEmail = ""
-                        , accessAdminEmail = ""
-                      }
+                                LoginView, viewHistory = [], accessEmail = "", accessAdminEmail = "" }) (model)))
                     , Cmd.none
                     )
 
@@ -41,7 +32,7 @@ updateData msg model =
                             { uid = uid, email = email }
 
                         pendingCmd =
-                            case model.pendingDeepLink of
+                            case model.shell.pendingDeepLink of
                                 Just (PendingHive { apiaryId, hiveId }) ->
                                     jsLoadHives { apiaryId = apiaryId, deepLinkId = hiveId }
 
@@ -51,22 +42,7 @@ updateData msg model =
                                 _ ->
                                     Cmd.none
                     in
-                    ( { model
-                        | authState = LoggedIn user
-                        , viewState = TodoView
-                        , apiaries = []
-                        , notes = []
-                        , notesByHive = Dict.empty
-                        , apiariesLoaded = False
-                        , todoItems = []
-                        , todoTotalCount = 0
-                        , todoUrgentCount = 0
-                        , todoLoaded = False
-                        , viewHistory = []
-                        , queenRearingLoaded = False
-                        , accessEmail = ""
-                        , accessAdminEmail = ""
-                      }
+                    ( (ModelUpdate.updateData (\sliceDataUpdate348 -> { sliceDataUpdate348 | apiaries = [], notes = [], notesByHive = Dict.empty, apiariesLoaded = False, queenRearingLoaded = False }) (ModelUpdate.updateShell (\sliceShellUpdate817 -> { sliceShellUpdate817 | authState = LoggedIn user, viewState = TodoView, viewHistory = [], accessEmail = "", accessAdminEmail = "" }) ((ModelUpdate.updateTodo (\sliceTodoUpdate11 -> { sliceTodoUpdate11 | todoItems = [], todoTotalCount = 0, todoUrgentCount = 0, todoLoaded = False }) (model)))))
                     , Cmd.batch
                         [ jsSetActiveView [ "apiaries", "apiaries-details" ]
                         , jsLoadApiaries uid
@@ -91,19 +67,19 @@ updateData msg model =
 
         HivesHasMoreChanged hasMore ->
             Just
-                ( { model | hivesHasMore = hasMore }, Cmd.none )
+                ( (ModelUpdate.updateData (\sliceDataUpdate346 -> { sliceDataUpdate346 | hivesHasMore = hasMore }) (model)), Cmd.none )
 
         UlikiHasMoreChanged hasMore ->
             Just
-                ( { model | ulikiHasMore = hasMore }, Cmd.none )
+                ( (ModelUpdate.updateData (\sliceDataUpdate343 -> { sliceDataUpdate343 | ulikiHasMore = hasMore }) (model)), Cmd.none )
 
         NotesHasMoreChanged hasMore ->
             Just
-                ( { model | notesHasMore = hasMore }, Cmd.none )
+                ( (ModelUpdate.updateData (\sliceDataUpdate339 -> { sliceDataUpdate339 | notesHasMore = hasMore }) (model)), Cmd.none )
 
         LoadMoreHives ->
             Just
-                (case model.viewState of
+                (case model.shell.viewState of
                     HiveListView { apiaryId } ->
                         ( model, jsLoadMoreHives { apiaryId = apiaryId } )
 
@@ -113,7 +89,7 @@ updateData msg model =
 
         LoadMoreUliki ->
             Just
-                (case model.viewState of
+                (case model.shell.viewState of
                     UlikListView { apiaryId } ->
                         ( model, jsLoadMoreUliki { apiaryId = apiaryId } )
 
@@ -123,7 +99,7 @@ updateData msg model =
 
         LoadMoreNotes ->
             Just
-                (case model.viewState of
+                (case model.shell.viewState of
                     HiveDetailView { apiaryId, hiveId } ->
                         ( model, jsLoadMoreNotes { apiaryId = apiaryId, hiveId = hiveId } )
 
@@ -137,39 +113,7 @@ updateData msg model =
                     Ok settings ->
                         let
                             nextModel =
-                                { model
-                                    | frameTypes = settings.frameTypes
-                                    , ulikTypes = settings.ulikTypes
-                                    , breedLines = settings.breedLines
-                                    , darkMode = settings.darkMode
-                                    , language = settings.language
-                                    , hatchingToMatingDays = settings.hatchingToMatingDays
-                                    , maxUlikHistoryLimit = settings.maxUlikHistoryLimit
-                                    , enableTrutowiska = settings.enableTrutowiska
-                                    , enablePasieczyskaTowarowe = settings.enablePasieczyskaTowarowe
-                                    , enableQueenRearing = settings.enableQueenRearing
-                                    , enableBreedingEvaluation = settings.enableBreedingEvaluation
-                                    , enableVarroaMonitoring = settings.enableVarroaMonitoring
-                                    , enablePollenTrapping = settings.enablePollenTrapping
-                                    , varroaThresholds = settings.varroaThresholds
-                                    , varroaThresholdDraft = VarroaThresholds.draftFromThresholds (settings.language == EN) settings.varroaThresholds
-                                    , varroaThresholdError = Nothing
-                                    , varroaThresholdNotice = Nothing
-                                    , varroaThresholdTablesExpanded = []
-                                    , defaultGraftCount = settings.defaultGraftCount
-                                    , starterDurationDays = settings.starterDurationDays
-                                    , isolationDay = settings.isolationDay
-                                    , emergenceDay = settings.emergenceDay
-                                    , trelloApiKey = settings.trelloApiKey
-                                    , trelloToken = settings.trelloToken
-                                    , trelloBoardUrl = settings.trelloBoardUrl
-                                    , trelloBoardId = settings.trelloBoardId
-                                    , trelloListId = settings.trelloListId
-                                    , trelloListStarterId = settings.trelloListStarterId
-                                    , trelloListFinisherId = settings.trelloListFinisherId
-                                    , trelloListIncubatorId = settings.trelloListIncubatorId
-                                    , trelloListCompletedId = settings.trelloListCompletedId
-                                }
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate417 -> { sliceConfigUpdate417 | frameTypes = settings.frameTypes, ulikTypes = settings.ulikTypes, breedLines = settings.breedLines, hatchingToMatingDays = settings.hatchingToMatingDays, maxUlikHistoryLimit = settings.maxUlikHistoryLimit, enableTrutowiska = settings.enableTrutowiska, enablePasieczyskaTowarowe = settings.enablePasieczyskaTowarowe, enableQueenRearing = settings.enableQueenRearing, enableBreedingEvaluation = settings.enableBreedingEvaluation, enableVarroaMonitoring = settings.enableVarroaMonitoring, enablePollenTrapping = settings.enablePollenTrapping, varroaThresholds = settings.varroaThresholds, defaultGraftCount = settings.defaultGraftCount, starterDurationDays = settings.starterDurationDays, isolationDay = settings.isolationDay, emergenceDay = settings.emergenceDay, trelloApiKey = settings.trelloApiKey, trelloToken = settings.trelloToken, trelloBoardUrl = settings.trelloBoardUrl, trelloBoardId = settings.trelloBoardId, trelloListId = settings.trelloListId, trelloListStarterId = settings.trelloListStarterId, trelloListFinisherId = settings.trelloListFinisherId, trelloListIncubatorId = settings.trelloListIncubatorId, trelloListCompletedId = settings.trelloListCompletedId }) (ModelUpdate.updateShell (\sliceShellUpdate809 -> { sliceShellUpdate809 | darkMode = settings.darkMode, language = settings.language }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate247 -> { sliceSettingsUpdate247 | varroaThresholdDraft = VarroaThresholds.draftFromThresholds (settings.language == EN) settings.varroaThresholds, varroaThresholdError = Nothing, varroaThresholdNotice = Nothing, varroaThresholdTablesExpanded = [] }) (model)))))
 
                             autoFetchCmd =
                                 if settings.trelloApiKey /= "" && settings.trelloToken /= "" then
@@ -200,14 +144,14 @@ updateData msg model =
                     in
                     case ( List.head (List.drop 1 parts), List.head (List.drop 2 parts) ) of
                         ( Just apiaryId, Just hiveId ) ->
-                            case model.authState of
+                            case model.shell.authState of
                                 LoggedIn _ ->
-                                    ( { model | pendingDeepLink = Just (PendingHive { apiaryId = apiaryId, hiveId = hiveId }) }
+                                    ( (ModelUpdate.updateShell (\sliceShellUpdate806 -> { sliceShellUpdate806 | pendingDeepLink = Just (PendingHive { apiaryId = apiaryId, hiveId = hiveId }) }) (model))
                                     , jsLoadHives { apiaryId = apiaryId, deepLinkId = hiveId }
                                     )
 
                                 LoggedOut ->
-                                    ( { model | pendingDeepLink = Just (PendingHive { apiaryId = apiaryId, hiveId = hiveId }) }, Cmd.none )
+                                    ( (ModelUpdate.updateShell (\sliceShellUpdate802 -> { sliceShellUpdate802 | pendingDeepLink = Just (PendingHive { apiaryId = apiaryId, hiveId = hiveId }) }) (model)), Cmd.none )
 
                         _ ->
                             ( model, Cmd.none )
@@ -219,14 +163,14 @@ updateData msg model =
                     in
                     case ( List.head (List.drop 1 parts), List.head (List.drop 2 parts) ) of
                         ( Just apiaryId, Just ulikId ) ->
-                            case model.authState of
+                            case model.shell.authState of
                                 LoggedIn _ ->
-                                    ( { model | pendingDeepLink = Just (PendingUlik { apiaryId = apiaryId, ulikId = ulikId }) }
+                                    ( (ModelUpdate.updateShell (\sliceShellUpdate797 -> { sliceShellUpdate797 | pendingDeepLink = Just (PendingUlik { apiaryId = apiaryId, ulikId = ulikId }) }) (model))
                                     , jsLoadUliki { apiaryId = apiaryId, deepLinkId = ulikId }
                                     )
 
                                 LoggedOut ->
-                                    ( { model | pendingDeepLink = Just (PendingUlik { apiaryId = apiaryId, ulikId = ulikId }) }, Cmd.none )
+                                    ( (ModelUpdate.updateShell (\sliceShellUpdate791 -> { sliceShellUpdate791 | pendingDeepLink = Just (PendingUlik { apiaryId = apiaryId, ulikId = ulikId }) }) (model)), Cmd.none )
 
                         _ ->
                             ( model, Cmd.none )
@@ -240,16 +184,16 @@ updateData msg model =
                         ( model, Cmd.none )
 
                     else
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn _ ->
-                                if model.apiariesLoaded then
+                                if model.data.apiariesLoaded then
                                     openApiaryDeepLink apiaryId model
 
                                 else
-                                    ( { model | pendingDeepLink = Just (PendingApiary apiaryId) }, Cmd.none )
+                                    ( (ModelUpdate.updateShell (\sliceShellUpdate784 -> { sliceShellUpdate784 | pendingDeepLink = Just (PendingApiary apiaryId) }) (model)), Cmd.none )
 
                             LoggedOut ->
-                                ( { model | pendingDeepLink = Just (PendingApiary apiaryId) }, Cmd.none )
+                                ( (ModelUpdate.updateShell (\sliceShellUpdate776 -> { sliceShellUpdate776 | pendingDeepLink = Just (PendingApiary apiaryId) }) (model)), Cmd.none )
 
                  else if String.startsWith "#breeding-frame/" hash then
                     let
@@ -260,11 +204,11 @@ updateData msg model =
                         ( model, Cmd.none )
 
                     else
-                        case model.authState of
+                        case model.shell.authState of
                             LoggedIn _ ->
                                 let
                                     target =
-                                        case Batches.resolveBreedingFrameNfcTarget frameKey model.queenRearingData.breedingFrames model.queenRearingData.rearingBatches of
+                                        case Batches.resolveBreedingFrameNfcTarget frameKey model.data.queenRearingData.breedingFrames model.data.queenRearingData.rearingBatches of
                                             Batches.TargetBatch batchId ->
                                                 QueenRearingBatchView batchId
 
@@ -273,13 +217,10 @@ updateData msg model =
                                 in
                                 applyNavigation RecordView
                                     target
-                                    { model
-                                        | queenRearingSubView = QRSubViewList
-                                        , pendingDeepLink = Nothing
-                                    }
+                                    (ModelUpdate.updateShell (\sliceShellUpdate767 -> { sliceShellUpdate767 | pendingDeepLink = Nothing }) ((ModelUpdate.updateQueenRearing (\sliceQueenRearingUpdate58 -> { sliceQueenRearingUpdate58 | queenRearingSubView = QRSubViewList }) (model))))
 
                             LoggedOut ->
-                                ( { model | pendingDeepLink = Just (PendingBreedingFrame frameKey) }, Cmd.none )
+                                ( (ModelUpdate.updateShell (\sliceShellUpdate757 -> { sliceShellUpdate757 | pendingDeepLink = Just (PendingBreedingFrame frameKey) }) (model)), Cmd.none )
 
                  else
                     ( model, Cmd.none )
@@ -311,7 +252,7 @@ updateData msg model =
                                                     |> List.head
                                         in
                                         { inc
-                                            | nfcLink = model.baseUrl ++ "#apiary/" ++ inc.id
+                                            | nfcLink = model.shell.baseUrl ++ "#apiary/" ++ inc.id
                                             , uliki =
                                                 case existing of
                                                     Just e ->
@@ -331,37 +272,34 @@ updateData msg model =
                                     incoming
 
                             ownedWithLinks =
-                                mergeApiaries model.apiaries apiaries
+                                mergeApiaries model.data.apiaries apiaries
 
                             loadedModel =
                                 refreshTodo
-                                    { model
-                                        | apiaries = ownedWithLinks
-                                        , apiariesLoaded = True
-                                    }
+                                    (ModelUpdate.updateData (\sliceDataUpdate289 -> { sliceDataUpdate289 | apiaries = ownedWithLinks, apiariesLoaded = True }) (model))
                         in
-                        case model.pendingDeepLink of
+                        case model.shell.pendingDeepLink of
                             Just (PendingApiary apiaryId) ->
                                 openApiaryDeepLink apiaryId loadedModel
 
                             _ ->
-                                if model.viewState == TodoView then
+                                if model.shell.viewState == TodoView then
                                     ( loadedModel, loadVarroaTreatmentsCmds loadedModel )
 
                                 else
                                     ( loadedModel, Cmd.none )
 
                     Err err ->
-                        ( { model | apiariesLoaded = True, errorMessage = Just ("Błąd dekodowania pasieczysk: " ++ err) }, Cmd.none )
+                        ( (ModelUpdate.updateData (\sliceDataUpdate283 -> { sliceDataUpdate283 | apiariesLoaded = True }) (ModelUpdate.updateShell (\sliceShellUpdate735 -> { sliceShellUpdate735 | errorMessage = Just ("Błąd dekodowania pasieczysk: " ++ err) }) (model))), Cmd.none )
                 )
 
         WebNfcSupportChanged supported ->
             Just
-                ( { model | webNfcSupported = supported }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate723 -> { sliceShellUpdate723 | webNfcSupported = supported }) (model)), Cmd.none )
 
         NfcOperationChanged operation ->
             Just
-                ( { model | nfcOperation = operation }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate710 -> { sliceShellUpdate710 | nfcOperation = operation }) (model)), Cmd.none )
 
         HivesDecoded result ->
             Just
@@ -374,7 +312,7 @@ updateData msg model =
                                         hive.apiaryId
 
                                     Nothing ->
-                                        case model.viewState of
+                                        case model.shell.viewState of
                                             HiveListView info ->
                                                 info.apiaryId
 
@@ -393,10 +331,10 @@ updateData msg model =
                                         else
                                             apiary
                                     )
-                                    model.apiaries
+                                    model.data.apiaries
 
                             ( updatedModel, extraCmd ) =
-                                case ( model.authState, model.pendingDeepLink ) of
+                                case ( model.shell.authState, model.shell.pendingDeepLink ) of
                                     ( LoggedIn _, Just (PendingHive { apiaryId, hiveId }) ) ->
                                         let
                                             maybeHive =
@@ -417,17 +355,17 @@ updateData msg model =
                                                     Nothing ->
                                                         apiaryId
                                         in
-                                        ( { model | hives = list, apiaries = updatedApiaries, performanceCacheKey = "", pendingDeepLink = Nothing, noteTagFilter = Nothing, noteTagPickerNoteId = Nothing, viewState = HiveDetailView { apiaryId = actualApiaryId, hiveId = hiveId, hiveName = hiveName } }
+                                        ( (ModelUpdate.updateData (\sliceDataUpdate262 -> { sliceDataUpdate262 | hives = list, apiaries = updatedApiaries }) (ModelUpdate.updateShell (\sliceShellUpdate696 -> { sliceShellUpdate696 | pendingDeepLink = Nothing, viewState = HiveDetailView { apiaryId = actualApiaryId, hiveId = hiveId, hiveName = hiveName } }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate164 -> { slicePerformanceUpdate164 | performanceCacheKey = "" }) (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate486 -> { sliceHiveDetailUpdate486 | noteTagFilter = Nothing, noteTagPickerNoteId = Nothing }) (model))))))
                                         , jsLoadNotes { apiaryId = actualApiaryId, hiveId = hiveId }
                                         )
 
                                     _ ->
-                                        ( { model | hives = list, apiaries = updatedApiaries, performanceCacheKey = "" }, Cmd.none )
+                                        ( (ModelUpdate.updateData (\sliceDataUpdate254 -> { sliceDataUpdate254 | hives = list, apiaries = updatedApiaries }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate163 -> { slicePerformanceUpdate163 | performanceCacheKey = "" }) (model)))), Cmd.none )
                         in
                         ( refreshTodo updatedModel, extraCmd )
 
                     Err err ->
-                        ( { model | errorMessage = Just ("Błąd dekodowania uli: " ++ err) }, Cmd.none )
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate666 -> { sliceShellUpdate666 | errorMessage = Just ("Błąd dekodowania uli: " ++ err) }) (model)), Cmd.none )
                 )
 
         UlikiDecoded result ->
@@ -441,7 +379,7 @@ updateData msg model =
                                         ulik.apiaryId
 
                                     Nothing ->
-                                        case model.viewState of
+                                        case model.shell.viewState of
                                             UlikListView info ->
                                                 info.apiaryId
 
@@ -460,10 +398,10 @@ updateData msg model =
                                         else
                                             apiary
                                     )
-                                    model.apiaries
+                                    model.data.apiaries
 
                             ( updatedModel, extraCmd ) =
-                                case ( model.authState, model.pendingDeepLink ) of
+                                case ( model.shell.authState, model.shell.pendingDeepLink ) of
                                     ( LoggedIn _, Just (PendingUlik { apiaryId, ulikId }) ) ->
                                         let
                                             maybeUlik =
@@ -484,12 +422,12 @@ updateData msg model =
                                                     Nothing ->
                                                         apiaryId
                                         in
-                                        ( { model | uliki = list, apiaries = updatedApiaries, performanceCacheKey = "", pendingDeepLink = Nothing, viewState = UlikDetailView { apiaryId = actualApiaryId, ulikId = ulikId, ulikName = ulikName } }
+                                        ( (ModelUpdate.updateData (\sliceDataUpdate236 -> { sliceDataUpdate236 | uliki = list, apiaries = updatedApiaries }) (ModelUpdate.updateShell (\sliceShellUpdate650 -> { sliceShellUpdate650 | pendingDeepLink = Nothing, viewState = UlikDetailView { apiaryId = actualApiaryId, ulikId = ulikId, ulikName = ulikName } }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate161 -> { slicePerformanceUpdate161 | performanceCacheKey = "" }) (model)))))
                                         , Cmd.none
                                         )
 
                                     _ ->
-                                        ( { model | uliki = list, apiaries = updatedApiaries, performanceCacheKey = "" }, Cmd.none )
+                                        ( (ModelUpdate.updateData (\sliceDataUpdate226 -> { sliceDataUpdate226 | uliki = list, apiaries = updatedApiaries }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate158 -> { slicePerformanceUpdate158 | performanceCacheKey = "" }) (model)))), Cmd.none )
 
                             ( evaluatedModel, autoCmd ) =
                                 evaluateModelUliki updatedModel
@@ -497,16 +435,16 @@ updateData msg model =
                         ( refreshTodo evaluatedModel, Cmd.batch [ extraCmd, autoCmd ] )
 
                     Err err ->
-                        ( { model | errorMessage = Just ("Błąd dekodowania ulików weselnych: " ++ err) }, Cmd.none )
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate616 -> { sliceShellUpdate616 | errorMessage = Just ("Błąd dekodowania ulików weselnych: " ++ err) }) (model)), Cmd.none )
                 )
 
         CurrentDateReceived dateStr ->
             Just
-                (evaluateModelUliki (refreshTodo { model | currentDate = dateStr }))
+                (evaluateModelUliki (refreshTodo (ModelUpdate.updateShell (\sliceShellUpdate598 -> { sliceShellUpdate598 | currentDate = dateStr }) (model))))
 
         CurrentEpochReceived epoch ->
             Just
-                ( refreshTodo { model | currentEpoch = epoch }, Cmd.none )
+                ( refreshTodo (ModelUpdate.updateShell (\sliceShellUpdate579 -> { sliceShellUpdate579 | currentEpoch = epoch }) (model)), Cmd.none )
 
         NoOp ->
             Just
@@ -516,17 +454,17 @@ updateData msg model =
             Just
                 (case result of
                     Ok loaded ->
-                        ( refreshTodo { model | notes = loaded.notes, notesByHive = Dict.insert loaded.hiveId loaded.notes model.notesByHive, performanceCacheKey = "" }, Cmd.none )
+                        ( refreshTodo (ModelUpdate.updateData (\sliceDataUpdate182 -> { sliceDataUpdate182 | notes = loaded.notes, notesByHive = Dict.insert loaded.hiveId loaded.notes model.data.notesByHive }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate154 -> { slicePerformanceUpdate154 | performanceCacheKey = "" }) (model)))), Cmd.none )
 
                     Err err ->
-                        ( { model | errorMessage = Just ("Błąd dekodowania notatek: " ++ err) }, Cmd.none )
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate539 -> { sliceShellUpdate539 | errorMessage = Just ("Błąd dekodowania notatek: " ++ err) }) (model)), Cmd.none )
                 )
 
         HandleError err ->
             Just
                 (let
                     recoveryCmd =
-                        case model.viewState of
+                        case model.shell.viewState of
                             HiveListView { apiaryId } ->
                                 jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
 
@@ -542,34 +480,27 @@ updateData msg model =
                             _ ->
                                 Cmd.none
                  in
-                 ( { model
-                    | nfcOperation = ""
-                    , workFrameSaving = False
-                    , breedingEvaluationSaving = False
-                    , breedingExportBusy = False
-                    , errorMessage =
-                        Just
-                            (if err == "Enter a valid graft date." && model.language == PL then
+                 ( (ModelUpdate.updateShell (\sliceShellUpdate518 -> { sliceShellUpdate518 | nfcOperation = "", errorMessage = Just
+                            (if err == "Enter a valid graft date." && model.shell.language == PL then
                                 "Wprowadź prawidłową datę przekładania larw."
 
-                             else if String.startsWith "Invalid document reference. Document references must have an even number of segments" err && model.language == PL then
+                             else if String.startsWith "Invalid document reference. Document references must have an even number of segments" err && model.shell.language == PL then
                                 "Nieprawidłowe odwołanie do dokumentu. Ścieżka dokumentu musi zawierać parzystą liczbę segmentów."
 
                              else
                                 err
-                            )
-                   }
+                            ) }) ((ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate481 -> { sliceHiveDetailUpdate481 | workFrameSaving = False, breedingEvaluationSaving = False, breedingExportBusy = False }) (model))))
                  , recoveryCmd
                  )
                 )
 
         SuccessMessageReceived successText ->
             Just
-                ( { model | successMessage = Just successText }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate496 -> { sliceShellUpdate496 | successMessage = Just successText }) (model)), Cmd.none )
 
         ClearMessages ->
             Just
-                ( { model | errorMessage = Nothing, successMessage = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateShell (\sliceShellUpdate473 -> { sliceShellUpdate473 | errorMessage = Nothing, successMessage = Nothing }) (model)), Cmd.none )
 
         _ ->
             Nothing

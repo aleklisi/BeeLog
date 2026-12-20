@@ -27,7 +27,7 @@ hiveDetailView : HiveDetailTranslations -> HiveActionsTranslations -> User -> { 
 hiveDetailView t a user info model =
     let
         maybeHive =
-            List.head (List.filter (\h -> h.id == info.hiveId) model.hives)
+            List.head (List.filter (\h -> h.id == info.hiveId) model.data.hives)
 
         actualApiaryId =
             case maybeHive of
@@ -42,7 +42,7 @@ hiveDetailView t a user info model =
                     info.apiaryId
 
         maybeApiary =
-            List.head (List.filter (\apiary -> apiary.id == actualApiaryId) model.apiaries)
+            List.head (List.filter (\apiary -> apiary.id == actualApiaryId) model.data.apiaries)
 
         apiaryName =
             case maybeApiary of
@@ -53,49 +53,49 @@ hiveDetailView t a user info model =
                     "Pasieka"
 
         cardBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#17231b"
 
             else
                 "#f0fdf4"
 
         textColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#e0e0e0"
 
             else
                 "#333"
 
         headingColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#ffffff"
 
             else
                 "#2c3e50"
 
         inputBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#2a2a2a"
 
             else
                 "white"
 
         inputColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#e0e0e0"
 
             else
                 "#333"
 
         inputBorder =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "1px solid #444"
 
             else
                 "1px solid #ccc"
 
         filteredNotes =
-            NoteTags.filterNotes model.noteTagFilter model.notes
+            NoteTags.filterNotes model.hiveDetail.noteTagFilter model.data.notes
     in
     case maybeHive of
         Just hive ->
@@ -229,7 +229,7 @@ hiveDetailTabButton t model activeTab tab =
                 ++ (if isActive then
                         "bg-emerald-700 text-white shadow-sm"
 
-                    else if model.darkMode then
+                    else if model.shell.darkMode then
                         "bg-emerald-900/30 text-emerald-300 hover:bg-emerald-900/50 border border-emerald-800"
 
                     else
@@ -242,7 +242,7 @@ hiveDetailTabButton t model activeTab tab =
 
 customBreedLineOption : HiveDetailTranslations -> Model -> Hive -> List (Html msg)
 customBreedLineOption t model hive =
-    if String.trim hive.queen.breedLine /= "" && not (List.member hive.queen.breedLine model.breedLines) then
+    if String.trim hive.queen.breedLine /= "" && not (List.member hive.queen.breedLine model.config.breedLines) then
         [ option [ value hive.queen.breedLine, selected True ] [ text hive.queen.breedLine ] ]
 
     else
@@ -254,7 +254,7 @@ breedLineSelectOptions t model hive =
     let
         base =
             option [ value "", selected (hive.queen.breedLine == "") ] [ text (t.localize "Brak linii") ]
-                :: List.map (\line -> option [ value line, selected (hive.queen.breedLine == line) ] [ text line ]) model.breedLines
+                :: List.map (\line -> option [ value line, selected (hive.queen.breedLine == line) ] [ text line ]) model.config.breedLines
     in
     base ++ customBreedLineOption t model hive
 
@@ -352,12 +352,12 @@ settingsView t model hive actualApiaryId headingColor inputBg inputColor inputBo
 
         functionToggles =
             [ workFrameToggle ]
-                ++ (if model.enableVarroaMonitoring then
+                ++ (if model.config.enableVarroaMonitoring then
                         [ varroaToggle ]
 
                     else
                         [])
-                ++ (if model.enableBreedingEvaluation then
+                ++ (if model.config.enableBreedingEvaluation then
                         [ evaluationToggle ]
 
                     else
@@ -387,14 +387,14 @@ settingsView t model hive actualApiaryId headingColor inputBg inputColor inputBo
                                         div []
                                             [ label [] [ text (t.localize "Typ Ramki:") ]
                                             , select [ onInput (\val -> UpdateHiveField actualApiaryId hive.id "frameType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                                (List.map (\ft -> option [ value ft, selected (hive.frameType == ft) ] [ text ft ]) model.frameTypes)
+                                                (List.map (\ft -> option [ value ft, selected (hive.frameType == ft) ] [ text ft ]) model.config.frameTypes)
                                             ]
 
                                       else if hive.hiveType == "lezak" then
                                         div []
                                             [ label [] [ text (t.localize "Typ ramki gniazdowej:") ]
                                             , select [ onInput (\val -> UpdateHiveField actualApiaryId hive.id "broodFrameType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                                (List.map (\ft -> option [ value ft, selected (hive.broodFrameType == ft) ] [ text ft ]) model.frameTypes)
+                                                (List.map (\ft -> option [ value ft, selected (hive.broodFrameType == ft) ] [ text ft ]) model.config.frameTypes)
                                             , label [] [ text (t.localize "Maksymalna liczba ramek w gnieździe:") ]
                                             , input [ type_ "number", value (String.fromInt hive.maxBroodFrames), onInput (\val -> UpdateHiveField actualApiaryId hive.id "maxBroodFrames" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
                                             , label [ style "margin-top" "5px", style "margin-bottom" "12px", style "display" "flex", style "align-items" "center", style "gap" "8px", style "cursor" "pointer", style "font-weight" "bold" ]
@@ -422,7 +422,7 @@ settingsView t model hive actualApiaryId headingColor inputBg inputColor inputBo
                                                 div [ style "padding-left" "10px", style "border-left" "3px solid #3498db", style "margin-bottom" "10px" ]
                                                     [ label [] [ text (t.localize "Typ ramki nadstawkowej (nadstawki):") ]
                                                     , select [ onInput (\val -> UpdateHiveField actualApiaryId hive.id "superFrameType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                                        (List.map (\ft -> option [ value ft, selected (hive.superFrameType == ft) ] [ text ft ]) model.frameTypes)
+                                                        (List.map (\ft -> option [ value ft, selected (hive.superFrameType == ft) ] [ text ft ]) model.config.frameTypes)
                                                     , label [] [ text (t.localize "Maksymalna liczba ramek w nadstawce:") ]
                                                     , input [ type_ "number", value (String.fromInt hive.maxSuperFrames), onInput (\val -> UpdateHiveField actualApiaryId hive.id "maxSuperFrames" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
                                                     ]
@@ -435,12 +435,12 @@ settingsView t model hive actualApiaryId headingColor inputBg inputColor inputBo
                                         div []
                                             [ label [] [ text (t.localize "Typ ramki gniazdowej:") ]
                                             , select [ onInput (\val -> UpdateHiveField actualApiaryId hive.id "broodFrameType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                                (List.map (\ft -> option [ value ft, selected (hive.broodFrameType == ft) ] [ text ft ]) model.frameTypes)
+                                                (List.map (\ft -> option [ value ft, selected (hive.broodFrameType == ft) ] [ text ft ]) model.config.frameTypes)
                                             , label [] [ text (t.localize "Liczba ramek gniazdowych:") ]
                                             , input [ type_ "number", value (String.fromInt hive.broodFrameCount), onInput (\val -> UpdateHiveField actualApiaryId hive.id "broodFrameCount" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
                                             , label [] [ text (t.localize "Typ ramki nadstawkowej (nadstawki):") ]
                                             , select [ onInput (\val -> UpdateHiveField actualApiaryId hive.id "superFrameType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-                                                (List.map (\ft -> option [ value ft, selected (hive.superFrameType == ft) ] [ text ft ]) model.frameTypes)
+                                                (List.map (\ft -> option [ value ft, selected (hive.superFrameType == ft) ] [ text ft ]) model.config.frameTypes)
                                             ]
                                     ]
          , Ui.fieldLabel (t.localize "Link do NFC:")
@@ -448,7 +448,7 @@ settingsView t model hive actualApiaryId headingColor inputBg inputColor inputBo
             [ input [ class Ui.inputClass, type_ "text", value hive.nfcLink, placeholder (t.localize "Brak linku"), readonly True, style "flex" "1", style "min-width" "200px" ] []
             , Ui.actionButton Ui.Nfc [ onClick (CopyText hive.nfcLink) ] [ text (t.localize "📋 Kopiuj link do NFC") ]
             ]
-         , if PollenAlert.enabledForHive model.apiaries hive then
+         , if PollenAlert.enabledForHive model.data.apiaries hive then
             div []
                 [ label [] [ text (t.localize "Poławiacz pyłku:") ]
                 , select [ attribute "data-testid" "hive-pollen-trap-select", onInput (\val -> UpdatePollenTrap actualApiaryId hive.id val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
@@ -468,14 +468,14 @@ pollenTabView : HiveDetailTranslations -> Model -> Hive -> String -> String -> H
 pollenTabView t model hive actualApiaryId headingColor =
     let
         effectiveDate =
-            if String.trim model.pollenFormDate == "" then
-                model.currentDate
+            if String.trim model.commercialHive.pollenFormDate == "" then
+                model.shell.currentDate
 
             else
-                model.pollenFormDate
+                model.commercialHive.pollenFormDate
 
         errorView =
-            case model.pollenFormError of
+            case model.commercialHive.pollenFormError of
                 Just err ->
                     div
                         [ style "color" "#dc2626"
@@ -498,7 +498,7 @@ pollenTabView t model hive actualApiaryId headingColor =
                 [ class Ui.inputClass
                 , type_ "date"
                 , value effectiveDate
-                , attribute "max" model.currentDate
+                , attribute "max" model.shell.currentDate
                 , onInput UpdatePollenFormDate
                 , attribute "data-testid" "pollen-form-date"
                 , attribute "aria-label" (t.localize "Data pobrania pyłku")
@@ -510,7 +510,7 @@ pollenTabView t model hive actualApiaryId headingColor =
                 [ class Ui.inputClass
                 , type_ "text"
                 , attribute "inputmode" "decimal"
-                , value model.pollenFormGrams
+                , value model.commercialHive.pollenFormGrams
                 , onInput UpdatePollenFormGrams
                 , attribute "data-testid" "pollen-form-grams"
                 , attribute "aria-label" (t.localize "Szacowana ilość pyłku (g)")
@@ -522,7 +522,7 @@ pollenTabView t model hive actualApiaryId headingColor =
             , Ui.actionButton Ui.Save
                 [ onClick (SubmitPollenCollection actualApiaryId hive.id)
                 , attribute "data-testid" "pollen-form-save"
-                , disabled model.pollenSaving
+                , disabled model.commercialHive.pollenSaving
                 , style "margin-top" "10px"
                 ]
                 [ text (t.localize "Zapisz pobranie") ]
@@ -535,57 +535,57 @@ varroaTreatmentTabView : HiveDetailTranslations -> Model -> Hive -> String -> St
 varroaTreatmentTabView t model hive actualApiaryId headingColor =
     let
         inputBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#2d2d2d"
 
             else
                 "#ffffff"
 
         inputColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#e0e0e0"
 
             else
                 "#333333"
 
         inputBorder =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#555555"
 
             else
                 "#cccccc"
 
         panelBg =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#1e1e1e"
 
             else
                 "#f8f9fa"
 
         panelBorder =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#333333"
 
             else
                 "#e5e7eb"
 
         effectiveDateFrom =
-            if String.trim model.varroaTreatmentDateFrom == "" then
-                model.currentDate
+            if String.trim model.hiveDetail.varroaTreatmentDateFrom == "" then
+                model.shell.currentDate
 
             else
-                model.varroaTreatmentDateFrom
+                model.hiveDetail.varroaTreatmentDateFrom
 
         isRange =
-            VarroaTreatmentForm.usesDateRange model.varroaTreatmentType
+            VarroaTreatmentForm.usesDateRange model.hiveDetail.varroaTreatmentType
 
         maybeUnit =
-            VarroaTreatmentForm.amountUnit model.varroaTreatmentType
+            VarroaTreatmentForm.amountUnit model.hiveDetail.varroaTreatmentType
 
         typeButton treatmentType =
             let
                 isSelected =
-                    model.varroaTreatmentType == treatmentType
+                    model.hiveDetail.varroaTreatmentType == treatmentType
 
                 key =
                     VarroaTreatmentForm.treatmentTypeKey treatmentType
@@ -667,7 +667,7 @@ varroaTreatmentTabView t model hive actualApiaryId headingColor =
                         , style "border-color" inputBorder
                         ]
                         []
-                    , fieldErrorView "varroa-treatment-error-date-from" model.varroaTreatmentErrors.dateFrom
+                    , fieldErrorView "varroa-treatment-error-date-from" model.hiveDetail.varroaTreatmentErrors.dateFrom
                     ]
                 , if isRange then
                     div []
@@ -676,7 +676,7 @@ varroaTreatmentTabView t model hive actualApiaryId headingColor =
                         , input
                             [ id "varroa-treatment-date-to"
                             , type_ "date"
-                            , value model.varroaTreatmentDateTo
+                            , value model.hiveDetail.varroaTreatmentDateTo
                             , onInput UpdateVarroaTreatmentDateTo
                             , attribute "data-testid" "varroa-treatment-date-to"
                             , class "w-full p-2.5 rounded-lg border min-h-11"
@@ -685,7 +685,7 @@ varroaTreatmentTabView t model hive actualApiaryId headingColor =
                             , style "border-color" inputBorder
                             ]
                             []
-                        , fieldErrorView "varroa-treatment-error-date-to" model.varroaTreatmentErrors.dateTo
+                        , fieldErrorView "varroa-treatment-error-date-to" model.hiveDetail.varroaTreatmentErrors.dateTo
                         ]
 
                   else
@@ -700,7 +700,7 @@ varroaTreatmentTabView t model hive actualApiaryId headingColor =
                             [ id "varroa-treatment-amount"
                             , type_ "text"
                             , attribute "inputmode" "decimal"
-                            , value model.varroaTreatmentAmount
+                            , value model.hiveDetail.varroaTreatmentAmount
                             , onInput UpdateVarroaTreatmentAmount
                             , placeholder (if unit == "g" then "np. 2,5" else "np. 150")
                             , attribute "data-testid" "varroa-treatment-amount"
@@ -710,7 +710,7 @@ varroaTreatmentTabView t model hive actualApiaryId headingColor =
                             , style "border-color" inputBorder
                             ]
                             []
-                        , fieldErrorView "varroa-treatment-error-amount" model.varroaTreatmentErrors.amount
+                        , fieldErrorView "varroa-treatment-error-amount" model.hiveDetail.varroaTreatmentErrors.amount
                         ]
 
                 Nothing ->
@@ -718,7 +718,7 @@ varroaTreatmentTabView t model hive actualApiaryId headingColor =
             , Ui.actionButton Ui.Save
                 [ onClick (SubmitVarroaTreatment actualApiaryId hive.id)
                 , attribute "data-testid" "varroa-treatment-save"
-                , disabled model.varroaTreatmentSaving
+                , disabled model.hiveDetail.varroaTreatmentSaving
                 , style "margin-top" "8px"
                 ]
                 [ text (t.localize "Zapisz zabieg") ]
@@ -731,11 +731,11 @@ specialNotesView : HiveDetailTranslations -> Model -> Hive -> String -> HiveDeta
 specialNotesView t model hive apiaryId tab =
     let
         slotMatches =
-            model.hiveSpecialNotesHiveId == hive.id && model.hiveSpecialNotesKind == Just tab
+            model.hiveDetail.hiveSpecialNotesHiveId == hive.id && model.hiveDetail.hiveSpecialNotesKind == Just tab
 
         fetchedNotes =
             if slotMatches then
-                case model.hiveSpecialNotesStatus of
+                case model.hiveDetail.hiveSpecialNotesStatus of
                     SpecialNotesLoaded notes ->
                         notes
 
@@ -746,7 +746,7 @@ specialNotesView t model hive apiaryId tab =
                 []
 
         mergedNotes =
-            DetailTabs.mergeSpecialNotes tab fetchedNotes model.notes
+            DetailTabs.mergeSpecialNotes tab fetchedNotes model.data.notes
 
         headingKey =
             case tab of
@@ -790,7 +790,7 @@ specialNotesView t model hive apiaryId tab =
 
         isFailed =
             slotMatches
-                && (case model.hiveSpecialNotesStatus of
+                && (case model.hiveDetail.hiveSpecialNotesStatus of
                         SpecialNotesFailed _ ->
                             True
 
@@ -800,7 +800,7 @@ specialNotesView t model hive apiaryId tab =
 
         isLoading =
             not slotMatches
-                || (case model.hiveSpecialNotesStatus of
+                || (case model.hiveDetail.hiveSpecialNotesStatus of
                         SpecialNotesLoading ->
                             True
 
@@ -889,25 +889,25 @@ notesSectionView t model actualApiaryId hiveId user headingColor filteredNotes =
     div []
         [                     h3 [ style "color" headingColor ] [ text (t.localize "Notatki") ]
     , div [ style "margin-bottom" "15px" ]
-        [ textarea [ class Ui.textareaClass, value model.newNoteText, onInput UpdateNewNoteText, placeholder (t.localize "Wpisz notatkę lub użyj dyktowania głosowego...") ] []
+        [ textarea [ class Ui.textareaClass, value model.hiveDetail.newNoteText, onInput UpdateNewNoteText, placeholder (t.localize "Wpisz notatkę lub użyj dyktowania głosowego...") ] []
         , div [ class "ui-action-group", style "margin-top" "10px" ]
             [ Ui.actionButton Ui.Voice
                 [ onClick (StartSpeechDictation actualApiaryId hiveId user.uid user.email) ]
                 [ text
-                    (if model.isDictating then
+                    (if model.hiveDetail.isDictating then
                         t.localize "⏹ Zakończ"
     
                      else
                         t.localize "🎤 Dyktuj"
                     )
                 ]
-            , Ui.actionButton Ui.Save [ onClick (SubmitSaveNote actualApiaryId hiveId model.newNoteText user.uid user.email) ] [ text (t.localize "Zapisz Notatkę") ]
+            , Ui.actionButton Ui.Save [ onClick (SubmitSaveNote actualApiaryId hiveId model.hiveDetail.newNoteText user.uid user.email) ] [ text (t.localize "Zapisz Notatkę") ]
             , Ui.actionButton Ui.Secondary [ onClick (SubmitHiveSnapshot actualApiaryId hiveId user), title (t.localize "Zapisz pełny stan ula jako notatkę") ] [ text (t.localize "📸 Zrzut Ula") ]
             ]
         ]
     , noteTagFilterBar t model
     , div []
-        (if List.isEmpty filteredNotes && model.noteTagFilter /= Nothing then
+        (if List.isEmpty filteredNotes && model.hiveDetail.noteTagFilter /= Nothing then
             [ div [ class "note-tag-empty", attribute "data-testid" "note-tag-empty", attribute "role" "status" ]
                 [ text (t.localize "Brak notatek z tym tagiem")
                 , button [ type_ "button", class "note-tag-chip", attribute "data-testid" "note-tag-filter-clear", onClick (SetNoteTagFilter Nothing) ] [ text (t.localize "Wszystkie") ]
@@ -917,7 +917,7 @@ notesSectionView t model actualApiaryId hiveId user headingColor filteredNotes =
          else
             List.map (noteItemView t actualApiaryId hiveId model) filteredNotes
         )
-    , if model.notesHasMore then
+    , if model.data.notesHasMore then
         div [ class "ui-action-group", style "margin-top" "10px" ]
             [ Ui.actionButton Ui.Secondary [ onClick LoadMoreNotes, attribute "data-testid" "load-more-notes" ] [ text (t.localize "Pokaż więcej") ] ]
     
@@ -966,7 +966,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
             [ h3 [ style "color" headingColor ] [ text (t.localize "Konfiguracja Gniazda i Nadstawek") ]
             , div
                 [ style "background"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#242424"
     
                      else
@@ -974,7 +974,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
                     )
                 , style "border"
                     ("1px solid "
-                        ++ (if model.darkMode then
+                        ++ (if model.shell.darkMode then
                                 "#444"
     
                             else
@@ -1006,7 +1006,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
             , if hive.hasSuper then
                 div
                     [ style "background"
-                        (if model.darkMode then
+                        (if model.shell.darkMode then
                             "#242424"
     
                          else
@@ -1014,7 +1014,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
                         )
                     , style "border"
                         ("1px solid "
-                            ++ (if model.darkMode then
+                            ++ (if model.shell.darkMode then
                                     "#444"
     
                                 else
@@ -1047,7 +1047,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
               else
                 div
                     [ style "background"
-                        (if model.darkMode then
+                        (if model.shell.darkMode then
                             "#242424"
     
                          else
@@ -1055,7 +1055,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
                         )
                     , style "border"
                         ("1px solid "
-                            ++ (if model.darkMode then
+                            ++ (if model.shell.darkMode then
                                     "#444"
     
                                 else
@@ -1066,7 +1066,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
                     , style "border-radius" "6px"
                     , style "margin-bottom" "15px"
                     , style "color"
-                        (if model.darkMode then
+                        (if model.shell.darkMode then
                             "#aaa"
     
                          else
@@ -1081,7 +1081,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
             [ h3 [ style "color" headingColor ] [ text (t.localize "Konfiguracja Gniazda i Nadstawek") ]
             , div
                 [ style "background"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#242424"
     
                      else
@@ -1089,7 +1089,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
                     )
                 , style "border"
                     ("1px solid "
-                        ++ (if model.darkMode then
+                        ++ (if model.shell.darkMode then
                                 "#444"
     
                             else
@@ -1106,7 +1106,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
                 ]
             , div
                 [ style "background"
-                    (if model.darkMode then
+                    (if model.shell.darkMode then
                         "#242424"
     
                      else
@@ -1114,7 +1114,7 @@ hiveStateByTypeView t model hive actualApiaryId headingColor textColor =
                     )
                 , style "border"
                     ("1px solid "
-                        ++ (if model.darkMode then
+                        ++ (if model.shell.darkMode then
                                 "#444"
     
                             else
@@ -1146,7 +1146,7 @@ hiveActionsSection : HiveDetailTranslations -> HiveActionsTranslations -> Hive -
 hiveActionsSection t a hive apiaryId user model =
     let
         headingColor =
-            if model.darkMode then
+            if model.shell.darkMode then
                 "#ffffff"
 
             else
@@ -1167,7 +1167,7 @@ hiveActionsSection t a hive apiaryId user model =
                 (\( action, testId ) ->
                     let
                         label =
-                            hiveActionLabel model.language action
+                            hiveActionLabel model.shell.language action
                     in
                     if isFrameAction action then
                         Ui.actionButton Ui.Primary
@@ -1189,7 +1189,7 @@ hiveActionsSection t a hive apiaryId user model =
                             [ text label ]
                 )
                 actions
-                ++ (if PollenAlert.enabledForHive model.apiaries hive && String.trim hive.pollenTrap /= "" && hive.pollenTrap /= "brak" then
+                ++ (if PollenAlert.enabledForHive model.data.apiaries hive && String.trim hive.pollenTrap /= "" && hive.pollenTrap /= "brak" then
                         [ Ui.actionButton Ui.Primary
                             [ onClick (QuickPollenCollection apiaryId hive.id)
                             , attribute "data-testid" "hive-action-pobrano-pylek"
@@ -1209,17 +1209,17 @@ hiveActionsSection t a hive apiaryId user model =
 
 actionPopupView : HiveDetailTranslations -> HiveActionsTranslations -> Hive -> String -> User -> Model -> Html Msg
 actionPopupView t a hive apiaryId user model =
-    case model.actionPopup of
+    case model.hiveDetail.actionPopup of
         Nothing ->
             text ""
 
         Just ( action, frameCount ) ->
             let
                 title =
-                    hiveActionLabel model.language action ++ " – " ++ a.localize "Liczba ramek"
+                    hiveActionLabel model.shell.language action ++ " – " ++ a.localize "Liczba ramek"
 
                 errorHtml =
-                    case model.actionError of
+                    case model.hiveDetail.actionError of
                         Just msg ->
                             [ div [ class "ui-field-error", attribute "data-testid" "hive-action-frame-error", style "color" "#dc2626", style "font-size" "14px", style "margin-top" "6px" ]
                                 [ text msg ]

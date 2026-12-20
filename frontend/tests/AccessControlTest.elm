@@ -1,5 +1,6 @@
 module AccessControlTest exposing (suite)
 
+import ModelUpdate
 import Expect
 import I18n exposing (translationsFor)
 import Main exposing (Flags, init, update)
@@ -53,18 +54,18 @@ suite =
                             Tuple.first (update (AccessDeniedReceived { email = "denied@example.test", adminEmail = "admin@example.test" }) signedInModel)
                     in
                     Expect.all
-                        [ \m -> Expect.equal AccessDeniedView m.viewState
-                        , \m -> Expect.equal LoggedOut m.authState
-                        , \m -> Expect.equal "denied@example.test" m.accessEmail
-                        , \m -> Expect.equal "admin@example.test" m.accessAdminEmail
-                        , \m -> Expect.equal [] m.apiaries
-                        , \m -> Expect.equal [] m.hives
-                        , \m -> Expect.equal [] m.uliki
-                        , \m -> Expect.equal [] m.notes
-                        , \m -> Expect.equal [] m.todoItems
-                        , \m -> Expect.equal False m.apiariesLoaded
-                        , \m -> Expect.equal False m.todoLoaded
-                        , \m -> Expect.equal False m.queenRearingLoaded
+                        [ \m -> Expect.equal AccessDeniedView m.shell.viewState
+                        , \m -> Expect.equal LoggedOut m.shell.authState
+                        , \m -> Expect.equal "denied@example.test" m.shell.accessEmail
+                        , \m -> Expect.equal "admin@example.test" m.shell.accessAdminEmail
+                        , \m -> Expect.equal [] m.data.apiaries
+                        , \m -> Expect.equal [] m.data.hives
+                        , \m -> Expect.equal [] m.data.uliki
+                        , \m -> Expect.equal [] m.data.notes
+                        , \m -> Expect.equal [] m.todo.todoItems
+                        , \m -> Expect.equal False m.data.apiariesLoaded
+                        , \m -> Expect.equal False m.todo.todoLoaded
+                        , \m -> Expect.equal False m.data.queenRearingLoaded
                         ]
                         model
             , test "configuration error shows a distinct configuration-error view" <|
@@ -74,14 +75,14 @@ suite =
                             Tuple.first (update (AccessConfigErrorReceived { email = "denied@example.test", adminEmail = "admin@example.test" }) signedInModel)
                     in
                     Expect.all
-                        [ \m -> Expect.equal AccessConfigErrorView m.viewState
-                        , \m -> Expect.equal LoggedOut m.authState
-                        , \m -> Expect.equal "denied@example.test" m.accessEmail
-                        , \m -> Expect.equal "admin@example.test" m.accessAdminEmail
-                        , \m -> Expect.equal [] m.apiaries
-                        , \m -> Expect.equal [] m.hives
-                        , \m -> Expect.equal [] m.uliki
-                        , \m -> Expect.equal [] m.notes
+                        [ \m -> Expect.equal AccessConfigErrorView m.shell.viewState
+                        , \m -> Expect.equal LoggedOut m.shell.authState
+                        , \m -> Expect.equal "denied@example.test" m.shell.accessEmail
+                        , \m -> Expect.equal "admin@example.test" m.shell.accessAdminEmail
+                        , \m -> Expect.equal [] m.data.apiaries
+                        , \m -> Expect.equal [] m.data.hives
+                        , \m -> Expect.equal [] m.data.uliki
+                        , \m -> Expect.equal [] m.data.notes
                         ]
                         model
             , test "denied and configuration-error states are distinct" <|
@@ -93,21 +94,21 @@ suite =
                         configError =
                             Tuple.first (update (AccessConfigErrorReceived { email = "denied@example.test", adminEmail = "admin@example.test" }) signedInModel)
                     in
-                    Expect.notEqual denied.viewState configError.viewState
+                    Expect.notEqual denied.shell.viewState configError.shell.viewState
             , test "public views stay available when access is denied" <|
                 \_ ->
                     let
                         publicModel =
-                            { signedInModel | viewState = PublicDirectoryView }
+                            (ModelUpdate.updateShell (\sliceShellUpdate930 -> { sliceShellUpdate930 | viewState = PublicDirectoryView }) (signedInModel))
 
                         model =
                             Tuple.first (update (AccessDeniedReceived { email = "denied@example.test", adminEmail = "admin@example.test" }) publicModel)
                     in
                     Expect.all
-                        [ \m -> Expect.equal PublicDirectoryView m.viewState
-                        , \m -> Expect.equal LoggedOut m.authState
-                        , \m -> Expect.equal "denied@example.test" m.accessEmail
-                        , \m -> Expect.equal "admin@example.test" m.accessAdminEmail
+                        [ \m -> Expect.equal PublicDirectoryView m.shell.viewState
+                        , \m -> Expect.equal LoggedOut m.shell.authState
+                        , \m -> Expect.equal "denied@example.test" m.shell.accessEmail
+                        , \m -> Expect.equal "admin@example.test" m.shell.accessAdminEmail
                         ]
                         model
             , test "logging out from the denied screen returns to the login view and clears restricted access data" <|
@@ -120,10 +121,10 @@ suite =
                             Tuple.first (update ClickLogout denied)
                     in
                     Expect.all
-                        [ \m -> Expect.equal LoginView m.viewState
-                        , \m -> Expect.equal LoggedOut m.authState
-                        , \m -> Expect.equal "" m.accessEmail
-                        , \m -> Expect.equal "" m.accessAdminEmail
+                        [ \m -> Expect.equal LoginView m.shell.viewState
+                        , \m -> Expect.equal LoggedOut m.shell.authState
+                        , \m -> Expect.equal "" m.shell.accessEmail
+                        , \m -> Expect.equal "" m.shell.accessAdminEmail
                         ]
                         model
             , test "signed-out auth state clears restricted access details" <|
@@ -136,9 +137,9 @@ suite =
                             Tuple.first (update (AuthStateUpdated { uid = "", email = "" }) denied)
                     in
                     Expect.all
-                        [ \m -> Expect.equal LoggedOut m.authState
-                        , \m -> Expect.equal "" m.accessEmail
-                        , \m -> Expect.equal "" m.accessAdminEmail
+                        [ \m -> Expect.equal LoggedOut m.shell.authState
+                        , \m -> Expect.equal "" m.shell.accessEmail
+                        , \m -> Expect.equal "" m.shell.accessAdminEmail
                         ]
                         model
             ]

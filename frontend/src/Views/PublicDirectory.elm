@@ -12,7 +12,7 @@ import Ui.Components as Ui
 publicDirectoryView : Model -> Html Msg
 publicDirectoryView model =
     let
-        english = model.language == EN
+        english = model.shell.language == EN
 
         excerpt description =
             let
@@ -40,10 +40,10 @@ publicDirectoryView model =
             p [ class "rounded-lg bg-slate-100 p-6 text-center dark:bg-slate-800", attribute "data-testid" "public-directory-empty" ] [ text (if english then "No published apiary profiles yet. Please check back later." else "Nie ma jeszcze opublikowanych profili. Zajrzyj ponownie później.") ]
 
         directoryList =
-            div [ class "grid gap-3 lg:grid-cols-2", attribute "data-testid" "public-directory-list" ] (List.map profileCard model.publicDirectory)
+            div [ class "grid gap-3 lg:grid-cols-2", attribute "data-testid" "public-directory-list" ] (List.map profileCard model.publicProfile.publicDirectory)
 
         mapTotal =
-            List.length model.publicDirectoryMapLocations + model.publicDirectoryMapPending + model.publicDirectoryMapFailed
+            List.length model.publicProfile.publicDirectoryMapLocations + model.publicProfile.publicDirectoryMapPending + model.publicProfile.publicDirectoryMapFailed
 
         mapPanel =
             div [ class "flex flex-col gap-2", attribute "data-testid" "public-directory-map-panel" ]
@@ -57,7 +57,7 @@ publicDirectoryView model =
                     ]
                     []
                 , p [ class "m-0 text-sm text-slate-700 dark:text-slate-300", attribute "aria-live" "polite", attribute "data-testid" "public-directory-map-status" ]
-                    [ text (ApiaryMap.statusText { english = english, total = mapTotal, located = List.length model.publicDirectoryMapLocations, pending = model.publicDirectoryMapPending, failed = model.publicDirectoryMapFailed }) ]
+                    [ text (ApiaryMap.statusText { english = english, total = mapTotal, located = List.length model.publicProfile.publicDirectoryMapLocations, pending = model.publicProfile.publicDirectoryMapPending, failed = model.publicProfile.publicDirectoryMapFailed }) ]
                 , p [ class "m-0 text-xs text-slate-500 dark:text-slate-400", attribute "data-testid" "public-directory-map-geocoding-note" ]
                     [ text (if english then "Addresses are geocoded with OpenStreetMap/Nominatim and cached in your browser." else "Adresy są geokodowane przez OpenStreetMap/Nominatim i zapisywane w pamięci przeglądarki.") ]
                 , p [ class "m-0 text-xs text-slate-500 dark:text-slate-400" ]
@@ -69,17 +69,17 @@ publicDirectoryView model =
         loadedContent =
             div [ class "flex flex-col gap-5" ]
                 [ mapPanel
-                , if List.isEmpty model.publicDirectory then emptyContent else directoryList
+                , if List.isEmpty model.publicProfile.publicDirectory then emptyContent else directoryList
                 ]
     in
     div [ class "mx-auto flex max-w-5xl flex-col gap-5 py-5", attribute "data-testid" "public-directory-page" ]
         [ h1 [ class "text-3xl font-bold" ] [ text (if english then "Our apiaries" else "Nasze pasieki") ]
         , p [ class "m-0" ] [ text (if english then "Discover published beekeeper profiles." else "Poznaj opublikowane profile pszczelarzy.") ]
-        , if model.publicDirectoryLoading then
+        , if model.publicProfile.publicDirectoryLoading then
             loadingContent
 
           else
-            case model.publicDirectoryError of
+            case model.publicProfile.publicDirectoryError of
                 Just error ->
                     errorContent error
 

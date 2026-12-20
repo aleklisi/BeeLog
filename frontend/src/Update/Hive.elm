@@ -1,5 +1,6 @@
 module Update.Hive exposing (refreshSpecialNotesForHive, updateHive)
 
+import ModelUpdate
 import Analytics exposing (..)
 import Hive.DetailTabs as DetailTabs
 import Hive.Snapshot exposing (..)
@@ -17,124 +18,98 @@ updateHive msg model =
     case msg of
         OpenNewHiveModal ->
             Just
-                ( { model
-                    | showNewHiveModal = True
-                    , newHiveName = ""
-                    , newHiveError = Nothing
-                    , newHiveType = "korpusowy"
-                    , newHiveFrameType = "Wielkopolska"
-                    , newHiveBroodFrameType = "Wielkopolska"
-                    , newHiveBroodFrameCount = 10
-                    , newHiveMaxBroodFrames = 24
-                    , newHiveHasSuper = False
-                    , newHiveSuperFrameType = "Wielkopolska 1/2"
-                    , newHiveSuperCount = 1
-                    , newHiveSuperFrameCount = 10
-                    , newHiveMaxSuperFrames = 18
-                    , newHiveBreedLine = List.head model.breedLines |> Maybe.withDefault ""
-                    , newHiveCustomBreedLine = ""
-                  }
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate509 -> { sliceHiveListUpdate509 | showNewHiveModal = True, newHiveName = "", newHiveError = Nothing, newHiveType = "korpusowy", newHiveFrameType = "Wielkopolska", newHiveBroodFrameType = "Wielkopolska", newHiveBroodFrameCount = 10, newHiveMaxBroodFrames = 24, newHiveHasSuper = False, newHiveSuperFrameType = "Wielkopolska 1/2", newHiveSuperCount = 1, newHiveSuperFrameCount = 10, newHiveMaxSuperFrames = 18, newHiveBreedLine = List.head model.config.breedLines |> Maybe.withDefault "", newHiveCustomBreedLine = "" }) (model))
                 , Cmd.none
                 )
 
         CloseNewHiveModal ->
             Just
-                ( { model
-                    | showNewHiveModal = False
-                    , newHiveError = Nothing
-                    , newHiveBreedLine = ""
-                    , newHiveCustomBreedLine = ""
-                  }
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate508 -> { sliceHiveListUpdate508 | showNewHiveModal = False, newHiveError = Nothing, newHiveBreedLine = "", newHiveCustomBreedLine = "" }) (model))
                 , Cmd.none
                 )
 
         UpdateNewHiveName name ->
             Just
-                ( { model | newHiveName = name, newHiveError = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate506 -> { sliceHiveListUpdate506 | newHiveName = name, newHiveError = Nothing }) (model)), Cmd.none )
 
         UpdateNewHiveBreedLine value ->
             Just
-                ( { model | newHiveBreedLine = value }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate503 -> { sliceHiveListUpdate503 | newHiveBreedLine = value }) (model)), Cmd.none )
 
         UpdateNewHiveCustomBreedLine value ->
             Just
-                ( { model | newHiveCustomBreedLine = value }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate499 -> { sliceHiveListUpdate499 | newHiveCustomBreedLine = value }) (model)), Cmd.none )
 
         UpdateNewHiveType ht ->
             Just
-                ( { model | newHiveType = ht }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate494 -> { sliceHiveListUpdate494 | newHiveType = ht }) (model)), Cmd.none )
 
         UpdateNewHiveFrameType ft ->
             Just
-                ( { model | newHiveFrameType = ft }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate488 -> { sliceHiveListUpdate488 | newHiveFrameType = ft }) (model)), Cmd.none )
 
         UpdateNewHiveBroodFrameType bft ->
             Just
-                ( { model | newHiveBroodFrameType = bft }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate481 -> { sliceHiveListUpdate481 | newHiveBroodFrameType = bft }) (model)), Cmd.none )
 
         UpdateNewHiveBroodFrameCount bfc ->
             Just
-                ( { model | newHiveBroodFrameCount = bfc }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate473 -> { sliceHiveListUpdate473 | newHiveBroodFrameCount = bfc }) (model)), Cmd.none )
 
         UpdateNewHiveMaxBroodFrames mbf ->
             Just
-                ( { model | newHiveMaxBroodFrames = mbf }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate464 -> { sliceHiveListUpdate464 | newHiveMaxBroodFrames = mbf }) (model)), Cmd.none )
 
         UpdateNewHiveHasSuper hs ->
             Just
-                ( { model | newHiveHasSuper = hs }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate454 -> { sliceHiveListUpdate454 | newHiveHasSuper = hs }) (model)), Cmd.none )
 
         UpdateNewHiveSuperFrameType sft ->
             Just
-                ( { model | newHiveSuperFrameType = sft }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate443 -> { sliceHiveListUpdate443 | newHiveSuperFrameType = sft }) (model)), Cmd.none )
 
         UpdateNewHiveSuperCount sc ->
             Just
-                ( { model | newHiveSuperCount = Basics.max 0 sc }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate431 -> { sliceHiveListUpdate431 | newHiveSuperCount = Basics.max 0 sc }) (model)), Cmd.none )
 
         UpdateNewHiveSuperFrameCount sfc ->
             Just
-                ( { model | newHiveSuperFrameCount = sfc }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate418 -> { sliceHiveListUpdate418 | newHiveSuperFrameCount = sfc }) (model)), Cmd.none )
 
         UpdateNewHiveMaxSuperFrames msf ->
             Just
-                ( { model | newHiveMaxSuperFrames = msf }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate404 -> { sliceHiveListUpdate404 | newHiveMaxSuperFrames = msf }) (model)), Cmd.none )
 
         SubmitCreateHive apiaryId ->
             let
                 newHive =
                     NewHiveValidation.validateNewHive
-                        { name = model.newHiveName
-                        , breedLine = model.newHiveBreedLine
-                        , customBreedLine = model.newHiveCustomBreedLine
+                        { name = model.hiveList.newHiveName
+                        , breedLine = model.hiveList.newHiveBreedLine
+                        , customBreedLine = model.hiveList.newHiveCustomBreedLine
                         }
             in
             case newHive of
                 Err error ->
-                    Just ( { model | newHiveError = Just error }, Cmd.none )
+                    Just ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate389 -> { sliceHiveListUpdate389 | newHiveError = Just error }) (model)), Cmd.none )
 
                 Ok breedLine ->
                     Just
-                        ( { model
-                            | showNewHiveModal = False
-                            , newHiveError = Nothing
-                            , newHiveBreedLine = ""
-                            , newHiveCustomBreedLine = ""
-                          }
+                        ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate373 -> { sliceHiveListUpdate373 | showNewHiveModal = False, newHiveError = Nothing, newHiveBreedLine = "", newHiveCustomBreedLine = "" }) (model))
                         , Cmd.batch
                             [ jsCreateHive
                                 { apiaryId = apiaryId
-                                , name = model.newHiveName
-                                , hiveType = model.newHiveType
-                                , frameType = model.newHiveFrameType
-                                , broodFrameType = model.newHiveBroodFrameType
-                                , broodFrameCount = model.newHiveBroodFrameCount
-                                , maxBroodFrames = model.newHiveMaxBroodFrames
-                                , hasSuper = model.newHiveHasSuper
-                                , superFrameType = model.newHiveSuperFrameType
-                                , superCount = Basics.max 0 model.newHiveSuperCount
-                                , superFrameCount = model.newHiveSuperFrameCount
-                                , maxSuperFrames = model.newHiveMaxSuperFrames
+                                , name = model.hiveList.newHiveName
+                                , hiveType = model.hiveList.newHiveType
+                                , frameType = model.hiveList.newHiveFrameType
+                                , broodFrameType = model.hiveList.newHiveBroodFrameType
+                                , broodFrameCount = model.hiveList.newHiveBroodFrameCount
+                                , maxBroodFrames = model.hiveList.newHiveMaxBroodFrames
+                                , hasSuper = model.hiveList.newHiveHasSuper
+                                , superFrameType = model.hiveList.newHiveSuperFrameType
+                                , superCount = Basics.max 0 model.hiveList.newHiveSuperCount
+                                , superFrameCount = model.hiveList.newHiveSuperFrameCount
+                                , maxSuperFrames = model.hiveList.newHiveMaxSuperFrames
                                 , breedLine = breedLine
                                 }
                             , trackFeatureUsedCmd "commercial_hives" "create_commercial_hive"
@@ -227,10 +202,10 @@ updateHive msg model =
                             h
 
                     updatedHives =
-                        List.map updateHiveRecord model.hives
+                        List.map updateHiveRecord model.data.hives
 
                     previousFrameType =
-                        model.hives
+                        model.data.hives
                             |> List.filter (\h -> h.id == hiveId)
                             |> List.head
                             |> Maybe.map .frameType
@@ -244,44 +219,40 @@ updateHive msg model =
                             |> Maybe.withDefault previousFrameType
                  in
                  ( refreshTodo
-                    { model
-                        | hives = updatedHives
-                        , apiaries = applyHiveFrameTypeDelta apiaryId previousFrameType updatedFrameType (syncApiaryContents { model | hives = updatedHives })
-                        , performanceCacheKey = ""
-                    }
+                    (ModelUpdate.updateData (\sliceDataUpdate100 -> { sliceDataUpdate100 | hives = updatedHives, apiaries = applyHiveFrameTypeDelta apiaryId previousFrameType updatedFrameType (syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate99 -> { sliceDataUpdate99 | hives = updatedHives }) (model))) }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate44 -> { slicePerformanceUpdate44 | performanceCacheKey = "" }) (model))))
                  , jsUpdateHive { apiaryId = apiaryId, hiveId = hiveId, field = field, value = value }
                  )
                 )
 
         OpenRenameHiveModal apiaryId hive ->
             Just
-                ( { model | showRenameHiveModal = Just { apiaryId = apiaryId, hiveId = hive.id, hiveName = hive.name }, renameHiveInput = hive.name }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate339 -> { sliceHiveListUpdate339 | showRenameHiveModal = Just { apiaryId = apiaryId, hiveId = hive.id, hiveName = hive.name }, renameHiveInput = hive.name }) (model)), Cmd.none )
 
         CloseRenameHiveModal ->
             Just
-                ( { model | showRenameHiveModal = Nothing, renameHiveInput = "" }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate321 -> { sliceHiveListUpdate321 | showRenameHiveModal = Nothing, renameHiveInput = "" }) (model)), Cmd.none )
 
         UpdateRenameHiveInput val ->
             Just
-                ( { model | renameHiveInput = val }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate302 -> { sliceHiveListUpdate302 | renameHiveInput = val }) (model)), Cmd.none )
 
         SubmitRenameHive apiaryId hiveId ->
             Just
-                ( { model | showRenameHiveModal = Nothing, renameHiveInput = "" }
-                , jsUpdateHiveName { apiaryId = apiaryId, hiveId = hiveId, newName = model.renameHiveInput }
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate282 -> { sliceHiveListUpdate282 | showRenameHiveModal = Nothing, renameHiveInput = "" }) (model))
+                , jsUpdateHiveName { apiaryId = apiaryId, hiveId = hiveId, newName = model.hiveList.renameHiveInput }
                 )
 
         OpenDeleteHiveModal apiaryId hive ->
             Just
-                ( { model | showDeleteHiveModal = Just { apiaryId = apiaryId, hiveId = hive.id, hiveName = hive.name } }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate261 -> { sliceHiveListUpdate261 | showDeleteHiveModal = Just { apiaryId = apiaryId, hiveId = hive.id, hiveName = hive.name } }) (model)), Cmd.none )
 
         CloseDeleteHiveModal ->
             Just
-                ( { model | showDeleteHiveModal = Nothing }, Cmd.none )
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate239 -> { sliceHiveListUpdate239 | showDeleteHiveModal = Nothing }) (model)), Cmd.none )
 
         SubmitDeleteHive apiaryId hiveId ->
             Just
-                ( { model | showDeleteHiveModal = Nothing }
+                ( (ModelUpdate.updateHiveList (\sliceHiveListUpdate216 -> { sliceHiveListUpdate216 | showDeleteHiveModal = Nothing }) (model))
                 , jsDeleteHive { apiaryId = apiaryId, hiveId = hiveId }
                 )
 
@@ -300,7 +271,7 @@ updateHive msg model =
                             ""
 
                         else
-                            model.currentDate
+                            model.shell.currentDate
 
                     updatedHives =
                         List.map
@@ -315,9 +286,9 @@ updateHive msg model =
                                 else
                                     h
                             )
-                            model.hives
+                            model.data.hives
                  in
-                 ( refreshTodo { model | hives = updatedHives, apiaries = syncApiaryContents { model | hives = updatedHives }, performanceCacheKey = "" }
+                 ( refreshTodo (ModelUpdate.updateData (\sliceDataUpdate98 -> { sliceDataUpdate98 | hives = updatedHives, apiaries = syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate96 -> { sliceDataUpdate96 | hives = updatedHives }) (model)) }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate36 -> { slicePerformanceUpdate36 | performanceCacheKey = "" }) (model))))
                  , jsUpdateHiveFull
                     { apiaryId = apiaryId
                     , hiveId = hiveId
@@ -335,7 +306,7 @@ updateHive msg model =
             Just
                 (let
                     maybeHive =
-                        List.head (List.filter (\h -> h.id == hiveId) model.hives)
+                        List.head (List.filter (\h -> h.id == hiveId) model.data.hives)
 
                     snapshotText =
                         case maybeHive of
@@ -345,7 +316,7 @@ updateHive msg model =
                             Nothing ->
                                 "Brak danych ula"
                  in
-                 ( { model | successMessage = Just "📸 Zapisano zrzut ula jako notatkę!" }
+                 ( (ModelUpdate.updateShell (\sliceShellUpdate395 -> { sliceShellUpdate395 | successMessage = Just "📸 Zapisano zrzut ula jako notatkę!" }) (model))
                  , jsSaveNote
                     { apiaryId = apiaryId
                     , hiveId = hiveId
@@ -361,7 +332,7 @@ updateHive msg model =
             Just (enterHiveDetailTab tab model False)
 
         RetryHiveSpecialNotes ->
-            Just (enterHiveDetailTab model.hiveDetailTab model True)
+            Just (enterHiveDetailTab model.hiveDetail.hiveDetailTab model True)
 
         HiveSpecialNotesReceived result ->
             Just (handleHiveSpecialNotesReceived result model)
@@ -372,7 +343,7 @@ updateHive msg model =
 
 hiveDetailInfo : Model -> Maybe { apiaryId : String, hiveId : String }
 hiveDetailInfo model =
-    case model.viewState of
+    case model.shell.viewState of
         HiveDetailView info ->
             Just { apiaryId = info.apiaryId, hiveId = info.hiveId }
 
@@ -384,11 +355,11 @@ enterHiveDetailTab : HiveDetailTab -> Model -> Bool -> ( Model, Cmd Msg )
 enterHiveDetailTab tab model force =
     let
         baseModel =
-            if tab == VarroaTreatmentTab && String.trim model.varroaTreatmentDateFrom == "" && model.currentDate /= "" then
-                { model | hiveDetailTab = tab, varroaTreatmentDateFrom = model.currentDate }
+            if tab == VarroaTreatmentTab && String.trim model.hiveDetail.varroaTreatmentDateFrom == "" && model.shell.currentDate /= "" then
+                (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate443 -> { sliceHiveDetailUpdate443 | hiveDetailTab = tab, varroaTreatmentDateFrom = model.shell.currentDate }) (model))
 
             else
-                { model | hiveDetailTab = tab }
+                (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate442 -> { sliceHiveDetailUpdate442 | hiveDetailTab = tab }) (model))
     in
     if not (DetailTabs.isSpecialHiveDetailTab tab) then
         ( baseModel, Cmd.none )
@@ -401,7 +372,7 @@ enterHiveDetailTab tab model force =
             Just info ->
                 let
                     apiaryId =
-                        model.hives
+                        model.data.hives
                             |> List.filter (\h -> h.id == info.hiveId)
                             |> List.head
                             |> Maybe.map .apiaryId
@@ -409,11 +380,11 @@ enterHiveDetailTab tab model force =
                             |> Maybe.withDefault info.apiaryId
 
                     slotMatches =
-                        model.hiveSpecialNotesHiveId == info.hiveId
-                            && model.hiveSpecialNotesKind == Just tab
+                        model.hiveDetail.hiveSpecialNotesHiveId == info.hiveId
+                            && model.hiveDetail.hiveSpecialNotesKind == Just tab
 
                     alreadySettled =
-                        case model.hiveSpecialNotesStatus of
+                        case model.hiveDetail.hiveSpecialNotesStatus of
                             SpecialNotesLoaded _ ->
                                 True
 
@@ -427,11 +398,7 @@ enterHiveDetailTab tab model force =
                         force || not (slotMatches && alreadySettled)
                 in
                 if shouldLoad then
-                    ( { baseModel
-                        | hiveSpecialNotesHiveId = info.hiveId
-                        , hiveSpecialNotesKind = Just tab
-                        , hiveSpecialNotesStatus = SpecialNotesLoading
-                      }
+                    ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate440 -> { sliceHiveDetailUpdate440 | hiveSpecialNotesHiveId = info.hiveId, hiveSpecialNotesKind = Just tab, hiveSpecialNotesStatus = SpecialNotesLoading }) (baseModel))
                     , jsLoadHiveSpecialNotes
                         { apiaryId = apiaryId
                         , hiveId = info.hiveId
@@ -449,16 +416,13 @@ handleHiveSpecialNotesReceived result model =
         Ok payload ->
             case DetailTabs.hiveDetailTabForKind payload.kind of
                 Just tab ->
-                    if model.hiveSpecialNotesHiveId == payload.hiveId && model.hiveSpecialNotesKind == Just tab then
+                    if model.hiveDetail.hiveSpecialNotesHiveId == payload.hiveId && model.hiveDetail.hiveSpecialNotesKind == Just tab then
                         case payload.error of
                             Just message ->
-                                ( { model | hiveSpecialNotesStatus = SpecialNotesFailed message }, Cmd.none )
+                                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate437 -> { sliceHiveDetailUpdate437 | hiveSpecialNotesStatus = SpecialNotesFailed message }) (model)), Cmd.none )
 
                             Nothing ->
-                                ( { model
-                                    | hiveSpecialNotesStatus =
-                                        SpecialNotesLoaded (DetailTabs.sortNotesDescending payload.notes)
-                                  }
+                                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate433 -> { sliceHiveDetailUpdate433 | hiveSpecialNotesStatus = SpecialNotesLoaded (DetailTabs.sortNotesDescending payload.notes) }) (model))
                                 , Cmd.none
                                 )
 
@@ -469,9 +433,9 @@ handleHiveSpecialNotesReceived result model =
                     ( model, Cmd.none )
 
         Err message ->
-            case model.hiveSpecialNotesStatus of
+            case model.hiveDetail.hiveSpecialNotesStatus of
                 SpecialNotesLoading ->
-                    ( { model | hiveSpecialNotesStatus = SpecialNotesFailed message }, Cmd.none )
+                    ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate428 -> { sliceHiveDetailUpdate428 | hiveSpecialNotesStatus = SpecialNotesFailed message }) (model)), Cmd.none )
 
                 _ ->
                     ( model, Cmd.none )
@@ -493,16 +457,16 @@ refreshSpecialNotesForHive apiaryId hiveId maybeTab model =
         matchesActiveTab =
             case maybeTab of
                 Just targetTab ->
-                    model.hiveDetailTab == targetTab
+                    model.hiveDetail.hiveDetailTab == targetTab
 
                 Nothing ->
-                    DetailTabs.isSpecialHiveDetailTab model.hiveDetailTab
+                    DetailTabs.isSpecialHiveDetailTab model.hiveDetail.hiveDetailTab
     in
     if isCurrentHive && matchesActiveTab then
-        enterHiveDetailTab model.hiveDetailTab model True
+        enterHiveDetailTab model.hiveDetail.hiveDetailTab model True
 
-    else if model.hiveSpecialNotesHiveId == hiveId && (maybeTab == Nothing || model.hiveSpecialNotesKind == maybeTab) then
-        ( { model | hiveSpecialNotesStatus = SpecialNotesNotLoaded }, Cmd.none )
+    else if model.hiveDetail.hiveSpecialNotesHiveId == hiveId && (maybeTab == Nothing || model.hiveDetail.hiveSpecialNotesKind == maybeTab) then
+        ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate422 -> { sliceHiveDetailUpdate422 | hiveSpecialNotesStatus = SpecialNotesNotLoaded }) (model)), Cmd.none )
 
     else
         ( model, Cmd.none )

@@ -48,11 +48,11 @@ resourceAssignmentSectionView t model batch =
             "assignBreedingFrameId." ++ batch.id
 
         selectedStarterId =
-            Dict.get assignStarterKey model.queenRearingForm
+            Dict.get assignStarterKey model.queenRearing.queenRearingForm
                 |> Maybe.withDefault (Maybe.withDefault "" batch.starterColonyId)
 
         selectedFinisherId =
-            Dict.get assignFinisherKey model.queenRearingForm
+            Dict.get assignFinisherKey model.queenRearing.queenRearingForm
                 |> Maybe.withDefault (Maybe.withDefault "" batch.finisherColonyId)
 
         effectiveGraftDate =
@@ -101,14 +101,14 @@ resourceAssignmentSectionView t model batch =
 
         starterCheck =
             if selectedStarterId /= "" && hasValidGraft then
-                Occupancy.checkColonyAssignment selectedStarterId True (Just batch.id) assignStarterPeriod model.queenRearingData.rearingBatches
+                Occupancy.checkColonyAssignment selectedStarterId True (Just batch.id) assignStarterPeriod model.data.queenRearingData.rearingBatches
 
             else
                 { conflicts = [], handovers = [] }
 
         finisherCheck =
             if selectedFinisherId /= "" && hasValidGraft then
-                Occupancy.checkColonyAssignment selectedFinisherId False (Just batch.id) assignFinisherPeriod model.queenRearingData.rearingBatches
+                Occupancy.checkColonyAssignment selectedFinisherId False (Just batch.id) assignFinisherPeriod model.data.queenRearingData.rearingBatches
 
             else
                 { conflicts = [], handovers = [] }
@@ -180,7 +180,7 @@ resourceAssignmentSectionView t model batch =
                 (Maybe.withDefault "" batch.starterColonyId)
                 ("qr-assign-starter-" ++ batch.id)
                 (option [ value "" ] [ text (tr "None / Unassigned" "Brak / Nieprzypisany") ]
-                    :: List.map (\colony -> option [ value colony.id ] [ text (colonyLabel colony) ]) model.queenRearingData.starterColonies
+                    :: List.map (\colony -> option [ value colony.id ] [ text (colonyLabel colony) ]) model.data.queenRearingData.starterColonies
                 )
             ]
         , label [ class "block text-xs mb-1" ]
@@ -189,7 +189,7 @@ resourceAssignmentSectionView t model batch =
                 (Maybe.withDefault "" batch.finisherColonyId)
                 ("qr-assign-finisher-" ++ batch.id)
                 (option [ value "" ] [ text (tr "None / Unassigned" "Brak / Nieprzypisany") ]
-                    :: List.map (\colony -> option [ value colony.id ] [ text (colonyLabel colony) ]) model.queenRearingData.finisherColonies
+                    :: List.map (\colony -> option [ value colony.id ] [ text (colonyLabel colony) ]) model.data.queenRearingData.finisherColonies
                 )
             ]
         , label [ class "block text-xs mb-1" ]
@@ -198,7 +198,7 @@ resourceAssignmentSectionView t model batch =
                 (Maybe.withDefault "" batch.breedingFrameId)
                 ("qr-assign-frame-" ++ batch.id)
                 (option [ value "" ] [ text (tr "None / Unassigned" "Brak / Nieprzypisana") ]
-                    :: List.map (\frame -> option [ value frame.id ] [ text (breedingFrameLabel frame) ]) model.queenRearingData.breedingFrames
+                    :: List.map (\frame -> option [ value frame.id ] [ text (breedingFrameLabel frame) ]) model.data.queenRearingData.breedingFrames
                 )
             ]
         , if not (List.isEmpty conflictMessages) then
