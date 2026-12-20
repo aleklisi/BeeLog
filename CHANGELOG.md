@@ -1,5 +1,10 @@
 # Changelog
 
+## [2026-12-21] Automatyczny deploy Firebase dev
+
+- Po pushu na `main` workflow wdraża aplikację do Firebase Hosting projektu dev; pull requesty otrzymują preview tego projektu.
+- Usunięto poprzedni workflow deploy-dev, który uruchamiał osobne wdrożenie.
+
 ## [2026-12-20] Grupowanie zadań po pasieczyskach
 
 - Dodano przełącznik grupowania zadań do zrobienia po pasieczyskach; zadania wychowu matek trafiają do osobnej grupy, a dotychczasowe sekcje terminów pozostają zachowane.
