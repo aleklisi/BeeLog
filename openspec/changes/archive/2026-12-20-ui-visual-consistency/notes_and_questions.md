@@ -6,16 +6,16 @@
 6. **Zmiana kolejności uli towarowych.** Karta ula ma być przeciągana bez widocznego uchwytu z sześcioma kropkami, zgodnie ze wzorcem karty pasieczyska. Zachowujemy klawiaturowe strzałki oraz niezależne akcje karty.
 7. **Zakres bezpieczeństwa.** Reorder nie zmienia danych ani trasy; kolejność nadal zapisuje istniejąca ścieżka. Usuwanie i otwieranie szczegółów muszą pozostać niezależne od przeciągania.
 
-## Przegląd Grill me (2026-12-18)
+## Przegląd Grill me i aktualizacja do codebase (2026-12-20)
 
 ### Status
-- **GOTOWE PO GRILL ME** — decyzje produktowe potwierdzone przez użytkownika (patrz „Decyzje (potwierdzone)”). `#TO_REVIEW` nie jest umieszczany w `spec.md` (brak otwartych pytań blokujących). Walidacja `make test_openspec` (strict) do potwierdzenia po utworzeniu artefaktów.
+- **GOTOWE PO GRILL ME** — decyzje produktowe potwierdzone przez użytkownika (patrz „Decyzje (potwierdzone)”). Codebase i artefakty porównano ponownie 2026-12-20; `#TO_REVIEW` nie występuje, brak pytań blokujących.
 
 ### Zweryfikowane fakty z repozytorium (AI-resolvable)
-1. **Istniejący wspólny moduł:** `frontend/src/Ui/Components.elm` eksportuje `ButtonRole`, `actionButton`, `actionGroup`, `backButton`, `buttonClass`, `card`, `compactButton`, `compactButtonClass`, `collapsibleSection`, `fieldLabel`, `formActions`, `inputClass`, `itemActions`, `modalView`, `pageHeader`, `selectClass`, `subcard`, `textareaClass`.
-2. **Istniejące klasy wspólne:** `frontend/src/styles.css` definiuje `.ui-btn*`, `.ui-input`, `.ui-select`, `.ui-textarea`, `.ui-label`, `.ui-field`, `.ui-card`, `.ui-subcard`, `.ui-page-header`, `.ui-section-header`, `.ui-action-group`, `.ui-form-actions`, `.ui-item-actions`, `.ui-modal-backdrop`, `.ui-modal-panel` oraz odpowiedniki `.dark`.
-3. **Legacy klasy i wyjątki:** w `styles.css` nadal występują `settings-primary-action`, `settings-secondary-action`, `settings-preference-action`, `settings-icon-destructive-action`, `settings-section-toggle`, `save-action`, `secondary-action`, `destructive-action`, `qr-custom-btn`, `ui-btn-nfc`, `ui-btn-voice`, `mating-state-*` i selektory `button:not(...)`; część widoków używa ich bezpośrednio.
-4. **Pokrycie widoków:** większość widoków importuje `Ui.Components`, ale `PublicDirectory.elm`, `PublicProfile.elm`, `PublicHeader.elm`, `PrivacyPolicy.elm`, `NotFound.elm`, `Access.elm`, `ConsentBanner.elm` oraz część `QueenRearing/*.elm` nie importuje modułu (do zweryfikowania w implementacji).
+1. **Istniejący wspólny moduł:** `frontend/src/Ui/Components.elm` eksportuje role i rozmiary przycisków, wspólne kontenery i pola, sekcje, modale, zakładki, puste stany, badge oraz elementy tabel/list.
+2. **Klasy wspólne:** `frontend/src/styles.css` definiuje wspólne klasy komponentów i odpowiedniki dark mode, plus legacy aliasy potrzebne selektorom i kompatybilności.
+3. **Legacy klasy:** część nazw historycznych nadal występuje w CSS i jest emitowana przez `Ui.Components`; widoki korzystają z modułu wspólnego. Globalny fallback `button:not(...)` nadal chroni wyjątki domenowe.
+4. **Pokrycie widoków:** każdy plik Elm w `frontend/src/Views/**` importuje `Ui.Components` (sprawdzono przez `rg`). Test E2E komponentów jest w `e2e/cross-cutting/component-standards.spec.js`.
 5. **Istniejące specy:** `openspec/specs/ui-component-standards/spec.md` (role przycisków, wymiary, dostępność), `ui-theme-colors` (paleta, kolory ról), `ui-responsive-layout` (telefon/laptop, 44px), `ui-ux-*` per widok oraz `app-branding`; nowa specyfikacja musi być z nimi spójna i nie zmieniać przypisania kolorów.
 6. **Brak zmian danych:** ujednolicenie jest wyłącznie w warstwie widoku/CSS; nie dotyka `firestore.rules`, indeksów, portów JS ani routingu.
 
@@ -53,5 +53,7 @@
 - [x] Brak sprzeczności z istniejącymi specami; nowa specyfikacja uszczegóławia `ui-component-standards`, `ui-theme-colors` i `ui-responsive-layout`.
 - [x] Wszystkie pytania rozstrzygnięte lub oznaczone jako nieblokujące (brak blokujących).
 - [x] Obszary checklisty pokryte z uzasadnieniem (powyżej).
-- [x] `make test_openspec` w trybie strict przechodzi (81 passed, 0 failed).
+- [x] `make elm_test` przechodzi: 626/626.
+- [x] `make e2e_test` przechodzi: 254/254.
+- [x] `make test_openspec` w trybie strict przechodzi: 80/80.
 - [x] `#TO_REVIEW` nie występuje w `spec.md` (zdjęty/w nieumieszczony po spełnieniu DoD).

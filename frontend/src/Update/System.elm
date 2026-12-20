@@ -44,6 +44,9 @@ updateSystem msg model =
             Just
                 ( (ModelUpdate.updatePerformance (\slicePerformanceUpdate10 -> { slicePerformanceUpdate10 | performancePeriod = period, performanceCacheKey = "" }) (model)), Cmd.none )
 
+        SetTodoGroupByApiary enabled ->
+            Just (ModelUpdate.updateTodo (\todo -> { todo | todoGroupByApiary = enabled }) model, Cmd.none)
+
         ExportPerformanceCsv ->
             Just
                 (let

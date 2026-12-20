@@ -46,7 +46,7 @@ listView t model =
             Shared.filteredBatches model
     in
     div []
-        [ section (tr "New batch" "Nowa seria")
+        [ div [ class "mb-4" ]
             [ Ui.actionButton Ui.Primary [ onClick CreatePlannedRearingBatch ] [ text (tr "Create planned batch" "Utwórz zaplanowaną serię") ] ]
         , section (tr "Batches" "Serie hodowlane")
             [ if List.isEmpty model.data.queenRearingData.rearingBatches then

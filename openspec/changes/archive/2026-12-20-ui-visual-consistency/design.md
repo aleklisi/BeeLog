@@ -8,13 +8,13 @@ Jeden katalog komponentów (`frontend/src/Ui/Components.elm`) i jeden zestaw kla
 
 1. **Tokeny CSS (w `styles.css`):** skala odstępów, promieni, cieni, wysokości kontrolek i typografii oparta na istniejących wartościach (np. `min-height: 44px`, `border-radius: 0.375rem`/`0.5rem`, paleta zieleni z `ui-theme-colors`). Tokeny są zmiennymi CSS lub klasami pomocniczymi używanymi przez `.ui-*`; nie zmieniają palety kolorów.
 2. **Klasy komponentów `.ui-*`:** `ui-btn` + role (`ui-btn-primary`, `ui-btn-secondary`, `ui-btn-neutral`, `ui-btn-destructive`, `ui-btn-nfc`, `ui-btn-voice`, `mating-state-*`), `ui-btn-sm`, `ui-input`, `ui-select`, `ui-textarea`, `ui-label`, `ui-field`, `ui-card`, `ui-subcard`, `ui-page-header`, `ui-section-header`, `ui-action-group`, `ui-form-actions`, `ui-item-actions`, `ui-modal-backdrop`/`ui-modal-panel`, `ui-tabs`/`ui-tab`, `ui-empty-state`, `ui-badge`, `ui-table`/`ui-list`.
-3. **Moduł Elm `Ui.Components`:** funkcje renderujące i eksportujące klasy dla przycisków (`actionButton`, `compactButton`, `buttonClass`, `backButton`), pól (`fieldLabel`, `inputClass`, `selectClass`, `textareaClass`), kontenerów (`card`, `subcard`, `pageHeader`, `actionGroup`, `formActions`, `itemActions`), sekcji (`collapsibleSection`), modali (`modalView`) oraz nowych elementów (zakładki, nagłówek sekcji, puste stany, badge, wiersz tabeli/listy).
+3. **Moduł Elm `Ui.Components` (wdrożone API):** przyciski (`actionButton`, `compactButton`, `buttonClass`, `buttonSizeClass`, `backButton`), pola (`fieldLabel`, `inputClass`, `selectClass`, `textareaClass`), kontenery (`card`, `subcard`, `pageHeader`, `actionGroup`, `formActions`, `itemActions`), sekcje (`collapsibleSection`, `sectionHeader`), modale (`modalView`), zakładki (`tabs`, `tab`), puste stany (`emptyState`), badge (`badge`) i elementy tabel/list (`table`, `tableHeader`, `tableRow`, `tableCell`, `listItem`, `listItemContent`, `listItemActions`). API jest dostępne i objęte testami Elm.
 4. **Widoki:** importują `Ui.Components` i używają funkcji/klas wspólnych. Wyjątki domenowe (NFC, Voice, MatingState, Korpus, tagi notatek, przyciski z kolorem tła inline) zachowują swoją rolę kolorystyczną, ale dziedziczą wymiary, promień, odstępy i stany fokusu z warstwy wspólnej.
 
 ## Migracja legacy klas
 
 - Klasy `settings-primary-action`, `settings-secondary-action`, `settings-preference-action`, `save-action`, `secondary-action`, `destructive-action`, `settings-icon-destructive-action`, `qr-custom-btn` zostają zastąpione odpowiednimi rolami `ui-btn-*` (lub aliasowane w CSS na czas przejściowy, z celem usunięcia aliasów).
-- Selektory `button:not(...)` w `styles.css` są upraszczane w miarę migracji widoków; docelowo fallback dla zwykłych `<button>` pozostaje, ale widoki nie powinny polegać na fallbacku.
+- Globalny fallback `button:not(...)` pozostaje w CSS ze względu na przyciski domenowe i niezmigrowane kontrakty stylów. Widoki korzystają z komponentów wspólnych; jego dalsze uproszczenie wymaga osobnego przeglądu wyjątków.
 - Style inline (`style "background"`, `style "padding"`, itp.) w widokach są przenoszone do klas `.ui-*`, z wyjątkiem dynamicznych wartości zależnych od danych (np. kolor stanu ulika, szerokość paska postępu).
 
 ## Wymiary i typografia
@@ -35,12 +35,12 @@ Jeden katalog komponentów (`frontend/src/Ui/Components.elm`) i jeden zestaw kla
 - Brak nowych odczytów/zapisów; zmiana wyłącznie w warstwie widoku i CSS.
 - Brak zmian w routingu i stanie aplikacji; wszystkie komunikaty `Msg` i `data-testid` pozostają bez zmian.
 
-## Testy i kryteria akceptacji
+## Testy i kryteria akceptacji (stan codebase)
 
-- Test strażniczy (Elm lub skrypt uruchamiany w `make elm_test`/`make test_openspec`): wszystkie widoki importują `Ui.Components`, a w `frontend/src/Views/**` nie występują zakazane legacy klasy przycisków/sekcji (lista w specyfikacji).
+- Test strażniczy E2E w `e2e/cross-cutting/component-standards.spec.js` pokrywa kontrakty komponentów i zachowanie kart; wszystkie pliki widoków importują `Ui.Components`. Legacy aliasy emitowane przez moduł współdziałają z CSS, dlatego guard bada bezpośrednie użycie w widokach, a nie występowanie ich nazw w wygenerowanych klasach.
 - Testy Elm jednostkowe dla nowych funkcji `Ui.Components` (generowane klasy ról, rozmiary, nagłówki, zakładki, puste stany).
 - Testy E2E/DOM: na reprezentatywnych widokach (lista pasieczysk, karta ula, ustawienia, hodowla matek, zadania, katalog publiczny, landing) przyciski o tej samej roli mają wspólną klasę `ui-btn-*`, pola mają `ui-input`/`ui-select`/`ui-textarea`, a karty `ui-card`.
-- Weryfikacja wizualna w trybie jasnym i ciemnym oraz na szerokości telefonu i laptopa.
+- E2E sprawdza kontrast jasny/ciemny dla ról domenowych oraz responsywne zawijanie i brak przepełnienia na telefonie i desktopie.
 - `make test_all` (lub co najmniej `make elm_test`, `make e2e_test`, `make test_openspec`) przechodzi.
 
 ## Ryzyka i mitygacje

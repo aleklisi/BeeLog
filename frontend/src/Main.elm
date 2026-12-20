@@ -358,6 +358,7 @@ initWithKey flags url navKey =
             , todoTotalCount = 0
             , todoUrgentCount = 0
             , todoLoaded = False
+            , todoGroupByApiary = False
         }
     , queenRearing =
         {

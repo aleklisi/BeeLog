@@ -51,9 +51,9 @@ body _ model =
                     ]
                 ]
         tabs =
-            div [ class "flex flex-wrap gap-2" ]
-                [ tabButton english "apiaries" model.performance.performanceTab (if english then "Apiaries" else "Pasieczyska")
-                , tabButton english "series" model.performance.performanceTab (if english then "Queen rearing series" else "Serie hodowlane")
+            Ui.tabs
+                [ tabButton "apiaries" model.performance.performanceTab (if english then "Apiaries" else "Pasieczyska")
+                , tabButton "series" model.performance.performanceTab (if english then "Queen rearing series" else "Serie hodowlane")
                 ]
         emptyMessage =
             if not model.data.apiariesLoaded && model.performance.performanceTab == "apiaries" then
@@ -86,13 +86,11 @@ body _ model =
                 []
     in
     div [ class "space-y-5", attribute "data-testid" "performance-view" ]
-        [ div [ class "flex flex-wrap items-center justify-between gap-3", attribute "aria-busy" (if not model.data.apiariesLoaded && model.performance.performanceTab == "apiaries" then "true" else "false") ]
-            [ div [ class "flex flex-wrap items-center gap-3" ]
-                [ Ui.backButton [] (NavigateBack ApiariesView) (if english then "← Back" else "← Powrót")
-                , h2 [ class "text-2xl font-semibold text-slate-900 dark:text-white" ] [ text (if english then "Performance" else "Wydajność") ]
-                ]
-            , div [ class "flex flex-wrap items-end gap-3" ] (periodControl :: exportButton)
+        [ Ui.pageHeader
+            [ Ui.backButton [] (NavigateBack ApiariesView) (if english then "← Back" else "← Powrót")
+            , h2 [ class "text-2xl font-semibold text-slate-900 dark:text-white" ] [ text (if english then "Performance" else "Wydajność") ]
             ]
+            (periodControl :: exportButton)
         , tabs
         , if model.performance.performanceTab == "apiaries" then partialLegend else text ""
         , div [] periodNotice
@@ -103,25 +101,15 @@ body _ model =
         ]
 
 
-tabButton : Bool -> String -> String -> String -> Html Msg
-tabButton english tab activeTab labelText =
+tabButton : String -> String -> String -> Html Msg
+tabButton tab activeTab labelText =
     let
         isActive =
             tab == activeTab
     in
-    button
+    Ui.tab isActive
         [ type_ "button"
         , onClick (SetPerformanceTab tab)
-        , class ("min-h-11 rounded px-4 py-2 font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 transition-colors cursor-pointer "
-            ++ (if isActive then
-                    "bg-emerald-700 text-white shadow-sm"
-                else if english then
-                    "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 dark:border-emerald-800"
-                else
-                    "bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border border-emerald-300 dark:bg-emerald-900/30 dark:text-emerald-300 dark:hover:bg-emerald-900/50 dark:border-emerald-800"
-            )
-        )
-        , attribute "aria-pressed" (if isActive then "true" else "false")
         , attribute "data-testid" ("performance-tab-" ++ tab)
         ]
         [ text labelText ]

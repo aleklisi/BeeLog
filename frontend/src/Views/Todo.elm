@@ -47,6 +47,13 @@ todoView t model =
 
         timeSections =
             TodoRules.groupItemsByTimeCategory english currentDate items
+                |> List.map
+                    (\section ->
+                        if model.todo.todoGroupByApiary then
+                            { section | groups = List.concatMap (\group -> TodoRules.groupItemsByApiary english model.data.apiaries group.items) section.groups }
+                        else
+                            section
+                    )
     in
     div [ attribute "data-testid" "todo-view" ]
         [ Ui.pageHeader
@@ -62,10 +69,19 @@ todoView t model =
 
           else
             div [ style "display" "flex", style "flex-direction" "column", style "gap" "16px", style "margin-bottom" "20px" ]
-                (capNotice english model.todo.todoTotalCount dark
+                (groupByApiaryToggle english model.todo.todoGroupByApiary
+                    :: capNotice english model.todo.todoTotalCount dark
                     :: List.map (timeCategorySection t english cardBg textColor headingColor borderColor currentDate) timeSections
                     ++ [ summaryBar english urgentCount dark ]
                 )
+        ]
+
+
+groupByApiaryToggle : Bool -> Bool -> Html Msg
+groupByApiaryToggle english enabled =
+    label [ class "inline-flex min-h-11 items-center gap-2 text-sm font-medium", attribute "data-testid" "todo-group-by-apiary-toggle" ]
+        [ input [ type_ "checkbox", checked enabled, onCheck SetTodoGroupByApiary ] []
+        , text (if english then "Group by apiary" else "Grupuj po pasieczyskach")
         ]
 
 

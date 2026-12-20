@@ -350,6 +350,7 @@ type alias TodoModel =
     , todoTotalCount : Int
     , todoUrgentCount : Int
     , todoLoaded : Bool
+    , todoGroupByApiary : Bool
     }
 
 type alias QueenRearingModel =
@@ -686,6 +687,7 @@ type Msg
     | OpenPerformance String (Maybe String)
     | SetPerformanceTab String
     | SetPerformancePeriod String
+    | SetTodoGroupByApiary Bool
     | ExportPerformanceCsv
     | OpenNewApiaryModal
     | CloseNewApiaryModal

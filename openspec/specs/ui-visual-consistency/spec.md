@@ -1,9 +1,12 @@
-# Spec Delta: Ujednolicenie wyglądu elementów UI
+# ui-visual-consistency Specification
 
-## ADDED Requirements
+## Purpose
+Ujednolicony wygląd i interakcje powtarzających się elementów UI we wszystkich widokach BeeLog, oparty na wspólnym module `Ui.Components` i klasach `.ui-*`. (TBD — Update Purpose after archive)
+
+## Requirements
 
 ### Requirement: Wspólny katalog komponentów i tokenów UI
-Powtarzające się elementy interfejsu SHALL być renderowane przez wspólne komponenty z `frontend/src/Ui/Components.elm` i/lub klasy `.ui-*` z `frontend/src/styles.css`, oparte na wspólnych tokenach wymiarów, odstępów, typografii, promieni i cieni. Katalog MUST obejmować przyciski, pola formularzy, karty, nagłówki, zakładki, grupy akcji, modale, tabele/listy, puste stany i badge.
+Powtarzające się elementy interfejsu SHALL być renderowane przez wspólne komponenty z `Ui.Components` i/lub klasy `.ui-*` z `styles.css`, oparte na wspólnych tokenach wymiarów, odstępów, typografii, promieni i cieni. Katalog MUST obejmować przyciski, pola formularzy, karty, nagłówki, zakładki, grupy akcji, modale, tabele/listy, puste stany i badge.
 
 #### Scenario: Widok korzysta ze wspólnych komponentów
 - **WHEN** użytkownik otwiera dowolny widok aplikacji (prywatny lub publiczny)
@@ -27,9 +30,10 @@ Przyciski o tej samej roli MUST używać tej samej klasy roli (`ui-btn-primary`,
 - **THEN** przycisk zachowuje swoją odrębną kolorystykę zgodną z istniejącymi specami
 - **AND** jego wymiary, promień i widoczny fokus są spójne z pozostałymi przyciskami
 
-#### Scenario: Brak legacy klas przycisków w widokach
+#### Scenario: Brak bezpośredniego użycia legacy klas w widokach
 - **WHEN** uruchomiono test strażniczy spójności
-- **THEN** w plikach `frontend/src/Views/**/*.elm` nie występują zakazane legacy klasy przycisków/sekcji (`settings-primary-action`, `settings-secondary-action`, `settings-preference-action`, `settings-icon-destructive-action`, `save-action` używane poza wspólnym komponentem, `secondary-action`, `destructive-action`, `qr-custom-btn`), chyba że są generowane przez `Ui.Components`
+- **THEN** widoki nie definiują bezpośrednio zakazanych legacy klas przycisków/sekcji (`settings-primary-action`, `settings-secondary-action`, `settings-preference-action`, `settings-icon-destructive-action`, `secondary-action`, `destructive-action`, `qr-custom-btn`)
+- **AND** aliasy `save-action`, `secondary-action` i `destructive-action` mogą być emitowane wyłącznie przez wspólny `Ui.Components`, jeśli wymagają ich istniejące selektory CSS lub kontrakty
 
 ### Requirement: Spójne pola formularzy i etykiety
 Pola formularzy (input, select, textarea) MUST używać wspólnych klas `ui-input`, `ui-select`, `ui-textarea` oraz wspólnej etykiety `ui-label`, z jednolitą wysokością minimalną, paddingiem, promieniem, obramowaniem, stanem `focus` i obsługą trybu ciemnego. Etykiety MUST mieć spójne wyrównanie i odstęp od pola.

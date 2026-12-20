@@ -1,5 +1,13 @@
 # Changelog
 
+## [2026-12-20] Grupowanie zadań po pasieczyskach
+
+- Dodano przełącznik grupowania zadań do zrobienia po pasieczyskach; zadania wychowu matek trafiają do osobnej grupy, a dotychczasowe sekcje terminów pozostają zachowane.
+
+## [2026-12-20] Ujednolicenie nagłówka i sekcji hodowli matek
+
+- Wyrównano nagłówek widoku wydajności do wspólnego układu z przyciskiem powrotu obok tytułu, ujednolicono jego zakładki i przeniesiono przycisk tworzenia serii bezpośrednio pod zakładki hodowli matek.
+
 ## [2026-12-20] Spójna zmiana kolejności uli towarowych
 
 - Usunięto uchwyt z sześcioma kropkami z kart uli towarowych; cała karta przeciąga się tak jak karta pasieczyska. Zachowano reorder klawiaturą strzałkami, widoczny fokus, otwieranie szczegółów i usuwanie.
@@ -2202,3 +2210,8 @@
 
 - Zsynchronizowano deltę `refactor-model-by-views` do nowego głównego specu `openspec/specs/model-by-view-slices/spec.md` (9 wymagań ADDED, `openspec validate --specs` 78/78).
 - Zarchiwizowano change do `openspec/changes/archive/2026-12-20-refactor-model-by-views/`; zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, nie commitowany).
+
+## [2026-12-20] Dopasowanie OpenSpec UI do codebase
+
+- Zaktualizowano artefakty `ui-visual-consistency`, by odzwierciedlały wdrożone API komponentów, aliasy CSS i testy.
+- Zweryfikowano testy Elm i E2E przez Make.

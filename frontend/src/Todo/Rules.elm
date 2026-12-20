@@ -4,6 +4,7 @@ module Todo.Rules exposing
     , TimeCategorySection
     , groupItemsBySeverity
     , groupItemsByTimeCategory
+    , groupItemsByApiary
     , todoCriticalWarningCount
     , todoItems
     , todoResult
@@ -190,6 +191,51 @@ groupItemsBySeverity english items =
         , buildGroup Warning warningItems
         , buildGroup Info infoItems
         ]
+
+
+groupItemsByApiary : Bool -> List Apiary -> List TodoItem -> List TodoGroup
+groupItemsByApiary english apiaries items =
+    let
+        keyAndLabel item =
+            case item.target of
+                TodoBatch _ ->
+                    ( "queen-rearing", if english then "Queen rearing" else "Wychów matek" )
+
+                TodoHive target ->
+                    apiaryGroup english apiaries target.apiaryId
+
+                TodoUlik target ->
+                    apiaryGroup english apiaries target.apiaryId
+
+                TodoApiary target ->
+                    apiaryGroup english apiaries target.apiaryId
+
+        grouped =
+            List.foldl
+                (\item dict ->
+                    let
+                        ( key, label ) = keyAndLabel item
+                        ( existingLabel, existingItems ) = Dict.get key dict |> Maybe.withDefault ( label, [] )
+                    in
+                    Dict.insert key ( existingLabel, item :: existingItems ) dict
+                )
+                Dict.empty
+                items
+    in
+    Dict.values grouped
+        |> List.map (\( label, groupedItems ) -> { sectionTitle = label, items = List.reverse groupedItems })
+
+
+apiaryGroup : Bool -> List Apiary -> String -> ( String, String )
+apiaryGroup english apiaries apiaryId =
+    let
+        name =
+            List.filter (\apiary -> apiary.id == apiaryId) apiaries
+                |> List.head
+                |> Maybe.map .name
+                |> Maybe.withDefault (if english then "Other apiaries" else "Pozostałe pasieczyska")
+    in
+    ( "apiary-" ++ apiaryId, name )
 
 
 type alias TimeCategorySection =

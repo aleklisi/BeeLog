@@ -45,6 +45,8 @@ Efektem są różnice w wysokości i promieniu przycisków, odstępach sekcji, w
 4. **Granice zmian wizualnych (4A):** zachować obecną paletę i role kolorów (`ui-theme-colors`, kolory stanów ulików, branding, kolory przycisków pasiek/uli) oraz wszystkie `data-testid` i zachowanie; ujednolicić wymiary, odstępy, typografię, promienie, cienie, strukturę komponentów i stany `hover`/`focus`/`disabled`/`active`.
 5. **Konsolidacja widoków (5A):** zachować istniejący podział ekranów i nawigację; ujednolicać wspólne komponenty, układy i wzorce interakcji. Reorder kart pasieczysk i uli używa przeciągania całej karty bez osobnego widocznego uchwytu; obsługa klawiaturą pozostaje dostępna.
 
-## Notes
+## Status wdrożenia (2026-12-20)
 
-Przegląd „Grill me” przeprowadzono 2026-12-18; decyzje 1A–4A potwierdzone przez użytkownika i zapisane w `notes_and_questions.md` oraz `design.md`. Specyfikacja jest gotowa do implementacji po przejściu `make test_openspec` w trybie strict. Zmiana jest wyłącznie prezentacyjna/refaktoryzacyjna i nie wymaga zmian danych ani uprawnień.
+Zmiana jest już wdrożona w codebase. `Ui.Components` zawiera role i rozmiary przycisków, nagłówki sekcji, zakładki, puste stany, badge, tabele/listy i modale; wspólne klasy oraz style obu motywów są w `frontend/src/styles.css`. Widoki aplikacji importują moduł, a test strażniczy znajduje się w `e2e/cross-cutting/component-standards.spec.js`. Karta ula towarowego obsługuje przeciąganie i reorder strzałkami bez osobnego uchwytu.
+
+Testy Elm i pełne E2E są uruchamiane przez `make elm_test` i `make e2e_test`; wyniki bieżącej walidacji zapisano w `notes_and_questions.md`. Zmiana pozostaje wyłącznie prezentacyjna: bez modyfikacji danych, uprawnień, portów ani routingu.
