@@ -47,7 +47,7 @@ app.ports.jsLoadUliki.subscribe(async ({ apiaryId, deepLinkId }) => {
             }
         }
         resetChildListPage("uliki", targetApiaryId);
-        subscribeChildList("uliki", targetApiaryId);
+        subscribeChildList("uliki", targetApiaryId, true);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -89,8 +89,10 @@ app.ports.jsSaveUlikOrders.subscribe(async ({ apiaryId, uliki }) => {
     }
 });
 
-app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType }) => {
+app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType, chambers, chambersCount }) => {
     const baseUrl = window.location.href.split('#')[0];
+    const chambersList = Array.isArray(chambers) ? chambers : [];
+    const chambersCountValue = typeof chambersCount === 'number' ? chambersCount : chambersList.length;
     if (window.__E2E__) {
         const state = getE2EState();
         if (!state.uliki) state.uliki = {};
@@ -109,7 +111,9 @@ app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType }) => {
             queenIntroducedAt: null,
             nfcLink: nfcLink,
             order: state.uliki[apiaryId].length,
-            history: []
+            history: [],
+            chambers: chambersList,
+            chambersCount: chambersCountValue
         });
         saveE2EState(state);
         const page = e2ePageFor(`uliki:${apiaryId}`, state.uliki[apiaryId]);
@@ -136,7 +140,9 @@ app.ports.jsCreateUlik.subscribe(async ({ apiaryId, name, hiveType }) => {
             queenIntroducedAt: null,
             nfcLink: baseUrl + '#ulik/' + apiaryId + '/' + base.id,
             order: base.order,
-            history: []
+            history: [],
+            chambers: chambersList,
+            chambersCount: chambersCountValue
         }));
         const key = `uliki:${apiaryId}`;
         const pending = pendingCreatedChildren.get(key) || new Map();

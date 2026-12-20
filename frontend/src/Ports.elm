@@ -71,7 +71,7 @@ port jsUpdateHiveFull : { apiaryId : String, hiveId : String, fields : Value } -
 port jsLoadUliki : { apiaryId : String, deepLinkId : String } -> Cmd msg
 
 
-port jsCreateUlik : { apiaryId : String, name : String, hiveType : String, chambers : List (Value) } -> Cmd msg
+port jsCreateUlik : { apiaryId : String, name : String, hiveType : String, chambers : List (Value), chambersCount : Int } -> Cmd msg
 
 
 port jsUpdateUlik : { apiaryId : String, ulikId : String, field : String, value : String } -> Cmd msg
@@ -224,7 +224,7 @@ port jsDeletePublicProfile : { uid : String, slug : String } -> Cmd msg
 port jsRenderPublicMarkdown : String -> Cmd msg
 
 
-port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : List String, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, defaultUlikChambers : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, enableBreedingEvaluation : Bool, enableVarroaMonitoring : Bool, enablePollenTrapping : Bool, varroaThresholds : Value, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
+port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : Value, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, enableBreedingEvaluation : Bool, enableVarroaMonitoring : Bool, enablePollenTrapping : Bool, varroaThresholds : Value, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
 
 
 port jsFetchTrelloBoards : { apiKey : String, token : String } -> Cmd msg

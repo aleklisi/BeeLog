@@ -70,6 +70,7 @@ baseHive id name =    { id = id
     , lastWorkFrameCutDate = ""
     , breedingEvaluationEnabled = False
     , varroaMonitoringEnabled = False
+    , isActive = True
     }
 
 
@@ -88,7 +89,7 @@ baseUlik id name state =
     , nfcLink = ""
     , order = 0
     , history = []
-    , chambers = []
+    , chambers = [], chambersCount = 1
     }
 
 
@@ -197,6 +198,34 @@ suite =
                         , \_ -> Expect.equal (Just (TodoHive { apiaryId = "ap-1", hiveId = "h-noq", hiveName = "Ul 7" })) (Maybe.map .target (List.head items))
                         ]
                         ()
+            , test "nieaktywny ul bez matki nie generuje pozycji todo" <|
+                \_ ->
+                    let
+                        h0 = baseHive "h-off" "Ul Wyłączony"
+                        hive =
+                            { h0 | isActive = False
+                            , korpusy = [ { id = "k1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
+                            }
+                        items = Rules.todoItems { baseInput | hives = [ hive ] }
+                    in
+                    Expect.equal 0 (List.length items)
+
+            , test "ponownie aktywowany ul bez matki generuje pozycję todo" <|
+                \_ ->
+                    let
+                        h0 = baseHive "h-off" "Ul Wyłączony"
+                        hive =
+                            { h0 | isActive = True
+                            , korpusy = [ { id = "k1", hasQueen = False, hasExcluderAbove = False, hasFoilAbove = False, hasOpenEntrance = False } ]
+                            }
+                        items = Rules.todoItems { baseInput | hives = [ hive ] }
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal 1 (List.length items)
+                        , \_ -> Expect.equal (Just Critical) (Maybe.map .severity (List.head items))
+                        ]
+                        ()
+
             , test "overdue inspection > 30 days produces Warning with dueDate = lastNote + 30d; no notes skips rule" <|
                 \_ ->
                     let

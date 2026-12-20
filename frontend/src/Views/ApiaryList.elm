@@ -193,9 +193,9 @@ apiaryCardView t model apiary =
                     )
                 , div [ style "display" "flex", style "align-items" "center", style "gap" "8px" ]
                     [ span [ style "background" typeBadgeBg, style "color" "white", style "padding" "2px 8px", style "border-radius" "12px", style "font-size" "11px" ] [ text typeLabel ]
-                    , div [ class "ui-item-actions", stopPropagationOn "click" (Decode.succeed ( NoOp, True )) ]
-                        [ Ui.compactButton Ui.Destructive [ onClick (OpenDeleteApiaryModal apiary), title t.delete, attribute "aria-label" t.delete ] [ text "🗑️" ]
-                        ]
+                , div [ class "ui-item-actions", stopPropagationOn "click" (Decode.succeed ( NoOp, True )) ]
+                    [ Ui.compactButton Ui.Destructive [ onClick (OpenDeleteApiaryModal apiary), title t.delete, attribute "aria-label" t.delete ] [ text "🗑️" ]
+                    ]
                     ]
                 ]
             , if isTrutowisko then

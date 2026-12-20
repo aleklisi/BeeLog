@@ -568,10 +568,10 @@ updateSettings msg model =
 
         AddUlikType ut ->
             Just
-                (if String.trim ut /= "" && not (List.member (String.trim ut) model.ulikTypes) then
+                (if String.trim ut /= "" && not (List.any (\t -> t.name == String.trim ut) model.ulikTypes) then
                     let
                         updated =
-                            model.ulikTypes ++ [ String.trim ut ]
+                            model.ulikTypes ++ [ { name = String.trim ut, chambers = 1 } ]
 
                         newModel =
                             { model | ulikTypes = updated, newUlikTypeInput = "" }
@@ -594,7 +594,7 @@ updateSettings msg model =
             Just
                 (let
                     updated =
-                        List.filter (\x -> x /= ut) model.ulikTypes
+                        List.filter (\x -> x.name /= ut) model.ulikTypes
 
                     newModel =
                         { model | ulikTypes = updated }
@@ -722,21 +722,27 @@ updateSettings msg model =
                  ( newModel, cmd )
                 )
 
-        UpdateDefaultUlikChambers n ->
+        UpdateUlikTypeChambers typeName newChambers ->
             Just
                 (let
-                    val =
-                        if n < 1 then
-                            1
+                    clampedChambers =
+                        newChambers
+                            |> max 1
+                            |> min 4
 
-                        else if n > 4 then
-                            4
+                    updated =
+                        List.map
+                            (\ut ->
+                                if ut.name == typeName then
+                                    { ut | chambers = clampedChambers }
 
-                        else
-                            n
+                                else
+                                    ut
+                            )
+                            model.ulikTypes
 
                     newModel =
-                        { model | defaultUlikChambers = val }
+                        { model | ulikTypes = updated }
 
                     cmd =
                         case model.authState of

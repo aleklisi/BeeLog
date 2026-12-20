@@ -240,6 +240,7 @@ suite =
                             , chambers = [ { id = "c1", label = "Komora A", state = "bezmatek", queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, expectedHatchDate = "", expectedMatingDate = "", history = [] }
                                            , { id = "c2", label = "Komora B", state = "MatkaCzerwi", queen = { breedLine = "Carnica", hasOpalit = True, color = "czerwony", number = "7" }, expectedHatchDate = "", expectedMatingDate = "", history = [] }
                                            ]
+                            , chambersCount = 2
                             }
                         active = getActiveChamber Nothing ulik
                     in
@@ -265,6 +266,7 @@ suite =
                             , chambers = [ { id = "c1", label = "Komora A", state = "bezmatek", queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, expectedHatchDate = "", expectedMatingDate = "", history = [] }
                                            , { id = "c2", label = "Komora B", state = "MatkaCzerwi", queen = { breedLine = "Carnica", hasOpalit = True, color = "czerwony", number = "7" }, expectedHatchDate = "", expectedMatingDate = "", history = [] }
                                            ]
+                            , chambersCount = 2
                             }
                         active = getActiveChamber (Just "c2") ulik
                     in
@@ -291,6 +293,118 @@ suite =
                         ]
                         ()
         ]
+    , describe "chambers per type and per hive"
+        [ test "UpdateNewUlikHiveType updates newUlikTypeChambers from selected type" <|
+            \_ ->
+                let
+                    model =
+                        { baseModel
+                        | ulikTypes = [ { name = "Mini plus", chambers = 2 }, { name = "Apidea", chambers = 4 } ]
+                        , newUlikHiveType = "Mini plus"
+                        , newUlikTypeChambers = 2
+                        }
+
+                    ( updated, _ ) =
+                        case updateUlik (UpdateNewUlikHiveType "Apidea") model of
+                            Just result ->
+                                result
+
+                            Nothing ->
+                                ( model, Cmd.none )
+                in
+            Expect.all
+                [ \_ -> Expect.equal "Apidea" updated.newUlikHiveType
+                , \_ -> Expect.equal 4 updated.newUlikTypeChambers
+                ]
+                ()
+
+        , test "OpenNewUlikModal sets newUlikTypeChambers from first ulik type" <|
+            \_ ->
+                let
+                    model =
+                        { baseModel
+                        | ulikTypes = [ { name = "Mini plus", chambers = 3 }, { name = "Apidea", chambers = 1 } ]
+                        }
+
+                    ( updated, _ ) =
+                        case updateUlik OpenNewUlikModal model of
+                            Just result ->
+                                result
+
+                            Nothing ->
+                                ( model, Cmd.none )
+                in
+            Expect.all
+                [ \_ -> Expect.equal "Mini plus" updated.newUlikHiveType
+                , \_ -> Expect.equal 3 updated.newUlikTypeChambers
+                ]
+                ()
+
+        , test "SubmitCreateUlik clears modal and keeps name" <|
+            \_ ->
+                let
+                    model =
+                        { baseModel
+                        | showNewUlikModal = True
+                        , newUlikName = "Ulik test"
+                        , newUlikHiveType = "Apidea"
+                        , newUlikTypeChambers = 2
+                        , ulikTypes = [ { name = "Apidea", chambers = 2 } ]
+                        }
+
+                    ( updated, _ ) =
+                        case updateUlik (SubmitCreateUlik "apiary-1") model of
+                            Just result ->
+                                result
+
+                            Nothing ->
+                                ( model, Cmd.none )
+                in
+            Expect.all
+                [ \_ -> Expect.equal False updated.showNewUlikModal
+                , \_ -> Expect.equal Nothing updated.newUlikError
+                ]
+                ()
+
+        , test "UpdateUlikField chambersCount updates ulik chambersCount" <|
+            \_ ->
+                let
+                    ulik =
+                        { id = "u1"
+                        , apiaryId = "a1"
+                        , name = "Ulik 1"
+                        , hiveType = "Apidea"
+                        , hasQueen = False
+                        , queen = { breedLine = "", hasOpalit = False, color = "", number = "" }
+                        , state = "bezmatek"
+                        , expectedHatchDate = ""
+                        , expectedMatingDate = ""
+                        , queenIntroducedAt = Nothing
+                        , nfcLink = ""
+                        , order = 0
+                        , history = []
+                        , chambers = []
+                        , chambersCount = 1
+                        }
+
+                    model =
+                        { baseModel | uliki = [ ulik ] }
+
+                    ( updated, _ ) =
+                        case updateUlik (UpdateUlikField "a1" "u1" "chambersCount" "3") model of
+                            Just result ->
+                                result
+
+                            Nothing ->
+                                ( model, Cmd.none )
+                in
+            case List.head (List.filter (\u -> u.id == "u1") updated.uliki) of
+                Just u ->
+                    Expect.equal 3 u.chambersCount
+
+                Nothing ->
+                    Expect.fail "Ulik not found"
+        ]
     ]
 
 
@@ -309,7 +423,5 @@ sampleUlik stateStr hatchDate matingDate =
     , history = []
     , nfcLink = ""
     , order = 0
-    , chambers = []
+    , chambers = [], chambersCount = 1
     }
-
-

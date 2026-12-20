@@ -1,4 +1,4 @@
-.PHONY: elm_test e2e_test rules_test test_openspec test_all all_test build build-dev build-prod deploy deploy-dev deploy-prod check-deploy-env
+.PHONY: elm_test test_js e2e_test rules_test test_openspec test_all all_test build build-dev build-prod deploy deploy-dev deploy-prod check-deploy-env
 
 PLAYWRIGHT_ARGS ?=
 
@@ -20,6 +20,9 @@ endif
 elm_test:
 	npm run test:elm
 
+test_js:
+	node --test frontend/tests/js
+
 e2e_test:
 	npx playwright test $(PLAYWRIGHT_ARGS)
 
@@ -29,7 +32,7 @@ rules_test:
 test_openspec:
 	openspec validate --all --strict
 
-test_all: elm_test e2e_test test_openspec
+test_all: elm_test e2e_test test_openspec test_js
 
 all_test: test_all
 

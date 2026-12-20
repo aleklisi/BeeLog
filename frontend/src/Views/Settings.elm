@@ -571,8 +571,14 @@ settingsView t user model =
                                 (List.map
                                     (\ut ->
                                         li [ style "display" "flex", style "flex-wrap" "wrap", style "gap" "8px", style "justify-content" "space-between", style "align-items" "center", style "padding" "8px 12px", style "background" (if model.darkMode then "#2d2d2d" else "#f8f9fa"), style "border-radius" "4px" ]
-                                            [ span [ style "min-width" "0", style "overflow-wrap" "anywhere" ] [ text ut ]
-                                            , Ui.compactButton Ui.Destructive [ onClick (RemoveUlikType ut), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
+                                            [ div [ style "display" "flex", style "flex-direction" "column", style "gap" "4px", style "flex" "1" ]
+                                                [ span [ style "min-width" "0", style "overflow-wrap" "anywhere" ] [ text ut.name ]
+                                                , div [ style "display" "flex", style "gap" "6px", style "align-items" "center" ]
+                                                    [ span [] [ text (if t.isEnglish then "Chambers" else "Komory") ]
+                                                    , input [ type_ "number", Html.Attributes.min "1", Html.Attributes.max "4", value (String.fromInt ut.chambers), onInput (\val -> UpdateUlikTypeChambers ut.name (String.toInt val |> Maybe.withDefault 1)), class numericInputClass, style "width" "80px" ] []
+                                                    ]
+                                                ]
+                                            , Ui.compactButton Ui.Destructive [ onClick (RemoveUlikType ut.name), style "font-size" "14px", title t.remove, attribute "aria-label" t.remove ] [ text "❌" ]
                                             ]
                                     )
                                     model.ulikTypes
@@ -605,13 +611,6 @@ settingsView t user model =
                             [ settingHeader t.maxHistory t.maxHistoryHelp
                             , div [ style "display" "flex", style "gap" "10px", style "margin-bottom" "15px", style "margin-top" "10px" ]
                                 [ input [ type_ "number", Html.Attributes.min "10", Html.Attributes.max "60", value (String.fromInt model.maxUlikHistoryLimit), onInput UpdateMaxUlikHistoryLimitInput, class numericInputClass ] []
-                                ]
-                            ]
-                        , div []
-                            [ settingHeader t.defaultUlikChambers t.defaultUlikChambersHelp
-                            , div [ style "display" "flex", style "gap" "10px", style "margin-bottom" "15px", style "margin-top" "10px" ]
-                                [ select [ onInput (\val -> UpdateDefaultUlikChambers (String.toInt val |> Maybe.withDefault 1)), style "flex" "1", style "min-width" "140px" ]
-                                    (List.map (\n -> option [ value (String.fromInt n), selected (model.defaultUlikChambers == n) ] [ text (String.fromInt n) ]) [ 1, 2, 3, 4 ])
                                 ]
                             ]
                         ]

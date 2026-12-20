@@ -16,7 +16,7 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
     let currentDarkMode = localStorage.getItem('beelog_darkMode') === 'true';
     let currentLanguage = localStorage.getItem('beelog_language') === 'en' ? 'en' : 'pl';
     const defaultFrameTypes = ["Wielkopolska", "Wielkopolska 18", "Wielkopolska 1/2", "Warszawska zwykła", "MiniPlus", "Dadant"];
-    const defaultUlikTypes = ["Mini plus", "Odkład wielkopolski", "Apidea"];
+    const defaultUlikTypes = [{ name: "Mini plus", chambers: 1 }, { name: "Odkład wielkopolski", chambers: 1 }, { name: "Apidea", chambers: 1 }];
     const defaultBreedLines = ["car. Galicja", "cau. M", "cau. KP", "cau. Woźnica", "car. Słowenka"];
     const defaultHatchingToMatingDays = 12;
     const defaultMaxUlikHistoryLimit = 40;
@@ -98,8 +98,17 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
         const emailToSave = email || (auth.currentUser ? auth.currentUser.email : "");
         if (docSnap.exists()) {
             const data = docSnap.data();
+            const legacyUlikChambers = Number.isInteger(data.defaultUlikChambers) ? data.defaultUlikChambers : 1;
             if (data.frameTypes) frameTypesVal = data.frameTypes;
-            if (data.ulikTypes) ulikTypesVal = data.ulikTypes;
+            if (data.ulikTypes === undefined) {
+                ulikTypesVal = defaultUlikTypes.map(t => ({ ...t, chambers: legacyUlikChambers }));
+            } else if (Array.isArray(data.ulikTypes)) {
+                ulikTypesVal = data.ulikTypes.map(t => typeof t === 'string'
+                    ? { name: t, chambers: legacyUlikChambers }
+                    : { ...t, chambers: typeof t.chambers === 'number' ? t.chambers : legacyUlikChambers });
+            } else {
+                ulikTypesVal = defaultUlikTypes.map(t => ({ ...t, chambers: legacyUlikChambers }));
+            }
             if (data.breedLines) breedLinesVal = data.breedLines;
             if (data.hatchingToMatingDays !== undefined) hatchingToMatingDaysVal = data.hatchingToMatingDays;
             if (data.maxUlikHistoryLimit !== undefined) maxUlikHistoryLimitVal = data.maxUlikHistoryLimit;
@@ -159,7 +168,7 @@ app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikType
     }
     if (language !== undefined) localStorage.setItem('beelog_language', language === 'en' ? 'en' : 'pl');
     const defaultFrameTypes = ["Wielkopolska", "Wielkopolska 18", "Wielkopolska 1/2", "Warszawska zwykła", "MiniPlus", "Dadant"];
-    const defaultUlikTypes = ["Mini plus", "Odkład wielkopolski", "Apidea"];
+    const defaultUlikTypes = [{ name: "Mini plus", chambers: 1 }, { name: "Odkład wielkopolski", chambers: 1 }, { name: "Apidea", chambers: 1 }];
     const defaultBreedLines = ["car. Galicja", "cau. M", "cau. KP", "cau. Woźnica", "car. Słowenka"];
     const defaultHatchingToMatingDays = 12;
     const defaultMaxUlikHistoryLimit = 40;

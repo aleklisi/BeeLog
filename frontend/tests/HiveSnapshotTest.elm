@@ -36,6 +36,7 @@ testHive =
     , lastWorkFrameCutDate = ""
     , breedingEvaluationEnabled = False
     , varroaMonitoringEnabled = False
+    , isActive = True
     }
 
 
@@ -55,6 +56,7 @@ testUlik =
     , order = 1
     , history = []
     , chambers = [ { id = "chamber-0", label = "Komora A", state = "bezmatek", queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, expectedHatchDate = "", expectedMatingDate = "", history = [] } ]
+    , chambersCount = 1
     }
 
 

@@ -81,7 +81,9 @@ updateData msg model =
 
         LoadApiariesData uid ->
             Just
-                ( model, jsLoadApiaries uid )
+                ( model
+                , jsLoadApiaries uid
+                )
 
         LoadApiariesDetails ->
             Just
@@ -143,7 +145,6 @@ updateData msg model =
                                     , language = settings.language
                                     , hatchingToMatingDays = settings.hatchingToMatingDays
                                     , maxUlikHistoryLimit = settings.maxUlikHistoryLimit
-                                    , defaultUlikChambers = settings.defaultUlikChambers
                                     , enableTrutowiska = settings.enableTrutowiska
                                     , enablePasieczyskaTowarowe = settings.enablePasieczyskaTowarowe
                                     , enableQueenRearing = settings.enableQueenRearing
@@ -287,7 +288,7 @@ updateData msg model =
         ApiariesDecoded result ->
             Just
                 (case result of
-                    Ok list ->
+                    Ok apiaries ->
                         let
                             -- Payloads from the counters-based apiary list carry
                             -- empty child lists; preserve the cached children so
@@ -300,37 +301,44 @@ updateData msg model =
                                 else
                                     replacement
 
-                            apiariesWithGeneratedLinks =
+                            mergeApiaries current incoming =
                                 List.map
-                                    (\incoming ->
+                                    (\inc ->
                                         let
                                             existing =
-                                                model.apiaries
-                                                    |> List.filter (\a -> a.id == incoming.id)
+                                                current
+                                                    |> List.filter (\a -> a.id == inc.id)
                                                     |> List.head
                                         in
-                                        { incoming
-                                            | nfcLink = model.baseUrl ++ "#apiary/" ++ incoming.id
+                                        { inc
+                                            | nfcLink = model.baseUrl ++ "#apiary/" ++ inc.id
                                             , uliki =
                                                 case existing of
                                                     Just e ->
-                                                        keepOrReplace e.uliki incoming.uliki
+                                                        keepOrReplace e.uliki inc.uliki
 
                                                     Nothing ->
-                                                        incoming.uliki
+                                                        inc.uliki
                                             , hives =
                                                 case existing of
                                                     Just e ->
-                                                        keepOrReplace e.hives incoming.hives
+                                                        keepOrReplace e.hives inc.hives
 
                                                     Nothing ->
-                                                        incoming.hives
+                                                        inc.hives
                                         }
                                     )
-                                    list
+                                    incoming
+
+                            ownedWithLinks =
+                                mergeApiaries model.apiaries apiaries
 
                             loadedModel =
-                                refreshTodo { model | apiaries = apiariesWithGeneratedLinks, apiariesLoaded = True }
+                                refreshTodo
+                                    { model
+                                        | apiaries = ownedWithLinks
+                                        , apiariesLoaded = True
+                                    }
                         in
                         case model.pendingDeepLink of
                             Just (PendingApiary apiaryId) ->

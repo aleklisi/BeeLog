@@ -265,7 +265,7 @@ suite =
                 \() ->
                     let
                         json =
-                            "{\"frameTypes\": [\"Dadant\"], \"ulikTypes\": [\"Apidea\"], \"breedLines\": [\"car. Galicja\"], \"darkMode\": true, \"hatchingToMatingDays\": 15}"
+                            "{\"frameTypes\": [\"Dadant\"], \"ulikTypes\": [{\"name\": \"Apidea\", \"chambers\": 1}], \"breedLines\": [\"car. Galicja\"], \"darkMode\": true, \"hatchingToMatingDays\": 15}"
                     in
                     case Decode.decodeString decodeUserSettings json of
                         Ok settings ->
@@ -277,6 +277,32 @@ suite =
 
                         Err err ->
                             Expect.fail (Decode.errorToString err)
+            , describe "Strict ulik formats"
+            [ test "rejects legacy string ulikTypes" <|
+                \() ->
+                    case Decode.decodeString decodeUserSettings "{\"ulikTypes\": [\"Apidea\"]}" of
+                        Ok _ ->
+                            Expect.fail "Expected decoding of legacy string ulikTypes to fail"
+
+                        Err _ ->
+                            Expect.pass
+            , test "rejects uliks missing chambers" <|
+                \() ->
+                    case Decode.decodeString decodeUliki "[{\"id\": \"u1\", \"name\": \"U1\", \"history\": []}]" of
+                        Ok _ ->
+                            Expect.fail "Expected decoding of uliks without chambers to fail"
+
+                        Err _ ->
+                            Expect.pass
+            , test "rejects uliks missing chambersCount" <|
+                \() ->
+                    case Decode.decodeString decodeUliki "[{\"id\": \"u1\", \"name\": \"U1\", \"chambers\": []}]" of
+                        Ok _ ->
+                            Expect.fail "Expected decoding of uliks without chambersCount to fail"
+
+                        Err _ ->
+                            Expect.pass
+            ]
             , test "history limit input clamps values to the supported range" <|
                 \() ->
                     let
@@ -303,7 +329,7 @@ suite =
                 \() ->
                     let
                         json =
-                            "[{\"id\": \"u1\", \"name\": \"Ulik 1\", \"history\": [{\"timestamp\": \"2026-11-05\", \"prevState\": \"bezmatek\", \"state\": \"z_matecznikiem\", \"description\": \"Poddano matecznik\", \"breedLine\": \"\", \"expectedHatchDate\": \"\", \"expectedMatingDate\": \"\", \"hasOpalit\": false, \"color\": \"\", \"number\": \"\"}]}]"
+                            "[{\"id\": \"u1\", \"name\": \"Ulik 1\", \"chambers\": [{\"id\": \"c1\", \"label\": \"Komora A\", \"state\": \"bezmatek\", \"queen\": {\"breedLine\": \"\", \"hasOpalit\": false, \"color\": \"\", \"number\": \"\"}, \"expectedHatchDate\": \"\", \"expectedMatingDate\": \"\", \"history\": []}], \"chambersCount\": 1, \"history\": [{\"timestamp\": \"2026-11-05\", \"prevState\": \"bezmatek\", \"state\": \"z_matecznikiem\", \"description\": \"Poddano matecznik\", \"breedLine\": \"\", \"expectedHatchDate\": \"\", \"expectedMatingDate\": \"\", \"hasOpalit\": false, \"color\": \"\", \"number\": \"\"}]}]"
                     in
                     case Decode.decodeString decodeUliki json of
                         Ok uliki ->
@@ -330,7 +356,7 @@ suite =
                 \() ->
                     let
                         json =
-                            "[{\"id\": \"u1\", \"name\": \"U1\", \"queenIntroducedAt\": \"2026-05-01\"}, {\"id\": \"u2\", \"name\": \"U2\", \"queenIntroducedAt\": null}, {\"id\": \"u3\", \"name\": \"U3\", \"queenIntroducedAt\": \"\"}, {\"id\": \"u4\", \"name\": \"U4\"}]"
+                            "[{\"id\": \"u1\", \"name\": \"U1\", \"chambers\": [{\"id\": \"c1\", \"label\": \"Komora A\", \"state\": \"bezmatek\", \"queen\": {\"breedLine\": \"\", \"hasOpalit\": false, \"color\": \"\", \"number\": \"\"}, \"expectedHatchDate\": \"\", \"expectedMatingDate\": \"\", \"history\": []}], \"chambersCount\": 1, \"queenIntroducedAt\": \"2026-05-01\"}, {\"id\": \"u2\", \"name\": \"U2\", \"chambers\": [{\"id\": \"c2\", \"label\": \"Komora A\", \"state\": \"bezmatek\", \"queen\": {\"breedLine\": \"\", \"hasOpalit\": false, \"color\": \"\", \"number\": \"\"}, \"expectedHatchDate\": \"\", \"expectedMatingDate\": \"\", \"history\": []}], \"chambersCount\": 1, \"queenIntroducedAt\": null}, {\"id\": \"u3\", \"name\": \"U3\", \"chambers\": [{\"id\": \"c3\", \"label\": \"Komora A\", \"state\": \"bezmatek\", \"queen\": {\"breedLine\": \"\", \"hasOpalit\": false, \"color\": \"\", \"number\": \"\"}, \"expectedHatchDate\": \"\", \"expectedMatingDate\": \"\", \"history\": []}], \"chambersCount\": 1, \"queenIntroducedAt\": \"\"}, {\"id\": \"u4\", \"name\": \"U4\", \"chambers\": [{\"id\": \"c4\", \"label\": \"Komora A\", \"state\": \"bezmatek\", \"queen\": {\"breedLine\": \"\", \"hasOpalit\": false, \"color\": \"\", \"number\": \"\"}, \"expectedHatchDate\": \"\", \"expectedMatingDate\": \"\", \"history\": []}], \"chambersCount\": 1}]"
                     in
                     case Decode.decodeString decodeUliki json of
                         Ok uliki ->
@@ -1036,7 +1062,7 @@ sampleUlik =
     , nfcLink = ""
     , order = 0
     , history = []
-    , chambers = []
+    , chambers = [], chambersCount = 1
     }
 
 

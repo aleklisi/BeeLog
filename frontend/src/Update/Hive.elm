@@ -174,6 +174,9 @@ updateHive msg model =
                                 "varroaMonitoringEnabled" ->
                                     { h | varroaMonitoringEnabled = value == "true" }
 
+                                "isActive" ->
+                                    { h | isActive = value == "true" }
+
                                 "superFrameType" ->
                                     { h | superFrameType = value }
 

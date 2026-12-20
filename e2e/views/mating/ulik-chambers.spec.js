@@ -178,4 +178,73 @@ test.describe('Ulik Komory Weselne', { annotation: [{ type: 'openspec', descript
     await expect(page.locator('text=Aktualny stan: (UNC) Matka unasienniona')).toBeVisible();
   });
 
+  test('trutowisko — wiele komór pokazuje stan każdej komory na liście i w ustawieniach', async ({ page }) => {
+    await page.evaluate(() => {
+      const uliki = [{
+        id: 'chamber-list-states',
+        apiaryId: 'chamber-list-apiary',
+        name: 'Ulik Stanów Komór',
+        hiveType: 'Mini plus',
+        hasQueen: false,
+        queen: { breedLine: '', hasOpalit: false, color: '', number: '' },
+        state: 'bezmatek',
+        expectedHatchDate: '',
+        expectedMatingDate: '',
+        queenIntroducedAt: null,
+        nfcLink: '',
+        order: 0,
+        history: [],
+        chambers: [
+          { id: 'c-a', label: 'Komora A', state: 'bezmatek', queen: { breedLine: '', hasOpalit: false, color: '', number: '' }, expectedHatchDate: '2026-12-01', expectedMatingDate: '2026-12-15', history: [] },
+          { id: 'c-b', label: 'Komora B', state: 'MatkaCzerwi', queen: { breedLine: 'Carnica', hasOpalit: true, color: 'czerwony', number: '7' }, expectedHatchDate: '2027-01-10', expectedMatingDate: '2027-01-20', history: [] }
+        ]
+      }];
+      localStorage.setItem('__E2E_STATE__', JSON.stringify({
+        apiaries: [{
+          id: 'chamber-list-apiary',
+          name: 'Trutowisko Stanów Komór',
+          apiaryType: 'trutowisko',
+          adminId: 'e2e-test-uid',
+          order: 0,
+          uliki,
+          hives: []
+        }],
+        uliki: { 'chamber-list-apiary': uliki },
+        hives: {}, notes: {}
+      }));
+    });
+    await page.reload();
+    await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' }));
+
+    await openApiariesList(page);
+    await page.getByText('Trutowisko Stanów Komór').click();
+
+    const card = page.locator('[data-ulik-id="chamber-list-states"]');
+    await expect(card).toContainText('Komora A');
+    await expect(card).toContainText('Stan: (B) Bezmatek');
+    await expect(card).toContainText('Komora B');
+    await expect(card).toContainText('Stan: (UNC) Matka unasienniona');
+    await expect(card).toContainText('Wygryz.: 2026-12-01');
+    await expect(card).toContainText('Unasien.: 2026-12-15');
+    await expect(card).toContainText('Wygryz.: 2027-01-10');
+    await expect(card).toContainText('Unasien.: 2027-01-20');
+    await expect(card.locator('[data-testid="ulik-timeline"]')).toHaveCount(2);
+    await expect(card).toContainText('Matka: Brak matki');
+    await expect(card).toContainText('Matka: Opalit czerwony #7 (Carnica)');
+
+    await page.getByTestId('trutowisko-view-settings').click();
+    const row = page.locator('[data-ulik-id="chamber-list-states"]');
+    await expect(row).toContainText('Komora A');
+    await expect(row).toContainText('Stan: (B) Bezmatek');
+    await expect(row).toContainText('Komora B');
+    await expect(row).toContainText('Stan: (UNC) Matka unasienniona');
+    await expect(row).toContainText('Wygryz.: 2026-12-01');
+    await expect(row).toContainText('Unasien.: 2026-12-15');
+    await expect(row).toContainText('Wygryz.: 2027-01-10');
+    await expect(row).toContainText('Unasien.: 2027-01-20');
+    await expect(row.locator('[data-testid="ulik-timeline"]')).toHaveCount(2);
+    await expect(row).toContainText('Matka: Brak matki');
+    await expect(row).toContainText('Matka: Opalit czerwony #7 (Carnica)');
+  });
+
 });

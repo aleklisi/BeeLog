@@ -222,7 +222,7 @@ applyNavigation historyMode state model =
                 LoggedIn user ->
                     Cmd.batch
                         [ jsSetActiveView [ "apiaries" ]
-                        , jsLoadApiaries user.uid
+                        ,                         jsLoadApiaries user.uid
                         ]
 
                 LoggedOut ->

@@ -1,4 +1,4 @@
-module Views.UlikDetail exposing (ulikDetailView, statusBadge, statusColors, getActiveChamber)
+module Views.UlikDetail exposing (ulikDetailView, statusBadge, statusBadgeWithTestId, statusColors, getActiveChamber)
 
 import Html exposing (..)
 import Html.Attributes exposing (..)
@@ -38,8 +38,8 @@ statusColors state =
             ( "#16a085", "#ffffff" )
 
 
-statusBadge : (String -> String) -> UlikState -> Html Msg
-statusBadge localize state =
+statusBadgeWithTestId : String -> (String -> String) -> UlikState -> Html Msg
+statusBadgeWithTestId testId localize state =
     let
         ( background, foreground ) =
             statusColors state
@@ -52,9 +52,14 @@ statusBadge localize state =
         , style "color" foreground
         , style "font-weight" "700"
         , style "border" "2px solid currentColor"
-        , attribute "data-testid" "mating-hive-current-status"
+        , attribute "data-testid" testId
         ]
         [ text (localize (ulikStateLabel state)) ]
+
+
+statusBadge : (String -> String) -> UlikState -> Html Msg
+statusBadge localize state =
+    statusBadgeWithTestId "mating-hive-current-status" localize state
 
 
 ulikTimelineView : UlikDetailTranslations -> Model -> UlikWeselny -> Html Msg
@@ -231,7 +236,9 @@ ulikSettingsView t model ulik actualApiaryId headingColor inputBg inputColor inp
         , input [ type_ "text", value ulik.name, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "name" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
         , label [] [ text (t.localize "Typ ula:") ]
         , select [ onInput (\val -> UpdateUlikField actualApiaryId ulik.id "hiveType" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ]
-            (List.map (\ut -> option [ value ut, selected (ulik.hiveType == ut) ] [ text ut ]) model.ulikTypes)
+            (List.map (\ut -> option [ value ut.name, selected (ulik.hiveType == ut.name) ] [ text ut.name ]) model.ulikTypes)
+        , label [] [ text (t.localize "Liczba komór:") ]
+        , input [ type_ "number", Html.Attributes.min "1", Html.Attributes.max "4", value (String.fromInt ulik.chambersCount), onInput (\val -> UpdateUlikField actualApiaryId ulik.id "chambersCount" (String.toInt val |> Maybe.withDefault 1 |> String.fromInt)), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
         , label [] [ text (t.localize "Spodziewany termin wygryzienia:") ]
         , input [ type_ "date", value ulik.expectedHatchDate, onInput (\val -> UpdateUlikField actualApiaryId ulik.id "expectedHatchDate" val), style "width" "100%", style "padding" "10px", style "font-size" "16px", style "margin-bottom" "10px", style "background" inputBg, style "color" inputColor, style "border" inputBorder, style "box-sizing" "border-box" ] []
         , label [] [ text (t.localize "Spodziewany termin unasiennienia (+10 dni):") ]

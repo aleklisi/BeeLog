@@ -12,6 +12,16 @@ Pojedynczy ulik weselny reprezentuje obecnie jedną komórę z jedną matką do 
 - Nowe ustawienie w Ustawieniach → Trutowiska: liczba komór uлика weselnego (1-4, domyślnie 1), dodając kolejny typ uliku.
 - Widok listy ulików w trutowisku uwzględniający komory (podgląd komór lub wybór komory).
 
+## Decisions
+
+1. **Liczba komór (1–4, domyślnie 1):** każdy typ uliku w Ustawieniach → Trutowiska ma własną liczbę komór (1–4), a każdy ulik dziedziczy ją przy tworzeniu i edycji; nie ma osobnego globalnego ustawienia.
+2. **Jedna komora:** „Komora A" bez paska zakładek; przy 2–4 komorach zakładki A–D w widoku detali.
+3. **Niezależne stany:** każda komora ma własny stan, matkę, terminy wygryzienia/unasiennienia i historię; przełączanie zakładek w detalu jest stanem sesyjnym bez zapisu.
+4. **Model danych:** komory jako lista `chambers` w dokumencie ulika (`List Chamber`), z domyślną komorą „Komora A"; bez nowych kolekcji, dokumentów, indeksów ani modyfikacji `firestore.rules`; zapis przez istniejące ścieżki.
+5. **Zgodność wsteczna:** dokument bez `chambers` uzyskuje `chambersCount = length chambers`; brak obu pól pozostawia ich brak (nie tworzymy domyślnej komory).
+6. **Lista i ustawienia:** lista ulików w trutowisku oraz wiersz ustawień ulika renderują wszystkie komory inline z etykietami i niezależnym stanem/osią czasu; jedna komora — kompaktowy widok.
+7. **Migracja i legacy:** `jsLoadUserSettings` normalizuje stary format ustawień; `UlikType` ma pole `chambers`; usunięto globalne `defaultUlikChambers`.
+
 ## Capabilities
 
 ### New Capabilities

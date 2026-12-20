@@ -446,7 +446,11 @@ hiveRules english notesByHive currentEpoch currentDate apiaryDict hive =
                         }
                     )
     in
-    List.filterMap identity [ noQueenItem, frameTypeItem, inspectionItem, workFrameItem, pollenTrapItem, overdueStripsItems ] ++ todoNoteItems
+    if not hive.isActive then
+        []
+
+    else
+        List.filterMap identity [ noQueenItem, frameTypeItem, inspectionItem, workFrameItem, pollenTrapItem, overdueStripsItems ] ++ todoNoteItems
 
 
 todoNoteDescription : Bool -> Note -> String

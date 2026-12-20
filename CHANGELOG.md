@@ -1,5 +1,98 @@
 # Changelog
 
+## [2026-12-20] Jawna reguła listowania współdzielonych pasieczysk
+
+- Rozdzielono reguły Firestore `get` i `list`; reguła `list` bezpośrednio dopasowuje e-mail z tokena do `memberEmails`, aby zapytania `array-contains` mogły zostać autoryzowane.
+
+## [2026-12-20] Uproszczenie zapytania współdzielonych pasieczysk w analizach
+
+- Szczegóły do widoków analitycznych pobierają współdzielone pasieczyska jednym zapytaniem `array-contains`, a rozdzielają typy pasieczysk po stronie klienta.
+
+## [2026-12-20] Zapytania współdzielonych pasieczysk z e-mailem tokena
+
+- Zapytania listy współdzielonych pasieczysk używają teraz e-maila z tokena Firebase, zgodnego z wartością sprawdzaną przez reguły; log błędu zawiera też ID projektu i informację o zgodności e-maili.
+
+## [2026-12-20] Odczyt listy współdzielonych trutowisk
+
+- Reguła odczytu pasieczysk sprawdza członkostwo przez `memberEmails.hasAny([email])`, zgodnie z filtrem Firestore `array-contains` używanym do pobrania współdzielonych trutowisk.
+
+## [2026-12-20] Diagnostyka błędów ładowania współdzielonych pasieczysk
+
+- Błędy ładowania szczegółów pasieczysk zapisują teraz w konsoli etap operacji, kod Firebase i ID pasieczyska, aby wskazać odrzucany odczyt.
+
+## [2026-12-20] Dane współdzielonych pasieczysk w Zadaniach i Wydajności
+
+- Widoki „Zadania do zrobienia” i „Wydajność” uwzględniają współdzielone pasieczyska; reguły odczytu uli i notatek stosują tę samą kontrolę członkostwa co dokument pasieczyska, więc współpracownik dodany przez `memberEmails` nie traci dostępu do zawartości.
+
+## [2026-12-20] Współdzielenie pasieczy między użytkownikami (apiary-sharing-between-users)
+
+- Wdrożono współdzielenie pasieczy między użytkownikami: pole `memberEmails` i `memberRoles` na dokumencie pasieczyska, role owner/editor/viewer, reguły Firestore z jednym `get()` na operację, odkrywanie pasieczysk przez dwa zapytania `array-contains` (trutowiska/towarowe) z indeksem złożonym, sekcja „Udostępnij pasieczysko” w ustawieniach (dodawanie, zmiana roli, usuwanie dla właściciela; własna rola i opuszczenie dla współpracownika), czyszczenie przy usuwaniu konta.
+- Zaktualizowano `openspec/specs/firestore-access-control/spec.md`: Purpose i wymagania odzwierciedlają obsługę współpracowników.
+- Testy: `make elm_test` 637/637, `make rules_test` passed, `make e2e_test` apiary 16/16 (w tym 4 nowe testy sharing), `make test_openspec` 84/84.
+
+## [2026-12-19] Osobne zapytania i listy dla udostępnionych trutowisk i pasieczysk towarowych
+
+- Zaimplementowano osobne zapytania Firestore dla udostępnionych trutowisk (`apiaryType == "trutowisko"`) i udostępnionych pasieczysk towarowych (`apiaryType == "towarowe"`), każde z filtrem `array-contains` po `memberEmails` i `apiaryType`; dodano złożony indeks na `(memberEmails, array-contains) + (apiaryType, ascending)` w `firestore.indexes.json`.
+- Udostępnione trutowiska i pasieczyska towarowe renderowane na osobnych listach pod własnymi nagłówkami („Trutowiska udostępnione” i „Pasieczyska towarowe udostępnione”) z własnymi empty-state i plakietkami roli (`editor`/`viewer`); dodano pole `role` do modelu `Apiary`.
+- Zaktualizowano artefakty OpenSpec `apiary-sharing-between-users` (proposal, design, spec, tasks, notes) oraz lokalną kolejkę speców.
+
+## [2026-12-20] Synchronizacja i archiwizacja commercial-hive-harvest-statistics
+
+- Zsynchronizowano deltę `commercial-hive-harvest-statistics` do nowego głównego specu `openspec/specs/commercial-apiary-harvest-statistics/spec.md` (8 wymagań dodanych, `openspec validate --specs` 77/77).
+- Zarchiwizowano change do `openspec/changes/archive/2026-12-20-commercial-hive-harvest-statistics/`; zaktualizowano link w `README.md` i lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, nie commitowany).
+
+## [2026-12-20] Odświeżanie danych uli i ulików z Firestore przy powrocie na widok
+
+- `jsLoadHives` w `frontend/src/js/hives.mjs:89` oraz `jsLoadUliki` w `frontend/src/js/uliki.mjs:50` wywołują `subscribeChildList(..., true)` z `forceRefresh = true`, więc przy nawigacji z powrotem do `HiveListView`/`HiveDetailView`/`UlikListView`/`UlikDetailView` dane są zawsze pobierane na nowo z Firestore zamiast z lokalnego cache'u (dotąd subskrypcje były używane bez odświeżania i widoki pokazywały nieaktualny stan do odświeżenia strony).
+
+## [2026-12-20] Naprawa nieaktualnych danych po powrocie z widoku szczegółów
+
+- `syncApiaryContents` (`ModelSync.elm`) zawsze propaguje kanoniczne `model.hives`/`model.uliki` do denormalizowanej pamięci podręcznej `model.apiaries[].hives`/`.uliki`, więc zmiana zrobiona poza widokiem listy (np. przełącznik `isActive` w ustawieniach pasieczyska) nie zostaje utracona przy powrocie; `SubmitBulkPollenTrap` synchronizuje świeże ule do cache pasieczyska.
+
+## [2026-12-20] Trutowisko — stan każdej komory przy wielu komorach
+
+- Dla uliku z 2–4 komorami lista ulików i zakładka Ustawienia trutowiska grupują dane per komora: nagłówek „Komora A/B/…”, „Stan: …”, oś czasu komory (jak dotychczas) oraz „Matka: …” z opalitkiem, numerem i linią matki; przy jednej komorze zostaje poprzedni widok.
+- Dodano test E2E (`e2e/views/mating/ulik-chambers.spec.js`) sprawdzający listę i ustawienia. Testy: `make elm_test` 626/626, `make e2e_test` 254/254, `make test_openspec` 84/84, `make test_js` 4/4.
+
+## [2026-12-20] Test regresyjny mapowania ulików i sprzątanie starych danych
+
+- Wyodrębniono mapowanie dokumentów ulików do `frontend/src/js/ulikMapper.mjs` (`mapUlikData`/`mapUlikDoc`) i dodano testy jednostkowe (`make test_js`, 4/4): zachowanie `chambers`/`chambersCount`, fallback na długość listy oraz brak wymyślania komór dla starych dokumentów. `make test_all`/`make all_test` uruchamiają też te testy.
+- W projekcie dev `beelog-4ec14` sprawdzono i wyczyszczono stare uliki bez `chambers`/`chambersCount` (0 pozostało w 4 trutowiskach) oraz przeliczono ich liczniki na 0; backup przed zmianą w `/tmp/belog-trutowiska-backup-*.json`.
+- Wdrzano dev (`make deploy-dev`); bundle na `https://beelog-4ec14.web.app` (`index-D79lHDWj.js`) jest identyczny z lokalnym buildem. Testy: Elm 626/626, E2E 253/253, OpenSpec 84/84, JS 4/4.
+
+## [2026-12-20] Dezaktywacja ula w ustawieniach pasieczyska (isActive)
+
+- Zaimplementowano zmianę OpenSpec `dezaktywacja-ula-w-ustawieniach`: pole `isActive : Bool` w modelu `Hive` (`Types/Hive.elm`, domyślnie `true`, brak pola = aktywny), dekoder w `Types/Decoders.elm`, zapis przez istniejące porty `jsCreateHive`/`jsUpdateHive` (`frontend/src/js/hives.mjs`, `mapHiveDoc` w `apiaries.mjs`, `UpdateHiveField` w `Update/Hive.elm`), przełącznik „Aktywny" na końcu ustawień pasieczyska (`apiarySettingsView` w `Views/PasieczyskoTowarowe.elm`), pomijanie nieaktywnych uli w regułach todo (`Todo.HiveRules.hiveRules`), wizualne poszarzenie karty nieaktywnego ula (`hiveCardView`, opacity 0.6), tłumaczenia PL/EN (`I18n/CommercialHives.elm`); brak nowych kolekcji, indeksów ani zmian w `firestore.rules`, brak migracji danych.
+- Testy: `make elm_test` 626/626 (4 nowe: dekodowanie domyślne `true`/`false`, nieaktywny ul bez todo, ponowna aktywacja), 4 nowe testy E2E (`e2e/views/commercial/hive-activity.spec.js`: przełącznik widoczny, zapis `isActive=false` + poszarzona karta, ponowne aktywowanie, klikalność nieaktywnego ula), `make test_openspec` 84/84.
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, nie commitowany).
+
+## [2026-12-19] Naprawa komór ulików: tworzenie, synchronizacja i ścisłe dekodowanie
+
+- Naprawiono tworzenie ułika: `jsCreateUlik` (`frontend/src/js/uliki.mjs`) zapisuje teraz `chambers` i `chambersCount` (E2E i produkcja), więc nowy ulik z 1–4 komorami od razu pokazuje pasek zakładek.
+- Naprawiono zmianę liczby komór (np. 4 → 1): `UpdateUlikField` przebudowuje `chambers` i zapisuje oba pola przez `jsUpdateUlikFull` zamiast aktualizować tylko `chambersCount` (wcześniej reset do 1 / brak zakładek).
+- Naprawiono synchronizację aktywnej komory przy zmianach stanu/matki/dat oraz automatycznych przejściach (`ModelSync.evaluateModelUliki`, `Update.Ulik`): wcześniej aktualizowano tylko pola główne, więc karta szczegółów i To-Do pokazywały nieaktualny stan komory.
+- Ścisłe dekodery `decodeUlikType`/`decodeUliki` wymagają teraz `name` + `chambers` oraz `chambers` + `chambersCount`; usunięto kompatybilność ze starym stringiem `ulikTypes` i domyślnymi wartościami. Bez kompatybilności wstecznej — uliki ze starym układem danych są usuwane. Zaktualizowano domyślne ustawienia JS, fixture'y E2E/Elm i testy odrzucania starych danych.
+- Testy: `make elm_test` 622/622, `make e2e_test` 249/249, `make test_openspec` 84/84. Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, nie commitowany).
+
+## [2026-12-19] Nowy OpenSpec: dezaktywacja ula w ustawieniach pasieczyska
+
+- Utworzono nowy change OpenSpec `openspec/changes/dezaktywacja-ula-w-ustawieniach/` z kompletem artefaktów: `proposal.md`, `specs/aktywnosc-ula/spec.md`, `design.md`, `tasks.md`; walidacja `openspec validate --all --strict` przechodzi (84/84).
+- Zakres: pole `isActive : Bool` w modelu `Hive` (domyślnie `true`, brak pola = aktywny), przełącznik aktywności na końcu ustawień pasieczyska (zakładka Ustawienia), pomijanie nieaktywnych uli w regułach todo (`Todo.HiveRules`), wizualne poszarzenie karty nieaktywnego ula na liście (`hiveCardView`), brak nowych kolekcji ani reguł Firestore, tłumaczenia PL/EN.
+
+## [2026-12-19] Dokończono implementację commercial-hive-harvest-statistics
+
+- Utworzono brakujący moduł `frontend/src/Harvest/Aggregation.elm` z funkcjami czystymi: `dailyAggregate`, `cumulativeSum`, `seasonRange` oraz alias `harvestSeasonRange`; zadania 1.1 i 3.1 z `tasks.md`.
+- Oznaczono wszystkie zadania w `openspec/changes/commercial-hive-harvest-statistics/tasks.md` jako ukończone (wykres zbiorów, porty, i18n, testy Elm i E2E già zaimplementowane i zweryfikowane wcześniej: `make elm_test` 604/604, E2E 244/244, `make test_openspec` 82/82).
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, nie commitowany).
+
+## [2026-12-19] Zamknięcie zadań implementacyjnych ulik-weselny-detail-tabs
+
+- Oznaczono wszystkie 10 zadań w `openspec/changes/ulik-weselny-detail-tabs/tasks.md` jako ukończone; funkcja zaimplementowana i zweryfikowana (`make elm_test` 612/612, `make test_openspec` 83/83 w tym `change/ulik-weselny-detail-tabs`); `#TO_REVIEW` wcześniej usunięte ze specyfikacji, kolejka lokalna oznaczona jako zaimplementowane.
+
+## [2026-12-19] Naprawiono ostrzeżenie o rozmiarze chunka Vite
+
+- Zwiększono `build.chunkSizeWarningLimit` w `vite.config.mjs` z 600 kB do 1500 kB; główny chunka aplikacji Elm (720 kB) jest pojedynczym modułem, a chunki vendorowe są już optymalnie rozdzielone, więc ostrzeżenie było nieuzasadnione.
+
 ## [2026-12-19] Komory ulików weselnych (1-4 komory A-D jako zakładki)
 
 - Zaimplementowano zmianę OpenSpec `komory-ulikow-weselnych`: pojedynczy ulik weselny może mieć 1-4 komory (oznaczone A, B, C, D) jako zakładki w widoku jednego ula, każda z niezależnym stanem, matką do unasiennienia, terminem wygryzienia/unasiennienia i historią.
@@ -9,6 +102,21 @@
 - Zapis komór przez istniejące ścieżki (`jsCreateUlik` z polami `chambers`, `encodeUlikFields` z `Encode.list encodeChamber`), brak nowych kolekcji/indeksów/reguł Firestore.
 - Etykiety PL/EN: „Komora A/B/C/D", „Liczba komór uлика weselnego", „Domyślna liczba komór uлика weselnego" w `I18n.UlikDetail` i `I18n.Settings`.
 - Testy: `make elm_test` 612/612, `make test_openspec` 83/83.
+
+## [2026-12-19] Liczba komór per typ uлика i per ul (refaktoryzacja)
+
+- Refaktoryzowano liczbę komór ulika weselnego: usunięto globalne `defaultUlikChambers` z `UserSettings` i modelu.
+- Dodano typ `UlikType = { name, chambers }` i zmieniono `UserSettings.ulikTypes` z `List String` na `List UlikType` — każdy typ ma teraz własną liczbę komór (1-4) konfigurowalną w Ustawienia → Trutowiska.
+- Dodałem pole `chambersCount : Int` w `UlikWeselny` (per ul) i zapis w `encodeUlikFields` (`Hive.Snapshot.elm`), dekodowanie w `Types/Decoders.elm` i przekazanie do `jsCreateUlik` (`Ports.elm`).
+- Przy tworzeniu ulika liczba komór pochodzi z wybranego typu (`UpdateNewUlikHiveType` aktualizuje `newUlikTypeChambers`), a można ją nadpisać w modalu.
+- W ustawieniach ulika (`Views.UlikDetail.elm`) można zmienić liczbę komór (`UpdateUlikField "chambersCount"`).
+- Testy: `make elm_test` 619/612+7 nowych, `make test_openspec` 83/83.
+
+## [2026-12-19] Domyślna liczba komór uлика weselnego jako input number w Ustawieniach
+
+- Zmieniono pole „Domyślna liczba komór uлика weselnego" w Ustawienia → Trutowiska z `select` (1-4) na `input type="number"` (min 1, max 4), tak by wyglądał identycznie jak „Maksymalna liczba wydarzeń w historii ulika weselnego" (`maxUlikHistoryLimit`).
+- Zmieniono typ wiadomości w `Types.Core.elm`: `UpdateDefaultUlikChambers Int` → `UpdateDefaultUlikChambersInput String` z walidacją zakresu 1-4 w `Update/Settings.elm`.
+- Kompilacja Elm i testy 612/612 przechodzą.
 
 ## [2026-12-19] Zakładki widoku głównego i ustawień w karcie ulika weselnego
 
@@ -2055,3 +2163,7 @@
 - Zweryfikowano implementację zmiany `kolory-opalitkow-emotikony` w kodzie (i18n `Common.elm`/`HiveDetail.elm`, selektory w `HiveDetail.elm`/`UlikDetail.elm`/`Modals.elm`, `markingColorLabel` i formularz w `QueenRearingResources.elm`, `opalitText` w `Hive/Snapshot.elm`, testy `LanguageTest.elm` i asercje E2E); `make elm_test` 585/585, `make test_openspec` 81/81 (w tym `change/kolory-opalitkow-emotikony`).
 - Zsynchronizowano delta spec do nowego głównego specu `openspec/specs/kolory-opalitkow-emotikony/spec.md`; `openspec validate --specs` 72/72.
 - Zarchiwizowano zmianę do `openspec/changes/archive/2026-12-18-kolory-opalitkow-emotikony/`; zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, zmiana lokalna).
+
+## [2026-12-20] Wycofanie udostępniania pasieczysk
+
+- Usunięto współdzielenie pasieczysk z UI, klienta, reguł Firestore, testów i dokumentacji; dostęp do pasieczysk jest wyłącznie właścicielski. `make elm_test` (626/626) i `make e2e_test` (254/254) przechodzą.

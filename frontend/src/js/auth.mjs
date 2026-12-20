@@ -1,6 +1,6 @@
-import { app as firebaseApp, auth, db, googleClientId, getAnalytics, isSupported, logEvent, setAnalyticsCollectionEnabled, setUserProperties, signOut, deleteUser, collection, doc, getDoc, updateDoc, deleteDoc, deleteField, query, where, getDocs } from '../../../src/firebase.js';
+import { app as firebaseApp, auth, db, googleClientId, getAnalytics, isSupported, logEvent, setAnalyticsCollectionEnabled, setUserProperties, signOut, deleteUser, collection, doc, getDoc, updateDoc, deleteDoc, deleteField, query, where, getDocs, runTransaction } from '../../../src/firebase.js';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithCredential } from 'firebase/auth';
-import { getE2EState } from './e2eState.mjs';
+import { getE2EState, saveE2EState } from './e2eState.mjs';
 import { releaseAllSubscriptions } from './subscriptions.mjs';
 import { resetQueenRearingState } from './queenRearing.mjs';
 
@@ -297,13 +297,29 @@ app.ports.jsDeleteAccount.subscribe(async (confirmation) => {
             });
             return;
         }
-            const state = getE2EState();
-            const deletingUid = auth.currentUser?.uid || '';
-            const slug = state.publicProfileSlugs?.[deletingUid];
-            state.publicProfiles = (state.publicProfiles || []).filter(profile => profile.slug !== slug);
-            if (state.publicProfileSlugs) delete state.publicProfileSlugs[deletingUid];
-            localStorage.setItem('__E2E_STATE__', JSON.stringify(state));
+        const state = getE2EState();
+        const current = window.__E2E_CURRENT_USER__ || null;
+        const deletingUid = current?.uid || auth.currentUser?.uid || '';
+        const slug = state.publicProfileSlugs?.[deletingUid];
+        state.publicProfiles = (state.publicProfiles || []).filter(profile => profile.slug !== slug);
+        if (state.publicProfileSlugs) delete state.publicProfileSlugs[deletingUid];
+        if (deletingUid) {
+            state.apiaries = (state.apiaries || []).filter(apiary => {
+                if (deletingUid && apiary.adminId === deletingUid) return false;
+                return true;
+            });
+            if (state.hives && deletingUid) {
+                Object.keys(state.hives).forEach(apiaryId => {
+                    if (!state.apiaries.some(apiary => apiary.id === apiaryId)) delete state.hives[apiaryId];
+                });
+            }
+        }
+        if ((state.apiaries || []).length === 0) {
             localStorage.removeItem('__E2E_STATE__');
+        } else {
+            saveE2EState(state);
+        }
+        window.__E2E_CURRENT_USER__ = null;
         app.ports.accountDeletionResult.send({ success: true, error: '' });
         return;
     }
@@ -337,6 +353,7 @@ app.ports.jsDeleteAccount.subscribe(async (confirmation) => {
             }
             await deleteDoc(apiary.ref);
         }
+
 
         for (const name of ['breederQueens', 'starterColonies', 'finisherColonies', 'breedingFrames', 'rearingBatches']) {
             await removeCollection(query(collection(db, name), where('userId', '==', uid)));

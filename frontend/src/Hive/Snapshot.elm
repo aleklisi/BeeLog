@@ -111,6 +111,7 @@ encodeUlikFields u =
           )
         , ( "history", Encode.list encodeUlikHistoryEntry u.history )
         , ( "chambers", Encode.list encodeChamber u.chambers )
+        , ( "chambersCount", Encode.int u.chambersCount )
         ]
 
 

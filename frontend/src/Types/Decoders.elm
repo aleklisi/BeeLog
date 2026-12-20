@@ -136,6 +136,7 @@ decodeHives =
             |> andMap (Decode.field "lastWorkFrameCutDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             |> andMap (decodeBoolField "breedingEvaluationEnabled" False)
             |> andMap (decodeBoolField "varroaMonitoringEnabled" False)
+            |> andMap (decodeBoolField "isActive" True)
         )
 
 decodeUlikHistoryEntry : Decode.Decoder UlikHistoryEntry
@@ -163,6 +164,12 @@ decodeChamber =
         |> andMap (Decode.field "expectedHatchDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
         |> andMap (Decode.field "expectedMatingDate" Decode.string |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
         |> andMap (Decode.field "history" (Decode.list decodeUlikHistoryEntry) |> Decode.maybe |> Decode.map (Maybe.withDefault []))
+
+decodeUlikType : Decode.Decoder Types.Core.UlikType
+decodeUlikType =
+    Decode.succeed Types.Core.UlikType
+        |> andMap (Decode.field "name" Decode.string)
+        |> andMap (Decode.field "chambers" Decode.int)
 
 decodeOptionalDate : String -> Decode.Decoder (Maybe String)
 decodeOptionalDate fieldName =
@@ -197,7 +204,8 @@ decodeUliki =
             |> andMap (Decode.oneOf [ Decode.field "nfcLink" Decode.string, Decode.field "nfcTagId" Decode.string ] |> Decode.maybe |> Decode.map (Maybe.withDefault ""))
             |> andMap (Decode.field "order" Decode.int |> Decode.maybe |> Decode.map (Maybe.withDefault 0))
             |> andMap (Decode.field "history" (Decode.list decodeUlikHistoryEntry) |> Decode.maybe |> Decode.map (Maybe.withDefault []))
-            |> andMap (Decode.field "chambers" (Decode.list decodeChamber) |> Decode.maybe |> Decode.map (Maybe.withDefault []))
+            |> andMap (Decode.field "chambers" (Decode.list decodeChamber))
+            |> andMap (Decode.field "chambersCount" Decode.int)
         )
 
 decodeApiaries : Decode.Decoder (List Apiary)
@@ -362,12 +370,11 @@ decodeUserSettings : Decode.Decoder UserSettings
 decodeUserSettings =
     Decode.succeed UserSettings
         |> andMap (Decode.field "frameTypes" (Decode.list Decode.string))
-        |> andMap (optionalSetting "ulikTypes" (Decode.list Decode.string) [ "Mini plus", "Odkład wielkopolski", "Apidea" ])
+        |> andMap (optionalSetting "ulikTypes" (Decode.list decodeUlikType) [ { name = "Mini plus", chambers = 1 }, { name = "Odkład wielkopolski", chambers = 1 }, { name = "Apidea", chambers = 1 } ])
         |> andMap (optionalSetting "breedLines" (Decode.list Decode.string) [ "car. Galicja", "cau. M", "cau. KP", "cau. Woźnica", "car. Słowenka" ])
         |> andMap (optionalSetting "darkMode" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
         |> andMap (optionalSetting "hatchingToMatingDays" Decode.int 12)
         |> andMap (optionalSetting "maxUlikHistoryLimit" Decode.int 40)
-        |> andMap (optionalSetting "defaultUlikChambers" Decode.int 1)
         |> andMap (optionalSetting "enableTrutowiska" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) True)
         |> andMap (optionalSetting "enablePasieczyskaTowarowe" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) True)
         |> andMap (optionalSetting "enableQueenRearing" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)

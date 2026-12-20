@@ -59,6 +59,7 @@ type alias UlikWeselny =
     , order : Int
     , history : List UlikHistoryEntry
     , chambers : List Chamber
+    , chambersCount : Int
     }
 
 

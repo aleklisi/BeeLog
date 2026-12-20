@@ -34,6 +34,7 @@ hive id apiaryId trap since =
     , lastWorkFrameCutDate = ""
     , breedingEvaluationEnabled = False
     , varroaMonitoringEnabled = False
+    , isActive = True
     }
 
 

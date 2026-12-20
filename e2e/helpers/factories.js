@@ -59,6 +59,8 @@ function ulik(overrides = {}) {
     nfcLink: '',
     order: 0,
     history: [],
+    chambers: [{ id: 'c-1', label: 'Komora A', state: 'bezmatek', queen: { breedLine: '', hasOpalit: false, color: '', number: '' }, expectedHatchDate: '', expectedMatingDate: '', history: [] }],
+    chambersCount: 1,
     ...overrides
   };
 }
@@ -80,7 +82,7 @@ function note(overrides = {}) {
 function userSettings(overrides = {}) {
   return {
     frameTypes: ['Wielkopolska'],
-    ulikTypes: ['Mini plus'],
+    ulikTypes: [{ name: 'Mini plus', chambers: 1 }],
     breedLines: [],
     darkMode: false,
     language: 'pl',

@@ -90,7 +90,11 @@ toggleCommercialSubView apiaryId subView model =
                 ( { model | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }, Cmd.none )
 
         CHSubViewSettings ->
-            case List.head (List.filter (\a -> a.id == apiaryId) model.apiaries) of
+            let
+                findApiary id =
+                    List.head (List.filter (\a -> a.id == id) model.apiaries)
+            in
+            case findApiary apiaryId of
                 Just apiary ->
                     if draftMatches then
                         ( { model | commercialHiveSubView = subView }, Cmd.none )

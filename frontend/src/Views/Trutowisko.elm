@@ -11,7 +11,7 @@ import Types.User exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Dict exposing (Dict)
-import Views.UlikDetail exposing (statusBadge, ulikDetailView)
+import Views.UlikDetail exposing (statusBadge, statusBadgeWithTestId, ulikDetailView)
 import I18n.ApiaryList exposing (ApiaryListTranslations)
 import I18n.MatingApiary exposing (MatingApiaryTranslations)
 import Ui.Components as Ui
@@ -298,7 +298,7 @@ ulikTimelineView t model ulik =
                     d30Pct = toPct d30Days
                     nowPct = toPct nowDays
                 in
-                div [ style "margin-top" "10px", style "font-size" "12px" ]
+                div [ style "margin-top" "10px", style "font-size" "12px", attribute "data-testid" "ulik-timeline" ]
                     [ div [ style "display" "flex", style "align-items" "center", style "gap" "6px", style "font-weight" "bold", style "margin-bottom" "3px", style "color" (if model.darkMode then "#ccc" else "#555") ]
                         [ text (t.localize "Oś czasu cyklu matki:")
                         , node "details"
@@ -365,6 +365,84 @@ timelineLegendRow t color description =
         , span [] [ text (t.localize description) ]
         ]
 
+chamberLabel : Int -> Chamber -> String
+chamberLabel index c =
+    if String.trim c.label == "" then
+        case index of
+            0 ->
+                "Komora A"
+
+            1 ->
+                "Komora B"
+
+            2 ->
+                "Komora C"
+
+            _ ->
+                "Komora D"
+
+    else
+        c.label
+
+
+chamberQueenText : MatingApiaryTranslations -> UlikQueen -> String
+chamberQueenText t queen =
+    let
+        hasQueenInfo =
+            queen.breedLine /= "" || queen.hasOpalit || queen.color /= "" || queen.number /= ""
+    in
+    if not hasQueenInfo then
+        t.localize "Brak matki"
+    else
+        (if queen.hasOpalit then
+            t.localize "Opalit " ++ t.localize queen.color ++ " #" ++ queen.number
+         else
+            t.localize "Bez opalitka"
+        )
+        ++ (if queen.breedLine /= "" then " (" ++ queen.breedLine ++ ")" else "")
+
+
+ulikChamberGroup : MatingApiaryTranslations -> Model -> UlikWeselny -> Int -> Chamber -> Html Msg
+ulikChamberGroup t model ulik index c =
+    let
+        textColor =
+            if model.darkMode then "#e0e0e0" else "#333"
+
+        headingColor =
+            if model.darkMode then "#ffffff" else "#2c3e50"
+
+        borderColor =
+            if model.darkMode then "#333" else "#eee"
+
+        cardBg =
+            if model.darkMode then "#17231b" else "#f0fdf4"
+
+        chamberUliz =
+            { ulik | expectedHatchDate = c.expectedHatchDate, expectedMatingDate = c.expectedMatingDate, queen = c.queen }
+    in
+    div [ style "margin" "0", style "padding" "10px", style "border" ("1px solid " ++ borderColor), style "border-radius" "6px", style "background" cardBg ]
+        [ h4 [ style "margin" "0 0 6px 0", style "font-size" "15px", style "color" headingColor ] [ text (chamberLabel index c) ]
+        , p [ style "margin" "0", style "font-size" "14px", style "color" textColor ]
+            [ text (t.localize "Stan: ")
+            , statusBadgeWithTestId
+                ("mating-hive-chamber-state-" ++ String.fromInt index)
+                t.localize
+                (getUlikState { ulik | state = c.state, queen = c.queen })
+            ]
+        , ulikTimelineView t model chamberUliz
+        , p [ style "margin" "6px 0 0 0", style "font-size" "14px", style "color" textColor ]
+            [ text (t.localize "Matka: " ++ chamberQueenText t c.queen) ]
+        ]
+
+
+ulikSingleStateView : String -> MatingApiaryTranslations -> UlikWeselny -> Html Msg
+ulikSingleStateView textColor t ulik =
+    p [ style "margin" "5px 0", style "font-size" "14px", style "color" textColor ]
+        [ text (t.localize "Stan: ")
+        , statusBadge t.localize (getUlikState ulik)
+        ]
+
+
 ulikCardView : MatingApiaryTranslations -> String -> Model -> UlikWeselny -> Html Msg
 ulikCardView t apiaryId model ulik =
     let
@@ -420,13 +498,16 @@ ulikCardView t apiaryId model ulik =
                    )
             )
         , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.localize "Typ ula: " ++ t.localize ulik.hiveType) ]
-        , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ]
-            [ text (t.localize "Stan: ")
-            , statusBadge t.localize (getUlikState ulik)
-            ]
-        , div [ style "margin-top" "10px", style "font-size" "12px", style "background" metaBg, style "padding" "6px", style "border-radius" "4px", style "color" textColor ]
-            [ text (t.localize "Matka: " ++ (if ulik.hasQueen then (if ulik.queen.hasOpalit then t.localize "Opalit " ++ t.localize ulik.queen.color ++ " #" ++ ulik.queen.number else t.localize "Bez opalitka") ++ (if ulik.queen.breedLine /= "" then " (" ++ ulik.queen.breedLine ++ ")" else "") else t.localize "Brak matki")) ]
-        , ulikTimelineView t model ulik
+        , if List.length ulik.chambers > 1 then
+            div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
+                (List.indexedMap (ulikChamberGroup t model ulik) ulik.chambers)
+          else
+            div []
+                [ ulikSingleStateView textColor t ulik
+                , div [ style "margin-top" "10px", style "font-size" "12px", style "background" metaBg, style "padding" "6px", style "border-radius" "4px", style "color" textColor ]
+                    [ text (t.localize "Matka: " ++ (if ulik.hasQueen then (if ulik.queen.hasOpalit then t.localize "Opalit " ++ t.localize ulik.queen.color ++ " #" ++ ulik.queen.number else t.localize "Bez opalitka") ++ (if ulik.queen.breedLine /= "" then " (" ++ ulik.queen.breedLine ++ ")" else "") else t.localize "Brak matki")) ]
+                , ulikTimelineView t model ulik
+                ]
         ]
 
 
@@ -759,12 +840,16 @@ matingUlikSettingsRow t apiaryId model ulik =
         headingColor = if model.darkMode then "#ffffff" else "#2c3e50"
         metaBg = if model.darkMode then "#2d2d2d" else "#f1f2f6"
     in
-    div [ class ("ui-card ui-card-interactive"), attribute "data-testid" "mating-hive-settings-row", style "background" cardBg, style "border-radius" "6px", style "padding" "12px", style "margin-bottom" "8px" ]
+    div [ class ("ui-card ui-card-interactive"), attribute "data-testid" "mating-hive-settings-row", attribute "data-ulik-id" ulik.id, style "background" cardBg, style "border-radius" "6px", style "padding" "12px", style "margin-bottom" "8px" ]
         [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "gap" "8px" ]
             [ h3 [ style "margin" "0", style "color" headingColor, style "flex" "1", style "min-width" "0" ] [ text ulik.name ]
             , div [ style "display" "flex", style "gap" "6px" ]
                 [ Ui.compactButton Ui.Secondary [ onClick (OpenRenameUlikModal apiaryId ulik), title t.edit, attribute "aria-label" t.edit ] [ text "✏️" ]
                 ]
             ]
-        , p [ style "margin" "5px 0", style "font-size" "14px", style "color" (if model.darkMode then "#b0b0b0" else "#555") ] [ text (t.localize "Stan: ") , statusBadge t.localize (getUlikState ulik) ]
+        , if List.length ulik.chambers > 1 then
+            div [ style "display" "flex", style "flex-direction" "column", style "gap" "10px" ]
+                (List.indexedMap (ulikChamberGroup t model ulik) ulik.chambers)
+          else
+            ulikSingleStateView textColor t ulik
         ]

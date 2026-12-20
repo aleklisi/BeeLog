@@ -235,7 +235,10 @@ updateApiary msg model =
                                 List.map
                                     (\a ->
                                         if a.id == apiaryId then
-                                            { a | pollenTrappingEnabled = enabled }
+                                            { a
+                                            | pollenTrappingEnabled = enabled
+                                            , hives = List.filter (\h -> h.apiaryId == apiaryId) updatedHives
+                                            }
 
                                         else
                                             a

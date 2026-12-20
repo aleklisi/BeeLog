@@ -369,8 +369,10 @@ hiveCardView t apiaryId model hive =
                 |> Maybe.withDefault False
         stripsOverdue =
             not (List.isEmpty (VarroaTreatmentForm.overdueStripsTreatments model.currentDate hiveNotes))
+        cardOpacity = if hive.isActive then "1" else "0.6"
     in
     div [ class ("ui-card ui-card-interactive" ++ (if isDragging then " ui-card-dragging" else ""))
+        , style "opacity" cardOpacity
         , draggable "true"
         , on "dragstart" (Decode.succeed (StartOrderDrag CommercialHives apiaryId hive.id))
         , preventDefaultOn "dragover" (Decode.succeed ( OrderDragOver CommercialHives apiaryId hive.id, True ))
@@ -568,6 +570,35 @@ apiarySettingsView t info model =
                            )
                     )
                 , if model.webNfcSupported then text "" else p [ style "font-size" "13px", style "color" textColor ] [ text (t.localize "Ta przeglądarka nie obsługuje Web NFC. Link możesz skopiować ręcznie.") ]
+                , div [ style "margin-top" "16px", style "padding-top" "12px", style "border-top" "1px solid", style "border-color" (if model.darkMode then "#444" else "#ddd") ]
+                    [ h3 [ style "color" headingColor, style "margin" "0 0 10px 0" ] [ text (t.localize "Aktywność uli") ]
+                    , p [ style "font-size" "13px", style "color" textColor, style "margin-bottom" "10px" ] [ text (t.localize "Nieaktywne ule nie generują zadań w todo i są poszarzone na liście.") ]
+                    , div []
+                        (List.map
+                            (\hive ->
+                                label
+                                    [ class "flex min-h-11 items-center gap-3 font-semibold"
+                                    , style "display" "flex"
+                                    , style "margin-bottom" "6px"
+                                    , style "cursor" "pointer"
+                                    ]
+                                    [ input
+                                        [ type_ "checkbox"
+                                        , checked hive.isActive
+                                        , onCheck (\enabled -> UpdateHiveField apiary.id hive.id "isActive" (if enabled then "true" else "false"))
+                                        , attribute "data-testid" ("hive-active-toggle-" ++ hive.id)
+                                        , attribute "aria-label" hive.name
+                                        , style "width" "20px"
+                                        , style "height" "20px"
+                                        , style "flex-shrink" "0"
+                                        ]
+                                        []
+                                    , text hive.name
+                                    ]
+                            )
+                            (List.filter (\h -> h.apiaryId == apiary.id) model.hives)
+                        )
+                    ]
                 , Ui.formActions
                     [ Ui.actionButton Ui.Secondary [ onClick CloseEditApiaryModal ] [ text (t.localize "Anuluj") ]
                     , Ui.actionButton Ui.Save [ onClick SubmitUpdateApiary ] [ text (t.localize "Zapisz") ]
@@ -577,7 +608,6 @@ apiarySettingsView t info model =
         Nothing ->
             div [ style "padding" "32px 16px", style "text-align" "center" ]
                 [ p [ style "font-size" "15px", style "color" textColor ] [ text (t.localize "Brak danych pasieczyska.") ] ]
-
 
 harvestView : CommercialHivesTranslations -> { apiaryId : String, apiaryName : String } -> Model -> Html Msg
 harvestView t info model =

@@ -92,7 +92,7 @@ baseMatingApiary =
           , nfcLink = ""
           , order = 0
           , history = []
-          , chambers = []
+          , chambers = [], chambersCount = 1
           }
         ]
     , hives = []
@@ -822,7 +822,7 @@ suite =
                     let
                         model = openMatingSettings baseMatingModel
                         afterOpen =
-                            applyMsg (OpenRenameUlikModal "apiary-2" (List.head baseMatingApiary.uliki |> Maybe.withDefault { id = "", apiaryId = "", name = "", hiveType = "", hasQueen = False, queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, state = "", expectedHatchDate = "", expectedMatingDate = "", queenIntroducedAt = Nothing, nfcLink = "", order = 0, history = [], chambers = [] })) model
+                            applyMsg (OpenRenameUlikModal "apiary-2" (List.head baseMatingApiary.uliki |> Maybe.withDefault { id = "", apiaryId = "", name = "", hiveType = "", hasQueen = False, queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, state = "", expectedHatchDate = "", expectedMatingDate = "", queenIntroducedAt = Nothing, nfcLink = "", order = 0, history = [], chambers = [], chambersCount = 1 })) model
                         afterCancel =
                             applyMsg CloseRenameUlikModal afterOpen
                     in
@@ -973,6 +973,60 @@ suite =
                                             buttonQuery
                                                 |> Query.has [ Selector.class "min-h-11", Selector.attribute (Attr.attribute "role" "tab") ]
                                         )
-                            ]
             ]
         ]
+    , describe "ulik types with chambers"
+        [ test "UpdateUlikTypeChambers changes chambers for a ulik type" <|
+            \_ ->
+                let
+                    model =
+                        { baseModel
+                        | ulikTypes = [ { name = "Mini plus", chambers = 1 }, { name = "Apidea", chambers = 2 } ]
+                        }
+
+                    updated =
+                        applyMsg (UpdateUlikTypeChambers "Apidea" 4) model
+            in
+            Expect.all
+                [ \_ -> Expect.equal 4 (List.head (List.filter (\t -> t.name == "Apidea") updated.ulikTypes) |> Maybe.withDefault { name = "", chambers = 0 }).chambers
+                , \_ -> Expect.equal 1 (List.head (List.filter (\t -> t.name == "Mini plus") updated.ulikTypes) |> Maybe.withDefault { name = "", chambers = 0 }).chambers
+                ]
+                ()
+
+        , test "AddUlikType creates type with 1 chamber" <|
+            \_ ->
+                let
+                    model =
+                        { baseModel
+                        | ulikTypes = [ { name = "Mini plus", chambers = 1 } ]
+                        , newUlikTypeInput = "Apidea"
+                        }
+
+                    updated =
+                        applyMsg (AddUlikType model.newUlikTypeInput) model
+            in
+            Expect.all
+                [ \_ -> Expect.equal 2 (List.length updated.ulikTypes)
+                , \_ -> Expect.equal 1 (List.head (List.filter (\t -> t.name == "Apidea") updated.ulikTypes) |> Maybe.withDefault { name = "", chambers = 0 }).chambers
+                ]
+                ()
+
+        , test "RemoveUlikType removes type by name" <|
+            \_ ->
+                let
+                    model =
+                        { baseModel
+                        | ulikTypes = [ { name = "Mini plus", chambers = 1 }, { name = "Apidea", chambers = 2 } ]
+                        }
+
+                    updated =
+                        applyMsg (RemoveUlikType "Apidea") model
+            in
+            Expect.all
+                [ \_ -> Expect.equal 1 (List.length updated.ulikTypes)
+                , \_ -> Expect.equal Nothing (List.head (List.filter (\t -> t.name == "Apidea") updated.ulikTypes))
+                ]
+                ()
+        ]
+    ]
+

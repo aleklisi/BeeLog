@@ -86,7 +86,7 @@ app.ports.jsLoadHives.subscribe(async ({ apiaryId, deepLinkId }) => {
             }
         }
         resetChildListPage("hives", targetApiaryId);
-        subscribeChildList("hives", targetApiaryId);
+        subscribeChildList("hives", targetApiaryId, true);
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -168,7 +168,8 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             varroaMonitoringEnabled: false,
             workFrameEnabledAt: "",
             lastWorkFrameSection: 0,
-            lastWorkFrameCutDate: ""
+            lastWorkFrameCutDate: "",
+            isActive: true
         });
         saveE2EState(state);
         const page = e2ePageFor(`hives:${apiaryId}`, state.hives[apiaryId]);
@@ -205,7 +206,8 @@ app.ports.jsCreateHive.subscribe(async ({ apiaryId, name, hiveType, frameType, b
             varroaMonitoringEnabled: false,
             workFrameEnabledAt: "",
             lastWorkFrameSection: 0,
-            lastWorkFrameCutDate: ""
+            lastWorkFrameCutDate: "",
+            isActive: true
         }));
         const key = `hives:${apiaryId}`;
         const pending = pendingCreatedChildren.get(key) || new Map();
@@ -254,7 +256,7 @@ app.ports.jsUpdateHive.subscribe(async ({ apiaryId, hiveId, field, value }) => {
     if (['broodFrameCount', 'maxBroodFrames', 'superCount', 'superFrameCount', 'maxSuperFrames', 'lastWorkFrameSection'].includes(field)) {
         parsedVal = parseInt(value, 10);
         if (isNaN(parsedVal)) parsedVal = value;
-    } else if (field === 'hasSuper' || field === 'usesWorkFrame' || field === 'breedingEvaluationEnabled' || field === 'varroaMonitoringEnabled') {
+    } else if (field === 'hasSuper' || field === 'usesWorkFrame' || field === 'breedingEvaluationEnabled' || field === 'varroaMonitoringEnabled' || field === 'isActive') {
         parsedVal = value === true || value === 'true';
     }
     if (window.__E2E__) {

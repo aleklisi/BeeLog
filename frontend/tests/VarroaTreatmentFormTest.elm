@@ -64,6 +64,7 @@ baseHive =
     , lastWorkFrameCutDate = ""
     , breedingEvaluationEnabled = False
     , varroaMonitoringEnabled = False
+    , isActive = True
     }
 
 

@@ -38,7 +38,7 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    chunkSizeWarningLimit: 600,
+    chunkSizeWarningLimit: 1500,
     rolldownOptions: {
       input: 'frontend/index.html',
       output: {

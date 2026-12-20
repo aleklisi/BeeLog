@@ -45,4 +45,5 @@ type alias Hive =
     , lastWorkFrameCutDate : String
     , breedingEvaluationEnabled : Bool
     , varroaMonitoringEnabled : Bool
+    , isActive : Bool
     }

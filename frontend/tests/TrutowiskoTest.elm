@@ -24,7 +24,7 @@ makeUlik name state expectedHatchDate expectedMatingDate =
     , nfcLink = ""
     , order = 0
     , history = []
-    , chambers = []
+    , chambers = [], chambersCount = 1
     }
 
 

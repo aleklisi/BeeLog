@@ -3,6 +3,7 @@ module Update.Ulik exposing (updateUlik)
 import Analytics exposing (..)
 import Hive.Snapshot exposing (..)
 import I18n exposing (translationsFor)
+import Json.Encode as Encode
 import ModelSync exposing (..)
 import Navigation exposing (NavigationHistoryMode(..), applyNavigation)
 import Ports exposing (..)
@@ -12,6 +13,39 @@ import Types.Language exposing (..)
 import Types.Helpers exposing (..)
 import Types.TrutowskZapotrzebowanie
 import Types.Ulik exposing (..)
+
+
+isMirroredUlikField : String -> Bool
+isMirroredUlikField field =
+    field == "expectedHatchDate"
+        || field == "expectedMatingDate"
+        || field == "hasQueen"
+        || field == "state"
+        || String.startsWith "queen." field
+
+
+resolveActiveChamberId : Model -> List Chamber -> Maybe String
+resolveActiveChamberId model chambers =
+    let
+        requested =
+            model.activeUlikChamber
+                |> Maybe.withDefault (List.head chambers |> Maybe.map .id |> Maybe.withDefault "")
+    in
+    if List.any (\c -> c.id == requested) chambers then
+        Just requested
+
+    else
+        List.head chambers |> Maybe.map .id
+
+
+syncActiveChamber : Model -> UlikWeselny -> UlikWeselny
+syncActiveChamber model u =
+    let
+        activeId =
+            resolveActiveChamberId model u.chambers
+                |> Maybe.withDefault ""
+    in
+    { u | chambers = List.map (\c -> if c.id == activeId then { c | state = u.state, queen = u.queen, expectedHatchDate = u.expectedHatchDate, expectedMatingDate = u.expectedMatingDate, history = u.history } else c) u.chambers }
 
 
 updateUlik : Msg -> Model -> Maybe ( Model, Cmd Msg )
@@ -33,7 +67,24 @@ updateUlik msg model =
 
         OpenNewUlikModal ->
             Just
-                ( { model | showNewUlikModal = True, newUlikName = "", newUlikError = Nothing, newUlikHiveType = Maybe.withDefault "Mini plus" (List.head model.ulikTypes) }, Cmd.none )
+                (let
+                    defaultType =
+                        case List.head model.ulikTypes of
+                            Just ut ->
+                                ut.name
+
+                            Nothing ->
+                                ""
+
+                    defaultChambers =
+                        case List.head model.ulikTypes of
+                            Just ut ->
+                                ut.chambers
+
+                            Nothing ->
+                                1
+                in
+                { model | showNewUlikModal = True, newUlikName = "", newUlikError = Nothing, newUlikHiveType = defaultType, newUlikTypeChambers = defaultChambers |> max 1 |> min 4 }, Cmd.none )
 
         CloseNewUlikModal ->
             Just
@@ -45,11 +96,20 @@ updateUlik msg model =
 
         UpdateNewUlikHiveType ht ->
             Just
-                ( { model | newUlikHiveType = ht }, Cmd.none )
+                (let
+                    chambers =
+                        case List.head (List.filter (\ut -> ut.name == ht) model.ulikTypes) of
+                            Just ut ->
+                                ut.chambers
+
+                            Nothing ->
+                                1
+                in
+                { model | newUlikHiveType = ht, newUlikTypeChambers = chambers |> max 1 |> min 4 }, Cmd.none )
 
         UpdateNewUlikChambers n ->
             Just
-                ( { model | newUlikChambers = n }, Cmd.none )
+                ( { model | newUlikTypeChambers = n |> max 1 |> min 4 }, Cmd.none )
 
         SubmitCreateUlik apiaryId ->
             Just
@@ -59,7 +119,7 @@ updateUlik msg model =
                 else
                     ( { model | showNewUlikModal = False, newUlikError = Nothing }
                     , Cmd.batch
-                        [ jsCreateUlik { apiaryId = apiaryId, name = model.newUlikName, hiveType = model.newUlikHiveType, chambers = List.map encodeChamber (defaultChambers model.newUlikChambers) }
+                        [ jsCreateUlik { apiaryId = apiaryId, name = model.newUlikName, hiveType = model.newUlikHiveType, chambers = List.map encodeChamber (defaultChambers (model.newUlikTypeChambers |> max 1 |> min 4)), chambersCount = model.newUlikTypeChambers |> max 1 |> min 4 }
                         , trackFeatureUsedCmd "mating_hives" "create_mating_hive"
                         ]
                     )
@@ -83,6 +143,31 @@ updateUlik msg model =
 
                                     else if field == "hiveType" then
                                         { u | hiveType = value }
+
+                                    else if field == "chambersCount" then
+                                        let
+                                            newCount =
+                                                String.toInt value
+                                                    |> Maybe.withDefault 1
+                                                    |> max 1
+                                                    |> min 4
+
+                                            oldChambers =
+                                                u.chambers
+
+                                            newChambers =
+                                                List.indexedMap
+                                                    (\i _ ->
+                                                        if i < List.length oldChambers then
+                                                            List.head (List.drop i oldChambers)
+                                                                |> Maybe.withDefault (defaultChamber i)
+
+                                                        else
+                                                            defaultChamber i
+                                                    )
+                                                    (List.range 0 (newCount - 1))
+                                        in
+                                        syncActiveChamber model { u | chambersCount = newCount, chambers = newChambers }
 
                                     else if field == "hasQueen" then
                                         { u | hasQueen = String.toLower value == "true" }
@@ -113,6 +198,9 @@ updateUlik msg model =
                                         in
                                         { u | queen = newQ }
 
+                                    else if field == "state" then
+                                        { u | state = value }
+
                                     else
                                         u
 
@@ -121,18 +209,75 @@ updateUlik msg model =
                             )
                             model.uliki
 
-                    cmds =
-                        if field == "expectedHatchDate" then
-                            [ jsUpdateUlik { apiaryId = apiaryId, ulikId = ulikId, field = "expectedHatchDate", value = value }
-                            , jsUpdateUlik { apiaryId = apiaryId, ulikId = ulikId, field = "expectedMatingDate", value = addDaysToDateString model.hatchingToMatingDays value }
-                            ]
+                    targetUlik =
+                        List.head (List.filter (\u -> u.id == ulikId) updatedUliki)
+
+                    syncedTarget =
+                        Maybe.map (syncActiveChamber model) targetUlik
+
+                    syncedUliki =
+                        if isMirroredUlikField field then
+                            List.map
+                                (\u ->
+                                    if u.id == ulikId then
+                                        Maybe.withDefault u syncedTarget
+
+                                    else
+                                        u
+                                )
+                                updatedUliki
 
                         else
-                            [ jsUpdateUlik { apiaryId = apiaryId, ulikId = ulikId, field = field, value = value }
-                            ]
+                            updatedUliki
+
+                    activeAfterCount =
+                        case targetUlik of
+                            Just u -> resolveActiveChamberId model u.chambers |> Maybe.withDefault ""
+                            Nothing -> ""
+
+                    cmds =
+                        if field == "chambersCount" then
+                            case targetUlik of
+                                Just u ->
+                                    [ jsUpdateUlikFull
+                                        { apiaryId = apiaryId
+                                        , ulikId = ulikId
+                                        , fields =
+                                            Encode.object
+                                                [ ( "chambersCount", Encode.int u.chambersCount )
+                                                , ( "chambers", Encode.list encodeChamber u.chambers )
+                                                ]
+                                        }
+                                    ]
+
+                                Nothing ->
+                                    []
+
+                        else if isMirroredUlikField field then
+                            case syncedTarget of
+                                Just u ->
+                                    [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields u } ]
+
+                                Nothing ->
+                                    []
+
+                        else
+                            [ jsUpdateUlik { apiaryId = apiaryId, ulikId = ulikId, field = field, value = value } ]
 
                     updatedModel =
-                        { model | uliki = updatedUliki, apiaries = syncApiaryContents { model | uliki = updatedUliki }, performanceCacheKey = "" }
+                        { model
+                            | uliki = syncedUliki
+                            , apiaries = syncApiaryContents { model | uliki = syncedUliki }
+                            , activeUlikChamber =
+                                if field == "chambersCount" then
+                                    if String.isEmpty activeAfterCount then
+                                        model.activeUlikChamber
+                                    else
+                                        Just activeAfterCount
+                                else
+                                    model.activeUlikChamber
+                            , performanceCacheKey = ""
+                        }
                  in
                  let
                     ( evaluatedModel, autoCmd ) =
@@ -221,6 +366,7 @@ updateUlik msg model =
 
                         updatedUliki =
                             List.map updateOne model.uliki
+                                |> List.map (\u -> if u.id == ulikId then syncActiveChamber model u else u)
 
                         maybeUpdated =
                             List.head (List.filter (\u -> u.id == ulikId) updatedUliki)
@@ -515,20 +661,23 @@ updateUlik msg model =
                                     , history = List.take model.maxUlikHistoryLimit (historyEntry :: u.history)
                                 }
 
+                            updatedUlikWithChamber =
+                                syncActiveChamber model updatedUlik
+
                             updatedUliki =
                                 List.map
                                     (\x ->
                                         if x.id == ulikId then
-                                            updatedUlik
+                                            updatedUlikWithChamber
 
                                         else
                                             x
                                     )
                                     model.uliki
                         in
-                        ( refreshTodo { model | uliki = updatedUliki, apiaries = applyUlikStateDelta apiaryId u.state updatedUlik.state (syncApiaryContents { model | uliki = updatedUliki }), performanceCacheKey = "", activeUlikModal = Nothing }
+                        ( refreshTodo { model | uliki = updatedUliki, apiaries = applyUlikStateDelta apiaryId u.state updatedUlikWithChamber.state (syncApiaryContents { model | uliki = updatedUliki }), performanceCacheKey = "", activeUlikModal = Nothing }
                         , Cmd.batch
-                            [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlik }
+                            [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlikWithChamber }
                             , trackFeatureUsedCmd "mating_hives" "update_queen_status"
                             ]
                         )
@@ -556,20 +705,23 @@ updateUlik msg model =
                             ( updatedUlik, _ ) =
                                 applyUlikTransition timestamp model.maxUlikHistoryLimit newState u
 
+                            updatedUlikWithChamber =
+                                syncActiveChamber model updatedUlik
+
                             updatedUliki =
                                 List.map
                                     (\x ->
                                         if x.id == ulikId then
-                                            updatedUlik
+                                            updatedUlikWithChamber
 
                                         else
                                             x
                                     )
                                     model.uliki
                         in
-                        ( refreshTodo { model | uliki = updatedUliki, apiaries = applyUlikStateDelta apiaryId u.state updatedUlik.state (syncApiaryContents { model | uliki = updatedUliki }), performanceCacheKey = "" }
+                        ( refreshTodo { model | uliki = updatedUliki, apiaries = applyUlikStateDelta apiaryId u.state updatedUlikWithChamber.state (syncApiaryContents { model | uliki = updatedUliki }), performanceCacheKey = "" }
                         , Cmd.batch
-                            [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlik }
+                            [ jsUpdateUlikFull { apiaryId = apiaryId, ulikId = ulikId, fields = encodeUlikFields updatedUlikWithChamber }
                             , trackFeatureUsedCmd "mating_hives" "update_queen_status"
                             ]
                         )

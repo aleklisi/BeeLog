@@ -40,14 +40,18 @@ type OrderCollection
     | CommercialHives
     | MatingHives
 
+type alias UlikType =
+    { name : String
+    , chambers : Int
+    }
+
 type alias UserSettings =
     { frameTypes : List String
-    , ulikTypes : List String
+    , ulikTypes : List UlikType
     , breedLines : List String
     , darkMode : Bool
     , hatchingToMatingDays : Int
     , maxUlikHistoryLimit : Int
-    , defaultUlikChambers : Int
     , enableTrutowiska : Bool
     , enablePasieczyskaTowarowe : Bool
     , enableQueenRearing : Bool
@@ -246,8 +250,7 @@ type alias Model =
     , newUlikName : String
     , newUlikError : Maybe String
     , newUlikHiveType : String
-    , newUlikChambers : Int
-    , defaultUlikChambers : Int
+    , newUlikTypeChambers : Int
     , newNoteText : String
     , noteTagFilter : Maybe String
     , noteTagPickerNoteId : Maybe String
@@ -274,7 +277,7 @@ type alias Model =
     , ulikActionRequiredOnly : Bool
     , frameTypes : List String
     , newFrameTypeInput : String
-    , ulikTypes : List String
+    , ulikTypes : List UlikType
     , newUlikTypeInput : String
     , breedLines : List String
     , newBreedLineInput : String
@@ -663,7 +666,7 @@ type Msg
     | RemoveBreedLine String
     | UpdateHatchingToMatingDaysInput String
     | UpdateMaxUlikHistoryLimitInput String
-    | UpdateDefaultUlikChambers Int
+    | UpdateUlikTypeChambers String Int
     | HivesDecoded (Result String (List Hive))
     | OpenNewHiveModal
     | CloseNewHiveModal

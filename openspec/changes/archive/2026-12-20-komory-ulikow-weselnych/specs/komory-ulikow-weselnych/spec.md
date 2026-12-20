@@ -17,12 +17,17 @@ System SHALL traktować ulik weselny jako jedną komorę domyślnie, nazywaną �
 
 ### Requirement: Konfigurowalna liczba komór w Ustawieniach → Trutowiska
 
-System SHALL udostępniać w Ustawieniach → Trutowiska ustawienie liczby komór uлика weselnego (1, 2, 3 lub 4, domyślnie 1) jako nowy typ uliku.
+System SHALL udostępniać w Ustawieniach → Trutowiska osobną liczbę komór (1, 2, 3 lub 4, domyślnie 1) dla każdego typu uliku weselnego, a także umożliwiać wybór liczby komór przy tworzeniu i edycji ulika; nowe uliki dziedziczą liczbę komór z wybranego typu.
 
-#### Scenario: Ustawienie liczby komór
+#### Scenario: Ustawienie liczby komór dla typu
 - **GIVEN** użytkownik jest w Ustawieniach → Trutowiska
-- **WHEN** wybiera liczbę komór uлика weselnego np. 3
-- **THEN** zapisywane jest ustawienie i nowe uliki weselne tego typu mają 3 komory (A, B, C)
+- **WHEN** ustawia liczbę komór dla wybranego typu uliku weselnego, np. 3
+- **THEN** ustawienie jest zapamiętane dla tego typu, a nowe uliki tego typu mają 3 komory (A, B, C)
+
+#### Scenario: Domyślna jedna komora
+- **GIVEN** typ uliku ma domyślną liczbę komór 1
+- **WHEN** użytkownik tworzy nowy ulik tego typu
+- **THEN** ulik ma jedną komorę „Komora A" bez paska zakładek
 
 ### Requirement: Komory oznaczone A, B, C, D
 
@@ -62,6 +67,25 @@ System SHALL wyświetlać wszystkie komory jednego ula weselnego w jednym widoku
 - **GIVEN** ulik weselny ma 3 komory (A, B, C)
 - **WHEN** użytkownik klika zakładkę „Komora B"
 - **THEN** widok zmienia się na komorę B, zachowując kontekst jednego ula
+
+### Requirement: Widok listy ulików w trutowisku z komorami
+
+System SHALL wyświetlać w liście ulików w trutowisku wszystkie komory ulika weselnego, z etykietą komory i niezależnym stanem oraz osią czasu każdej komory; przy jednej komorze renderuje się kompaktowy widok jednokomorowy „Komora A" bez paska zakładek. Ten sam podgląd komór jest używany w wierszu ustawień ulika w edycji trutowiska.
+
+#### Scenario: Lista ulika z wieloma komorami
+- **GIVEN** ulik weselny w trutowisku ma 3 komory (A, B, C)
+- **WHEN** użytkownik otwiera listę ulików trutowiska
+- **THEN** widoczne są trzy grupy komór z etykietami „Komora A", „Komora B", „Komora C" i osobnym stanem oraz osią czasu dla każdej komory
+
+#### Scenario: Lista ulika z jedną komorą
+- **GIVEN** ulik weselny ma jedną komorę
+- **WHEN** użytkownik otwiera listę ulików trutowiska
+- **THEN** widoczny jest kompaktowy widok jednokomorowy z etykietą „Komora A" i bez paska zakładek
+
+#### Scenario: Wiersz ustawień ulika
+- **GIVEN** ulik weselny ma 2 komory
+- **WHEN** użytkownik otwiera edycję trutowiska
+- **THEN** wiersz ulika pokazuje obie komory z etykietami i niezależnym stanem
 
 ### Requirement: Brak nowych kolekcji i reguł
 

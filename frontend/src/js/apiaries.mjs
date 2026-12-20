@@ -1,9 +1,18 @@
-import { db, collection, doc, setDoc, updateDoc, deleteDoc, writeBatch, query, where, orderBy, getDocs, onSnapshot, Timestamp } from '../../../src/firebase.js';
+import { auth, db, app as firebaseApp, collection, doc, setDoc, updateDoc, deleteDoc, writeBatch, query, where, orderBy, getDocs, onSnapshot, Timestamp } from '../../../src/firebase.js';
 import { summaryFromDocument, hasSummaryCounters, emptySummary } from '../firestore/apiaryCounters.mjs';
 import { getE2EState, saveE2EState } from './e2eState.mjs';
 import { applyPendingChildWrites, beginListLoad, currentUid, finishListLoad, includePendingCreatedChildren, legacyLoadTestMode, releaseSubscription, subscribe, trackReads, trackWrite } from './subscriptions.mjs';
+import { mapUlikDoc } from './ulikMapper.mjs';
+export { mapUlikDoc };
 
 let app;
+
+let latestOwned = [];
+const e2eIdentity = { uid: '' };
+
+function publishApiaries() {
+    app.ports.apiariesReceived.send(latestOwned);
+}
 
 let activeOrderDrag = null;
 let activeOrderTarget = null;
@@ -17,25 +26,6 @@ const orderDropTarget = (card, clientY) => {
         after: cards[cards.length - 1] === card || clientY >= bounds.top + bounds.height / 2
     };
 };
-
-export function mapUlikDoc(docSnap, apiaryId, baseUrl) {
-    const data = docSnap.data();
-    return {
-        id: docSnap.id,
-        apiaryId: apiaryId,
-        name: data.name || "",
-        hiveType: data.hiveType || "Mini plus",
-        hasQueen: !!data.hasQueen,
-        queen: data.queen || { breedLine: "", hasOpalit: false, color: "", number: "" },
-        state: data.state || "bezmatek",
-        expectedHatchDate: data.expectedHatchDate || "",
-        expectedMatingDate: data.expectedMatingDate || "",
-        queenIntroducedAt: data.queenIntroducedAt || null,
-        nfcLink: data.nfcLink || data.nfcTagId || (baseUrl + '#ulik/' + apiaryId + '/' + docSnap.id),
-        order: data.order !== undefined ? data.order : 0,
-        history: data.history || []
-    };
-}
 
 export function mapHiveDoc(docSnap, apiaryId, baseUrl) {
     const data = docSnap.data();
@@ -65,7 +55,8 @@ export function mapHiveDoc(docSnap, apiaryId, baseUrl) {
         lastWorkFrameSection: data.lastWorkFrameSection !== undefined ? data.lastWorkFrameSection : 0,
         lastWorkFrameCutDate: data.lastWorkFrameCutDate || "",
         breedingEvaluationEnabled: data.breedingEvaluationEnabled === true || data.breedingEvaluationEnabled === 'true',
-        varroaMonitoringEnabled: data.varroaMonitoringEnabled === true || data.varroaMonitoringEnabled === 'true'
+        varroaMonitoringEnabled: data.varroaMonitoringEnabled === true || data.varroaMonitoringEnabled === 'true',
+        isActive: data.isActive !== false
     };
 }
 
@@ -166,6 +157,18 @@ async function apiariesFromSnapshot(snapshot) {
     return apiaries;
 }
 
+function e2eFindApiary(state, apiaryId) {
+    return (state.apiaries || []).find(apiary => apiary.id === apiaryId);
+}
+
+function sendE2EApiaries(state) {
+    latestOwned = (state.apiaries || [])
+        .filter(a => a.adminId === e2eIdentity.uid)
+        .map(a => ({ ...a, uliki: a.uliki || state.uliki?.[a.id] || [], hives: a.hives || state.hives?.[a.id] || [] }))
+        .sort((a, b) => (a.order || 0) - (b.order || 0));
+    publishApiaries();
+}
+
 export function register(ctx) {
     app = ctx.app;
 document.addEventListener('dragstart', event => {
@@ -226,29 +229,26 @@ document.addEventListener('dragend', () => {
 }, true);
 
 app.ports.jsLoadApiaries.subscribe(async (uid) => {
+    e2eIdentity.uid = uid;
     if (window.__E2E__) {
-        const state = getE2EState();
-        const apiaries = (state.apiaries || [])
-            .map(a => {
-                let uliki = a.uliki || (state.uliki && state.uliki[a.id]) || [];
-                let hives = a.hives || (state.hives && state.hives[a.id]) || [];
-                return { ...a, uliki: uliki, hives: hives };
-            })
-            .sort((a, b) => (a.order || 0) - (b.order || 0));
-        app.ports.apiariesReceived.send(apiaries);
+        window.__E2E_CURRENT_USER__ = { uid };
+        sendE2EApiaries(getE2EState());
         return;
     }
     try {
-        const q = query(collection(db, "pasieczyska"), where("adminId", "==", uid), orderBy("order"));
-        subscribe("apiaries", handler => onSnapshot(q, async (snapshot) => {
+        latestOwned = [];
+
+        const ownedQ = query(collection(db, "pasieczyska"), where("adminId", "==", uid), orderBy("order"));
+        subscribe("apiaries", handler => onSnapshot(ownedQ, async (snapshot) => {
             const load = beginListLoad("apiaries");
-            const apiaries = await apiariesFromSnapshot(snapshot);
-            finishListLoad(load, apiaries.length);
-            app.ports.apiariesReceived.send(apiaries);
+            latestOwned = await apiariesFromSnapshot(snapshot);
+            finishListLoad(load, latestOwned.length);
+            publishApiaries();
         }, (error) => {
             console.error("Apiaries listener error", error);
             releaseSubscription("apiaries");
         }));
+
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -258,22 +258,42 @@ app.ports.jsLoadApiaries.subscribe(async (uid) => {
 // never by the apiary list. The port is intentionally opt-in.
 app.ports.jsLoadApiariesDetails.subscribe(async () => {
     if (window.__E2E__) return;
+    let stage = "start";
     try {
-        const uid = currentUid();
+        stage = "auth";
+        const user = auth.currentUser;
+        const uid = currentUid() || user?.uid || "";
         if (!uid) return;
-        const apiariesSnap = await getDocs(query(collection(db, "pasieczyska"), where("adminId", "==", uid), orderBy("order")));
-        trackReads(apiariesSnap.size);
         const baseUrl = window.location.href.split('#')[0];
-        const apiaries = await Promise.all(apiariesSnap.docs.map(async (docSnap) => {
+        stage = "query owned apiaries";
+        const ownedSnap = await getDocs(query(collection(db, "pasieczyska"), where("adminId", "==", uid), orderBy("order")));
+        trackReads(ownedSnap.size);
+        const owned = await Promise.all(ownedSnap.docs.map(async (docSnap) => {
             const data = docSnap.data();
             const apiaryType = data.apiaryType || "towarowe";
-            const children = await fetchChildrenForApiary(docSnap.id, apiaryType, baseUrl);
+            let children;
+            try {
+                children = await fetchChildrenForApiary(docSnap.id, apiaryType, baseUrl);
+            } catch (error) {
+                error.apiaryLoadStage = `load owned apiary children (${docSnap.id})`;
+                throw error;
+            }
             const summary = hasSummaryCounters(data) ? summaryFromDocument(data) : summarizeChildren(apiaryType, children.uliki, children.hives);
             return apiarySummaryPayload(docSnap.id, data, summary, children.uliki, children.hives, baseUrl);
         }));
-        apiaries.sort((a, b) => a.order - b.order);
-        app.ports.apiariesReceived.send(apiaries);
+        owned.sort((a, b) => a.order - b.order);
+
+
+        latestOwned = owned;
+        publishApiaries();
     } catch (error) {
+        console.error("Failed to load apiary details", {
+            stage: error.apiaryLoadStage || stage,
+            code: error.code || "unknown",
+            message: error.message,
+            firebaseProjectId: firebaseApp.options.projectId,
+            error
+        });
         app.ports.operationError.send(error.message);
     }
 });
@@ -285,7 +305,7 @@ app.ports.jsSaveApiaryOrders.subscribe(async (apiaries) => {
         const orderMap = new Map(apiaries.map(a => [a.id, a.order]));
         state.apiaries = state.apiaries.map(apiary => ({
             ...apiary,
-            order: orderMap.has(apiary.id) ? orderMap.get(apiary.id) : apiary.order
+            order: orderMap.has(apiary.id) && apiary.adminId === e2eIdentity.uid ? orderMap.get(apiary.id) : apiary.order
         }));
         saveE2EState(state);
         return;
@@ -315,7 +335,7 @@ app.ports.jsCreateApiary.subscribe(async ({ name, apiaryType, uid }) => {
             pollenTrappingEnabled: false
         });
         saveE2EState(state);
-        app.ports.apiariesReceived.send(state.apiaries);
+        sendE2EApiaries(state);
         return;
     }
     try {
@@ -335,7 +355,8 @@ app.ports.jsCreateApiary.subscribe(async ({ name, apiaryType, uid }) => {
         });
         const afterSnap = await getDocs(apiariesQuery);
         trackReads(afterSnap.size);
-        app.ports.apiariesReceived.send(await apiariesFromSnapshot(afterSnap));
+        latestOwned = await apiariesFromSnapshot(afterSnap);
+        publishApiaries();
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
@@ -358,7 +379,7 @@ app.ports.jsUpdateApiary.subscribe(async ({ apiaryId, name, varroaMonitoringMeth
         const state = getE2EState();
         state.apiaries = state.apiaries.map(a => a.id === apiaryId ? { ...a, ...payload } : a);
         saveE2EState(state);
-        app.ports.apiariesReceived.send(state.apiaries);
+        sendE2EApiaries(state);
         return;
     }
     try {
@@ -389,7 +410,7 @@ app.ports.jsApplyApiaryPollenTrap.subscribe(async ({ apiaryId, trap, date }) => 
             return { ...h, pollenTrap: normalizedTrap, pollenTrapSince: date, lastPollenCollectionDate: "" };
         });
         saveE2EState(state);
-        app.ports.apiariesReceived.send(state.apiaries);
+        sendE2EApiaries(state);
         app.ports.hivesReceived.send(state.hives[apiaryId]);
         return;
     }
@@ -444,10 +465,15 @@ app.ports.jsApplyApiaryPollenTrap.subscribe(async ({ apiaryId, trap, date }) => 
 app.ports.jsDeleteApiary.subscribe(async ({ apiaryId }) => {
     if (window.__E2E__) {
         const state = getE2EState();
+        const target = e2eFindApiary(state, apiaryId);
+        if (target && e2eIdentity.uid && target.adminId !== e2eIdentity.uid) {
+            app.ports.operationError.send('permission-denied');
+            return;
+        }
         state.apiaries = state.apiaries.filter(a => a.id !== apiaryId);
-        delete state.hives[apiaryId];
+        if (state.hives) delete state.hives[apiaryId];
         saveE2EState(state);
-        app.ports.apiariesReceived.send(state.apiaries);
+        sendE2EApiaries(state);
         return;
     }
     try {

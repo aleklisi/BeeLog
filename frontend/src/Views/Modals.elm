@@ -106,6 +106,7 @@ modalsView t model =
 
         typeScoped =
             model.viewState == MatingApiariesView || model.viewState == CommercialApiariesView
+
     in
     div []
         [ if model.showNewApiaryModal then
@@ -521,10 +522,9 @@ modalsView t model =
                         text ""
                 , Ui.fieldLabel (t.localize "Typ ula:")
                 , select [ class Ui.selectClass, value model.newUlikHiveType, onInput UpdateNewUlikHiveType, style "margin-bottom" "15px" ]
-                    (List.map (\ut -> option [ value ut, selected (model.newUlikHiveType == ut) ] [ text ut ]) model.ulikTypes)
+                    (List.map (\ut -> option [ value ut.name, selected (model.newUlikHiveType == ut.name) ] [ text (ut.name ++ " (" ++ String.fromInt ut.chambers ++ " komory)" ) ]) model.ulikTypes)
                 , Ui.fieldLabel (t.localize "Liczba komór:")
-                , select [ class Ui.selectClass, value (String.fromInt model.newUlikChambers), onInput (\val -> UpdateNewUlikChambers (String.toInt val |> Maybe.withDefault 1)), style "margin-bottom" "15px" ]
-                    (List.map (\n -> option [ value (String.fromInt n), selected (model.newUlikChambers == n) ] [ text (String.fromInt n) ]) [ 1, 2, 3, 4 ])
+                , input [ type_ "number", Html.Attributes.min "1", Html.Attributes.max "4", value (String.fromInt model.newUlikTypeChambers), onInput (\val -> UpdateNewUlikChambers (String.toInt val |> Maybe.withDefault 1)), class Ui.inputClass, style "margin-bottom" "15px", style "width" "80px", style "padding" "6px 8px", style "font-size" "14px" ] []
                 , Ui.formActions
                     [ Ui.actionButton Ui.Secondary [ onClick CloseNewUlikModal ] [ text (t.localize "Anuluj") ]
                     , case model.viewState of

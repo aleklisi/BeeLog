@@ -2,6 +2,7 @@ module ModelSync exposing (isPublicView, savePublicProfile, syncApiaryContents, 
 
 import Basics exposing (max)
 import Dict exposing (..)
+import Json.Encode as Encode
 import List exposing (..)
 import Maybe exposing (Maybe, withDefault)
 import Ports exposing (..)
@@ -9,6 +10,7 @@ import String exposing (..)
 import Todo.Rules as TodoRules
 import Tuple exposing (..)
 import Types.Core exposing (..)
+import Types.Ulik exposing (UlikWeselny)
 import Types.Language exposing (..)
 import Types.User exposing (..)
 import PublicProfile exposing (validSlug)
@@ -32,19 +34,26 @@ isPublicView viewState =
             False
 
 
+encodeUlikType : Types.Core.UlikType -> Encode.Value
+encodeUlikType ut =
+    Encode.object
+        [ ( "name", Encode.string ut.name )
+        , ( "chambers", Encode.int ut.chambers )
+        ]
+
+
 saveSettings : User -> Model -> Cmd Msg
 saveSettings user model =
     jsSaveUserSettings
         { uid = user.uid
         , email = user.email
         , frameTypes = model.frameTypes
-        , ulikTypes = model.ulikTypes
+        , ulikTypes = Encode.list encodeUlikType model.ulikTypes
         , breedLines = model.breedLines
         , darkMode = model.darkMode
         , language = languageToString model.language
         , hatchingToMatingDays = model.hatchingToMatingDays
         , maxUlikHistoryLimit = model.maxUlikHistoryLimit
-        , defaultUlikChambers = model.defaultUlikChambers
         , enableTrutowiska = model.enableTrutowiska
         , enablePasieczyskaTowarowe = model.enablePasieczyskaTowarowe
         , enableQueenRearing = model.enableQueenRearing
@@ -154,6 +163,37 @@ openApiaryDeepLink apiaryId model =
             ( { model | pendingDeepLink = Nothing, errorMessage = Just (if model.language == EN then "Apiary not found." else "Nie znaleziono pasieczyska.") }, Cmd.none )
 
 
+syncUlikChambers : Maybe String -> UlikWeselny -> UlikWeselny
+syncUlikChambers maybeActiveId u =
+    let
+        syncChamber c =
+            { c | state = u.state, queen = u.queen, expectedHatchDate = u.expectedHatchDate, expectedMatingDate = u.expectedMatingDate, history = u.history }
+    in
+    if List.length u.chambers == 1 then
+        { u | chambers = List.map syncChamber u.chambers }
+
+    else
+        case maybeActiveId of
+            Just id ->
+                let
+                    targetId =
+                        if List.any (\c -> c.id == id) u.chambers then
+                            Just id
+
+                        else
+                            List.head u.chambers |> Maybe.map .id
+                in
+                case targetId of
+                    Just target ->
+                        { u | chambers = List.map (\c -> if c.id == target then syncChamber c else c) u.chambers }
+
+                    Nothing ->
+                        u
+
+            Nothing ->
+                u
+
+
 evaluateModelUliki : Model -> ( Model, Cmd Msg )
 evaluateModelUliki model =
     if model.currentDate == "" then
@@ -179,11 +219,22 @@ evaluateModelUliki model =
             results =
                 List.map (\u -> evaluateUlikDateTransitions model.currentDate model.maxUlikHistoryLimit u) model.uliki
 
+            syncedResults =
+                List.map
+                    (\( u, changed ) ->
+                        let
+                            syncedU =
+                                syncUlikChambers model.activeUlikChamber u
+                        in
+                        ( syncedU, changed || syncedU /= u )
+                    )
+                    results
+
             anyChanged =
-                List.any Tuple.second results
+                List.any Tuple.second syncedResults
 
             evaluatedUliki =
-                List.map Tuple.first results
+                List.map Tuple.first syncedResults
 
             persistCmds =
                 List.filterMap
@@ -198,7 +249,7 @@ evaluateModelUliki model =
                         else
                             Nothing
                     )
-                    results
+                    syncedResults
         in
         if anyChanged then
             let
@@ -321,6 +372,20 @@ syncApiaryContents model =
                     List.filter (\ulik -> not (List.any (\cached -> cached.id == ulik.id) existing)) updated
             in
             replaced ++ additions
+
+        syncAllHives apiaries =
+            List.map
+                (\apiary ->
+                    { apiary | hives = mergeHives apiary.hives model.hives }
+                )
+                apiaries
+
+        syncAllUliki apiaries =
+            List.map
+                (\apiary ->
+                    { apiary | uliki = mergeUliki apiary.uliki model.uliki }
+                )
+                apiaries
     in
     case model.viewState of
         HiveListView info ->
@@ -368,4 +433,4 @@ syncApiaryContents model =
                 model.apiaries
 
         _ ->
-            model.apiaries
+            syncAllUliki (syncAllHives model.apiaries)

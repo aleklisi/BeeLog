@@ -162,7 +162,9 @@ async function bootMating(page, {
     queenIntroducedAt: null,
     nfcLink: '',
     order: 0,
-    history: []
+    history: [],
+    chambers: [{ id: 'ulik-1-c1', label: 'Komora A', state: 'bezmatek', queen: { breedLine: '', hasOpalit: false, color: '', number: '' }, expectedHatchDate: '', expectedMatingDate: '', history: [] }],
+    chambersCount: 1
   };
   const uliki = withUlik ? [ulik] : [];
   const apiary = {

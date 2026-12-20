@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
 
 async function seedApiary(page, { breedLines, hives = [] } = {}) {
   const state = {
-    apiaries: [apiary({ id: 'commercial-a', name: 'Pasieka Towarowa', apiaryType: 'towarowe' })],
+    apiaries: [apiary({ id: 'commercial-a', name: 'Pasieka Towarowa', apiaryType: 'towarowe', adminId: 'e2e-test-uid' })],
     hives: { 'commercial-a': hives },
     uliki: {},
     notes: {},

@@ -135,5 +135,39 @@ suite =
 
                         Err err ->
                             Expect.fail (Decode.errorToString err)
+            , test "decodeHives defaults missing isActive to true" <|
+                \() ->
+                    let
+                        json =
+                            "[{\"id\":\"hive-1\",\"apiaryId\":\"ap-1\",\"name\":\"Ul 1\"}]"
+                    in
+                    case Decode.decodeString decodeHives json of
+                        Ok hives ->
+                            case hives of
+                                hive :: _ ->
+                                    hive.isActive |> Expect.equal True
+
+                                [] ->
+                                    Expect.fail "Expected at least one hive"
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
+            , test "decodeHives reads isActive false" <|
+                \() ->
+                    let
+                        json =
+                            "[{\"id\":\"hive-1\",\"apiaryId\":\"ap-1\",\"name\":\"Ul 1\",\"isActive\":false}]"
+                    in
+                    case Decode.decodeString decodeHives json of
+                        Ok hives ->
+                            case hives of
+                                hive :: _ ->
+                                    hive.isActive |> Expect.equal False
+
+                                [] ->
+                                    Expect.fail "Expected at least one hive"
+
+                        Err err ->
+                            Expect.fail (Decode.errorToString err)
             ]
         ]

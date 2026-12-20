@@ -49,7 +49,7 @@ Warianty świadome: `views/public/*` używa `beforeEach` bez wymuszania języka 
 
 - **P0 (NEW-01…NEW-10)** — dopisane w tej zmianie w plikach widoków (patrz wiersze macierzy z adnotacją NEW-xx).
 - **P1 (NEW-11…NEW-20)** — świadomie odłożone po podziale (osobne zadania); macierz oznacza je jako luki P1.
-- **P2 (NEW-21…NEW-26)** — bramkowane implementacją zmian funkcjonalnych (`akcje-ule-towarowe`, `varroa-monitoring-chart`/`skutecznosc-leczenia-warrozy`, `commercial-hive-breeding-evaluation`, `apiary-sharing-between-users`, `allowed-emails-login-restriction`, `hive-note-todo-tag`); dopisywane przy implementacji tych zmian.
+- **P2 (NEW-21…NEW-26)** — bramkowane implementacją zmian funkcjonalnych (`akcje-ule-towarowe`, `varroa-monitoring-chart`/`skutecznosc-leczenia-warrozy`, `commercial-hive-breeding-evaluation`, `allowed-emails-login-restriction`, `hive-note-todo-tag`); dopisywane przy implementacji tych zmian.
 
 ## Macierz pokrycia wymagań OpenSpec
 
