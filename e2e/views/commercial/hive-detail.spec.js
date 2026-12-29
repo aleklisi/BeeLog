@@ -557,7 +557,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     await expect(page.locator('text=Karta ula: Pasieka Zimnego Linku/Ul Zimny')).toBeVisible();
   });
 
-  test('page reload on hive detail falls back to the default view after sign-in (NEW-10)', async ({ page }) => {
+  test('page reload on hive detail preserves the hive detail route after sign-in (NEW-10)', async ({ page }) => {
     await page.evaluate(() => localStorage.setItem('__E2E_STATE__', JSON.stringify({
       apiaries: [{ id: 'ap-reload-hive', name: 'Pasieka Reload', apiaryType: 'towarowe', adminId: 'reload-hive-user', order: 0, hives: [] }],
       hives: { 'ap-reload-hive': [{ id: 'hive-reload-1', apiaryId: 'ap-reload-hive', name: 'Ul Reload', hiveType: 'korpusowy', frameType: 'Wielkopolska', broodFrameType: 'Wielkopolska', broodFrameCount: 10, maxBroodFrames: 24, hasSuper: false, superFrameType: '', superCount: 0, superFrameCount: 0, maxSuperFrames: 18, nfcLink: '', queen: { hasOpalit: false, color: 'biały', number: '' }, pollenTrap: 'brak', order: 0, korpusy: [], usesWorkFrame: false, workFrameEnabledAt: '', lastWorkFrameSection: 0, lastWorkFrameCutDate: '' }] },
@@ -571,8 +571,8 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
     await expect(page.locator('text=Karta ula: Pasieka Reload/Ul Reload')).toBeVisible();
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'reload-hive-user', email: 'reloadhive@beelog.test' }));
-    await expect(page.locator('text=Karta ula: Pasieka Reload/Ul Reload')).toBeHidden();
-    await expect(page.getByTestId('todo-view').or(page.getByText('Twoje Pasieczyska'))).toBeVisible();
+    await expect(page.locator('text=Karta ula:')).toBeVisible();
+    await expect(page.getByText('Ul Reload')).toBeVisible();
   });
 
   test.describe('Sekcja Akcje w ulu towarowym', () => {

@@ -2,6 +2,7 @@ module Update.Settings exposing (updateSettings)
 
 import ModelUpdate
 import ModelSync exposing (..)
+import Ports exposing (jsFetchTrelloBoards)
 import Types.Core exposing (..)
 import Types.Language exposing (Language(..))
 import Types.User exposing (..)
@@ -276,8 +277,34 @@ updateSettings msg model =
                 ( (ModelUpdate.updateShell (\sliceShellUpdate197 -> { sliceShellUpdate197 | menuExpanded = not model.shell.menuExpanded }) (model)), Cmd.none )
 
         SwitchSettingsTab tab ->
+            let
+                shouldFetchTrello =
+                    tab == TabQueenRearing
+                        && String.trim model.config.trelloApiKey /= ""
+                        && String.trim model.config.trelloToken /= ""
+                        && List.isEmpty model.settings.trelloBoards
+
+                fetchCmd =
+                    if shouldFetchTrello then
+                        jsFetchTrelloBoards
+                            { apiKey = String.trim model.config.trelloApiKey
+                            , token = String.trim model.config.trelloToken
+                            }
+
+                    else
+                        Cmd.none
+            in
             Just
-                ( (ModelUpdate.updateSettings (\sliceSettingsUpdate179 -> { sliceSettingsUpdate179 | activeSettingsTab = tab }) (model)), Cmd.none )
+                ( ModelUpdate.updateSettings
+                    (\sliceSettingsUpdate179 ->
+                        { sliceSettingsUpdate179
+                            | activeSettingsTab = tab
+                            , trelloBusy = sliceSettingsUpdate179.trelloBusy || shouldFetchTrello
+                        }
+                    )
+                    model
+                , fetchCmd
+                )
 
         ToggleHiveSection section ->
             Just

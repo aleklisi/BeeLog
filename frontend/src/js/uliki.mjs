@@ -1,8 +1,8 @@
-import { db, doc, getDoc, updateDoc, query } from '../../../src/firebase.js';
+import { db, doc, getDoc, updateDoc, query } from '../../../src/firebaseFirestore.js';
 import { getE2EState, saveE2EState } from './e2eState.mjs';
 import { advanceChildListPage, beginPendingChildWrite, e2ePageFor, endPendingChildWrite, includePendingCreatedChildren, pendingCreatedChildren, releaseSubscription, removePendingCreatedChild, resetChildListPage, subscribeChildList, trackReads } from './subscriptions.mjs';
 import { createApiaryChild, deleteApiaryChild, persistHistory, updateApiaryChild } from './counters.mjs';
-import { mapUlikDoc } from './apiaries.mjs';
+import { mapUlikDoc } from './ulikMapper.mjs';
 
 let app;
 

@@ -1,8 +1,16 @@
-import { auth, db, doc, getDoc, setDoc } from '../../../src/firebase.js';
+import { auth } from '../../../src/firebaseAuth.js';
+import { db, doc, getDoc, setDoc } from '../../../src/firebaseFirestore.js';
 import { applyDarkMode } from './auth.mjs';
 import { getE2EState, saveE2EState } from './e2eState.mjs';
 
 let app;
+let settingsSavedInSession = false;
+
+function setLocalStorageIfChanged(key, value) {
+    if (localStorage.getItem(key) !== value) {
+        localStorage.setItem(key, value);
+    }
+}
 
 const defaultVarroaThresholds = {
     version: 1,
@@ -30,7 +38,8 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
     const defaultEmergenceDay = 12;
     if (window.__E2E__) {
         window.__E2E_AUTH_SEEN__ = true;
-        try { localStorage.setItem('__E2E_AUTH__', JSON.stringify({ uid, email: email || '' })); } catch (e) {}
+        try { setLocalStorageIfChanged('__E2E_AUTH__', JSON.stringify({ uid, email: email || '' })); } catch (e) {}
+        if (settingsSavedInSession) return;
         const state = getE2EState();
         const settings = state.userSettings || {
             frameTypes: defaultFrameTypes,
@@ -60,9 +69,9 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
             , trelloListCompletedId: ''
         };
         if (!settings.varroaThresholds) settings.varroaThresholds = defaultVarroaThresholds;
-        localStorage.setItem('beelog_darkMode', settings.darkMode ? 'true' : 'false');
+        setLocalStorageIfChanged('beelog_darkMode', settings.darkMode ? 'true' : 'false');
         applyDarkMode(settings.darkMode);
-        localStorage.setItem('beelog_language', settings.language === 'en' ? 'en' : 'pl');
+        setLocalStorageIfChanged('beelog_language', settings.language === 'en' ? 'en' : 'pl');
         app.ports.userSettingsReceived.send(settings);
         return;
     }
@@ -152,9 +161,10 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
         } else {
             await setDoc(docRef, { email: emailToSave, frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal,             enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enablePollenTrapping: false, enableQueenRearing: defaultEnableQueenRearing, enableBreedingEvaluation: false, defaultGraftCount, starterDurationDays: defaultStarterDurationDays, isolationDay: defaultIsolationDay, emergenceDay: defaultEmergenceDay });
         }
-        localStorage.setItem('beelog_darkMode', currentDarkMode ? 'true' : 'false');
+        if (settingsSavedInSession) return;
+        setLocalStorageIfChanged('beelog_darkMode', currentDarkMode ? 'true' : 'false');
         applyDarkMode(currentDarkMode);
-        localStorage.setItem('beelog_language', languageVal);
+        setLocalStorageIfChanged('beelog_language', languageVal);
         app.ports.userSettingsReceived.send({ frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal,             enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enablePollenTrapping: enablePollenTrappingVal, enableQueenRearing: enableQueenRearingVal, enableBreedingEvaluation: enableBreedingEvaluationVal, enableVarroaMonitoring: enableVarroaMonitoringVal, varroaThresholds: varroaThresholdsVal, defaultGraftCount: defaultGraftCountVal, starterDurationDays: starterDurationDaysVal, isolationDay: isolationDayVal, emergenceDay: emergenceDayVal, trelloApiKey: trelloApiKeyVal, trelloToken: trelloTokenVal, trelloBoardUrl: trelloBoardUrlVal, trelloBoardId: trelloBoardIdVal, trelloListId: trelloListIdVal, trelloListStarterId: trelloListStarterIdVal, trelloListFinisherId: trelloListFinisherIdVal, trelloListIncubatorId: trelloListIncubatorIdVal, trelloListCompletedId: trelloListCompletedIdVal });
     } catch (error) {
         app.ports.operationError.send(error.message);
@@ -162,11 +172,12 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
 });
 
 app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikTypes, breedLines, darkMode, language, hatchingToMatingDays, maxUlikHistoryLimit, enableTrutowiska, enablePasieczyskaTowarowe, enablePollenTrapping, enableQueenRearing, enableBreedingEvaluation, enableVarroaMonitoring, varroaThresholds, defaultGraftCount, starterDurationDays, isolationDay, emergenceDay, trelloApiKey, trelloToken, trelloBoardUrl, trelloBoardId, trelloListId, trelloListStarterId, trelloListFinisherId, trelloListIncubatorId, trelloListCompletedId }) => {
+    settingsSavedInSession = true;
     if (darkMode !== undefined) {
-        localStorage.setItem('beelog_darkMode', darkMode ? 'true' : 'false');
+        setLocalStorageIfChanged('beelog_darkMode', darkMode ? 'true' : 'false');
         applyDarkMode(darkMode);
     }
-    if (language !== undefined) localStorage.setItem('beelog_language', language === 'en' ? 'en' : 'pl');
+    if (language !== undefined) setLocalStorageIfChanged('beelog_language', language === 'en' ? 'en' : 'pl');
     const defaultFrameTypes = ["Wielkopolska", "Wielkopolska 18", "Wielkopolska 1/2", "Warszawska zwykła", "MiniPlus", "Dadant"];
     const defaultUlikTypes = [{ name: "Mini plus", chambers: 1 }, { name: "Odkład wielkopolski", chambers: 1 }, { name: "Apidea", chambers: 1 }];
     const defaultBreedLines = ["car. Galicja", "cau. M", "cau. KP", "cau. Woźnica", "car. Słowenka"];

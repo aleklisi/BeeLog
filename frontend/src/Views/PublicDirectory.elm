@@ -22,7 +22,7 @@ publicDirectoryView model =
 
         profileCard profile =
             a [ href ("/" ++ profile.slug), attribute "data-public-path" ("/" ++ profile.slug), class "flex min-h-28 gap-4 rounded-lg border border-slate-200 bg-white p-4 text-inherit no-underline shadow-sm hover:border-blue-400 dark:border-slate-700 dark:bg-slate-900", attribute "data-testid" "public-directory-card" ]
-                [ if profile.photoDataUrl /= "" then img [ src profile.photoDataUrl, alt "", class "size-20 shrink-0 rounded-lg object-cover" ] [] else text ""
+                [ if profile.photoDataUrl /= "" then img [ src profile.photoDataUrl, alt "", width 80, height 80, class "size-20 shrink-0 rounded-lg object-cover" ] [] else text ""
                 , div [ class "min-w-0" ]
                     [ h2 [ class "mb-1 mt-0 text-lg font-semibold text-slate-900 dark:text-slate-100" ] [ text profile.displayName ]
                     , p [ class "my-1 text-sm text-slate-700 dark:text-slate-300" ] [ text (excerpt profile.descriptionMarkdown) ]

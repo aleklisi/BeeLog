@@ -1,4 +1,5 @@
-import { auth, db, signInWithEmailAndPassword, collection, doc, getDoc, setDoc, updateDoc, query, where, limit, getDocs, runTransaction, Timestamp, increment } from '../../../src/firebase.js';
+import { auth, signInWithEmailAndPassword } from '../../../src/firebaseAuth.js';
+import { db, collection, doc, getDoc, setDoc, updateDoc, query, where, limit, getDocs, runTransaction, Timestamp, increment } from '../../../src/firebaseFirestore.js';
 import { deltaForChange, deltaForMove, deltaToIncrements } from '../firestore/apiaryCounters.mjs';
 import { currentUid, loadTestMetrics, releaseAllSubscriptions, trackReads, trackWrite } from './subscriptions.mjs';
 import { fetchChildrenForApiary, summarizeChildren } from './apiaries.mjs';

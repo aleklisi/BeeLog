@@ -1,0 +1,18 @@
+# BeeLog
+
+> BeeLog — aplikacja pasieczna do zarządzania ulami, pasieczyskami, hodowlą matek, trutowiskami oraz zadaniami pszczelarskimi.
+
+## Public Pages
+
+- [Strona główna](/) — Strona główna i logowanie do aplikacji BeeLog
+- [Nasze pasieki](/nasze-pasieki) — Publiczny katalog i mapa pasiek udostępnionych przez pszczelarzy
+- [Profil publiczny pasieki](/:slug) — Publiczny profil wybranej pasieki
+
+## Authenticated Application Routes
+
+- [Panel pasieczysk](/panel) — Zarządzanie pasieczyskami towarowymi i ulami
+- [Hodowla matek](/panel/hodowla) — Hodowla matek pszczelich
+- [Trutowiska](/panel/trutowiska) — Zarządzanie trutowiskami i ulikami weselnymi
+- [Zadania](/todo) — Lista zadań pszczelarskich
+- [Wydajność](/wydajnosc) — Statystyki i wydajność pasieki
+- [Ustawienia](/ustawienia) — Ustawienia konta i profilu publicznego

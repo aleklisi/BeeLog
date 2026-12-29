@@ -156,35 +156,103 @@ openApiaryDeepLink apiaryId model =
             ( (ModelUpdate.updateShell (\sliceShellUpdate6 -> { sliceShellUpdate6 | pendingDeepLink = Nothing, errorMessage = Just (if model.shell.language == EN then "Apiary not found." else "Nie znaleziono pasieczyska.") }) (model)), Cmd.none )
 
 
-syncUlikChambers : Maybe String -> UlikWeselny -> UlikWeselny
-syncUlikChambers maybeActiveId u =
-    let
-        syncChamber c =
-            { c | state = u.state, queen = u.queen, expectedHatchDate = u.expectedHatchDate, expectedMatingDate = u.expectedMatingDate, history = u.history }
-    in
-    if List.length u.chambers == 1 then
-        { u | chambers = List.map syncChamber u.chambers }
+syncUlikChambers : String -> Int -> Maybe String -> UlikWeselny -> ( UlikWeselny, Bool )
+syncUlikChambers currentDate maxHistoryLimit maybeActiveId u =
+    case u.chambers of
+        [] ->
+            evaluateUlikDateTransitions currentDate maxHistoryLimit u
 
-    else
-        case maybeActiveId of
-            Just id ->
-                let
-                    targetId =
-                        if List.any (\c -> c.id == id) u.chambers then
-                            Just id
+        [ singleChamber ] ->
+            let
+                ( evaluated, changed ) =
+                    evaluateUlikDateTransitions currentDate maxHistoryLimit u
 
-                        else
-                            List.head u.chambers |> Maybe.map .id
-                in
-                case targetId of
-                    Just target ->
-                        { u | chambers = List.map (\c -> if c.id == target then syncChamber c else c) u.chambers }
+                syncedChamber =
+                    { singleChamber
+                        | state = evaluated.state
+                        , queen = evaluated.queen
+                        , expectedHatchDate = evaluated.expectedHatchDate
+                        , expectedMatingDate = evaluated.expectedMatingDate
+                        , history = evaluated.history
+                    }
 
-                    Nothing ->
-                        u
+                syncedUlik =
+                    { evaluated | chambers = [ syncedChamber ] }
+            in
+            ( syncedUlik, changed || syncedUlik /= u )
 
-            Nothing ->
-                u
+        _ ->
+            let
+                evaluateChamber c =
+                    let
+                        asUlik =
+                            { u
+                                | state = c.state
+                                , queen = c.queen
+                                , expectedHatchDate = c.expectedHatchDate
+                                , expectedMatingDate = c.expectedMatingDate
+                                , history = c.history
+                            }
+
+                        ( evaluated, changed ) =
+                            evaluateUlikDateTransitions currentDate maxHistoryLimit asUlik
+
+                        nextChamber =
+                            { c
+                                | state = evaluated.state
+                                , queen = evaluated.queen
+                                , expectedHatchDate = evaluated.expectedHatchDate
+                                , expectedMatingDate = evaluated.expectedMatingDate
+                                , history = evaluated.history
+                            }
+                    in
+                    ( nextChamber, changed )
+
+                chamberResults =
+                    List.map evaluateChamber u.chambers
+
+                evaluatedChambers =
+                    List.map Tuple.first chamberResults
+
+                anyChamberChanged =
+                    List.any Tuple.second chamberResults
+
+                activeChamberId =
+                    case maybeActiveId of
+                        Just id ->
+                            if List.any (\c -> c.id == id) evaluatedChambers then
+                                Just id
+
+                            else
+                                List.head evaluatedChambers |> Maybe.map .id
+
+                        Nothing ->
+                            List.head evaluatedChambers |> Maybe.map .id
+
+                mirrorActiveChamber chambers =
+                    case activeChamberId of
+                        Just id ->
+                            case List.filter (\c -> c.id == id) chambers of
+                                c :: _ ->
+                                    { u
+                                        | chambers = chambers
+                                        , state = c.state
+                                        , queen = c.queen
+                                        , expectedHatchDate = c.expectedHatchDate
+                                        , expectedMatingDate = c.expectedMatingDate
+                                        , history = c.history
+                                    }
+
+                                [] ->
+                                    { u | chambers = chambers }
+
+                        Nothing ->
+                            { u | chambers = chambers }
+
+                syncedUlik =
+                    mirrorActiveChamber evaluatedChambers
+            in
+            ( syncedUlik, anyChamberChanged || syncedUlik /= u )
 
 
 evaluateModelUliki : Model -> ( Model, Cmd Msg )
@@ -209,19 +277,16 @@ evaluateModelUliki model =
                         _ ->
                             ""
 
-            results =
-                List.map (\u -> evaluateUlikDateTransitions model.shell.currentDate model.config.maxUlikHistoryLimit u) model.data.uliki
-
             syncedResults =
                 List.map
-                    (\( u, changed ) ->
+                    (\u ->
                         let
-                            syncedU =
-                                syncUlikChambers model.ulikDetail.activeUlikChamber u
+                            ( syncedU, changed ) =
+                                syncUlikChambers model.shell.currentDate model.config.maxUlikHistoryLimit model.ulikDetail.activeUlikChamber u
                         in
                         ( syncedU, changed || syncedU /= u )
                     )
-                    results
+                    model.data.uliki
 
             anyChanged =
                 List.any Tuple.second syncedResults

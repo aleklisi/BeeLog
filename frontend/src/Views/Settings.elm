@@ -391,7 +391,7 @@ settingsView t user model =
                     ]
                 , if model.publicProfile.publicProfilePhotoInput /= "" || (model.publicProfile.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault "") /= "" then
                     div [ class "flex items-center gap-3" ]
-                        [ img [ src (if model.publicProfile.publicProfilePhotoInput /= "" then model.publicProfile.publicProfilePhotoInput else model.publicProfile.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""), alt t.photoPreview, class "size-20 rounded-lg object-cover" ] []
+                        [ img [ src (if model.publicProfile.publicProfilePhotoInput /= "" then model.publicProfile.publicProfilePhotoInput else model.publicProfile.publicProfile |> Maybe.map .photoDataUrl |> Maybe.withDefault ""), alt t.photoPreview, width 80, height 80, class "size-20 rounded-lg object-cover" ] []
                         , Ui.actionButton Ui.Secondary [ onClick (PublicProfilePhotoProcessed (Ok "")) ] [ text t.removePhoto ]
                         ]
                   else text ""

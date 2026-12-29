@@ -15,7 +15,7 @@ updateAuth msg model =
     case msg of
         ClickLogout ->
             Just
-                ( (ModelUpdate.updateData (\sliceDataUpdate29 -> { sliceDataUpdate29 | apiaries = [], notes = [], notesByHive = Dict.empty }) (ModelUpdate.updateShell (\sliceShellUpdate72 -> { sliceShellUpdate72 | authState = LoggedOut, viewState = LoginView, viewHistory = [], accessEmail = "", accessAdminEmail = "" }) (model)))
+                ( (ModelUpdate.updateData (\sliceDataUpdate29 -> { sliceDataUpdate29 | apiaries = [], notes = [], notesByHive = Dict.empty }) (ModelUpdate.updateShell (\sliceShellUpdate72 -> { sliceShellUpdate72 | authState = LoggedOut, authResolved = True, viewState = LoginView, viewHistory = [], accessEmail = "", accessAdminEmail = "" }) (model)))
                 , Cmd.batch [ jsLogout (), pushPathCmd model "/login" ]
                 )
 
@@ -83,7 +83,7 @@ updateAuth msg model =
             Just
                 (case result of
                     Ok _ ->
-                        ( (ModelUpdate.updateShell (\sliceShellUpdate57 -> { sliceShellUpdate57 | authState = LoggedOut, viewState = LoginView, viewHistory = [], successMessage = Just
+                        ( (ModelUpdate.updateShell (\sliceShellUpdate57 -> { sliceShellUpdate57 | authState = LoggedOut, authResolved = True, viewState = LoginView, viewHistory = [], successMessage = Just
                                     (if model.shell.language == EN then
                                         "Your account and data were deleted."
 
@@ -103,7 +103,7 @@ updateAuth msg model =
 
 restrictedAccess : Model -> String -> String -> ViewState -> ( Model, Cmd Msg )
 restrictedAccess model email adminEmail restrictedView =
-    ( (ModelUpdate.updateData (\sliceDataUpdate23 -> { sliceDataUpdate23 | apiaries = [], apiariesLoaded = False, hives = [], uliki = [], notes = [], notesByHive = Dict.empty, queenRearingLoaded = False }) (ModelUpdate.updateShell (\sliceShellUpdate51 -> { sliceShellUpdate51 | authState = LoggedOut, viewState = if isPublicView model.shell.viewState then
+    ( (ModelUpdate.updateData (\sliceDataUpdate23 -> { sliceDataUpdate23 | apiaries = [], apiariesLoaded = False, hives = [], uliki = [], notes = [], notesByHive = Dict.empty, queenRearingLoaded = False }) (ModelUpdate.updateShell (\sliceShellUpdate51 -> { sliceShellUpdate51 | authState = LoggedOut, authResolved = True, viewState = if isPublicView model.shell.viewState then
                 model.shell.viewState
 
             else

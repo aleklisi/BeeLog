@@ -1,4 +1,4 @@
-module Navigation exposing (maxNavigationHistory, NavigationHistoryMode(..), isRecordableView, recordHistory, applyNavigation, pushPathCmd, navigateToView, loadVarroaTreatmentsCmds)
+module Navigation exposing (maxNavigationHistory, NavigationHistoryMode(..), isRecordableView, recordHistory, applyNavigation, pushPathCmd, navigateToView, loadVarroaTreatmentsCmds, dataLoadCommandsForView, postAuthViewForUrl)
 
 import ModelUpdate
 import Browser.Navigation as Nav
@@ -10,6 +10,180 @@ import Route
 import Types.Core exposing (..)
 import Types.User exposing (..)
 import ModelSync exposing (syncApiaryContents, refreshTodo)
+
+import Url
+
+
+postAuthViewForUrl : Url.Url -> ViewState
+postAuthViewForUrl url =
+    case Route.fromUrl url of
+        Route.Landing ->
+            TodoView
+
+        Route.Login ->
+            TodoView
+
+        Route.PublicDirectory ->
+            TodoView
+
+        Route.PublicProfile _ ->
+            TodoView
+
+        Route.NotFound ->
+            TodoView
+
+        route ->
+            Route.viewStateForRoute route
+
+
+dataLoadCommandsForView : ViewState -> Model -> Cmd Msg
+dataLoadCommandsForView state model =
+    let
+        apiariesViewCommands =
+            case model.shell.authState of
+                LoggedIn user ->
+                    Cmd.batch
+                        [ jsSetActiveView [ "apiaries" ]
+                        , jsLoadApiaries user.uid
+                        ]
+
+                LoggedOut ->
+                    jsSetActiveView []
+
+        queenRearingCommands =
+            case model.shell.authState of
+                LoggedIn user ->
+                    Cmd.batch
+                        [ jsSetActiveView []
+                        , if not model.data.queenRearingLoaded then
+                            jsLoadQueenRearing user.uid
+
+                          else
+                            Cmd.none
+                        ]
+
+                LoggedOut ->
+                    jsSetActiveView []
+        apiariesIfNeeded =
+            case model.shell.authState of
+                LoggedIn user ->
+                    if not model.data.apiariesLoaded then
+                        jsLoadApiaries user.uid
+
+                    else
+                        Cmd.none
+
+                LoggedOut ->
+                    Cmd.none
+    in
+    case state of
+        ApiariesView ->
+            apiariesViewCommands
+
+        MatingApiariesView ->
+            apiariesViewCommands
+
+        CommercialApiariesView ->
+            apiariesViewCommands
+
+        TodoView ->
+            case model.shell.authState of
+                LoggedIn user ->
+                    Cmd.batch
+                        [ jsSetActiveView [ "apiaries", "apiaries-details" ]
+                        , if not model.data.apiariesLoaded then
+                            jsLoadApiaries user.uid
+
+                          else
+                            Cmd.none
+                        , jsLoadApiariesDetails ()
+                        , loadVarroaTreatmentsCmds model
+                        , if not model.data.queenRearingLoaded then
+                            jsLoadQueenRearing user.uid
+
+                          else
+                            Cmd.none
+                        ]
+
+                LoggedOut ->
+                    Cmd.none
+
+        QueenRearingView ->
+            queenRearingCommands
+
+        QueenRearingBatchView _ ->
+            queenRearingCommands
+
+        QueenRearingResourcesView ->
+            queenRearingCommands
+
+        QueenResourceDetailView _ ->
+            queenRearingCommands
+
+        SettingsView ->
+            case model.shell.authState of
+                LoggedIn user ->
+                    Cmd.batch
+                        [ jsSetActiveView []
+                        , jsLoadOwnerPublicProfile user.uid
+                        ]
+
+                LoggedOut ->
+                    jsSetActiveView []
+
+        HiveListView { apiaryId } ->
+            Cmd.batch
+                [ jsSetActiveView [ "hives:" ++ apiaryId ]
+                , apiariesIfNeeded
+                , jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
+                , jsLoadVarroaTreatments { apiaryId = apiaryId }
+                ]
+
+        UlikListView { apiaryId } ->
+            Cmd.batch
+                [ jsSetActiveView [ "uliki:" ++ apiaryId ]
+                , apiariesIfNeeded
+                , jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+                ]
+
+        HiveDetailView { apiaryId, hiveId } ->
+            Cmd.batch
+                [ jsSetActiveView [ "notes:" ++ hiveId, "hives:" ++ apiaryId ]
+                , apiariesIfNeeded
+                , jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
+                , jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
+                ]
+
+        UlikDetailView { apiaryId } ->
+            if apiaryId /= "" then
+                Cmd.batch
+                    [ jsSetActiveView [ "uliki:" ++ apiaryId ]
+                    , apiariesIfNeeded
+                    , jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
+                    ]
+
+            else
+                Cmd.none
+
+        PerformanceView ->
+            case model.shell.authState of
+                LoggedIn user ->
+                    Cmd.batch
+                        [ jsSetActiveView [ "apiaries-details" ]
+                        , if not model.data.apiariesLoaded then
+                            jsLoadApiaries user.uid
+
+                          else
+                            Cmd.none
+                        , jsLoadApiariesDetails ()
+                        ]
+
+                LoggedOut ->
+                    jsSetActiveView []
+
+        _ ->
+            jsSetActiveView []
+
 
 maxNavigationHistory : Int
 maxNavigationHistory =
@@ -119,87 +293,7 @@ applyNavigation historyMode state model =
                     List.drop 1 model.shell.viewHistory
 
         cmds =
-            case state of
-                ApiariesView ->
-                    apiariesViewCommands
-
-                MatingApiariesView ->
-                    apiariesViewCommands
-
-                CommercialApiariesView ->
-                    apiariesViewCommands
-
-                TodoView ->
-                    case model.shell.authState of
-                        LoggedIn user ->
-                            Cmd.batch
-                                [ jsSetActiveView [ "apiaries-details" ]
-                                , if not model.data.apiariesLoaded then
-                                    jsLoadApiaries user.uid
-
-                                  else
-                                    Cmd.none
-                                , jsLoadApiariesDetails ()
-                                , loadVarroaTreatmentsCmds model
-                                , if not model.data.queenRearingLoaded then
-                                    jsLoadQueenRearing user.uid
-
-                                  else
-                                    Cmd.none
-                                ]
-
-                        LoggedOut ->
-                            Cmd.none
-
-                HiveListView { apiaryId } ->
-                    Cmd.batch
-                        [ jsSetActiveView [ "hives:" ++ apiaryId ]
-                        , jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
-                        , jsLoadVarroaTreatments { apiaryId = apiaryId }
-                        ]
-
-                UlikListView { apiaryId } ->
-                    Cmd.batch
-                        [ jsSetActiveView [ "uliki:" ++ apiaryId ]
-                        , jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
-                        ]
-
-                HiveDetailView { apiaryId, hiveId } ->
-                    Cmd.batch
-                        [ jsSetActiveView [ "notes:" ++ hiveId, "hives:" ++ apiaryId ]
-                        , jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
-                        , jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
-                        ]
-
-                UlikDetailView { apiaryId } ->
-                    if apiaryId /= "" then
-                        Cmd.batch
-                            [ jsSetActiveView [ "uliki:" ++ apiaryId ]
-                            , jsLoadUliki { apiaryId = apiaryId, deepLinkId = "" }
-                            ]
-
-                    else
-                        Cmd.none
-
-                PerformanceView ->
-                    Cmd.batch
-                        [ jsSetActiveView [ "apiaries-details" ]
-                        , jsLoadApiariesDetails ()
-                        ]
-
-                _ ->
-                    jsSetActiveView []
-
-        apiariesViewCommands =
-            case model.shell.authState of
-                LoggedIn user ->
-                    Cmd.batch
-                        [ jsSetActiveView [ "apiaries" ]
-                        ,                         jsLoadApiaries user.uid
-                        ]
-
-                LoggedOut ->
-                    jsSetActiveView []
+            dataLoadCommandsForView state model
 
         syncedApiaries =
             syncApiaryContents model

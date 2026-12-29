@@ -1,8 +1,8 @@
-import { db, collection, doc, getDoc, addDoc, updateDoc, query } from '../../../src/firebase.js';
+import { db, collection, doc, getDoc, addDoc, updateDoc, query } from '../../../src/firebaseFirestore.js';
 import { getE2EState, saveE2EState } from './e2eState.mjs';
 import { advanceChildListPage, beginPendingChildWrite, e2ePageFor, endPendingChildWrite, includePendingCreatedChildren, pendingCreatedChildren, releaseSubscription, removePendingCreatedChild, resetChildListPage, subscribeChildList, trackReads, trackWrite } from './subscriptions.mjs';
 import { createApiaryChild, deleteApiaryChild, updateApiaryChild } from './counters.mjs';
-import { mapHiveDoc } from './apiaries.mjs';
+import { mapHiveDoc } from './hiveMapper.mjs';
 
 let app;
 

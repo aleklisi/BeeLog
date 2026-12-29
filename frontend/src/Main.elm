@@ -176,6 +176,7 @@ initWithKey flags url navKey =
     shell =
         {
             authState = LoggedOut
+            , authResolved = False
             , viewState = initialViewState
             , key = navKey
             , url = url
@@ -648,6 +649,7 @@ subscriptions _ =
 
 type Page
     = LandingPage
+    | AuthPendingPage
     | LoginPage
     | AccessDeniedPage
     | AccessConfigErrorPage
@@ -694,8 +696,15 @@ pageForModel model =
                     AccessConfigErrorView ->
                         AccessConfigErrorPage
 
-                    _ ->
+                    LoginView ->
                         LoginPage
+
+                    _ ->
+                        if model.shell.authResolved then
+                            LoginPage
+
+                        else
+                            AuthPendingPage
 
             LoggedIn _ ->
                 case model.shell.viewState of
@@ -764,6 +773,9 @@ titleForPage : Bool -> Page -> String
 titleForPage english page =
     case page of
         LandingPage ->
+            "BeeLog"
+
+        AuthPendingPage ->
             "BeeLog"
 
         LoginPage ->
@@ -933,6 +945,24 @@ view model =
                 LandingPage ->
                     Views.Landing.landingView (model.shell.language == EN) model.shell.darkMode
 
+                AuthPendingPage ->
+                    div
+                        [ attribute "data-testid" "auth-loading-placeholder"
+                        , attribute "aria-busy" "true"
+                        , attribute "role" "status"
+                        , class "flex min-h-[200px] items-center justify-center rounded-lg border border-slate-200 bg-white p-8 text-center text-slate-600 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                        ]
+                        [ p [ class "text-sm font-medium" ]
+                            [ text
+                                (if model.shell.language == EN then
+                                    "Loading BeeLog..."
+
+                                 else
+                                    "Ładowanie BeeLog..."
+                                )
+                            ]
+                        ]
+
                 LoginPage ->
                     Views.Login.loginView t.common model
 
@@ -996,7 +1026,7 @@ view model =
     div [ style "padding" "20px", style "max-width" "800px", style "margin" "0 auto", style "background-color" (if model.shell.darkMode then "#121212" else "#f0fdf4"), style "color" (if model.shell.darkMode then "#e0e0e0" else "#333333"), style "min-height" "100vh", style "position" "relative" ]
         [ Views.Header.headerView t.common model
         , Views.Notifications.notificationsView t.common model
-        , pageView
+        , Html.main_ [ id "main-content" ] [ pageView ]
         , Views.Modals.modalsView t.modals model
         , Views.PrivacyPolicy.privacyPolicyView t.common model
         , Views.ConsentBanner.consentBannerView t.common model

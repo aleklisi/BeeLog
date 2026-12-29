@@ -1,4 +1,4 @@
-import { db, doc, updateDoc } from '../../../src/firebase.js';
+import { db, doc, updateDoc } from '../../../src/firebaseFirestore.js';
 import { getE2EState, saveE2EState } from './e2eState.mjs';
 import { reloadQueenRearing, sendQueenRearingState } from './queenRearing.mjs';
 

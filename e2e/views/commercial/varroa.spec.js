@@ -495,15 +495,12 @@ test.describe('HiveListView (warroza)', { annotation: [{ type: 'openspec', descr
       const state = JSON.parse(localStorage.getItem('__E2E_STATE__'));
       window.app.ports.apiariesReceived.send(state.apiaries);
     });
-    // Po ponownym zalogowaniu widokiem domyślnym jest To-Do — wróć do listy.
-    await page.getByRole('button', { name: '← Powrót' }).click();
-    await expect(page.getByTestId('apiary-card')).toContainText('Pasieka Warrozy');
-    await openApiary(page);
-    await openHive(page, 'Ul Warrozy');
+    // Po ponownym zalogowaniu zachowywana jest bieżąca trasa karty ula.
+    await expect(page.getByRole('heading', { name: /Karta ula: Pasieka Warrozy\/Ul Warrozy/ })).toBeVisible();
 
+    await expect(page.getByTestId('hive-detail-tab-varroa')).toBeVisible();
     await page.getByTestId('hive-detail-tab-settings').click();
     await expect(page.getByTestId('hive-varroa-monitoring-toggle')).toBeChecked();
-    await expect(page.getByTestId('hive-detail-tab-varroa')).toBeVisible();
     const measurementNotes = await page.evaluate(() => (JSON.parse(localStorage.getItem('__E2E_STATE__')).notes['hive-varroa'] || []).filter(n => n.varroaMeasurement === true));
     expect(measurementNotes).toHaveLength(0);
   });

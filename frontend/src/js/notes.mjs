@@ -1,4 +1,5 @@
-import { auth, db, collection, doc, getDoc, addDoc, updateDoc, deleteDoc, query, where, limit, getDocs, getCountFromServer, onSnapshot } from '../../../src/firebase.js';
+import { auth } from '../../../src/firebaseAuth.js';
+import { db, collection, doc, getDoc, addDoc, updateDoc, deleteDoc, query, where, limit, getDocs, getCountFromServer, onSnapshot } from '../../../src/firebaseFirestore.js';
 import { savedLanguage } from './auth.mjs';
 import { getE2EState, saveE2EState } from './e2eState.mjs';
 import { activeSubscriptionSignatures, activeSubscriptions, advanceChildListPage, beginListLoad, currentChildListPage, e2ePageFor, finishListLoad, listPageSize, releaseSubscription, resetChildListPage, subscribe, trackReads, trackWrite } from './subscriptions.mjs';

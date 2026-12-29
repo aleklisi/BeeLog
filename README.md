@@ -29,7 +29,7 @@ Otwórz `http://localhost:3000`. Deweloperski port 3000 jest ustawiony w `vite.c
 
 ## Konfiguracja środowiska
 
-Obsługiwane są dwa projekty Firebase; wybór robi `VITE_FIREBASE_ENV` (`dev` domyślnie albo `prod`), a `src/firebase.js` czyta wtedy zmienne bez sufiksu (dev) albo z sufiksem `_PROD` (prod):
+Obsługiwane są dwa projekty Firebase; wybór robi `VITE_FIREBASE_ENV` (`dev` domyślnie albo `prod`), a `src/firebaseCore.js` (re-eksportowany przez `src/firebase.js`) czyta wtedy zmienne bez sufiksu (dev) albo z sufiksem `_PROD` (prod):
 
 - **dev** — projekt `beelog-4ec14`: `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MEASUREMENT_ID`.
 - **prod** — projekt `bee-log-prod`: te same zmienne z sufiksem `_PROD` (np. `VITE_FIREBASE_PROJECT_ID_PROD=bee-log-prod`) oraz `VITE_FIREBASE_ENV=prod`.
@@ -42,7 +42,7 @@ Testy uruchamiaj przez cele `make`:
 
 ```bash
 make elm_test       # testy jednostkowe Elm
-make test_js        # testy jednostkowe JS (mapowanie ulików)
+make test_js        # testy jednostkowe JS (mapowanie ulików, manifest ARD, podział bundla)
 make e2e_test       # testy E2E Playwright
 make rules_test     # reguły Firestore w emulatorach
 make test_openspec  # walidacja OpenSpec
@@ -69,7 +69,7 @@ Jednorazowa konfiguracja projektu prod (`bee-log-prod`) w konsoli Firebase:
 
 Przed wdrożeniem reguł i interfejsu z ograniczeniem logowania utwórz w konsoli Firebase dokument `config/accessControl` z polami `enabled` (boolean) i `admin` (adres kontaktowy administratora) oraz dokumenty `allowedEmails/{znormalizowanyEmail}` dla kont, które mają zachować dostęp — bez `config/accessControl` chroniony dostęp jest blokowany i wyświetla się ekran błędu konfiguracji. Szczegółowa checklista migracji jest w [OpenSpec](openspec/changes/archive/2026-12-17-allowed-emails-login-restriction/notes_and_questions.md).
 
-Po pushu na `main` workflow [Firebase Hosting dev](.github/workflows/firebase-hosting-merge.yml) buduje aplikację z domyślną konfiguracją dev w `src/firebase.js` i wdraża Hosting do `beelog-4ec14`. Nie wymaga repozytoryjnych zmiennych Firebase dla dev. Wymaga sekretu `FIREBASE_SERVICE_ACCOUNT_BEE_LOG` z poświadczeniami konta serwisowego projektu dev. Pull requesty z tego repozytorium dostają preview z workflow [Firebase Hosting preview](.github/workflows/firebase-hosting-pull-request.yml), również w projekcie dev. Te workflowy wdrażają Hosting aplikacji; reguły Firestore i indeksy nadal wdraża lokalne `make deploy-dev`.
+Po pushu na `main` workflow [Firebase Hosting dev](.github/workflows/firebase-hosting-merge.yml) buduje aplikację z domyślną konfiguracją dev w `src/firebaseCore.js` (re-eksportowaną przez `src/firebase.js`) i wdraża Hosting do `beelog-4ec14`. Nie wymaga repozytoryjnych zmiennych Firebase dla dev. Wymaga sekretu `FIREBASE_SERVICE_ACCOUNT_BEE_LOG` z poświadczeniami konta serwisowego projektu dev. Pull requesty z tego repozytorium dostają preview z workflow [Firebase Hosting preview](.github/workflows/firebase-hosting-pull-request.yml), również w projekcie dev. Te workflowy wdrażają Hosting aplikacji; reguły Firestore i indeksy nadal wdraża lokalne `make deploy-dev`.
 
 Po merge do `main` workflow [deploy-prod](.github/workflows/deploy-prod.yml) uruchamia osobne joby testów Elm i E2E, a job wdrożenia (`needs: [elm-tests, e2e]`) startuje dopiero po ich przejściu, potem buduje aplikację prod (zmienne z repo variables `VITE_FIREBASE_*_PROD`/`VITE_GOOGLE_CLIENT_ID_PROD`) i wdraża ją na `bee-log-prod`. Wymaga sekretu repozytorium `FIREBASE_SERVICE_ACCOUNT_BEE_LOG_PROD` z poświadczeniami konta serwisowego projektu `bee-log-prod` (role Firebase Hosting Admin, Firebase Rules Admin, Cloud Datastore Index Admin oraz Service Usage Consumer). Dodaj go w **Settings → Secrets and variables → Actions**. Nie zapisuj klucza JSON w repozytorium.
 

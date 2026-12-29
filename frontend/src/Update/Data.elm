@@ -3,7 +3,7 @@ module Update.Data exposing (updateData)
 import ModelUpdate
 import Dict
 import ModelSync exposing (..)
-import Navigation exposing (NavigationHistoryMode(..), applyNavigation, loadVarroaTreatmentsCmds)
+import Navigation exposing (NavigationHistoryMode(..), applyNavigation, dataLoadCommandsForView, loadVarroaTreatmentsCmds, postAuthViewForUrl)
 import Ports exposing (..)
 import QueenRearing.Batches as Batches
 import Types.Core exposing (..)
@@ -18,7 +18,7 @@ updateData msg model =
         AuthStateUpdated { uid, email } ->
             Just
                 (if uid == "" then
-                    ( (ModelUpdate.updateData (\sliceDataUpdate349 -> { sliceDataUpdate349 | apiaries = [], notes = [], notesByHive = Dict.empty }) (ModelUpdate.updateShell (\sliceShellUpdate818 -> { sliceShellUpdate818 | authState = LoggedOut, viewState = if isPublicView model.shell.viewState then
+                    ( (ModelUpdate.updateData (\sliceDataUpdate349 -> { sliceDataUpdate349 | apiaries = [], notes = [], notesByHive = Dict.empty }) (ModelUpdate.updateShell (\sliceShellUpdate818 -> { sliceShellUpdate818 | authState = LoggedOut, authResolved = True, viewState = if isPublicView model.shell.viewState then
                                 model.shell.viewState
 
                             else
@@ -31,6 +31,15 @@ updateData msg model =
                         user =
                             { uid = uid, email = email }
 
+                        targetView =
+                            postAuthViewForUrl model.shell.url
+
+                        nextModel =
+                            ModelUpdate.updateData (\sliceDataUpdate348 -> { sliceDataUpdate348 | apiaries = [], notes = [], notesByHive = Dict.empty, apiariesLoaded = False, queenRearingLoaded = False })
+                                (ModelUpdate.updateShell (\sliceShellUpdate817 -> { sliceShellUpdate817 | authState = LoggedIn user, authResolved = True, viewState = targetView, previousPrimaryView = Nothing, viewHistory = [], accessEmail = "", accessAdminEmail = "" })
+                                    (ModelUpdate.updateTodo (\sliceTodoUpdate11 -> { sliceTodoUpdate11 | todoItems = [], todoTotalCount = 0, todoUrgentCount = 0, todoLoaded = False }) model)
+                                )
+
                         pendingCmd =
                             case model.shell.pendingDeepLink of
                                 Just (PendingHive { apiaryId, hiveId }) ->
@@ -42,14 +51,10 @@ updateData msg model =
                                 _ ->
                                     Cmd.none
                     in
-                    ( (ModelUpdate.updateData (\sliceDataUpdate348 -> { sliceDataUpdate348 | apiaries = [], notes = [], notesByHive = Dict.empty, apiariesLoaded = False, queenRearingLoaded = False }) (ModelUpdate.updateShell (\sliceShellUpdate817 -> { sliceShellUpdate817 | authState = LoggedIn user, viewState = TodoView, viewHistory = [], accessEmail = "", accessAdminEmail = "" }) ((ModelUpdate.updateTodo (\sliceTodoUpdate11 -> { sliceTodoUpdate11 | todoItems = [], todoTotalCount = 0, todoUrgentCount = 0, todoLoaded = False }) (model)))))
+                    ( nextModel
                     , Cmd.batch
-                        [ jsSetActiveView [ "apiaries", "apiaries-details" ]
-                        , jsLoadApiaries uid
-                        , jsLoadUserSettings { uid = uid, email = email }
-                        , jsLoadApiariesDetails ()
-                        , jsLoadQueenRearing uid
-                        , jsLoadOwnerPublicProfile uid
+                        [ jsLoadUserSettings { uid = uid, email = email }
+                        , dataLoadCommandsForView targetView nextModel
                         , pendingCmd
                         ]
                     )
@@ -115,21 +120,8 @@ updateData msg model =
                             nextModel =
                                 (ModelUpdate.updateConfig (\sliceConfigUpdate417 -> { sliceConfigUpdate417 | frameTypes = settings.frameTypes, ulikTypes = settings.ulikTypes, breedLines = settings.breedLines, hatchingToMatingDays = settings.hatchingToMatingDays, maxUlikHistoryLimit = settings.maxUlikHistoryLimit, enableTrutowiska = settings.enableTrutowiska, enablePasieczyskaTowarowe = settings.enablePasieczyskaTowarowe, enableQueenRearing = settings.enableQueenRearing, enableBreedingEvaluation = settings.enableBreedingEvaluation, enableVarroaMonitoring = settings.enableVarroaMonitoring, enablePollenTrapping = settings.enablePollenTrapping, varroaThresholds = settings.varroaThresholds, defaultGraftCount = settings.defaultGraftCount, starterDurationDays = settings.starterDurationDays, isolationDay = settings.isolationDay, emergenceDay = settings.emergenceDay, trelloApiKey = settings.trelloApiKey, trelloToken = settings.trelloToken, trelloBoardUrl = settings.trelloBoardUrl, trelloBoardId = settings.trelloBoardId, trelloListId = settings.trelloListId, trelloListStarterId = settings.trelloListStarterId, trelloListFinisherId = settings.trelloListFinisherId, trelloListIncubatorId = settings.trelloListIncubatorId, trelloListCompletedId = settings.trelloListCompletedId }) (ModelUpdate.updateShell (\sliceShellUpdate809 -> { sliceShellUpdate809 | darkMode = settings.darkMode, language = settings.language }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate247 -> { sliceSettingsUpdate247 | varroaThresholdDraft = VarroaThresholds.draftFromThresholds (settings.language == EN) settings.varroaThresholds, varroaThresholdError = Nothing, varroaThresholdNotice = Nothing, varroaThresholdTablesExpanded = [] }) (model)))))
 
-                            autoFetchCmd =
-                                if settings.trelloApiKey /= "" && settings.trelloToken /= "" then
-                                    if settings.trelloBoardId /= "" then
-                                        Cmd.batch
-                                            [ jsFetchTrelloBoards { apiKey = settings.trelloApiKey, token = settings.trelloToken }
-                                            , jsFetchTrelloLists { apiKey = settings.trelloApiKey, token = settings.trelloToken, boardId = settings.trelloBoardId }
-                                            ]
-
-                                    else
-                                        jsFetchTrelloBoards { apiKey = settings.trelloApiKey, token = settings.trelloToken }
-
-                                else
-                                    Cmd.none
                         in
-                        ( refreshTodo nextModel, autoFetchCmd )
+                        ( refreshTodo nextModel, Cmd.none )
 
                     Err _ ->
                         ( model, Cmd.none )

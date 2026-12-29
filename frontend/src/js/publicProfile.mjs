@@ -1,4 +1,4 @@
-import { db, collection, doc, getDoc, updateDoc, deleteField, query, where, orderBy, limit, getDocs, runTransaction, Timestamp } from '../../../src/firebase.js';
+import { db, collection, doc, getDoc, updateDoc, deleteField, query, where, orderBy, limit, getDocs, runTransaction, Timestamp } from '../../../src/firebaseFirestore.js';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import { savedLanguage } from './auth.mjs';

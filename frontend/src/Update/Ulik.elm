@@ -49,6 +49,40 @@ syncActiveChamber model u =
     { u | chambers = List.map (\c -> if c.id == activeId then { c | state = u.state, queen = u.queen, expectedHatchDate = u.expectedHatchDate, expectedMatingDate = u.expectedMatingDate, history = u.history } else c) u.chambers }
 
 
+mirrorChamberToUlik : String -> UlikWeselny -> UlikWeselny
+mirrorChamberToUlik chamberId u =
+    case List.filter (\c -> c.id == chamberId) u.chambers of
+        c :: _ ->
+            { u
+                | state = c.state
+                , queen = c.queen
+                , expectedHatchDate = c.expectedHatchDate
+                , expectedMatingDate = c.expectedMatingDate
+                , history = c.history
+            }
+
+        [] ->
+            u
+
+
+mirrorChamberInOpenUlik : Model -> Maybe String -> List UlikWeselny -> List UlikWeselny
+mirrorChamberInOpenUlik model maybeChamber uliki =
+    case ( maybeChamber, model.shell.viewState ) of
+        ( Just chamberId, UlikDetailView { apiaryId, ulikId } ) ->
+            List.map
+                (\u ->
+                    if u.id == ulikId && u.apiaryId == apiaryId then
+                        mirrorChamberToUlik chamberId u
+
+                    else
+                        u
+                )
+                uliki
+
+        _ ->
+            uliki
+
+
 updateUlik : Msg -> Model -> Maybe ( Model, Cmd Msg )
 updateUlik msg model =
     case msg of
@@ -64,7 +98,19 @@ updateUlik msg model =
             Just ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate484 -> { sliceUlikDetailUpdate484 | ulikDetailTab = tab }) (model)), Cmd.none )
 
         SetActiveUlikChamber maybeChamber ->
-            Just ( (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate483 -> { sliceUlikDetailUpdate483 | activeUlikChamber = maybeChamber }) (model)), Cmd.none )
+            Just
+                (let
+                    withDetail =
+                        ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate483 -> { sliceUlikDetailUpdate483 | activeUlikChamber = maybeChamber }) model
+
+                    updatedUliki =
+                        mirrorChamberInOpenUlik model maybeChamber model.data.uliki
+
+                    withData =
+                        ModelUpdate.updateData (\sliceDataUpdate3 -> { sliceDataUpdate3 | uliki = updatedUliki, apiaries = syncApiaryContents (ModelUpdate.updateData (\sliceDataUpdate2 -> { sliceDataUpdate2 | uliki = updatedUliki }) withDetail) }) withDetail
+                 in
+                 ( withData, Cmd.none )
+                )
 
         OpenNewUlikModal ->
             Just

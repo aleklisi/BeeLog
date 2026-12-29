@@ -52,7 +52,7 @@ test.describe('ApiaryOrderingView', { annotation: [{ type: 'openspec', descripti
         window.app.ports.authStateChanged.send({ uid: 'e2e-test-uid', email: 'e2e@beelog.test' });
       });
       await page.waitForTimeout(300);
-      await openApiariesList(page);
+      await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
       await expect(page.locator('text=Pasieka X')).toBeVisible();
       await expect(page.locator('text=Pasieka Y')).toBeVisible();
       await expect(page.locator('text=Pasieka Z')).toBeVisible();

@@ -128,4 +128,21 @@ test.describe('MainNavigation', { annotation: [{ type: 'openspec', description: 
       await expect(page.getByRole('navigation', { name: 'Main navigation' })).not.toContainText('Twoje Pasieczyska');
     });
 
+  test('every route renders exactly one <main> landmark', async ({ page }) => {
+      for (const route of ['/', '/nasze-pasieki']) {
+        await page.goto(route);
+        await expect(page.locator('main')).toHaveCount(1);
+      }
+
+      await page.goto('/panel');
+      await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'main-landmark-user', email: 'landmark@beelog.test' }));
+      await expect(page.locator('main')).toHaveCount(1);
+
+      for (const route of ['/panel/hodowla', '/todo', '/ustawienia', '/wydajnosc']) {
+        await page.goto(route);
+        await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'main-landmark-user', email: 'landmark@beelog.test' }));
+        await expect(page.locator('main')).toHaveCount(1);
+      }
+    });
+
 });

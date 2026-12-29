@@ -28,7 +28,7 @@ test.describe('ApiaryNfcView', { annotation: [{ type: 'openspec', description: '
       });
       await page.reload();
       await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'apiary-nfc-user', email: 'apiary-nfc@beelog.test' }));
-      await openApiariesList(page);
+      await expect(page.getByText('Twoje Pasieczyska')).toBeVisible();
 
       const first = page.locator('[data-testid="apiary-card"]', { hasText: 'NFC apiary one' });
       await first.locator('h3').click();

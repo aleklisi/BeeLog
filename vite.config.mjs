@@ -38,6 +38,7 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
+    sourcemap: true,
     chunkSizeWarningLimit: 1500,
     rolldownOptions: {
       input: 'frontend/index.html',
@@ -45,8 +46,13 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             {
+              name: 'firebase-core',
+              test: /node_modules[\\/](?:@firebase[\\/](?:app|util|component|logger)|firebase[\\/]app|idb|tslib)[\\/]/,
+              priority: 50
+            },
+            {
               name: 'firebase-firestore',
-              test: /node_modules[\\/](?:@firebase[\\/]firestore|firebase[\\/]firestore)[\\/]/,
+              test: /node_modules[\\/](?:@firebase[\\/](?:firestore|webchannel-wrapper)|firebase[\\/]firestore|re2js)[\\/]/,
               priority: 40
             },
             {
@@ -56,7 +62,7 @@ export default defineConfig({
             },
             {
               name: 'firebase-analytics',
-              test: /node_modules[\\/](?:@firebase[\\/]analytics|firebase[\\/]analytics)[\\/]/,
+              test: /node_modules[\\/](?:@firebase[\\/](?:analytics|installations)|firebase[\\/]analytics)[\\/]/,
               priority: 30
             },
             {

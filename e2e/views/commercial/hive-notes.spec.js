@@ -175,12 +175,10 @@ test.describe('HiveDetailView (sekcja Notatki)', { annotation: [{ type: 'openspe
     await updatedCard.getByRole('button', { name: 'Usuń' }).click();
     await expect(page.locator('.ui-subcard').filter({ hasText: 'Zaktualizowana notatka testowa' })).toHaveCount(0);
 
-    // Reload and verify persistence
+    // Reload and verify persistence (post-auth preserves the hive detail route)
     await page.reload();
-    await page.getByRole('button', { name: '← Powrót' }).click();
-    await page.getByText('Pasieka CRUD').click();
-    await page.getByText('Ul CRUD').click();
-    await expect(page.locator('text=Karta ula: Pasieka CRUD/Ul CRUD')).toBeVisible();
+    await expect(page.locator('text=Karta ula:')).toBeVisible();
+    await expect(page.getByText('Ul CRUD')).toBeVisible();
     await expect(page.locator('.ui-subcard').filter({ hasText: 'Zaktualizowana notatka testowa' })).toHaveCount(0);
   });
 

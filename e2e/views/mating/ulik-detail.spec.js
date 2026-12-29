@@ -366,7 +366,7 @@ test.describe('UlikDetailView', { annotation: [{ type: 'openspec', description: 
     await expect(page.getByTestId('mating-hive-current-status')).toBeVisible();
   });
 
-  test('page reload on mating hive detail falls back to the default view after sign-in (NEW-10)', async ({ page }) => {
+  test('page reload on mating hive detail preserves the mating hive route after sign-in (NEW-10)', async ({ page }) => {
     await page.evaluate(() => localStorage.setItem('__E2E_STATE__', JSON.stringify({
       apiaries: [{ id: 'ap-reload-ulik', name: 'Trutowisko Reload', apiaryType: 'trutowisko', adminId: 'reload-ulik-user', order: 0, uliki: [] }],
       uliki: { 'ap-reload-ulik': [{ id: 'ulik-reload-1', apiaryId: 'ap-reload-ulik', name: 'Ulik Reload', hiveType: 'Mini plus', hasQueen: false, queen: { breedLine: '', hasOpalit: false, color: '', number: '' }, state: 'z_matecznikiem', expectedHatchDate: '2099-01-01', expectedMatingDate: '2099-01-13', queenIntroducedAt: null, nfcLink: '', order: 0, history: [] }] },
@@ -380,8 +380,7 @@ test.describe('UlikDetailView', { annotation: [{ type: 'openspec', description: 
     await expect(page.getByTestId('mating-hive-current-status')).toBeVisible();
     await page.reload();
     await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'reload-ulik-user', email: 'reloadulik@beelog.test' }));
-    await expect(page.getByTestId('mating-hive-current-status')).toBeHidden();
-    await expect(page.getByTestId('todo-view').or(page.getByText('Twoje Pasieczyska'))).toBeVisible();
+    await expect(page.getByTestId('mating-hive-current-status')).toBeVisible();
   });
 
 });

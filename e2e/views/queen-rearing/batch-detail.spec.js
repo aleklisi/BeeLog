@@ -324,9 +324,6 @@ test.describe('QueenRearingBatchView', { annotation: [{ type: 'openspec', descri
 
       await page.reload();
       await page.evaluate(() => window.app.ports.authStateChanged.send({ uid: 'combine-user', email: 'combine@beelog.test' }));
-      await page.getByTestId('main-menu-toggle').click();
-      await page.getByRole('navigation', { name: 'Nawigacja główna' }).getByRole('button', { name: '👑 Hodowla matek' }).click();
-      await page.getByTestId('qr-batch-b2').click();
       await expect(page.getByTestId('qr-batch-notes-display-b2')).toContainText('Dodatkowa uwaga');
     });
 

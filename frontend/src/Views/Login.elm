@@ -44,6 +44,6 @@ loginView t model =
             , style "margin-bottom" "30px"
             ]
             [ text t.loginDescription ]
-        , div [ id "google-signin-button", style "display" "flex", style "justify-content" "center", style "margin" "4px" ] []
+        , div [ id "google-signin-button", style "display" "flex", style "justify-content" "center", style "min-height" "44px", style "margin" "4px" ] []
         , p [] [ button [ class "ui-btn-link", onClick OpenPrivacyPolicy, attribute "data-testid" "login-privacy-policy", style "margin-top" "16px" ] [ text (t.localize "Polityka prywatności") ] ]
         ]

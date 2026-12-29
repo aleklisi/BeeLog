@@ -1,8 +1,21 @@
-import { limit } from '../../../src/firebase.js';
-import L from 'leaflet';
 import { savedLanguage } from './auth.mjs';
 
 let app;
+let leafletPromise = null;
+let leafletLib = null;
+
+function loadLeaflet() {
+    if (!leafletPromise) {
+        leafletPromise = Promise.all([
+            import('leaflet'),
+            import('leaflet/dist/leaflet.css')
+        ]).then(([mod]) => {
+            leafletLib = mod.default || mod;
+            return leafletLib;
+        });
+    }
+    return leafletPromise;
+}
 
 // ---------------------------------------------------------------------------
 // Apiary map: address geocoding (Nominatim/OpenStreetMap) + Leaflet markers.
@@ -20,6 +33,7 @@ const NOMINATIM_ENDPOINT = 'https://nominatim.openstreetmap.org/search';
 let apiaryMapInstance = null;
 let apiaryMarkerLayer = null;
 let apiaryMapGeneration = 0;
+let apiaryMapInitGeneration = 0;
 let lastGeocodeStartedAt = 0;
 let lastMarkerCount = -1;
 let pendingMapLocations = null;
@@ -187,7 +201,7 @@ function waitForMapElement(attempts = 120) {
     });
 }
 
-function createApiaryMarkerIcon() {
+function createApiaryMarkerIcon(L) {
     const marker = document.createElement('span');
     marker.className = 'apiary-map-marker';
     marker.setAttribute('aria-hidden', 'true');
@@ -218,16 +232,17 @@ function updateApiaryMarkers(locations) {
     const safeLocations = Array.isArray(locations)
         ? locations.filter(location => Number.isFinite(location.lat) && Number.isFinite(location.lng))
         : [];
-    if (!apiaryMapInstance || !apiaryMarkerLayer) {
+    if (!apiaryMapInstance || !apiaryMarkerLayer || !leafletLib) {
         pendingMapLocations = locations;
         return;
     }
+    const L = leafletLib;
     apiaryMarkerLayer.clearLayers();
     const bounds = [];
     const markerReport = [];
     safeLocations.forEach(location => {
         const point = [location.lat, location.lng];
-        const marker = L.marker(point, { icon: createApiaryMarkerIcon(), title: location.displayName, alt: location.displayName, keyboard: true });
+        const marker = L.marker(point, { icon: createApiaryMarkerIcon(L), title: location.displayName, alt: location.displayName, keyboard: true });
         marker.bindPopup(createApiaryPopup(location));
         marker.addTo(apiaryMarkerLayer);
         const element = marker.getElement();
@@ -250,8 +265,9 @@ app.ports.jsGeocodeApiaryAddresses?.subscribe(candidates => {
 });
 
 app.ports.jsInitApiaryMap?.subscribe(async () => {
-    const container = await waitForMapElement();
-    if (!container) return;
+    const initGeneration = (apiaryMapInitGeneration += 1);
+    const [container, L] = await Promise.all([waitForMapElement(), loadLeaflet()]);
+    if (!container || initGeneration !== apiaryMapInitGeneration) return;
     if (apiaryMapInstance && apiaryMapInstance.getContainer() === container) return;
     if (apiaryMapInstance) {
         apiaryMapInstance.remove();
@@ -279,6 +295,7 @@ app.ports.jsUpdateApiaryMap?.subscribe(locations => {
 
 app.ports.jsClearApiaryMap?.subscribe(() => {
     apiaryMapGeneration += 1;
+    apiaryMapInitGeneration += 1;
     if (apiaryMapInstance) {
         apiaryMapInstance.remove();
         apiaryMapInstance = null;

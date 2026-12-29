@@ -89,6 +89,7 @@ async function signInAndPushState(page, state, language) {
     window.app.ports.userSettingsReceived.send(state.userSettings);
   }, state);
   await expect(page.getByTestId('apiary-card')).toHaveCount(state.apiaries.length);
+  await page.waitForLoadState('networkidle');
 }
 
 async function openApiaryCard(page, name) {

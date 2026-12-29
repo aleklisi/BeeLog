@@ -168,6 +168,7 @@ type SettingsTab
 
 type alias ShellModel =
     { authState : AuthState
+    , authResolved : Bool
     , viewState : ViewState
     , key : Maybe Nav.Key
     , url : Url.Url

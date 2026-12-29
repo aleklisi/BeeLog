@@ -1,6 +1,13 @@
-import { auth, db, collection, query, where, orderBy, limit, getCountFromServer, onSnapshot } from '../../../src/firebase.js';
+import { auth } from '../../../src/firebaseAuth.js';
 import { savedLanguage } from './auth.mjs';
-import { mapHiveDoc, mapUlikDoc } from './apiaries.mjs';
+import { mapHiveDoc } from './hiveMapper.mjs';
+import { mapUlikDoc } from './ulikMapper.mjs';
+
+let firestorePromise = null;
+function loadFirestore() {
+    if (!firestorePromise) firestorePromise = import('../../../src/firebaseFirestore.js');
+    return firestorePromise;
+}
 
 let app;
 
@@ -60,7 +67,10 @@ export const activeSubscriptions = new Map();
 export const activeSubscriptionSignatures = new Map();
 let activeViewKeys = [];
 
+const pendingSubscriptionTokens = new Map();
+
 export function releaseSubscription(key) {
+    pendingSubscriptionTokens.delete(key);
     const unsubscribe = activeSubscriptions.get(key);
     if (unsubscribe) {
         activeSubscriptions.delete(key);
@@ -70,11 +80,15 @@ export function releaseSubscription(key) {
 }
 
 export function releaseAllSubscriptions() {
+    Array.from(pendingSubscriptionTokens.keys()).forEach((key) => pendingSubscriptionTokens.delete(key));
     Array.from(activeSubscriptions.keys()).forEach(releaseSubscription);
 }
 
 function setActiveViewKeys(keys) {
     activeViewKeys = Array.isArray(keys) ? keys : [];
+    Array.from(pendingSubscriptionTokens.keys()).forEach((key) => {
+        if (!activeViewKeys.includes(key)) pendingSubscriptionTokens.delete(key);
+    });
     Array.from(activeSubscriptions.keys()).forEach((key) => {
         if (!activeViewKeys.includes(key)) releaseSubscription(key);
     });
@@ -176,6 +190,7 @@ export function e2ePageFor(key, items) {
 
 async function sendChildListHasMore(kind, apiaryId, loadedCount) {
     try {
+        const { db, collection, query, where, getCountFromServer } = await loadFirestore();
         const counter = await getCountFromServer(query(collection(db, "hives"), where("apiaryId", "==", apiaryId)));
         trackReads(1);
         const port = kind === "uliki" ? app.ports.ulikiHasMore : app.ports.hivesHasMore;
@@ -198,24 +213,36 @@ export function subscribeChildList(kind, apiaryId, forceRefresh = false) {
     // until a page reload. Rebinding delivers a fresh snapshot that merges
     // pending creations/removals; pendingChildWrites still overlays any
     // in-flight optimistic field writes on top of it.
-    if (!forceRefresh && activeSubscriptions.has(key) && activeSubscriptionSignatures.get(key) === signature) return;
+    if (!forceRefresh && (activeSubscriptions.has(key) || pendingSubscriptionTokens.has(key)) && activeSubscriptionSignatures.get(key) === signature) return;
     releaseSubscription(key);
+    const token = Symbol(key);
+    pendingSubscriptionTokens.set(key, token);
+    activeSubscriptionSignatures.set(key, signature);
     const receive = kind === "uliki" ? app.ports.ulikiReceived : app.ports.hivesReceived;
     const mapper = kind === "uliki" ? mapUlikDoc : mapHiveDoc;
-    const limitClause = legacyLoadTestMode ? [] : [limit(limitValue)];
-    const q = query(collection(db, "hives"), where("apiaryId", "==", apiaryId), orderBy("order"), ...limitClause);
-    subscribe(key, handler => onSnapshot(q, async (snapshot) => {
-        const load = beginListLoad(key);
-        trackReads(snapshot.size);
-        let items = snapshot.docs.map(docSnap => mapper(docSnap, apiaryId, baseUrl));
-        items = includePendingCreatedChildren(kind, apiaryId, items);
-        items = applyPendingChildWrites(items);
-        items.sort((a, b) => a.order - b.order);
-        receive.send(items);
-        finishListLoad(load, snapshot.size);
-        if (!legacyLoadTestMode) await sendChildListHasMore(kind, apiaryId, items.length);
-    }));
-    activeSubscriptionSignatures.set(key, signature);
+    loadFirestore().then(({ db, collection, query, where, orderBy, limit, onSnapshot }) => {
+        if (pendingSubscriptionTokens.get(key) !== token) return;
+        pendingSubscriptionTokens.delete(key);
+        const limitClause = legacyLoadTestMode ? [] : [limit(limitValue)];
+        const q = query(collection(db, "hives"), where("apiaryId", "==", apiaryId), orderBy("order"), ...limitClause);
+        subscribe(key, handler => onSnapshot(q, async (snapshot) => {
+            const load = beginListLoad(key);
+            trackReads(snapshot.size);
+            let items = snapshot.docs.map(docSnap => mapper(docSnap, apiaryId, baseUrl));
+            items = includePendingCreatedChildren(kind, apiaryId, items);
+            items = applyPendingChildWrites(items);
+            items.sort((a, b) => a.order - b.order);
+            receive.send(items);
+            finishListLoad(load, snapshot.size);
+            if (!legacyLoadTestMode) await sendChildListHasMore(kind, apiaryId, items.length);
+        }));
+    }).catch((error) => {
+        if (pendingSubscriptionTokens.get(key) === token) {
+            pendingSubscriptionTokens.delete(key);
+            activeSubscriptionSignatures.delete(key);
+        }
+        app.ports.operationError?.send(error.message);
+    });
 }
 
 export function register(ctx) {

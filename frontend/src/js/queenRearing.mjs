@@ -1,4 +1,4 @@
-import { db, collection, doc, getDoc, setDoc, updateDoc, deleteDoc, query, where, getDocs, onSnapshot, runTransaction, Timestamp, increment } from '../../../src/firebase.js';
+import { db, collection, doc, getDoc, setDoc, updateDoc, deleteDoc, query, where, getDocs, onSnapshot, runTransaction, Timestamp, increment } from '../../../src/firebaseFirestore.js';
 import { getE2EState, saveE2EState } from './e2eState.mjs';
 import { resolveTrelloListForStatus, trelloRequest } from './trello.mjs';
 
@@ -160,13 +160,7 @@ export function resetQueenRearingState() {
 
 export function register(ctx) {
     app = ctx.app;
-if (app.ports.todayReceived) {
-    app.ports.todayReceived.send(todayStr);
-}
-if (app.ports.currentEpochReceived) {
-    app.ports.currentEpochReceived.send(Date.now());
-    window.setInterval(() => app.ports.currentEpochReceived.send(Date.now()), 60000);
-}
+    ctx.registerReset?.(resetQueenRearingState);
 app.ports.jsLoadQueenRearing?.subscribe(async (uid) => {
     if (window.__E2E__) {
         const state = getE2EState();

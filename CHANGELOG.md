@@ -1,5 +1,50 @@
 # Changelog
 
+## [2026-12-29] Implementacja `lighthouse-v3-mobile-performance` (bez audytu na dev)
+
+- Rozdzielono `src/firebase.js` na `src/firebaseCore.js`, `src/firebaseAuth.js` (`initializeAuth` bez `browserPopupRedirectResolver` i `signInWithPopup`), `src/firebaseFirestore.js` i `src/firebaseAnalytics.js`, dodano `firebase-core` w `vite.config.mjs` oraz przeniesiono `mapHiveDoc` do `frontend/src/js/hiveMapper.mjs`, usuwając Firestore i Analytics z entry/auth i `modulepreload`.
+- Dodano bramkę `authResolved` z placeholderem na prywatnych trasach (`Main.elm`, `Types/Core.elm`, `Update/Auth.elm`, `Update/Data.elm`), warunkowe ładowanie GSI z timeoutem/fallbackiem w `auth.mjs`, zachowywanie prywatnej trasy i ładowanie danych zależne od widoku (`Navigation.elm`), odroczenie Firebase Analytics do `requestIdleCallback` z kolejką zdarzeń oraz poprawiono wyścigi E2E w `auth.mjs`/`settings.mjs`/`index.js`.
+- Dodano generator manifestu ARD (`scripts/generate-ard-manifest.mjs`) dla `build`/`build:dev`/`build:prod`, usunięto statyczne `public/ai-catalog.json` i `public/.well-known/ai-catalog.json`, usunięto nieużywany `preconnect` do `firestore.googleapis.com` oraz dodano testy (`LighthouseV3Test.elm`, `ardManifest.test.mjs`, `bundleSplit.test.mjs`, `lighthouse-v3-mobile.spec.js`); `make all_test` (638 Elm, 260 E2E, 83 OpenSpec, 12 JS) i `make build-dev` PASS. Zadanie 6.3 (`make deploy-dev` + audyt Lighthouse 13.5.0 mobile) pozostaje do wykonania.
+
+## [2026-12-29] OpenSpec `lighthouse-v3-mobile-performance`
+
+- Utworzono propozycję, projekt, zadania, specyfikację i notatki Grill me dla optymalizacji mobilnej `/panel/ustawienia` na podstawie raportu `lighthouse performence mobiel v3.pdf` (bramka auth, Firebase bez auth iframe, route-aware dane, analytics po idle, lazy Firebase, manifest ARD).
+- Zaktualizowano lokalną, gitignorowaną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`; `README.md` przejrzano i nie wymagał zmian (brak zmian w działaniu aplikacji na tym etapie).
+
+## [2026-12-28] Stabilizacja niezależnych stanów komór ulików weselnych
+
+- Synchronizacja modelu ulików nie nadpisuje już stanu aktywnej komory nieaktualnymi polami najwyższego poziomu; zmiany datowe są oceniane per komora, a wybór zakładki komory odzwierciedla jej stan w polach ulika.
+- Dodano testy Elm pokrywające przełączanie komory i zachowanie jej stanu podczas synchronizacji.
+
+## [2026-12-28] Naprawa wyścigu `__E2E_AUTH_SEEN__` w teście allowlisty
+
+- W `deliverAccessDecision` w [frontend/src/js/auth.mjs](frontend/src/js/auth.mjs) ustawiono `window.__E2E_AUTH_SEEN__ = true` natychmiast po dopuszczeniu użytkownika w trybie E2E (`result.status === 'allowed'`), eliminując wyścig z leniwym ładowaniem `settings.mjs`.
+
+## [2026-12-28] Stabilizacja testu E2E warrozy po przeładowaniu strony
+
+- W [e2e/views/commercial/varroa.spec.js](e2e/views/commercial/varroa.spec.js) dodano oczekiwanie na widoczność zakładki `hive-detail-tab-varroa` po `page.reload()` przed kliknięciem `hive-detail-tab-settings`, eliminując wyścig z leniwym ładowaniem modułu `settings.mjs`.
+
+## [2026-12-28] Implementacja `lighthouse-v2-audit-fixes`
+
+- Zaktualizowano [public/llms.txt](public/llms.txt) o linki Markdown oraz dodano [public/.well-known/ai-catalog.json](public/.well-known/ai-catalog.json) dla audytu Agentic Browsing.
+- Przeniesiono ładowanie `https://accounts.google.com/gsi/client` z [frontend/index.html](frontend/index.html) do warunkowego ładowania w [frontend/src/js/auth.mjs](frontend/src/js/auth.mjs) (tylko dla niezalogowanego użytkownika z `#google-signin-button`) oraz zaktualizowano `<link rel="preconnect">` na aktywne domeny Firebase/Firestore.
+- Wprowadzono leniwe ładowanie modułów portów w [frontend/src/index.js](frontend/src/index.js) oraz odroczono pobieranie tablic/list Trello (`api.trello.com`) w [frontend/src/Update/Data.elm](frontend/src/Update/Data.elm) i [frontend/src/Update/Settings.elm](frontend/src/Update/Settings.elm) do otwarcia zakładki Hodowli matek w Ustawieniach.
+
+## [2026-12-28] OpenSpec `lighthouse-v2-audit-fixes`
+
+- Przeanalizowano raporty `lighthouse report desktop v2.pdf` oraz `lighthouse rpeort v2 mobile.pdf` i utworzono propozycję, specyfikację (`#TO_REVIEW`), projekt techniczny, listę zadań oraz notatki Grill me w `openspec/changes/lighthouse-v2-audit-fixes/`.
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`.
+
+## [2026-12-28] Implementacja `lighthouse-audit-fixes`
+
+- Dodano nagłówki cache (`/assets/**` immutable) oraz bezpieczeństwa (`COOP`, `X-Frame-Options`, `Content-Security-Policy`) w `firebase.json`, włączono `build.sourcemap: true` w `vite.config.mjs` oraz utworzono statyczne manifesty `public/robots.txt`, `public/llms.txt` i `public/ai-catalog.json`.
+- Opakowano widok strony w `<main id="main-content">` w `frontend/src/Main.elm`, dodano `<meta name="description">`, podpowiedzi `<link rel="preconnect">`, `min-height: 44px` na `#google-signin-button`, jawne `width`/`height` dla miniatur `<img>` oraz leniwe ładowanie Leaflet w `frontend/src/js/apiaryMap.mjs`.
+
+## [2026-12-28] OpenSpec `lighthouse-audit-fixes`
+
+- Przygotowano propozycję, specyfikację (`#TO_REVIEW`), projekt techniczny, listę zadań oraz notatki Grill me dla naprawy problemów z raportu `lighthouse report.pdf` (`openspec/changes/lighthouse-audit-fixes/`).
+- Zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` i zweryfikowano `make test_openspec` (81/81 passed).
+
 ## [2026-12-21] Aktualizacja strony „O projekcie”
 
 - Odświeżono polski i angielski opis BeeLog oraz listę dostępnych funkcji, uwzględniając bieżące narzędzia pasieczne, analizę i katalog publiczny.
@@ -2232,3 +2277,18 @@
 ## [2026-12-21] Uodpornienie testu strony startowej na zmiany treści
 
 - Test landingu sprawdza nagłówki sekcji zamiast konkretnego przykładu funkcji, który może zmieniać się wraz z opisem.
+
+## [2026-12-28] Weryfikacja testów E2E
+
+- Uruchomiono `make e2e_test` — wszystkie 255 testów Playwright przechodzi. Bez zmian w kodzie; README i kolejka OpenSpec nie wymagały aktualizacji.
+
+## [2026-12-29] Synchronizacja i archiwizacja zmian Lighthouse
+
+- Zsynchronizowano delty `lighthouse-audit-fixes` i `lighthouse-v2-audit-fixes` do głównych speców `openspec/specs/lighthouse-audit-fixes/spec.md` i `openspec/specs/lighthouse-v2-audit-fixes/spec.md`.
+- Zarchiwizowano obie zmiany w `openspec/changes/archive/2026-12-29-*`; zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`. `README.md` przejrzane — bez zmian.
+
+## [2026-12-29] Synchronizacja i archiwizacja `lighthouse-v3-mobile-performance`
+
+- Zsynchronizowano deltę `lighthouse-v3-mobile-performance` do głównego specu `openspec/specs/lighthouse-v3-mobile-performance/spec.md` (9 wymagań; `openspec validate --specs` 82/82 PASS, `--strict` PASS dla nowego specu).
+- Zarchiwizowano zmianę do `openspec/changes/archive/2026-12-29-lighthouse-v3-mobile-performance/` (z 1 nieukończonym zadaniem `6.3`: brak audytu Lighthouse 13.5.0 mobile dla zalogowanego `/panel/ustawienia`).
+- Zaktualizowano lokalną, gitignorowaną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`; `README.md` przejrzane — bez zmian.

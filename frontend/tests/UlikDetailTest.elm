@@ -1,5 +1,6 @@
 module UlikDetailTest exposing (suite)
 
+import ModelSync exposing (evaluateModelUliki)
 import ModelUpdate
 import Expect
 import Test exposing (..)
@@ -277,6 +278,55 @@ suite =
                         ]
                         ()
 
+            , test "SetActiveUlikChamber mirrors the selected chamber into the open ulik's top-level fields" <|
+                \_ ->
+                    let
+                        otherUlik =
+                            { multiChamberUlik | id = "u2", name = "Ulik 2", state = "z_matecznikiem" }
+
+                        model =
+                            ModelUpdate.updateShell (\s -> { s | viewState = UlikDetailView { apiaryId = "a1", ulikId = "u1", ulikName = "Ulik 1" } })
+                                (ModelUpdate.updateData (\sliceDataUpdate391 -> { sliceDataUpdate391 | uliki = [ multiChamberUlik, otherUlik ] }) baseModel)
+
+                        ( updated, cmd ) =
+                            case updateUlik (SetActiveUlikChamber (Just "c1")) model of
+                                Just result ->
+                                    result
+
+                                Nothing ->
+                                    ( model, Cmd.none )
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal (Just "c1") updated.ulikDetail.activeUlikChamber
+                        , \_ -> Expect.equal "MatkaCzerwi" (List.head (List.map .state (List.filter (\u -> u.id == "u1") updated.data.uliki)) |> Maybe.withDefault "")
+                        , \_ -> Expect.equal "z_matecznikiem" (List.head (List.map .state (List.filter (\u -> u.id == "u2") updated.data.uliki)) |> Maybe.withDefault "")
+                        , \_ -> Expect.equal Cmd.none cmd
+                        ]
+                        ()
+
+            , test "evaluateModelUliki mirrors active chamber instead of overwriting it from stale top-level fields" <|
+                \_ ->
+                    let
+                        model =
+                            (ModelUpdate.updateShell (\sliceShellUpdate1 -> { sliceShellUpdate1 | currentDate = "2026-12-28" }) (ModelUpdate.updateUlikDetail (\sliceUlikDetailUpdate390 -> { sliceUlikDetailUpdate390 | activeUlikChamber = Just "c1" }) (ModelUpdate.updateData (\sliceDataUpdate390 -> { sliceDataUpdate390 | uliki = [ multiChamberUlik ] }) baseModel)))
+
+                        ( evaluated, _ ) =
+                            evaluateModelUliki model
+
+                        evaluatedUlik =
+                            List.head (List.filter (\u -> u.id == "u1") evaluated.data.uliki)
+                    in
+                    case evaluatedUlik of
+                        Just u ->
+                            Expect.all
+                                [ \_ -> Expect.equal "MatkaCzerwi" u.state
+                                , \_ -> Expect.equal [ "MatkaCzerwi", "bezmatek" ] (List.map .state u.chambers)
+                                ]
+                                ()
+
+                        Nothing ->
+                            Expect.fail "Ulik not found"
+
             , test "SetActiveUlikChamber sets active chamber without saving" <|
                 \_ ->
                     let
@@ -395,6 +445,29 @@ suite =
                     Expect.fail "Ulik not found"
         ]
     ]
+
+
+multiChamberUlik : UlikWeselny
+multiChamberUlik =
+    { id = "u1"
+    , apiaryId = "a1"
+    , name = "Ulik 1"
+    , hiveType = "Apidea"
+    , state = "bezmatek"
+    , hasQueen = False
+    , queen = { breedLine = "", hasOpalit = False, color = "", number = "" }
+    , expectedHatchDate = ""
+    , expectedMatingDate = ""
+    , queenIntroducedAt = Nothing
+    , history = []
+    , nfcLink = ""
+    , order = 0
+    , chambers =
+        [ { id = "c1", label = "Komora A", state = "MatkaCzerwi", queen = { breedLine = "Carnica", hasOpalit = True, color = "czerwony", number = "1" }, expectedHatchDate = "", expectedMatingDate = "", history = [] }
+        , { id = "c2", label = "Komora B", state = "bezmatek", queen = { breedLine = "", hasOpalit = False, color = "", number = "" }, expectedHatchDate = "", expectedMatingDate = "", history = [] }
+        ]
+    , chambersCount = 2
+    }
 
 
 sampleUlik : String -> String -> String -> UlikWeselny
