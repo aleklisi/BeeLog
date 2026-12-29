@@ -59,6 +59,7 @@ saveSettings user model =
         , enablePasieczyskaTowarowe = model.config.enablePasieczyskaTowarowe
         , enableQueenRearing = model.config.enableQueenRearing
         , enableBreedingEvaluation = model.config.enableBreedingEvaluation
+        , enableFeedingWintering = model.config.enableFeedingWintering
         , enableVarroaMonitoring = model.config.enableVarroaMonitoring
         , enablePollenTrapping = model.config.enablePollenTrapping
         , varroaThresholds = VarroaThresholds.encode model.config.varroaThresholds

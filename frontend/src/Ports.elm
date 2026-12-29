@@ -20,6 +20,9 @@ port jsDeleteAccount : String -> Cmd msg
 port jsSaveConsent : { necessary : Bool, analytics : Bool } -> Cmd msg
 
 
+port jsApplySwUpdate : () -> Cmd msg
+
+
 port accountDeletionResult : (Value -> msg) -> Sub msg
 
 
@@ -99,6 +102,12 @@ port jsLoadNotes : { apiaryId : String, hiveId : String } -> Cmd msg
 
 
 port jsSaveNote : { apiaryId : String, hiveId : String, text : String, authorId : String, authorEmail : String, tags : List String } -> Cmd msg
+
+
+port jsSaveGroupNote : { attemptId : Int, apiaryId : String, hiveId : String, text : String, authorId : String, authorEmail : String, tags : List String, pollenCollection : Bool, varroaTreatment : Bool } -> Cmd msg
+
+
+port groupActionResult : (Value -> msg) -> Sub msg
 
 
 port jsSaveBreedingEvaluation : { apiaryId : String, hiveId : String, text : String, authorId : String, authorEmail : String, tags : List String } -> Cmd msg
@@ -197,6 +206,9 @@ port jsLoadUserSettings : { uid : String, email : String } -> Cmd msg
 port jsLoadOwnerPublicProfile : String -> Cmd msg
 
 
+port jsFetchWeather : { target : String, address : String, dateIso : String } -> Cmd msg
+
+
 port jsLoadPublicProfile : String -> Cmd msg
 
 
@@ -224,7 +236,7 @@ port jsDeletePublicProfile : { uid : String, slug : String } -> Cmd msg
 port jsRenderPublicMarkdown : String -> Cmd msg
 
 
-port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : Value, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, enableBreedingEvaluation : Bool, enableVarroaMonitoring : Bool, enablePollenTrapping : Bool, varroaThresholds : Value, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
+port jsSaveUserSettings : { uid : String, email : String, frameTypes : List String, ulikTypes : Value, breedLines : List String, darkMode : Bool, language : String, hatchingToMatingDays : Int, maxUlikHistoryLimit : Int, enableTrutowiska : Bool, enablePasieczyskaTowarowe : Bool, enableQueenRearing : Bool, enableBreedingEvaluation : Bool, enableFeedingWintering : Bool, enableVarroaMonitoring : Bool, enablePollenTrapping : Bool, varroaThresholds : Value, defaultGraftCount : Int, starterDurationDays : Int, isolationDay : Int, emergenceDay : Int, trelloApiKey : String, trelloToken : String, trelloBoardUrl : String, trelloBoardId : String, trelloListId : String, trelloListStarterId : String, trelloListFinisherId : String, trelloListIncubatorId : String, trelloListCompletedId : String } -> Cmd msg
 
 
 port jsFetchTrelloBoards : { apiKey : String, token : String } -> Cmd msg
@@ -270,6 +282,9 @@ port ownerPublicProfileReceived : (Value -> msg) -> Sub msg
 
 
 port publicDirectoryReceived : (Value -> msg) -> Sub msg
+
+
+port weatherReceived : (Value -> msg) -> Sub msg
 
 
 port apiaryMapLocationsReceived : (Value -> msg) -> Sub msg
@@ -364,6 +379,15 @@ port todayReceived : (String -> msg) -> Sub msg
 
 
 port currentEpochReceived : (Int -> msg) -> Sub msg
+
+
+port onlineStatusChanged : (Bool -> msg) -> Sub msg
+
+
+port pendingWritesChanged : (Bool -> msg) -> Sub msg
+
+
+port swUpdateAvailable : (() -> msg) -> Sub msg
 
 
 port userSettingsReceived : (Value -> msg) -> Sub msg

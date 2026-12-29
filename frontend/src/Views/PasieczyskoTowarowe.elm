@@ -12,6 +12,8 @@ import Types.User exposing (..)
 import Types.Decoders exposing (..)
 import Types.Helpers exposing (..)
 import Views.HiveDetail exposing (hiveDetailView)
+import Views.FeedingWinteringApiary as FeedingWinteringApiary
+import Views.GroupActions as GroupActions
 import I18n.CommercialHives exposing (CommercialHivesTranslations)
 import Pollen.Alert as PollenAlert
 import Pollen.Chart as PollenChart
@@ -58,6 +60,11 @@ hiveListView t user info model =
 
                   else
                     text ""
+                , if model.config.enableFeedingWintering then
+                    subviewTab t model info.apiaryId "commercial-hive-view-feeding-wintering" CHSubViewKarmienie t.karmienie
+
+                  else
+                    text ""
                 , if pollenEnabled then
                     subviewTab t model info.apiaryId "commercial-hive-view-pollen" CHSubViewPollen (t.localize "Poławianie pyłku")
 
@@ -65,6 +72,11 @@ hiveListView t user info model =
                     text ""
                 , subviewTab t model info.apiaryId "commercial-hive-view-settings" CHSubViewSettings t.settings
                 , subviewTab t model info.apiaryId "commercial-hive-view-zbor" CHSubViewZbor t.zbior
+                , if model.config.enablePasieczyskaTowarowe then
+                    subviewTab t model info.apiaryId "commercial-hive-view-group-actions" CHSubViewGroupActions (t.localize "Akcje grupowe")
+
+                  else
+                    text ""
                 ]
             , case model.commercialHive.commercialHiveSubView of
                 CHSubViewHives ->
@@ -80,6 +92,12 @@ hiveListView t user info model =
 
                 CHSubViewVarroa ->
                     varroaView t info model
+
+                CHSubViewKarmienie ->
+                    FeedingWinteringApiary.feedingWinteringView t info model
+
+                CHSubViewGroupActions ->
+                    GroupActions.view t info model
 
                 CHSubViewPollen ->
                     if pollenEnabled then

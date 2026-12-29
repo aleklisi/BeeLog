@@ -8,9 +8,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "vite build --mode dev && cp -r dist/frontend/* dist/ && rm -rf dist/frontend && node scripts/generate-ard-manifest.mjs --mode dev",
-    "build:dev": "vite build --mode dev && cp -r dist/frontend/* dist/ && rm -rf dist/frontend && node scripts/generate-ard-manifest.mjs --mode dev",
-    "build:prod": "vite build --mode prod && cp -r dist/frontend/* dist/ && rm -rf dist/frontend && node scripts/generate-ard-manifest.mjs --mode prod",
+    "build": "vite build --mode dev && cp -r dist/frontend/* dist/ && rm -rf dist/frontend && node scripts/generate-ard-manifest.mjs --mode dev && node scripts/generate-sw.mjs",
+    "build:dev": "vite build --mode dev && cp -r dist/frontend/* dist/ && rm -rf dist/frontend && node scripts/generate-ard-manifest.mjs --mode dev && node scripts/generate-sw.mjs",
+    "build:prod": "vite build --mode prod && cp -r dist/frontend/* dist/ && rm -rf dist/frontend && node scripts/generate-ard-manifest.mjs --mode prod && node scripts/generate-sw.mjs",
     "preview": "vite preview",
     "test:elm": "cd frontend && elm-test",
     "test:e2e": "npx playwright test",

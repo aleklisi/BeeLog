@@ -109,7 +109,7 @@ test.describe('HiveDetailView (tagi notatek)', { annotation: [{ type: 'openspec'
     await addButton.click();
     await expect(addButton).toHaveAttribute('aria-expanded', 'true');
     await expect(card.getByTestId('note-tag-picker')).toBeVisible();
-    await expect(card.locator('[data-testid="note-tag-picker-option"]')).toHaveCount(7);
+    await expect(card.locator('[data-testid="note-tag-picker-option"]')).toHaveCount(8);
     await expect(pickerOption(card, 'pylek')).toHaveText('Pyłek');
     await expect(pickerOption(card, 'inne')).toHaveCount(0);
     await expect(pickerOption(card, 'warroza')).toHaveText('Warroza');
@@ -120,7 +120,7 @@ test.describe('HiveDetailView (tagi notatek)', { annotation: [{ type: 'openspec'
     await expect(warrozaChip).toHaveText('Warroza');
     await expect(warrozaChip).toHaveCSS('background-color', 'rgb(220, 38, 38)');
     await expect(pickerOption(card, 'warroza')).toHaveCount(0);
-    await expect(card.locator('[data-testid="note-tag-picker-option"]')).toHaveCount(6);
+    await expect(card.locator('[data-testid="note-tag-picker-option"]')).toHaveCount(7);
 
     await pickerOption(card, 'leczenie').click();
     const leczenieChip = card.getByTestId('note-tag-leczenie');
@@ -148,7 +148,7 @@ test.describe('HiveDetailView (tagi notatek)', { annotation: [{ type: 'openspec'
     await expect(reloadedCard.getByTestId('note-tag-' + 'warroza')).toHaveCount(0);
   });
 
-  test('note tags: all seven predefined colors, no custom tag and no inne', async ({ page }) => {
+  test('note tags: all eight predefined colors, no custom tag and no inne', async ({ page }) => {
     await boot(page);
     await createHive(page, 'Pasieka kolorów', 'Ul kolorowy');
     await seedNotes(page, [seededNote('n1', 'Notatka kolorowa', [])]);
@@ -165,6 +165,7 @@ test.describe('HiveDetailView (tagi notatek)', { annotation: [{ type: 'openspec'
       leczenie: 'rgb(37, 99, 235)',
       pylek: 'rgb(124, 58, 237)',
       todo: 'rgb(234, 88, 12)',
+      pogoda: 'rgb(186, 230, 253)',
     };
     for (const key of Object.keys(expectedColors)) {
       await pickerOption(card, key).click();

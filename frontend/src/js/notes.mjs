@@ -338,6 +338,43 @@ app.ports.jsSaveNote.subscribe(async ({ apiaryId, hiveId, text, authorId, author
     }
 });
 
+app.ports.jsSaveGroupNote?.subscribe(async ({ attemptId, apiaryId, hiveId, text, authorId, authorEmail, tags, pollenCollection, varroaTreatment }) => {
+    const report = (ok, error = '') => app.ports.groupActionResult?.send({ attemptId, hiveId, ok, error });
+    if (window.__E2E__) {
+        const state = getE2EState();
+        if (Array.isArray(state.failGroupNoteHiveIds) && state.failGroupNoteHiveIds.includes(hiveId)) {
+            state.failGroupNoteHiveIds = state.failGroupNoteHiveIds.filter(id => id !== hiveId);
+            saveE2EState(state);
+            report(false, 'Simulated note write failure');
+            return;
+        }
+        if (!state.notes[hiveId]) state.notes[hiveId] = [];
+        const now = new Date();
+        state.notes[hiveId].unshift({
+            id: 'note-' + Math.random().toString(36).substr(2, 9), text, authorId, authorEmail,
+            timestamp: now.toLocaleString(), timestampEpoch: now.getTime(),
+            timestampDate: [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-'),
+            tags: Array.isArray(tags) ? tags : [], pollenCollection: pollenCollection === true, varroaTreatment: varroaTreatment === true
+        });
+        saveE2EState(state);
+        app.ports.notesReceived.send({ apiaryId, hiveId, notes: state.notes[hiveId] });
+        report(true);
+        return;
+    }
+    try {
+        await addDoc(collection(db, 'hives', hiveId, 'notes'), {
+            text, authorId, authorEmail, apiaryId, adminId: authorId,
+            timestamp: new Date(), tags: Array.isArray(tags) ? tags : [],
+            ...(pollenCollection === true ? { pollenCollection: true } : {}),
+            ...(varroaTreatment === true ? { varroaTreatment: true } : {})
+        });
+        trackWrite(1);
+        report(true);
+    } catch (error) {
+        report(false, error?.message || 'Note write failed');
+    }
+});
+
 app.ports.jsSaveBreedingEvaluation.subscribe(async ({ apiaryId, hiveId, text, authorId, authorEmail, tags }) => {
     const safeTags = Array.isArray(tags) ? tags : [];
     if (window.__E2E__) {

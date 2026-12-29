@@ -30,6 +30,7 @@ type alias CommercialHivesTranslations =
     , delete : String
     , frameType : String
     , settings : String
+    , karmienie : String
     , zbior : String
     , zbiorEvents : String
     , zbiorCumulative : String
@@ -46,12 +47,12 @@ type alias CommercialHivesTranslations =
 
 polish : CommercialHivesTranslations
 polish =
-    { localize = localizeCommercialHives PL, isEnglish = False, hives = "Ule towarowe", noHives = "Brak uli", addHive = "+ Dodaj Nowy Ul", varroaMonitoring = "Monitorowanie warrozy", varroaChart = "Wykres warrozy", varroaHives = "Ule", varroaSelectHive = "Wybierz ulę:", varroaAllHives = "Wszystkie ule", varroaRefresh = "Odśwież", varroaNewMeasurement = "Nowy pomiar warrozy", varroaInsertionDate = "Data włożenia wkładki", varroaRemovalDate = "Data usunięcia pasków", varroaMiteCount = "Liczba roztoczy", varroaBeeCount = "Liczba pszczół", varroaNotes = "Notatka", varroaSaveMeasurement = "Zapisz pomiar", varroaNoMeasurements = "Brak pomiarów warrozy.", varroaAddFirst = "Dodaj pierwszy pomiar w panelu po prawej.", varroaLoading = "Ładowanie pomiarów warrozy…", varroaSelectAll = "Wszystkie", back = "", delete = "", frameType = "", settings = "Ustawienia", zbior = "Zbiór", zbiorEvents = "Wydarzenia", zbiorCumulative = "Skumulowane", zbiorInfoText = "Wykres zbiera zbiory miodu z akcji „Miodobranie” we wszystkich ulach tej pasieki. Nowy zbiór dodasz w karcie ula, w sekcji „Szybka notatka”.", zbiorNoData = "Brak danych o zbiorach", zbiorMode = "Tryb wykresu", zbiorHive = "Ul"    , zbiorWholeSeason = "Cały sezon", zbiorClearRange = "Wyczyść"    , hiveActivity = "Aktywność uli", hiveInactiveInfo = "Nieaktywne ule nie generują zadań w todo i są poszarzone na liście." }
+    { localize = localizeCommercialHives PL, isEnglish = False, hives = "Ule towarowe", noHives = "Brak uli", addHive = "+ Dodaj Nowy Ul", karmienie = "Karmienie i zimowla", varroaMonitoring = "Monitorowanie warrozy", varroaChart = "Wykres warrozy", varroaHives = "Ule", varroaSelectHive = "Wybierz ulę:", varroaAllHives = "Wszystkie ule", varroaRefresh = "Odśwież", varroaNewMeasurement = "Nowy pomiar warrozy", varroaInsertionDate = "Data włożenia wkładki", varroaRemovalDate = "Data usunięcia pasków", varroaMiteCount = "Liczba roztoczy", varroaBeeCount = "Liczba pszczół", varroaNotes = "Notatka", varroaSaveMeasurement = "Zapisz pomiar", varroaNoMeasurements = "Brak pomiarów warrozy.", varroaAddFirst = "Dodaj pierwszy pomiar w panelu po prawej.", varroaLoading = "Ładowanie pomiarów warrozy…", varroaSelectAll = "Wszystkie", back = "", delete = "", frameType = "", settings = "Ustawienia", zbior = "Zbiór", zbiorEvents = "Wydarzenia", zbiorCumulative = "Skumulowane", zbiorInfoText = "Wykres zbiera zbiory miodu z akcji „Miodobranie” we wszystkich ulach tej pasieki. Nowy zbiór dodasz w karcie ula, w sekcji „Szybka notatka”.", zbiorNoData = "Brak danych o zbiorach", zbiorMode = "Tryb wykresu", zbiorHive = "Ul"    , zbiorWholeSeason = "Cały sezon", zbiorClearRange = "Wyczyść"    , hiveActivity = "Aktywność uli", hiveInactiveInfo = "Nieaktywne ule nie generują zadań w todo i są poszarzone na liście." }
 
 
 english : CommercialHivesTranslations
 english =
-    { localize = localizeCommercialHives EN, isEnglish = True, hives = "Commercial hives", noHives = "No hives", addHive = "+ Add New Hive", varroaMonitoring = "Varroa monitoring", varroaChart = "Varroa chart", varroaHives = "Hives", varroaSelectHive = "Select hive:", varroaAllHives = "All hives", varroaRefresh = "Refresh", varroaNewMeasurement = "New varroa measurement", varroaInsertionDate = "Strip insertion date", varroaRemovalDate = "Strip removal date", varroaMiteCount = "Mite count", varroaBeeCount = "Bee count", varroaNotes = "Notes", varroaSaveMeasurement = "Save measurement", varroaNoMeasurements = "No varroa measurements.", varroaAddFirst = "Add the first measurement in the panel on the right.", varroaLoading = "Loading varroa measurements…", varroaSelectAll = "All", back = "", delete = "", frameType = "", settings = "Settings", zbior = "Harvest", zbiorEvents = "Events", zbiorCumulative = "Cumulative", zbiorInfoText = "The chart collects honey harvests from the \"Honey harvest\" action in all hives of this apiary. Add a new harvest in the hive card, in the \"Quick note\" section.", zbiorNoData = "No harvest data", zbiorMode = "Chart mode", zbiorHive = "Hive"    , zbiorWholeSeason = "Whole season", zbiorClearRange = "Clear"    , hiveActivity = "Hive activity", hiveInactiveInfo = "Inactive hives do not generate to-do tasks and are dimmed on the list." }
+    { localize = localizeCommercialHives EN, isEnglish = True, hives = "Commercial hives", noHives = "No hives", addHive = "+ Add New Hive", karmienie = "Feeding & wintering", varroaMonitoring = "Varroa monitoring", varroaChart = "Varroa chart", varroaHives = "Hives", varroaSelectHive = "Select hive:", varroaAllHives = "All hives", varroaRefresh = "Refresh", varroaNewMeasurement = "New varroa measurement", varroaInsertionDate = "Strip insertion date", varroaRemovalDate = "Strip removal date", varroaMiteCount = "Mite count", varroaBeeCount = "Bee count", varroaNotes = "Notes", varroaSaveMeasurement = "Save measurement", varroaNoMeasurements = "No varroa measurements.", varroaAddFirst = "Add the first measurement in the panel on the right.", varroaLoading = "Loading varroa measurements…", varroaSelectAll = "All", back = "", delete = "", frameType = "", settings = "Settings", zbior = "Harvest", zbiorEvents = "Events", zbiorCumulative = "Cumulative", zbiorInfoText = "The chart collects honey harvests from the \"Honey harvest\" action in all hives of this apiary. Add a new harvest in the hive card, in the \"Quick note\" section.", zbiorNoData = "No harvest data", zbiorMode = "Chart mode", zbiorHive = "Hive"    , zbiorWholeSeason = "Whole season", zbiorClearRange = "Clear"    , hiveActivity = "Hive activity", hiveInactiveInfo = "Inactive hives do not generate to-do tasks and are dimmed on the list." }
 
 
 localizeCommercialHives : Language -> String -> String
@@ -179,6 +180,69 @@ localizeCommercialHives language value =
                 "Ule" ->
                     "Hives"
 
+                "Akcje grupowe" ->
+                    "Group actions"
+
+                "Wybierz ule i zapisz osobną notatkę w każdym ulu." ->
+                    "Select hives and save a separate note in each hive."
+
+                "wybranych uli" ->
+                    "selected hives"
+
+                "Brak uli w tej pasiece." ->
+                    "There are no hives in this apiary."
+
+                "Wybierz co najmniej jeden ul." ->
+                    "Select at least one hive."
+
+                "Typ akcji" ->
+                    "Action type"
+
+                "Data" ->
+                    "Date"
+
+                "Typ pokarmu" ->
+                    "Feed type"
+
+                "Ilość" ->
+                    "Amount"
+
+                "Rodzaj zabiegu" ->
+                    "Treatment type"
+
+                "Ilość środka" ->
+                    "Treatment amount"
+
+                "Ilość (g)" ->
+                    "Amount (g)"
+
+                "Liczba ramek" ->
+                    "Frame count"
+
+                "Wybierz co najmniej jeden ul i podaj prawidłowe wartości dla wszystkich wybranych uli." ->
+                    "Select at least one hive and enter valid values for every selected hive."
+
+                "Zapisywanie…" ->
+                    "Saving…"
+
+                "Zapisz akcję" ->
+                    "Save action"
+
+                "Wyniki zapisów" ->
+                    "Save results"
+
+                "zapisano" ->
+                    "saved"
+
+                "błąd" ->
+                    "failed"
+
+                "oczekuje" ->
+                    "pending"
+
+                "Ponów błędne zapisy" ->
+                    "Retry failed saves"
+
                 "Ustawienia pasieczyska" ->
                     "Apiary settings"
 
@@ -299,5 +363,5 @@ localizeCommercialHives language value =
 
 translationValues : CommercialHivesTranslations -> List String
 translationValues t =
-    [t.hives, t.noHives, t.addHive, t.varroaMonitoring, t.varroaChart, t.varroaHives, t.varroaSelectHive, t.varroaAllHives, t.varroaRefresh, t.varroaNewMeasurement, t.varroaInsertionDate, t.varroaRemovalDate, t.varroaMiteCount, t.varroaBeeCount, t.varroaNotes, t.varroaSaveMeasurement, t.varroaNoMeasurements, t.varroaAddFirst, t.varroaLoading, t.varroaSelectAll, t.settings, t.zbior, t.zbiorEvents, t.zbiorCumulative, t.zbiorInfoText, t.zbiorNoData, t.zbiorMode, t.zbiorHive, t.zbiorWholeSeason, t.zbiorClearRange, t.hiveActivity, t.hiveInactiveInfo]
+    [t.hives, t.noHives, t.addHive, t.karmienie, t.varroaMonitoring, t.varroaChart, t.varroaHives, t.varroaSelectHive, t.varroaAllHives, t.varroaRefresh, t.varroaNewMeasurement, t.varroaInsertionDate, t.varroaRemovalDate, t.varroaMiteCount, t.varroaBeeCount, t.varroaNotes, t.varroaSaveMeasurement, t.varroaNoMeasurements, t.varroaAddFirst, t.varroaLoading, t.varroaSelectAll, t.settings, t.zbior, t.zbiorEvents, t.zbiorCumulative, t.zbiorInfoText, t.zbiorNoData, t.zbiorMode, t.zbiorHive, t.zbiorWholeSeason, t.zbiorClearRange, t.hiveActivity, t.hiveInactiveInfo]
 

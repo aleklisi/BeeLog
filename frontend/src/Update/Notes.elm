@@ -19,7 +19,7 @@ updateNotes msg model =
     case msg of
         UpdateNewNoteText text ->
             Just
-                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate379 -> { sliceHiveDetailUpdate379 | newNoteText = text }) (model)), Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate379 -> { sliceHiveDetailUpdate379 | newNoteText = text, noteWeatherError = Nothing }) (model)), Cmd.none )
 
         StartSpeechDictation apiaryId hiveId authorId authorEmail ->
             Just
@@ -38,25 +38,8 @@ updateNotes msg model =
 
         SpeechRecognitionEnded ->
             Just
-                (let
-                    idleModel =
-                        (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate373 -> { sliceHiveDetailUpdate373 | isDictating = False, dictationContext = Nothing }) (model))
-                 in
-                 case ( model.hiveDetail.isDictating, model.hiveDetail.dictationContext ) of
-                    ( True, Just context ) ->
-                        if String.trim model.hiveDetail.newNoteText == "" then
-                            ( idleModel, Cmd.none )
-
-                        else
-                            case updateNotes (SubmitSaveNote context.apiaryId context.hiveId model.hiveDetail.newNoteText context.authorId context.authorEmail) idleModel of
-                                Just result ->
-                                    result
-
-                                Nothing ->
-                                    ( idleModel, Cmd.none )
-
-                    _ ->
-                        ( idleModel, Cmd.none )
+                ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate373 -> { sliceHiveDetailUpdate373 | isDictating = False, dictationContext = Nothing }) (model))
+                , Cmd.none
                 )
 
         SubmitSaveNote apiaryId hiveId text authorId authorEmail ->
@@ -65,9 +48,9 @@ updateNotes msg model =
                     ( model, Cmd.none )
 
                  else
-                    ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate369 -> { sliceHiveDetailUpdate369 | newNoteText = "", isDictating = False, dictationContext = Nothing }) (model))
+                    ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate369 -> { sliceHiveDetailUpdate369 | newNoteText = "", draftNoteTags = [], noteWeatherLoading = False, noteWeatherError = Nothing, isDictating = False, dictationContext = Nothing }) (model))
                     , Cmd.batch
-                        [ jsSaveNote { apiaryId = apiaryId, hiveId = hiveId, text = text, authorId = authorId, authorEmail = authorEmail, tags = [] }
+                        [ jsSaveNote { apiaryId = apiaryId, hiveId = hiveId, text = text, authorId = authorId, authorEmail = authorEmail, tags = model.hiveDetail.draftNoteTags }
                         , trackFeatureUsedCmd "commercial_hives" "log_inspection"
                         , if model.hiveDetail.isDictating then
                             jsStopSpeechRecognition ()

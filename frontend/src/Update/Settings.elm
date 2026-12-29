@@ -272,6 +272,27 @@ updateSettings msg model =
                             ( refreshTodo updated, Cmd.none )
                 )
 
+        ToggleEnableFeedingWintering ->
+            Just
+                (if not model.config.enablePasieczyskaTowarowe then
+                    ( model, Cmd.none )
+
+                 else
+                    let
+                        newEnable =
+                            not model.config.enableFeedingWintering
+
+                        updated =
+                            ModelUpdate.updateConfig (\sliceConfigUpdate212 -> { sliceConfigUpdate212 | enableFeedingWintering = newEnable }) model
+                    in
+                    case model.shell.authState of
+                        LoggedIn user ->
+                            ( refreshTodo updated, saveSettings user updated )
+
+                        LoggedOut ->
+                            ( updated, Cmd.none )
+                )
+
         ToggleMainMenu ->
             Just
                 ( (ModelUpdate.updateShell (\sliceShellUpdate197 -> { sliceShellUpdate197 | menuExpanded = not model.shell.menuExpanded }) (model)), Cmd.none )

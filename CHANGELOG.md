@@ -1,5 +1,91 @@
 # Changelog
 
+## [2026-12-29] Układ przycisku pogodowego w szybkich notatkach
+
+- Przycisk „Dodaj pogodę” należy do tej samej grupy układu flex co pozostałe szybkie akcje ula i zawija się razem z nimi.
+
+## [2026-12-29] Naprawa walidacji OpenSpec strict
+
+- Zastąpiono placeholder celu specyfikacji `quick-notes-accumulate` opisem jej istniejącego zakresu.
+
+## [2026-12-29] Oddzielne roczne sumy karmienia
+
+- Sumy karmienia przypisują wpisy do roku wynikającego z daty podania, więc syrop z poprzedniego roku nie zwiększa bieżącego zakarmienia.
+
+## [2026-12-29] Przycisk „Dodaj pogodę” wygląda jak pozostałe szybkie notatki
+
+- Zmieniono styl przycisku pogody na `Ui.actionButton Ui.Primary` z tymi samymi wymiarami i czcionką co pozostałe przyciski w sekcji „Szybka notatka”.
+
+## [2026-12-29] Zachowanie szkicu po zakończeniu dyktowania
+
+- Zakończenie dyktowania pozostawia treść i tagi w szkicu; notatka zapisuje się dopiero po kliknięciu „Zapisz Notatkę”.
+- Dodano testy regresyjne Elm i E2E oraz doprecyzowano README i lokalną kolejkę OpenSpec.
+
+## [2026-12-29] Dodanie metadanych PWA do strony startowej
+
+- Dodano link do manifestu Web App oraz kolor motywu zgodny z manifestem.
+
+## [2026-12-29] Grupowe akcje pasieki towarowej
+
+- Dodano OpenSpec dla grupowego karmienia, leczenia, pobrania pyłku, Zsypańca, odkładu bez matki, ścinania mateczników i miodobrania z wyborem uli oraz wynikami per ul.
+
+## [2026-12-29] Odrzucenie i archiwizacja `hive-note-photos`
+
+- Zmiana odrzucona przez właściciela: Cloud Storage for Firebase wymaga planu Blaze, niedostępnego na darmowym planie Spark; specyfikacja pozostaje odrzucona, delta nie została zsynchronizowana do głównego specu.
+- Zarchiwizowano do `openspec/changes/archive/2026-12-29-hive-note-photos/` bez synchronizacji speców; zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, nie commitowany).
+
+## [2026-12-29] Synchronizacja i archiwizacja `weather-context-for-inspections`
+
+- Zsynchronizowano deltę do głównego specu `openspec/specs/weather-context-for-inspections/spec.md` (4 wymagania ADDED); `openspec validate --specs` 84/84 PASS.
+- Zarchiwizowano zmianę do `openspec/changes/archive/2026-12-29-weather-context-for-inspections/`; zaktualizowano lokalną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` (plik gitignorowany, nie commitowany) oraz link specyfikacji w `README.md`.
+
+## [2026-12-29] Nazwa miejscowości w kontekście pogodowym
+
+- Dodano nazwę miejscowości (miasta) do wiersza pogodowego, np. `[POGODA] Kraków: 19.4°C, wiatr 11 km/h, opady 0.0 mm` / `[WEATHER] ...`; pochodzi ona z adresu w profilu publicznym lub odpowiedzi Nominatim (`addressdetails=1`) i jest cache'owana w `beelog_geocode_cache_v1`.
+- Rozszerzono testy JS/Elm/E2E i politykę prywatności oraz zaktualizowano `README.md`, specyfikację i kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`.
+
+## [2026-12-29] Implementacja `feeding-and-wintering` (karmienie i zimowla)
+
+- Dodano moduł `Feeding.Record` z typami, parserami/formatterami notatek `[BeeLog karmienie v1]` i `[BeeLog zimowla v1]`, agregacją `feedingTotals`/`feedingTotalsPerHive`/`latestWinteringForSeason`/`winteringCounts`, eksportem CSV z BOM oraz walidacją pól formularzy.
+- Dodano `Update/Feeding` (pola formularza, obsługa zapisów, eksport CSV, ładowanie notatek), `Views/FeedingWintering` (karta szczegółów ula z formularzami, statystyką, historią i oznaczaniem nieaktywności) oraz `Views/FeedingWinteringApiary` (widok pasieczny).
+- Dodano flagę konfiguracyjną `enableFeedingWintering` (domyślnie `false`) do `UserSettings`, `ConfigModel`, dekodera, `Data.elm`, `ModelSync.elm`, portu JS i `Main.elm`; karta `FeedingWinteringTab` oraz zakładka pasieczna widoczne tylko gdy flaga włączona.
+- Dodano przełącznik `Włącz karmienie i zimowłę` w Ustawienia → Pasieki Towarowe (nad poławianiem pyłku) z komunikatem `ToggleEnableFeedingWintering` i tłumaczeniami PL/EN.
+- Dodano `tests/FeedingRecordTest.elm` oraz E2E `e2e/views/commercial/feeding-wintering.spec.js` (7 scenariuszy: zapis karmienia, odrzucenie nieprawidłowej ilości, zimowla ze strata_zimowa i podpowiedź nieaktywności, zapis zimowli, ignorowanie luźnej notatki z tagiem `karmienie`, podsumowanie pasieki, eksport CSV).
+- Fix: `validateWintering` nie odrzuca już pustego sezonu (sezon domyślany wyliczany z daty wpisu); wszystkie 676 testów Elm Passing.
+- Wszystkie testy `make all_test` (elm_test, e2e_test, test_js) PASS; `openspec validate --all` 87/88 (przed-existing failure `quick-notes-accumulate`, niezwiązane).
+
+## [2026-12-29] Implementacja `weather-context-for-inspections` (kontekst pogodowy)
+
+- Dodano opcjonalny przycisk „Dodaj pogodę” w formularzu notatki ula i pomiaru warrozy; pobiera on na żądanie temperaturę, wiatr i opady z Open-Meteo na podstawie adresu z profilu publicznego i współdzielonego cache geokodowania (`beelog_geocode_cache_v1`), zapisuje wyniki w `localStorage` (`beelog_weather_cache_v1`; TTL 30 min / 30 dni) i wstawia edytowalny wiersz `[POGODA]`/`[WEATHER]` bez duplikowania.
+- Dodano nieblokujące komunikaty błędów/offline (timeout 8 s), podpowiedź i nieaktywny przycisk przy braku adresu, wpis w polityce prywatności oraz `https://api.open-meteo.com` w CSP `connect-src`; `weather.mjs` jest ładowany leniwie.
+- Dodano testy JS (parser, URL, cache/TTL, geokodowanie, błędy), Elm (16 testów formatowania, dekodowania, stanów i polityki prywatności) oraz E2E (mock `page.route`, 500, offline, brak adresu, warroza); `make all_test` PASS. Przejrzano `README.md` i zaktualizowano kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`.
+
+## [2026-12-29] Archiwizacja `offline-pwa-mode` (PWA i offline)
+
+- Zsynchronizowano spec deltę do `openspec/specs/offline-pwa-mode/spec.md` i zamieszczono zmianę w `openspec/changes/archive/2026-12-29-offline-pwa-mode`.
+- Rozstrzygnięto pytania Grill me (strategia SW: własny generator; wylogowanie: zawsze próba czyszczenia z fallbackiem) i zaktualizowano notatki oraz statusy decyzji w propozycji.
+- Zaktualizowano lokalną, gitignorowaną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md` i link w `README.md` do specyfikacji głównej; `make test_openspec` PASS (89/89 przed archiwizacją; 88/88 po archiwizacji).
+
+## [2026-12-29] Stabilizacja testu E2E progów warrozy w ustawieniach
+
+- W `openThresholdSettings` w [e2e/views/settings/settings.spec.js](e2e/views/settings/settings.spec.js) dodano oczekiwanie na zastosowanie stanu `enableVarroaMonitoring` (sprawdzenie `varroa-monitoring-toggle` i aktywności `varroa-thresholds-save`) przed otwarciem tabeli progów, eliminując wyścig z `UserSettingsReceived` (który resetował `varroaThresholdTablesExpanded` do `[]`).
+- Przejrzano `README.md` — bez zmian (wyłącznie poprawka synchronizacji w teście E2E).
+
+## [2026-12-29] Odrzucenie propozycji OpenSpec `hive-note-photos`
+
+- Oznaczono propozycję `openspec/changes/hive-note-photos/` jako odrzuconą i nie realizowaną (Cloud Storage for Firebase wymaga planu Blaze; brak implementacji w kodzie aplikacji).
+- Przejrzano `README.md` — bez zmian (nie zawierał odniesień do `hive-note-photos`).
+
+## [2026-12-29] Propozycja OpenSpec `critical-todo-notifications-gha` (Spark + GitHub Actions + FCM)
+
+- Utworzono propozycję OpenSpec `openspec/changes/critical-todo-notifications-gha/` dla 100% darmowych dziennych powiadomień o krytycznych zadaniach To-Do (plan Spark, harmonogram GitHub Actions, FCM Web Push, opcjonalny e-mail, deduplikacja `lastNotifiedDate`, prywatne reguły Firestore i notatki Grill me).
+- Zaktualizowano lokalną, gitignorowaną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`; przejrzano `README.md` (bez zmian — wyłącznie artefakty planistyczne).
+
+## [2026-12-29] Nowe propozycje OpenSpec (PWA, karmienie/zimowla, pogoda, zdjęcia)
+
+- Utworzono cztery nowe propozycje OpenSpec (`proposal.md`, `design.md`, `tasks.md`, `specs/*/spec.md` ze statusem `#TO_REVIEW` oraz notatkami Grill me): `offline-pwa-mode`, `feeding-and-wintering`, `weather-context-for-inspections` oraz `hive-note-photos` (z wyraźną uwagą o wymogu planu Blaze dla Cloud Storage).
+- Zaktualizowano lokalną, gitignorowaną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`; przejrzano `README.md` (bez zmian, ponieważ to wyłącznie artefakty planistyczne).
+
 ## [2026-12-29] Implementacja `lighthouse-v3-mobile-performance` (bez audytu na dev)
 
 - Rozdzielono `src/firebase.js` na `src/firebaseCore.js`, `src/firebaseAuth.js` (`initializeAuth` bez `browserPopupRedirectResolver` i `signInWithPopup`), `src/firebaseFirestore.js` i `src/firebaseAnalytics.js`, dodano `firebase-core` w `vite.config.mjs` oraz przeniesiono `mapHiveDoc` do `frontend/src/js/hiveMapper.mjs`, usuwając Firestore i Analytics z entry/auth i `modulepreload`.
@@ -2292,3 +2378,44 @@
 - Zsynchronizowano deltę `lighthouse-v3-mobile-performance` do głównego specu `openspec/specs/lighthouse-v3-mobile-performance/spec.md` (9 wymagań; `openspec validate --specs` 82/82 PASS, `--strict` PASS dla nowego specu).
 - Zarchiwizowano zmianę do `openspec/changes/archive/2026-12-29-lighthouse-v3-mobile-performance/` (z 1 nieukończonym zadaniem `6.3`: brak audytu Lighthouse 13.5.0 mobile dla zalogowanego `/panel/ustawienia`).
 - Zaktualizowano lokalną, gitignorowaną kolejkę `SPEC_DEPENDENCIES_AND_IMPLEMENTATION_ORDER.md`; `README.md` przejrzane — bez zmian.
+
+## [2026-12-29] Tryb offline i instalowalne PWA (`offline-pwa-mode`)
+
+- Dodano `public/manifest.webmanifest`, ikony PWA (`public/icons/`), linkowanie w `frontend/index.html`, nagłówki `Cache-Control: no-cache` dla `/sw.js` i `/manifest.webmanifest` w `firebase.json`, generator Service Workera (`scripts/generate-sw.mjs`) oraz odroczoną rejestrację w `frontend/src/js/pwa.mjs`.
+- Przełączono `src/firebaseFirestore.js` na `persistentLocalCache` (`persistentMultipleTabManager`) z fallbackiem do `memoryLocalCache()`, dodano `clearOfflinePersistence()` przy wylogowaniu/usunięciu konta oraz wskaźniki `isOffline`, `hasPendingWrites` i `swUpdateAvailable` w UI (PL/EN, `dark:`) i opis pamięci offline w `Views/PrivacyPolicy.elm`.
+- Dodano testy JS (`frontend/tests/js/offlinePwa.test.mjs`), Elm (`frontend/tests/OfflinePwaTest.elm`) i E2E (`e2e/cross-cutting/offline-pwa.spec.js`); `make build-dev` i `make all_test`: Elm 644/644, E2E 262/262, OpenSpec 88/88, JS 18/18.
+
+## [2026-12-29] quick-notes-accumulate draft tags
+
+- Added `draftNoteTags` to hive detail model and pass accumulated tags on note save.
+
+## [2026-12-29] Akumulacja szybkich notatek
+
+- Szybkie akcje ula i pogoda dopisują tekst oraz tagi do szkicu; zapis tworzy jedną notatkę.
+- Dodano tag „Pogoda” PL/EN i zaktualizowano README oraz kolejkę OpenSpec.
+
+## [2026-12-29] Naprawa startu aplikacji w E2E
+
+- Przywrócono stronę Vite jako wejście aplikacji z wymaganymi flagami Elm; zaktualizowano E2E szybkich akcji do zapisu szkicu.
+
+## [2026-12-29] Aktualizacja testów tagów notatek
+
+- Dopasowano testy pickera do ośmiu tagów predefiniowanych, w tym tagu „Pogoda”, i sprawdzania jego koloru.
+
+## [2026-12-29] Uzupełnienie karmienia i zimowli
+
+- Zapisano decyzję o opcjonalnym module, poprawiono sumę sezonową na karcie ula i przypisanie sezonu zimowli oraz dodano sprawdzenia regresyjne.
+
+## [2026-12-29] Grupowe akcje pasieki towarowej
+
+- Dodano grupowe karmienie, pyłek, leczenie i akcje ula z niezależnym zapisem per ul, podsumowaniem wyników oraz ponawianiem błędów.
+- Dodano walidację, lokalizację PL/EN i testy; poprawiono zapis ustawienia karmienia i zimowli.
+
+## [2026-12-29] Archiwizacja grupowych akcji pasieki
+
+- Zsynchronizowano wymagania do głównej specyfikacji i zarchiwizowano ukończoną zmianę OpenSpec.
+- Zaktualizowano README i odwołanie E2E do specyfikacji głównej.
+
+## [2026-12-29] Sync and archive quick-notes-accumulate and feeding-and-wintering OpenSpec changes
+
+- Synced delta specs to main specs and archived both changes

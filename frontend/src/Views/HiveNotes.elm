@@ -1,4 +1,4 @@
-module Views.HiveNotes exposing (noteItemView, noteTagFilterBar, noteTagLabel, noteTagPickerView)
+module Views.HiveNotes exposing (noteItemView, noteTagFilterBar, noteTagLabel, noteTagPickerView, weatherControlsView)
 
 import Html exposing (..)
 import Html.Attributes exposing (..)
@@ -8,6 +8,7 @@ import Notes.Tags as NoteTags
 import Types.Core exposing (..)
 import Types.Note exposing (..)
 import Ui.Components as Ui
+import Weather
 
 
 noteTagLabel : HiveDetailTranslations -> String -> String
@@ -33,6 +34,9 @@ noteTagLabel t tag =
 
         Just "todo" ->
             t.localize "Do zrobienia"
+
+        Just "pogoda" ->
+            t.localize "Pogoda"
 
         Just key ->
             key
@@ -272,3 +276,88 @@ noteItemView t apiaryId hiveId model note =
                 text ""
             ]
         )
+
+
+weatherControlsView : HiveDetailTranslations -> Model -> String -> String -> Html Msg
+weatherControlsView t model target apiaryId =
+    let
+        address =
+            model.publicProfile.publicProfile
+                |> Maybe.map .addressText
+                |> Maybe.withDefault ""
+                |> String.trim
+
+        hasAddress =
+            address /= ""
+
+        isLoading =
+            if target == "varroa" then
+                model.commercialHive.varroaWeatherLoading
+
+            else
+                model.hiveDetail.noteWeatherLoading
+
+        errorReason =
+            if target == "varroa" then
+                model.commercialHive.varroaWeatherError
+
+            else
+                model.hiveDetail.noteWeatherError
+
+        buttonLabel =
+            if isLoading then
+                t.localize "Pobieranie pogody..."
+
+            else
+                t.localize "Dodaj pogodę"
+
+        hintView =
+            if hasAddress then
+                text ""
+
+            else
+                span
+                    [ style "font-size" "12px"
+                    , style "opacity" "0.85"
+                    , attribute "data-testid" ("weather-hint-" ++ target)
+                    ]
+                    [ text (t.localize "Dodaj adres pasieki w profilu publicznym, aby pobrać pogodę.") ]
+
+        errorView =
+            case errorReason of
+                Just reason ->
+                    p
+                        [ style "color" "#dc2626"
+                        , style "margin" "0"
+                        , style "font-size" "13px"
+                        , attribute "role" "alert"
+                        , attribute "data-testid" ("weather-error-" ++ target)
+                        ]
+                        [ text (Weather.errorMessage model.shell.language reason) ]
+
+                Nothing ->
+                    text ""
+    in
+    div
+        [ style "display" (if target == "note" then "contents" else "flex")
+        , class (if target == "note" then "" else "flex flex-col gap-1")
+        , attribute "data-testid" ("weather-controls-" ++ target)
+        ]
+        [ div
+            [ style "display" (if target == "note" then "contents" else "flex")
+            , class (if target == "note" then "" else "flex flex-wrap items-center gap-2")
+            ]
+            [ Ui.actionButton Ui.Primary
+                [ type_ "button"
+                , onClick (AddWeather target apiaryId)
+                , disabled (isLoading || not hasAddress)
+                , attribute "data-testid" ("add-weather-" ++ target)
+                , style "min-width" "140px"
+                , style "padding" "10px 16px"
+                , style "font-size" "15px"
+                ]
+                [ text buttonLabel ]
+            , hintView
+            ]
+        , errorView
+        ]

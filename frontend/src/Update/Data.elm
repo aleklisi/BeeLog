@@ -118,7 +118,7 @@ updateData msg model =
                     Ok settings ->
                         let
                             nextModel =
-                                (ModelUpdate.updateConfig (\sliceConfigUpdate417 -> { sliceConfigUpdate417 | frameTypes = settings.frameTypes, ulikTypes = settings.ulikTypes, breedLines = settings.breedLines, hatchingToMatingDays = settings.hatchingToMatingDays, maxUlikHistoryLimit = settings.maxUlikHistoryLimit, enableTrutowiska = settings.enableTrutowiska, enablePasieczyskaTowarowe = settings.enablePasieczyskaTowarowe, enableQueenRearing = settings.enableQueenRearing, enableBreedingEvaluation = settings.enableBreedingEvaluation, enableVarroaMonitoring = settings.enableVarroaMonitoring, enablePollenTrapping = settings.enablePollenTrapping, varroaThresholds = settings.varroaThresholds, defaultGraftCount = settings.defaultGraftCount, starterDurationDays = settings.starterDurationDays, isolationDay = settings.isolationDay, emergenceDay = settings.emergenceDay, trelloApiKey = settings.trelloApiKey, trelloToken = settings.trelloToken, trelloBoardUrl = settings.trelloBoardUrl, trelloBoardId = settings.trelloBoardId, trelloListId = settings.trelloListId, trelloListStarterId = settings.trelloListStarterId, trelloListFinisherId = settings.trelloListFinisherId, trelloListIncubatorId = settings.trelloListIncubatorId, trelloListCompletedId = settings.trelloListCompletedId }) (ModelUpdate.updateShell (\sliceShellUpdate809 -> { sliceShellUpdate809 | darkMode = settings.darkMode, language = settings.language }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate247 -> { sliceSettingsUpdate247 | varroaThresholdDraft = VarroaThresholds.draftFromThresholds (settings.language == EN) settings.varroaThresholds, varroaThresholdError = Nothing, varroaThresholdNotice = Nothing, varroaThresholdTablesExpanded = [] }) (model)))))
+                                (ModelUpdate.updateConfig (\sliceConfigUpdate417 -> { sliceConfigUpdate417 | frameTypes = settings.frameTypes, ulikTypes = settings.ulikTypes, breedLines = settings.breedLines, hatchingToMatingDays = settings.hatchingToMatingDays, maxUlikHistoryLimit = settings.maxUlikHistoryLimit, enableTrutowiska = settings.enableTrutowiska, enablePasieczyskaTowarowe = settings.enablePasieczyskaTowarowe,                                  enableQueenRearing = settings.enableQueenRearing, enableBreedingEvaluation = settings.enableBreedingEvaluation, enableFeedingWintering = settings.enableFeedingWintering, enableVarroaMonitoring = settings.enableVarroaMonitoring, enablePollenTrapping = settings.enablePollenTrapping, varroaThresholds = settings.varroaThresholds, defaultGraftCount = settings.defaultGraftCount, starterDurationDays = settings.starterDurationDays, isolationDay = settings.isolationDay, emergenceDay = settings.emergenceDay, trelloApiKey = settings.trelloApiKey, trelloToken = settings.trelloToken, trelloBoardUrl = settings.trelloBoardUrl, trelloBoardId = settings.trelloBoardId, trelloListId = settings.trelloListId, trelloListStarterId = settings.trelloListStarterId, trelloListFinisherId = settings.trelloListFinisherId, trelloListIncubatorId = settings.trelloListIncubatorId, trelloListCompletedId = settings.trelloListCompletedId }) (ModelUpdate.updateShell (\sliceShellUpdate809 -> { sliceShellUpdate809 | darkMode = settings.darkMode, language = settings.language }) ((ModelUpdate.updateSettings (\sliceSettingsUpdate247 -> { sliceSettingsUpdate247 | varroaThresholdDraft = VarroaThresholds.draftFromThresholds (settings.language == EN) settings.varroaThresholds, varroaThresholdError = Nothing, varroaThresholdNotice = Nothing, varroaThresholdTablesExpanded = [] }) (model)))))
 
                         in
                         ( refreshTodo nextModel, Cmd.none )
@@ -446,7 +446,39 @@ updateData msg model =
             Just
                 (case result of
                     Ok loaded ->
-                        ( refreshTodo (ModelUpdate.updateData (\sliceDataUpdate182 -> { sliceDataUpdate182 | notes = loaded.notes, notesByHive = Dict.insert loaded.hiveId loaded.notes model.data.notesByHive }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate154 -> { slicePerformanceUpdate154 | performanceCacheKey = "" }) (model)))), Cmd.none )
+                        let
+                            baseModel =
+                                refreshTodo (ModelUpdate.updateData (\sliceDataUpdate182 -> { sliceDataUpdate182 | notes = loaded.notes, notesByHive = Dict.insert loaded.hiveId loaded.notes model.data.notesByHive }) ((ModelUpdate.updatePerformance (\slicePerformanceUpdate154 -> { slicePerformanceUpdate154 | performanceCacheKey = "" }) (model))))
+
+                            feedingModel =
+                                if model.commercialHive.feedingNotesLoadedApiaryId == Just loaded.apiaryId then
+                                    let
+                                        hiveIds =
+                                            model.data.hives
+                                                |> List.filter (\hive -> hive.apiaryId == loaded.apiaryId)
+                                                |> List.map .id
+
+                                        newIds =
+                                            List.foldl
+                                                (\id acc ->
+                                                    if List.member id acc then
+                                                        acc
+
+                                                    else
+                                                        acc ++ [ id ]
+                                                )
+                                                model.commercialHive.feedingLoadedHiveIds
+                                                [ loaded.hiveId ]
+
+                                        allLoaded =
+                                            List.all (\id -> List.member id newIds) hiveIds
+                                    in
+                                    ModelUpdate.updateCommercialHive (\slice -> { slice | feedingLoadedHiveIds = newIds, feedingNotesLoading = not allLoaded }) baseModel
+
+                                else
+                                    baseModel
+                        in
+                        ( feedingModel, Cmd.none )
 
                     Err err ->
                         ( (ModelUpdate.updateShell (\sliceShellUpdate539 -> { sliceShellUpdate539 | errorMessage = Just ("Błąd dekodowania notatek: " ++ err) }) (model)), Cmd.none )

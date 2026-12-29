@@ -14,6 +14,7 @@ import Types.Language exposing (..)
 import Types.User exposing (..)
 import Types.Decoders exposing (..)
 import Types.QueenRearing as QR
+import Types.Weather as WeatherTypes
 import Views.ApiaryList exposing (apiariesView)
 import Views.HiveDetail exposing (hiveDetailView)
 import Views.Landing exposing (landingView)
@@ -41,6 +42,8 @@ import Ports exposing (..)
 import Update.Apiary as UpdateApiary
 import Update.Auth as UpdateAuth
 import Update.Data as UpdateData
+import Update.Feeding as UpdateFeeding
+import Update.GroupActions as UpdateGroupActions
 import Update.Hive as UpdateHive
 import Update.HiveActions as UpdateHiveActions
 import Update.Korpus as UpdateKorpus
@@ -55,6 +58,7 @@ import Update.Harvest as UpdateHarvest
 import Update.Public as UpdatePublic
 import Update.QueenRearingFilters as UpdateQueenRearingFilters
 import Update.Varroa as UpdateVarroa
+import Update.Weather as UpdateWeather
 import Update.Pollen as UpdatePollen
 import Url
 import Varroa.Thresholds as VarroaThresholds
@@ -189,6 +193,9 @@ initWithKey flags url navKey =
             , showPrivacyPolicy = False
             , consentDecided = flags.consentDecided
             , consentAnalytics = flags.consentAnalytics
+            , isOffline = False
+            , hasPendingWrites = False
+            , swUpdateAvailable = False
             , pendingDeepLink = pending
             , currentDate = ""
             , currentEpoch = 0
@@ -227,6 +234,7 @@ initWithKey flags url navKey =
             , enablePasieczyskaTowarowe = True
             , enableQueenRearing = False
             , enableBreedingEvaluation = False
+            , enableFeedingWintering = False
             , enableVarroaMonitoring = False
             , enablePollenTrapping = False
             , defaultGraftCount = 24
@@ -297,6 +305,9 @@ initWithKey flags url navKey =
             , breedingExportDialog = Nothing
             , breedingExportBusy = False
             , newNoteText = ""
+            , draftNoteTags = []
+            , noteWeatherLoading = False
+            , noteWeatherError = Nothing
             , noteTagFilter = Nothing
             , noteTagPickerNoteId = Nothing
             , workFrameCutDate = ""
@@ -443,6 +454,9 @@ initWithKey flags url navKey =
             , varroaFormBeeCount = 0
             , varroaFormResultPreview = ""
             , varroaFormError = Nothing
+            , varroaWeatherLine = ""
+            , varroaWeatherLoading = False
+            , varroaWeatherError = Nothing
             , varroaIgnoredCount = 0
             , varroaLoadedApiaryId = Nothing
             , varroaChartMethod = Nothing
@@ -466,6 +480,41 @@ initWithKey flags url navKey =
             , harvestLoading = False
             , harvestError = Nothing
             , harvestLoadedApiaryId = Nothing
+            , feedingFormDate = ""
+            , feedingFormType = "Syrop 3:2"
+            , feedingFormAmount = ""
+            , feedingFormUnit = "l"
+            , feedingFormNote = ""
+            , feedingFormError = Nothing
+            , feedingSaving = False
+            , feedingSeason = ""
+            , feedingDateFrom = ""
+            , feedingDateTo = ""
+            , feedingWinteringFormDate = ""
+            , feedingWinteringStatus = "przygotowanie"
+            , feedingWinteringStrength = ""
+            , feedingWinteringCleansingFlightDate = ""
+            , feedingWinteringLossReason = ""
+            , feedingWinteringNote = ""
+            , feedingWinteringFormError = Nothing
+            , feedingWinteringSaving = False
+            , winteringSeason = ""
+            , feedingNotesLoadedApiaryId = Nothing
+            , feedingNotesLoading = False
+            , feedingLoadedHiveIds = []
+            , groupSelectedHiveIds = []
+            , groupActionType = "feeding"
+            , groupDate = ""
+            , groupCommonType = "Syrop 3:2"
+            , groupAmount = ""
+            , groupUnit = "l"
+            , groupDateTo = ""
+            , groupPerHiveValues = Dict.empty
+            , groupResults = Dict.empty
+            , groupBusy = False
+            , groupPendingHiveIds = []
+            , groupAttemptId = 0
+            , groupError = Nothing
         }
     , matingApiary =
         {
@@ -559,9 +608,12 @@ updateModel msg model =
             , UpdateApiary.updateApiary
             , UpdateHive.updateHive
             , UpdateHiveActions.updateHiveActions
+            , UpdateFeeding.updateFeeding
+            , UpdateGroupActions.updateGroupActions
             , UpdateKorpus.updateKorpus
             , UpdateUlik.updateUlik
             , UpdateNotes.updateNotes
+            , UpdateWeather.updateWeather
             , UpdateTrello.updateTrello
             , UpdateSystem.updateSystem
             , UpdateBreedingEvaluation.updateBreedingEvaluation
@@ -619,12 +671,16 @@ subscriptions _ =
         , speechRecognized SpeechResultReceived
         , speechRecognitionEnded (\_ -> SpeechRecognitionEnded)
         , operationError HandleError
+        , groupActionResult GroupActionResult
         , accountDeletionResult (\value -> AccountDeletionFinished (decodeAccountDeletionResult value))
         , successMessageReceived SuccessMessageReceived
         , webNfcSupportReceived (\supported -> WebNfcSupportChanged supported)
         , nfcOperationReceived NfcOperationChanged
         , todayReceived CurrentDateReceived
         , currentEpochReceived CurrentEpochReceived
+        , onlineStatusChanged OnlineStatusChanged
+        , pendingWritesChanged PendingWritesChanged
+        , swUpdateAvailable (\_ -> SwUpdateAvailable)
         , userSettingsReceived (\val -> UserSettingsReceived (Result.mapError Decode.errorToString (Decode.decodeValue decodeUserSettings val)))
         , queenRearingReceived (\val -> QueenRearingDataReceived (Result.mapError Decode.errorToString (Decode.decodeValue QR.dataDecoder val)))
         , korpusDropReceived KorpusDropReceived
@@ -633,6 +689,7 @@ subscriptions _ =
         , publicProfileReceived (\value -> PublicProfileReceived (decodePublicProfilePayload value))
         , ownerPublicProfileReceived (\value -> OwnerProfileReceived (decodePublicProfilePayload value))
         , publicDirectoryReceived (\value -> PublicDirectoryReceived (decodePublicDirectoryPayload value))
+        , weatherReceived (\value -> WeatherReceived (WeatherTypes.decodeWeatherResponse value))
         , apiaryMapLocationsReceived (\value -> ApiaryMapLocationsReceived (decodeApiaryMapLocationsPayload value))
         , publicProfilePhotoReceived (\value -> PublicProfilePhotoProcessed (decodePublicProfilePhotoPayload value))
         , trelloBoardsReceived (\val -> TrelloBoardsReceived (decodeTrelloNamedItemsPayload "boards" val))

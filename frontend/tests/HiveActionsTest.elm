@@ -188,7 +188,27 @@ suite =
                         saved =
                             apply (SaveAction "apiary-1" "hive-1" OdkladBezMatki "3") opened
                     in
-                    Expect.equal Nothing saved.hiveDetail.actionPopup
+                    Expect.all
+                        [ \_ -> Expect.equal Nothing saved.hiveDetail.actionPopup
+                        , \_ -> Expect.equal (buildNoteText PL "2026-06-10" OdkladBezMatki (Just 3) "user@example.test") saved.hiveDetail.newNoteText
+                        , \_ -> Expect.equal [ "matka" ] saved.hiveDetail.draftNoteTags
+                        ]
+                        ()
+
+            , test "quick actions append to the current draft and deduplicate tags" <|
+                \_ ->
+                    let
+                        existing =
+                            ModelUpdate.updateHiveDetail (\detail -> { detail | newNoteText = "Własna notatka", draftNoteTags = [ "matka" ] }) baseModel
+
+                        saved =
+                            apply (SaveAction "apiary-1" "hive-1" OdkladZMatka "4") existing
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal ("Własna notatka\n" ++ buildNoteText PL "2026-06-10" OdkladZMatka (Just 4) "user@example.test") saved.hiveDetail.newNoteText
+                        , \_ -> Expect.equal [ "matka" ] saved.hiveDetail.draftNoteTags
+                        ]
+                        ()
 
             , test "SaveAction with invalid frame count keeps popup open and sets error" <|
                 \_ ->
@@ -211,7 +231,19 @@ suite =
                         saved =
                             apply (SaveAction "apiary-1" "hive-1" Zsyaniec "") baseModel
                     in
-                    Expect.equal Nothing saved.hiveDetail.actionPopup
+                    Expect.all
+                        [ \_ -> Expect.equal Nothing saved.hiveDetail.actionPopup
+                        , \_ -> Expect.equal [ "matka" ] saved.hiveDetail.draftNoteTags
+                        ]
+                        ()
+
+            , test "honey harvest quick action adds the inspection tag" <|
+                \_ ->
+                    let
+                        saved =
+                            apply (SaveAction "apiary-1" "hive-1" Miodobranie "2") baseModel
+                    in
+                    Expect.equal [ "przeglad" ] saved.hiveDetail.draftNoteTags
 
             , test "unhandled message leaves model unchanged" <|
                 \_ ->

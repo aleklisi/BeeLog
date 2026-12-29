@@ -283,6 +283,13 @@ test.describe('SettingsView', { annotation: [{ type: 'openspec', description: 'o
     await page.getByRole('button', { name: language === 'en' ? '⚙️ Settings' : '⚙️ Ustawienia' }).click();
     await page.getByTestId('settings-tab-varroa-monitoring').click();
     await expect(page.getByTestId('varroa-thresholds-editor')).toBeVisible();
+    if (enableVarroaMonitoring) {
+      await expect(page.getByTestId('varroa-monitoring-toggle')).toBeChecked();
+      await expect(page.getByTestId('varroa-thresholds-save')).toBeEnabled();
+    } else {
+      await expect(page.getByTestId('varroa-monitoring-toggle')).not.toBeChecked();
+      await expect(page.getByTestId('varroa-thresholds-save')).toBeDisabled();
+    }
   }
 
   test('varroa thresholds editor saves a valid draft once and persists after reload', async ({ page }) => {

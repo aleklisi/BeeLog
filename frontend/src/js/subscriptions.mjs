@@ -189,6 +189,9 @@ export function e2ePageFor(key, items) {
 }
 
 async function sendChildListHasMore(kind, apiaryId, loadedCount) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return;
+    }
     try {
         const { db, collection, query, where, getCountFromServer } = await loadFirestore();
         const counter = await getCountFromServer(query(collection(db, "hives"), where("apiaryId", "==", apiaryId)));
@@ -225,22 +228,31 @@ export function subscribeChildList(kind, apiaryId, forceRefresh = false) {
         pendingSubscriptionTokens.delete(key);
         const limitClause = legacyLoadTestMode ? [] : [limit(limitValue)];
         const q = query(collection(db, "hives"), where("apiaryId", "==", apiaryId), orderBy("order"), ...limitClause);
-        subscribe(key, handler => onSnapshot(q, async (snapshot) => {
+        subscribe(key, () => onSnapshot(q, { includeMetadataChanges: true }, async (snapshot) => {
             const load = beginListLoad(key);
             trackReads(snapshot.size);
+            if (typeof snapshot.metadata?.hasPendingWrites === 'boolean') {
+                app.ports.pendingWritesChanged?.send(snapshot.metadata.hasPendingWrites);
+            }
             let items = snapshot.docs.map(docSnap => mapper(docSnap, apiaryId, baseUrl));
             items = includePendingCreatedChildren(kind, apiaryId, items);
             items = applyPendingChildWrites(items);
             items.sort((a, b) => a.order - b.order);
             receive.send(items);
             finishListLoad(load, snapshot.size);
-            if (!legacyLoadTestMode) await sendChildListHasMore(kind, apiaryId, items.length);
+            if (!legacyLoadTestMode && !snapshot.metadata?.fromCache) {
+                await sendChildListHasMore(kind, apiaryId, items.length);
+            }
+        }, (error) => {
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+            app.ports.operationError?.send(error.message);
         }));
     }).catch((error) => {
         if (pendingSubscriptionTokens.get(key) === token) {
             pendingSubscriptionTokens.delete(key);
             activeSubscriptionSignatures.delete(key);
         }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         app.ports.operationError?.send(error.message);
     });
 }

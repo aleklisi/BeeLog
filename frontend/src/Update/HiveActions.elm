@@ -1,6 +1,7 @@
 module Update.HiveActions exposing (updateHiveActions, validateFrameCount, buildNoteText)
 
 import ModelUpdate
+import Notes.Tags as NoteTags
 import Ports exposing (..)
 import Types.Core exposing (..)
 import Types.Language exposing (Language(..))
@@ -99,17 +100,56 @@ saveNote model apiaryId hiveId action maybeCount =
 
         text =
             buildNoteText model.shell.language model.shell.currentDate action maybeCount authorEmail
+
+        tag =
+            actionTag action
+
+        accumulatedText =
+            appendDraftLine model.hiveDetail.newNoteText text
+
+        accumulatedTags =
+            case NoteTags.addTag tag model.hiveDetail.draftNoteTags of
+                Ok tags ->
+                    tags
+
+                Err _ ->
+                    model.hiveDetail.draftNoteTags
     in
-    ( (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate159 -> { sliceHiveDetailUpdate159 | actionPopup = Nothing, actionError = Nothing }) (model))
-    , jsSaveNote
-        { apiaryId = apiaryId
-        , hiveId = hiveId
-        , text = text
-        , authorId = authorIdValue
-        , authorEmail = authorEmail
-        , tags = []
-        }
+    ( ModelUpdate.updateHiveDetail
+        (\hiveDetail ->
+            { hiveDetail
+                | actionPopup = Nothing
+                , actionError = Nothing
+                , newNoteText = accumulatedText
+                , draftNoteTags = accumulatedTags
+            }
+        )
+        model
+    , Cmd.none
     )
+
+
+actionTag : HiveAction -> String
+actionTag action =
+    case action of
+        Miodobranie ->
+            "przeglad"
+
+        _ ->
+            "matka"
+
+
+appendDraftLine : String -> String -> String
+appendDraftLine draft addition =
+    case ( String.trim draft, String.trim addition ) of
+        ( "", cleanAddition ) ->
+            cleanAddition
+
+        ( cleanDraft, "" ) ->
+            cleanDraft
+
+        ( cleanDraft, cleanAddition ) ->
+            cleanDraft ++ "\n" ++ cleanAddition
 
 
 buildNoteText : Language -> String -> HiveAction -> Maybe Int -> String -> String

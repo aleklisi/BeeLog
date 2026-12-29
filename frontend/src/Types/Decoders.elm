@@ -379,6 +379,7 @@ decodeUserSettings =
         |> andMap (optionalSetting "enablePasieczyskaTowarowe" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) True)
         |> andMap (optionalSetting "enableQueenRearing" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
         |> andMap (optionalSetting "enableBreedingEvaluation" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
+        |> andMap (optionalSetting "enableFeedingWintering" (Decode.oneOf [ Decode.bool, Decode.string |> Decode.map (\s -> String.toLower s == "true") ]) False)
         |> andMap (optionalSetting "defaultGraftCount" Decode.int 24)
         |> andMap (optionalSetting "starterDurationDays" Decode.int 1)
         |> andMap (optionalSetting "isolationDay" Decode.int 10)

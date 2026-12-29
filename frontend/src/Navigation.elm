@@ -147,11 +147,21 @@ dataLoadCommandsForView state model =
                 ]
 
         HiveDetailView { apiaryId, hiveId } ->
+            let
+                ownerProfileCmd =
+                    case model.shell.authState of
+                        LoggedIn user ->
+                            jsLoadOwnerPublicProfile user.uid
+
+                        LoggedOut ->
+                            Cmd.none
+            in
             Cmd.batch
                 [ jsSetActiveView [ "notes:" ++ hiveId, "hives:" ++ apiaryId ]
                 , apiariesIfNeeded
                 , jsLoadHives { apiaryId = apiaryId, deepLinkId = "" }
                 , jsLoadNotes { apiaryId = apiaryId, hiveId = hiveId }
+                , ownerProfileCmd
                 ]
 
         UlikDetailView { apiaryId } ->

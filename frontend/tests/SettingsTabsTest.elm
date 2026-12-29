@@ -255,16 +255,17 @@ suite =
                             , \q -> q |> Query.find [ testId "commercial-hive-view-settings" ] |> Query.has [ Selector.attribute (Attr.attribute "aria-pressed" "false") ]
                             , \q -> q |> Query.find [ testId "commercial-hive-view-zbor" ] |> Query.has [ Selector.attribute (Attr.attribute "aria-pressed" "false") ]
                             ]
-            , test "tab order is Ule, Monitorowanie warrozy, Poławianie pyłku, Ustawienia, Zbor" <|
+            , test "tab order includes group actions after apiary views" <|
                 \_ ->
                     renderHiveList baseModel
                         |> Expect.all
-                            [ \q -> expectTabCount 5 q
+                            [ \q -> expectTabCount 6 q
                             , \q -> expectTabAt 0 "commercial-hive-view-hives" q
                             , \q -> expectTabAt 1 "commercial-hive-view-varroa" q
                             , \q -> expectTabAt 2 "commercial-hive-view-pollen" q
                             , \q -> expectTabAt 3 "commercial-hive-view-settings" q
                             , \q -> expectTabAt 4 "commercial-hive-view-zbor" q
+                            , \q -> expectTabAt 5 "commercial-hive-view-group-actions" q
                             ]
             , test "tab labels are Polish" <|
                 \_ ->
@@ -275,6 +276,7 @@ suite =
                             , \q -> expectTabLabel "commercial-hive-view-pollen" "Poławianie pyłku" q
                             , \q -> expectTabLabel "commercial-hive-view-settings" "Ustawienia" q
                             , \q -> expectTabLabel "commercial-hive-view-zbor" "Zbiór" q
+                            , \q -> expectTabLabel "commercial-hive-view-group-actions" "Akcje grupowe" q
                             ]
             , test "hides varroa tab when global monitoring is off while Settings and Zbor stay visible" <|
                 \_ ->
@@ -283,22 +285,24 @@ suite =
                     in
                     renderHiveList model
                         |> Expect.all
-                            [ \q -> expectTabCount 4 q
+                            [ \q -> expectTabCount 5 q
                             , \q -> Query.hasNot [ testId "commercial-hive-view-varroa" ] q
                             , \q -> Query.has [ testId "commercial-hive-view-pollen" ] q
                             , \q -> Query.has [ testId "commercial-hive-view-settings" ] q
                             , \q -> Query.has [ testId "commercial-hive-view-zbor" ] q
+                            , \q -> Query.has [ testId "commercial-hive-view-group-actions" ] q
                             ]
             , test "hides pollen tab when pollen trapping is disabled while Settings and Zbor stay visible" <|
                 \_ ->
                     withCommercialPollen False baseModel
                         |> renderHiveList
                         |> Expect.all
-                            [ \q -> expectTabCount 4 q
+                            [ \q -> expectTabCount 5 q
                             , \q -> Query.has [ testId "commercial-hive-view-varroa" ] q
                             , \q -> Query.hasNot [ testId "commercial-hive-view-pollen" ] q
                             , \q -> Query.has [ testId "commercial-hive-view-settings" ] q
                             , \q -> Query.has [ testId "commercial-hive-view-zbor" ] q
+                            , \q -> Query.has [ testId "commercial-hive-view-group-actions" ] q
                             ]
             , test "hides both conditional tabs when both features are disabled" <|
                 \_ ->
@@ -308,10 +312,11 @@ suite =
                     in
                     renderHiveList model
                         |> Expect.all
-                            [ \q -> expectTabCount 3 q
+                            [ \q -> expectTabCount 4 q
                             , \q -> expectTabAt 0 "commercial-hive-view-hives" q
                             , \q -> expectTabAt 1 "commercial-hive-view-settings" q
                             , \q -> expectTabAt 2 "commercial-hive-view-zbor" q
+                            , \q -> expectTabAt 3 "commercial-hive-view-group-actions" q
                             ]
             , test "English labels are rendered for all tabs" <|
                 \_ ->
@@ -320,12 +325,13 @@ suite =
                     in
                     renderHiveListWith EN model
                         |> Expect.all
-                            [ \q -> expectTabCount 5 q
+                            [ \q -> expectTabCount 6 q
                             , \q -> expectTabLabel "commercial-hive-view-hives" "Hives" q
                             , \q -> expectTabLabel "commercial-hive-view-varroa" "Varroa monitoring" q
                             , \q -> expectTabLabel "commercial-hive-view-pollen" "Pollen collection" q
                             , \q -> expectTabLabel "commercial-hive-view-settings" "Settings" q
                             , \q -> expectTabLabel "commercial-hive-view-zbor" "Harvest" q
+                            , \q -> expectTabLabel "commercial-hive-view-group-actions" "Group actions" q
                             ]
             ]
         , describe "commercial apiary settings tab"

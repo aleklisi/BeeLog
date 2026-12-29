@@ -118,5 +118,35 @@ updateSystem msg model =
             Just
                 ( model, jsCopyText text )
 
+        OnlineStatusChanged isOffline ->
+            Just
+                ( ModelUpdate.updateShell (\s -> { s | isOffline = isOffline }) model
+                , Cmd.none
+                )
+
+        PendingWritesChanged hasPending ->
+            Just
+                ( ModelUpdate.updateShell (\s -> { s | hasPendingWrites = hasPending }) model
+                , Cmd.none
+                )
+
+        SwUpdateAvailable ->
+            Just
+                ( ModelUpdate.updateShell (\s -> { s | swUpdateAvailable = True }) model
+                , Cmd.none
+                )
+
+        ApplySwUpdate ->
+            Just
+                ( model
+                , jsApplySwUpdate ()
+                )
+
+        DismissSwUpdate ->
+            Just
+                ( ModelUpdate.updateShell (\s -> { s | swUpdateAvailable = False }) model
+                , Cmd.none
+                )
+
         _ ->
             Nothing

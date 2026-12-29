@@ -302,6 +302,9 @@ updateHive msg model =
                  )
                 )
 
+        MarkHiveInactive apiaryId hiveId ->
+            updateHive (UpdateHiveField apiaryId hiveId "isActive" "false") model
+
         SubmitHiveSnapshot apiaryId hiveId user ->
             Just
                 (let
@@ -361,7 +364,15 @@ enterHiveDetailTab tab model force =
             else
                 (ModelUpdate.updateHiveDetail (\sliceHiveDetailUpdate442 -> { sliceHiveDetailUpdate442 | hiveDetailTab = tab }) (model))
     in
-    if not (DetailTabs.isSpecialHiveDetailTab tab) then
+    if tab == FeedingWinteringTab then
+        case hiveDetailInfo model of
+            Just info ->
+                ( baseModel, jsLoadNotes { apiaryId = info.apiaryId, hiveId = info.hiveId } )
+
+            Nothing ->
+                ( baseModel, Cmd.none )
+
+    else if not (DetailTabs.isSpecialHiveDetailTab tab) then
         ( baseModel, Cmd.none )
 
     else

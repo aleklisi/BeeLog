@@ -31,6 +31,7 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
     const defaultEnableTrutowiska = true;
     const defaultEnablePasieczyskaTowarowe = true;
     const defaultEnablePollenTrapping = false;
+    const defaultEnableFeedingWintering = false;
     const defaultEnableQueenRearing = false;
     const defaultGraftCount = 24;
     const defaultStarterDurationDays = 1;
@@ -52,6 +53,7 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
             enableTrutowiska: defaultEnableTrutowiska,
             enablePasieczyskaTowarowe: defaultEnablePasieczyskaTowarowe
             , enablePollenTrapping: defaultEnablePollenTrapping
+            , enableFeedingWintering: defaultEnableFeedingWintering
             , enableQueenRearing: defaultEnableQueenRearing
             , enableBreedingEvaluation: false
             , enableVarroaMonitoring: false
@@ -86,6 +88,7 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
         let enableTrutowiskaVal = defaultEnableTrutowiska;
         let enablePasieczyskaTowaroweVal = defaultEnablePasieczyskaTowarowe;
         let enablePollenTrappingVal = false;
+        let enableFeedingWinteringVal = defaultEnableFeedingWintering;
         let enableQueenRearingVal = defaultEnableQueenRearing;
         let enableBreedingEvaluationVal = false;
         let enableVarroaMonitoringVal = false;
@@ -124,6 +127,7 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
             if (data.enableTrutowiska !== undefined) enableTrutowiskaVal = data.enableTrutowiska;
             if (data.enablePasieczyskaTowarowe !== undefined) enablePasieczyskaTowaroweVal = data.enablePasieczyskaTowarowe;
             if (data.enablePollenTrapping !== undefined) enablePollenTrappingVal = data.enablePollenTrapping === true || data.enablePollenTrapping === 'true';
+            if (data.enableFeedingWintering !== undefined) enableFeedingWinteringVal = data.enableFeedingWintering === true || data.enableFeedingWintering === 'true';
             if (data.enableQueenRearing !== undefined) enableQueenRearingVal = data.enableQueenRearing;
             if (data.enableBreedingEvaluation !== undefined) enableBreedingEvaluationVal = data.enableBreedingEvaluation;
             if (data.enableVarroaMonitoring !== undefined) enableVarroaMonitoringVal = data.enableVarroaMonitoring === true || data.enableVarroaMonitoring === 'true';
@@ -159,19 +163,19 @@ app.ports.jsLoadUserSettings.subscribe(async ({ uid, email }) => {
                 await setDoc(docRef, { email: emailToSave }, { merge: true });
             }
         } else {
-            await setDoc(docRef, { email: emailToSave, frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal,             enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enablePollenTrapping: false, enableQueenRearing: defaultEnableQueenRearing, enableBreedingEvaluation: false, defaultGraftCount, starterDurationDays: defaultStarterDurationDays, isolationDay: defaultIsolationDay, emergenceDay: defaultEmergenceDay });
+            await setDoc(docRef, { email: emailToSave, frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal,             enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enablePollenTrapping: false, enableFeedingWintering: defaultEnableFeedingWintering, enableQueenRearing: defaultEnableQueenRearing, enableBreedingEvaluation: false, defaultGraftCount, starterDurationDays: defaultStarterDurationDays, isolationDay: defaultIsolationDay, emergenceDay: defaultEmergenceDay });
         }
         if (settingsSavedInSession) return;
         setLocalStorageIfChanged('beelog_darkMode', currentDarkMode ? 'true' : 'false');
         applyDarkMode(currentDarkMode);
         setLocalStorageIfChanged('beelog_language', languageVal);
-        app.ports.userSettingsReceived.send({ frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal,             enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enablePollenTrapping: enablePollenTrappingVal, enableQueenRearing: enableQueenRearingVal, enableBreedingEvaluation: enableBreedingEvaluationVal, enableVarroaMonitoring: enableVarroaMonitoringVal, varroaThresholds: varroaThresholdsVal, defaultGraftCount: defaultGraftCountVal, starterDurationDays: starterDurationDaysVal, isolationDay: isolationDayVal, emergenceDay: emergenceDayVal, trelloApiKey: trelloApiKeyVal, trelloToken: trelloTokenVal, trelloBoardUrl: trelloBoardUrlVal, trelloBoardId: trelloBoardIdVal, trelloListId: trelloListIdVal, trelloListStarterId: trelloListStarterIdVal, trelloListFinisherId: trelloListFinisherIdVal, trelloListIncubatorId: trelloListIncubatorIdVal, trelloListCompletedId: trelloListCompletedIdVal });
+        app.ports.userSettingsReceived.send({ frameTypes: frameTypesVal, ulikTypes: ulikTypesVal, breedLines: breedLinesVal, darkMode: currentDarkMode, language: languageVal, hatchingToMatingDays: hatchingToMatingDaysVal, maxUlikHistoryLimit: maxUlikHistoryLimitVal,             enableTrutowiska: enableTrutowiskaVal, enablePasieczyskaTowarowe: enablePasieczyskaTowaroweVal, enablePollenTrapping: enablePollenTrappingVal, enableFeedingWintering: enableFeedingWinteringVal, enableQueenRearing: enableQueenRearingVal, enableBreedingEvaluation: enableBreedingEvaluationVal, enableVarroaMonitoring: enableVarroaMonitoringVal, varroaThresholds: varroaThresholdsVal, defaultGraftCount: defaultGraftCountVal, starterDurationDays: starterDurationDaysVal, isolationDay: isolationDayVal, emergenceDay: emergenceDayVal, trelloApiKey: trelloApiKeyVal, trelloToken: trelloTokenVal, trelloBoardUrl: trelloBoardUrlVal, trelloBoardId: trelloBoardIdVal, trelloListId: trelloListIdVal, trelloListStarterId: trelloListStarterIdVal, trelloListFinisherId: trelloListFinisherIdVal, trelloListIncubatorId: trelloListIncubatorIdVal, trelloListCompletedId: trelloListCompletedIdVal });
     } catch (error) {
         app.ports.operationError.send(error.message);
     }
 });
 
-app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikTypes, breedLines, darkMode, language, hatchingToMatingDays, maxUlikHistoryLimit, enableTrutowiska, enablePasieczyskaTowarowe, enablePollenTrapping, enableQueenRearing, enableBreedingEvaluation, enableVarroaMonitoring, varroaThresholds, defaultGraftCount, starterDurationDays, isolationDay, emergenceDay, trelloApiKey, trelloToken, trelloBoardUrl, trelloBoardId, trelloListId, trelloListStarterId, trelloListFinisherId, trelloListIncubatorId, trelloListCompletedId }) => {
+app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikTypes, breedLines, darkMode, language, hatchingToMatingDays, maxUlikHistoryLimit, enableTrutowiska, enablePasieczyskaTowarowe, enablePollenTrapping, enableFeedingWintering, enableQueenRearing, enableBreedingEvaluation, enableVarroaMonitoring, varroaThresholds, defaultGraftCount, starterDurationDays, isolationDay, emergenceDay, trelloApiKey, trelloToken, trelloBoardUrl, trelloBoardId, trelloListId, trelloListStarterId, trelloListFinisherId, trelloListIncubatorId, trelloListCompletedId }) => {
     settingsSavedInSession = true;
     if (darkMode !== undefined) {
         setLocalStorageIfChanged('beelog_darkMode', darkMode ? 'true' : 'false');
@@ -199,6 +203,7 @@ app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikType
             enableTrutowiska: enableTrutowiska !== undefined ? enableTrutowiska : (state.userSettings ? state.userSettings.enableTrutowiska : defaultEnableTrutowiska),
             enablePasieczyskaTowarowe: enablePasieczyskaTowarowe !== undefined ? enablePasieczyskaTowarowe : (state.userSettings ? state.userSettings.enablePasieczyskaTowarowe : defaultEnablePasieczyskaTowarowe)
             , enablePollenTrapping: enablePollenTrapping !== undefined ? enablePollenTrapping : (state.userSettings ? state.userSettings.enablePollenTrapping : false)
+            , enableFeedingWintering: enableFeedingWintering !== undefined ? enableFeedingWintering : (state.userSettings ? state.userSettings.enableFeedingWintering : false)
             , enableQueenRearing: enableQueenRearing !== undefined ? enableQueenRearing : (state.userSettings ? state.userSettings.enableQueenRearing : false)
             , enableBreedingEvaluation: enableBreedingEvaluation !== undefined ? enableBreedingEvaluation : (state.userSettings ? state.userSettings.enableBreedingEvaluation : false)
             , enableVarroaMonitoring: enableVarroaMonitoring !== undefined ? enableVarroaMonitoring : (state.userSettings ? state.userSettings.enableVarroaMonitoring : false)
@@ -235,6 +240,7 @@ app.ports.jsSaveUserSettings.subscribe(async ({ uid, email, frameTypes, ulikType
         if (enableTrutowiska !== undefined) dataToSave.enableTrutowiska = enableTrutowiska;
         if (enablePasieczyskaTowarowe !== undefined) dataToSave.enablePasieczyskaTowarowe = enablePasieczyskaTowarowe;
         if (enablePollenTrapping !== undefined) dataToSave.enablePollenTrapping = enablePollenTrapping;
+        if (enableFeedingWintering !== undefined) dataToSave.enableFeedingWintering = enableFeedingWintering;
         if (enableQueenRearing !== undefined) dataToSave.enableQueenRearing = enableQueenRearing;
         if (enableBreedingEvaluation !== undefined) dataToSave.enableBreedingEvaluation = enableBreedingEvaluation;
         if (enableVarroaMonitoring !== undefined) dataToSave.enableVarroaMonitoring = enableVarroaMonitoring;

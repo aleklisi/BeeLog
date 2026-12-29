@@ -517,6 +517,16 @@ settingsView t user model =
                             , if model.config.enablePasieczyskaTowarowe then text "" else p [ class "text-sm", attribute "data-testid" "pollen-trapping-disabled-help" ] [ text (t.localize "Najpierw włącz Pasieczyska Towarowe.") ]
                             ]
                         , div []
+                            [ div [ class (moduleToggleWithHelpClass ++ (if model.config.enablePasieczyskaTowarowe then "" else " opacity-60")) ]
+                                [ label [ class moduleToggleLabelClass ]
+                                    [ input [ type_ "checkbox", checked model.config.enableFeedingWintering, disabled (not model.config.enablePasieczyskaTowarowe), onCheck (\_ -> ToggleEnableFeedingWintering), attribute "data-testid" "feeding-wintering-toggle", class moduleToggleClass ] []
+                                    , text (t.localize "Włącz karmienie i zimowłę")
+                                    ]
+                                , infoIcon (if model.config.enablePasieczyskaTowarowe then t.localize "Włącza zakładkę „Karmienie i zimowlą” w karcie ula oraz widok pasieczny z agregacjami karmienia i zimowania oraz eksportem CSV. Zapisy trafiają do historii ula jako strukturalne notatki." else t.localize "Najpierw włącz Pasieczyska Towarowe.")
+                                ]
+                            , if model.config.enablePasieczyskaTowarowe then text "" else p [ class "text-sm", attribute "data-testid" "feeding-wintering-disabled-help" ] [ text (t.localize "Najpierw włącz Pasieczyska Towarowe.") ]
+                            ]
+                        , div []
                             [ settingHeader t.frameTypes t.frameTypesHelp
                         , div [ class "ui-action-group", style "margin-bottom" "15px", style "margin-top" "10px" ]
                             [ input [ class Ui.inputClass, type_ "text", placeholder t.newFrameType, value model.settings.newFrameTypeInput, onInput UpdateNewFrameTypeInput, style "flex" "1", style "min-width" "140px" ] []

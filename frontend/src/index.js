@@ -2,6 +2,7 @@ import { Elm } from './Main.elm';
 import './styles.css';
 import { register as registerAuth, consentAnalytics, consentDecided, savedDarkMode, savedLanguage } from './js/auth.mjs';
 import { register as registerSubscriptions } from './js/subscriptions.mjs';
+import { registerPwa } from './js/pwa.mjs';
 
 const app = Elm.Main.init({
     node: document.getElementById('app'),
@@ -83,6 +84,7 @@ function lazyRegister(loader, portNames) {
 
 registerAuth(ctx);
 registerSubscriptions(ctx);
+registerPwa(app);
 
 lazyRegister(() => import('./js/settings.mjs'), [
     'jsLoadUserSettings', 'jsSaveUserSettings'
@@ -94,6 +96,9 @@ lazyRegister(() => import('./js/publicProfile.mjs'), [
 ]);
 lazyRegister(() => import('./js/apiaryMap.mjs'), [
     'jsGeocodeApiaryAddresses', 'jsInitApiaryMap', 'jsUpdateApiaryMap', 'jsClearApiaryMap'
+]);
+lazyRegister(() => import('./js/weather.mjs'), [
+    'jsFetchWeather'
 ]);
 lazyRegister(() => import('./js/notes.mjs'), [
     'jsWriteNfc', 'jsUpdateNote', 'jsDeleteNote', 'jsStartSpeechRecognition',

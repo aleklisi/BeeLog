@@ -17,7 +17,8 @@ import Types.User exposing (..)
 import Ui.Components as Ui
 import Varroa.TreatmentForm as VarroaTreatmentForm
 import Views.BreedingEvaluationForm as BreedingEvaluationForm
-import Views.HiveNotes exposing (noteItemView, noteTagFilterBar)
+import Views.FeedingWintering as FeedingWintering
+import Views.HiveNotes exposing (noteItemView, noteTagFilterBar, weatherControlsView)
 import Views.KorpusItem exposing (korpusItemView)
 import Views.VarroaPanel as VarroaPanel
 import Views.WorkFramePanel exposing (workFramePanel)
@@ -158,6 +159,9 @@ hiveDetailView t a user info model =
                         PollenTab ->
                             pollenTabView t model hive actualApiaryId headingColor
 
+                        FeedingWinteringTab ->
+                            FeedingWintering.feedingWinteringTabView t model hive actualApiaryId headingColor
+
                         SettingsTab ->
                             settingsView t model hive actualApiaryId headingColor inputBg inputColor inputBorder
                     ]
@@ -206,6 +210,9 @@ hiveDetailTabButton t model activeTab tab =
 
                 PollenTab ->
                     ( "hive-detail-tab-pollen", "Poławianie pyłku" )
+
+                FeedingWinteringTab ->
+                    ( "hive-detail-tab-feeding-wintering", if t.isEnglish then "Feeding & wintering" else "Karmienie i zimowla" )
 
                 SettingsTab ->
                     ( "hive-detail-tab-settings", "Ustawienia" )
@@ -1203,6 +1210,7 @@ hiveActionsSection t a hive apiaryId user model =
                     else
                         []
                    )
+                ++ [ weatherControlsView t model "note" apiaryId ]
             )
         ]
 

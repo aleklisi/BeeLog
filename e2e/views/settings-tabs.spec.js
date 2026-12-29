@@ -228,7 +228,7 @@ test.describe('Settings tabs - commercial apiary', { annotation: [{ type: 'opens
     await bootCommercial(page);
 
     const tabs = commercialTabs(page);
-    await expect(tabs).toHaveText(['Ule', 'Monitorowanie warrozy', 'Poławianie pyłku', 'Ustawienia', 'Zbiór']);
+    await expect(tabs).toHaveText(['Ule', 'Monitorowanie warrozy', 'Poławianie pyłku', 'Ustawienia', 'Zbiór', 'Akcje grupowe']);
     await expect(page.getByTestId('commercial-hive-view-hives')).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByTestId('commercial-hive-view-varroa')).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('commercial-hive-view-pollen')).toHaveAttribute('aria-pressed', 'false');
@@ -241,7 +241,7 @@ test.describe('Settings tabs - commercial apiary', { annotation: [{ type: 'opens
   test('hides varroa tab when global monitoring is off while Settings and Zbiór stay visible', async ({ page }) => {
     await bootCommercial(page, { varroaEnabled: false });
 
-    await expect(commercialTabs(page)).toHaveText(['Ule', 'Poławianie pyłku', 'Ustawienia', 'Zbiór']);
+    await expect(commercialTabs(page)).toHaveText(['Ule', 'Poławianie pyłku', 'Ustawienia', 'Zbiór', 'Akcje grupowe']);
     await expect(page.getByTestId('commercial-hive-view-varroa')).toHaveCount(0);
     await expect(page.getByTestId('commercial-hive-view-pollen')).toBeVisible();
     await expect(page.getByTestId('commercial-hive-view-settings')).toBeVisible();
@@ -251,7 +251,7 @@ test.describe('Settings tabs - commercial apiary', { annotation: [{ type: 'opens
   test('hides pollen tab when pollen trapping is disabled while Settings and Zbiór stay visible', async ({ page }) => {
     await bootCommercial(page, { pollenEnabled: false });
 
-    await expect(commercialTabs(page)).toHaveText(['Ule', 'Monitorowanie warrozy', 'Ustawienia', 'Zbiór']);
+    await expect(commercialTabs(page)).toHaveText(['Ule', 'Monitorowanie warrozy', 'Ustawienia', 'Zbiór', 'Akcje grupowe']);
     await expect(page.getByTestId('commercial-hive-view-varroa')).toBeVisible();
     await expect(page.getByTestId('commercial-hive-view-pollen')).toHaveCount(0);
     await expect(page.getByTestId('commercial-hive-view-settings')).toBeVisible();
@@ -261,7 +261,7 @@ test.describe('Settings tabs - commercial apiary', { annotation: [{ type: 'opens
   test('hides both conditional tabs when both features are disabled', async ({ page }) => {
     await bootCommercial(page, { varroaEnabled: false, pollenEnabled: false });
 
-    await expect(commercialTabs(page)).toHaveText(['Ule', 'Ustawienia', 'Zbiór']);
+    await expect(commercialTabs(page)).toHaveText(['Ule', 'Ustawienia', 'Zbiór', 'Akcje grupowe']);
     await expect(page.getByTestId('commercial-hive-view-varroa')).toHaveCount(0);
     await expect(page.getByTestId('commercial-hive-view-pollen')).toHaveCount(0);
   });
@@ -473,7 +473,7 @@ test.describe('Settings tabs - commercial apiary', { annotation: [{ type: 'opens
   test('renders English tab and form labels and harvest chart text', async ({ page }) => {
     await bootCommercial(page, { language: 'en' });
 
-    await expect(commercialTabs(page)).toHaveText(['Hives', 'Varroa monitoring', 'Pollen collection', 'Settings', 'Harvest']);
+    await expect(commercialTabs(page)).toHaveText(['Hives', 'Varroa monitoring', 'Pollen collection', 'Settings', 'Harvest', 'Group actions']);
     await page.getByTestId('commercial-hive-view-settings').click();
     const settings = page.getByTestId('apiary-settings-view');
     await expect(settings).toContainText('Apiary settings');
@@ -528,7 +528,7 @@ test.describe('Settings tabs - commercial apiary', { annotation: [{ type: 'opens
     await page.setViewportSize({ width: 375, height: 667 });
     await bootCommercial(page, { darkMode: true });
     const tabs = commercialTabs(page);
-    await expect(tabs).toHaveCount(5);
+    await expect(tabs).toHaveCount(6);
 
     const boxes = await tabs.evaluateAll((elements) => elements.map((el) => {
       const rect = el.getBoundingClientRect();

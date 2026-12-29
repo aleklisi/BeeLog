@@ -536,6 +536,13 @@ export function register(ctx) {
         authReady = true;
         isFirebaseAuthenticated = false;
         releaseAllSubscriptions();
+        runResets();
+        if (firestorePromise) {
+            try {
+                const { clearOfflinePersistence } = await loadFirestore();
+                await clearOfflinePersistence?.();
+            } catch (e) {}
+        }
         try {
             await signOut(auth);
         } catch (error) {
@@ -620,6 +627,10 @@ export function register(ctx) {
             await removeCollection(collection(db, 'users', uid, 'rearingSequences'));
             await deleteDoc(doc(db, 'users', uid));
             await deleteUser(user);
+            try {
+                const { clearOfflinePersistence } = await loadFirestore();
+                await clearOfflinePersistence?.();
+            } catch (e) {}
             app.ports.accountDeletionResult.send({ success: true, error: '' });
         } catch (error) {
             const isEnglish = localStorage.getItem('beelog_language') === 'en';

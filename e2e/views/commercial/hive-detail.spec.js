@@ -609,26 +609,29 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
       await page.getByTestId('hive-action-cancel').click();
     });
 
-    test('Brak popupu dla zsyńca i ścinania mateczników – notatka tworzona bezpośrednio', async ({ page }) => {
+    test('Zsyaniec i ścinanie mateczników dopisują akcje do szkicu, który zapisuje się jedną notatką', async ({ page }) => {
       await init(page, [baseHive], {});
       await openHive(page);
 
       await page.getByTestId('hive-action-zsyaniec').click();
       await expect(page.getByTestId('hive-action-popup')).toBeHidden();
-      await expect(page.locator('body')).toContainText('[BeeLog akcja ula]');
-      await expect(page.locator('body')).toContainText('[AKCJA] Zsyaniec');
+      const draft = page.locator('textarea[placeholder="Wpisz notatkę lub użyj dyktowania głosowego..."]');
+      await expect(draft).toHaveValue(/\[AKCJA\] Zsyaniec/);
 
       let state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
-      expect(state.notes['hive-breeding']).toHaveLength(1);
-      expect(state.notes['hive-breeding'][0].text).toContain('[AKCJA] Zsyaniec');
-      expect(state.notes['hive-breeding'][0].text).not.toContain('[RAMEK]');
+      expect(state.notes['hive-breeding'] || []).toHaveLength(0);
 
       await page.getByTestId('hive-action-scinanie-matecznikow').click();
       await expect(page.getByTestId('hive-action-popup')).toBeHidden();
+      await expect(draft).toHaveValue(/\[AKCJA\] Zsyaniec[\s\S]*\[AKCJA\] Ścinanie mateczników/);
+      await page.getByRole('button', { name: 'Zapisz Notatkę' }).click();
+      await expect(page.locator('body')).toContainText('[AKCJA] Zsyaniec');
       await expect(page.locator('body')).toContainText('[AKCJA] Ścinanie mateczników');
 
       state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
-      expect(state.notes['hive-breeding']).toHaveLength(2);
+      expect(state.notes['hive-breeding']).toHaveLength(1);
+      expect(state.notes['hive-breeding'][0].text).not.toContain('[RAMEK]');
+      expect(state.notes['hive-breeding'][0].tags).toEqual(['matka']);
     });
 
     test('Zapis z liczbą ramek tworzy notatkę z polem RAMEK i metadanymi', async ({ page }) => {
@@ -640,17 +643,23 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
       await page.getByTestId('hive-action-save').click();
 
       await expect(page.getByTestId('hive-action-popup')).toBeHidden();
+      const draft = page.locator('textarea[placeholder="Wpisz notatkę lub użyj dyktowania głosowego..."]');
+      await expect(draft).toHaveValue(/\[AKCJA\] Odkład bez matki/);
+      let state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+      expect(state.notes['hive-breeding'] || []).toHaveLength(0);
+      await page.getByRole('button', { name: 'Zapisz Notatkę' }).click();
       await expect(page.locator('body')).toContainText('[AKCJA] Odkład bez matki');
       await expect(page.locator('body')).toContainText('[RAMEK] 5');
       await expect(page.locator('body')).toContainText('[DATA] ' + today);
       await expect(page.locator('body')).toContainText('[AUTOR] breeding@beelog.test');
 
-      const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
+      state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
       expect(state.notes['hive-breeding']).toHaveLength(1);
       expect(state.notes['hive-breeding'][0].text).toContain('[BeeLog akcja ula]');
       expect(state.notes['hive-breeding'][0].text).toContain('[RAMEK] 5');
       expect(state.notes['hive-breeding'][0].text).toContain('[DATA] ' + today);
       expect(state.notes['hive-breeding'][0].authorEmail).toBe('breeding@beelog.test');
+      expect(state.notes['hive-breeding'][0].tags).toEqual(['matka']);
     });
 
     test('Walidacja blokuje zapis przy nieprawidłowej liczbie ramek i popup pozostaje otwarty', async ({ page }) => {
@@ -701,6 +710,7 @@ test.describe('HiveDetailView', { annotation: [{ type: 'openspec', description: 
       await page.getByTestId('hive-action-frame-count').fill('4');
       await page.getByTestId('hive-action-save').click();
       await expect(page.getByTestId('hive-action-popup')).toBeHidden();
+      await page.getByRole('button', { name: 'Zapisz Notatkę' }).click();
 
       const state = await page.evaluate(() => JSON.parse(localStorage.getItem('__E2E_STATE__')));
       expect(state.notes['hive-breeding']).toHaveLength(1);

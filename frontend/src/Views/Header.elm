@@ -23,9 +23,69 @@ headerView t model =
 
         topRow attrs children =
             div ([ style "display" "flex", style "align-items" "center", style "gap" "12px" ] ++ attrs) children
+
+        offlineBanner =
+            if model.shell.isOffline then
+                div
+                    [ attribute "role" "status"
+                    , attribute "aria-live" "polite"
+                    , attribute "data-testid" "offline-status-banner"
+                    , class "mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-100"
+                    ]
+                    [ span [] [ text ("📡 " ++ t.offlineBanner) ]
+                    , if model.shell.hasPendingWrites then
+                        span
+                            [ attribute "data-testid" "pending-writes-indicator"
+                            , class "rounded-full bg-amber-200 px-2 py-0.5 text-xs font-medium text-amber-950 dark:bg-amber-800 dark:text-amber-100"
+                            ]
+                            [ text t.pendingWritesStatus ]
+
+                      else
+                        text ""
+                    ]
+
+            else if model.shell.hasPendingWrites then
+                div
+                    [ attribute "role" "status"
+                    , attribute "aria-live" "polite"
+                    , attribute "data-testid" "pending-writes-indicator"
+                    , class "mt-2 flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-900 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-100"
+                    ]
+                    [ text ("🔄 " ++ t.pendingWritesStatus) ]
+
+            else
+                text ""
+
+        swUpdateBanner =
+            if model.shell.swUpdateAvailable then
+                div
+                    [ attribute "role" "status"
+                    , attribute "aria-live" "polite"
+                    , attribute "data-testid" "sw-update-banner"
+                    , class "mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-100"
+                    ]
+                    [ span [] [ text ("✨ " ++ t.swUpdateBanner) ]
+                    , div [ class "flex items-center gap-2" ]
+                        [ Ui.compactButton Ui.Primary
+                            [ onClick ApplySwUpdate
+                            , attribute "data-testid" "sw-update-refresh"
+                            ]
+                            [ text t.swUpdateRefresh ]
+                        , Ui.compactButton Ui.Neutral
+                            [ onClick DismissSwUpdate
+                            , attribute "aria-label" t.dismiss
+                            , attribute "data-testid" "sw-update-dismiss"
+                            ]
+                            [ text "✕" ]
+                        ]
+                    ]
+
+            else
+                text ""
     in
-    div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "border-bottom" "1px solid #ddd", style "padding-bottom" "10px", style "margin-bottom" "20px" ]
-        [ case model.shell.authState of
+    div [ style "margin-bottom" "20px" ]
+        [ div [ style "display" "flex", style "justify-content" "space-between", style "align-items" "center", style "border-bottom" "1px solid #ddd", style "padding-bottom" "10px" ]
+            [ case model.shell.authState of
             LoggedIn user ->
                 topRow []
                     [ div [ style "position" "relative" ]
@@ -166,4 +226,7 @@ headerView t model =
 
             LoggedOut ->
                 publicHeaderView t model
+            ]
+        , offlineBanner
+        , swUpdateBanner
         ]

@@ -71,7 +71,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('HiveDetailView (sekcja Notatki)', { annotation: [{ type: 'openspec', description: 'openspec/specs/ui-ux-hive-detail/spec.md — Formularz danych technicznych czytelny na każdym ekranie' }] }, () => {
-  test('commercial hive notes accept recognized speech text', async ({ page }) => {
+  test('dictation leaves a draft until the user saves the note', async ({ page }) => {
     await page.addInitScript(() => {
       window.__E2E__ = true;
       localStorage.setItem('beelog_language', 'pl');
@@ -109,8 +109,12 @@ test.describe('HiveDetailView (sekcja Notatki)', { annotation: [{ type: 'openspe
     await page.getByRole('button', { name: '🎤 Dyktuj' }).click();
     await expect(page.locator('textarea').first()).toHaveValue(/notatka podyktowana/);
 
-    // Drugie kliknięcie kończy dyktowanie i zapisuje notatkę.
+    // Zakończenie dyktowania zostawia szkic bez zapisywania notatki.
     await page.getByRole('button', { name: '⏹ Zakończ' }).click();
+    await expect(page.locator('textarea').first()).toHaveValue(/notatka podyktowana/);
+    await expect(page.locator('.ui-subcard').filter({ hasText: 'notatka podyktowana' })).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Zapisz Notatkę' }).click();
     await expect(page.locator('.ui-subcard').filter({ hasText: 'notatka podyktowana' })).toBeVisible();
   });
 

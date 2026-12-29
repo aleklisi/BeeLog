@@ -7,6 +7,7 @@ import I18n.HiveDetail exposing (HiveDetailTranslations)
 import Types.Core exposing (..)
 import Types.Hive exposing (..)
 import Ui.Components as Ui
+import Views.HiveNotes as HiveNotes
 import Varroa.Measurement as VarroaMeasurement
 import Varroa.Treatment as VarroaTreatment
 import Varroa.TreatmentForm as VarroaTreatmentForm
@@ -162,12 +163,27 @@ varroaMonitoringPanel t model hive apiaryId method =
 
         treatmentRows =
             List.map treatmentRow treatments
+
+        weatherField =
+            label [ class "flex flex-col gap-1 text-sm" ]
+                [ text (t.localize "Pogoda (opcjonalnie)")
+                , input
+                    [ class Ui.inputClass
+                    , type_ "text"
+                    , value model.commercialHive.varroaWeatherLine
+                    , onInput UpdateVarroaWeatherLine
+                    , attribute "data-testid" "varroa-weather-line"
+                    ]
+                    []
+                ]
     in
     div [ class "flex flex-col gap-3", attribute "data-testid" "varroa-monitoring-section" ]
         ([ methodSelector
          ]
             ++ fields
-            ++ [ case model.commercialHive.varroaFormError of
+            ++ [ weatherField
+               , HiveNotes.weatherControlsView t model "varroa" apiaryId
+               , case model.commercialHive.varroaFormError of
                         Just message ->
                             p [ style "color" "#dc2626", style "margin" "0", style "font-size" "13px", attribute "role" "alert", attribute "data-testid" "varroa-form-error" ] [ text message ]
 

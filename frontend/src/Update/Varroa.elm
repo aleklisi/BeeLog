@@ -20,6 +20,19 @@ import Varroa.Measurement as VarroaMeasurement
 import Varroa.TreatmentForm as VarroaTreatmentForm
 
 
+appendWeatherLine : String -> String -> String
+appendWeatherLine base weatherLine =
+    let
+        trimmed =
+            String.trim weatherLine
+    in
+    if trimmed == "" then
+        base
+
+    else
+        base ++ "\n" ++ trimmed
+
+
 toggleCommercialSubView : String -> CommercialHiveSubView -> Model -> ( Model, Cmd Msg )
 toggleCommercialSubView apiaryId subView model =
     let
@@ -72,6 +85,22 @@ toggleCommercialSubView apiaryId subView model =
         CHSubViewHives ->
             preserveDraft
                 ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate1474 -> { sliceCommercialHiveUpdate1474 | commercialHiveSubView = subView, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }) (model)), Cmd.none )
+
+        CHSubViewKarmienie ->
+            preserveDraft
+                ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate1474 -> { sliceCommercialHiveUpdate1474 | commercialHiveSubView = CHSubViewHives, varroaSelectedHiveId = Nothing, varroaChartDateFrom = "", varroaChartDateTo = "", varroaChartMethod = Nothing }) (model)), Cmd.none )
+
+        CHSubViewGroupActions ->
+            let
+                selected =
+                    model.data.hives |> List.filter (\h -> h.apiaryId == apiaryId && h.isActive) |> List.map .id
+            in
+            preserveDraft
+                ( ModelUpdate.updateCommercialHive
+                    (\s -> { s | commercialHiveSubView = subView, groupSelectedHiveIds = selected, groupDate = if s.groupDate == "" then model.shell.currentDate else s.groupDate, groupResults = Dict.empty, groupError = Nothing })
+                    model
+                , Cmd.none
+                )
 
         CHSubViewSettings ->
             let
@@ -416,7 +445,7 @@ updateVarroa msg model =
                                                 String.fromFloat dailyDrop ++ " roztoczy/dzień"
 
                                         noteText =
-                                            VarroaMeasurement.formatNoteOsyp insDate remDate mc dailyDrop
+                                            appendWeatherLine (VarroaMeasurement.formatNoteOsyp insDate remDate mc dailyDrop) model.commercialHive.varroaWeatherLine
 
                                         tags =
                                             [ "varroa" ]
@@ -437,7 +466,7 @@ updateVarroa msg model =
                                                 _ ->
                                                     ""
                                     in
-                                    ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate923 -> { sliceCommercialHiveUpdate923 | varroaFormResultPreview = resultText, varroaFormError = Nothing, varroaFormMiteCount = "", varroaFormInsertionDate = "", varroaFormRemovalDate = "" }) (model))
+                                    ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate923 -> { sliceCommercialHiveUpdate923 | varroaFormResultPreview = resultText, varroaFormError = Nothing, varroaFormMiteCount = "", varroaFormInsertionDate = "", varroaFormRemovalDate = "", varroaWeatherLine = "", varroaWeatherLoading = False, varroaWeatherError = Nothing }) (model))
                                     , jsSaveVarroaMeasurement
                                         { apiaryId = apiaryId
                                         , hiveId = hive.id
@@ -502,7 +531,7 @@ updateVarroa msg model =
                                             String.fromFloat result ++ " %"
 
                                         noteText =
-                                            VarroaMeasurement.formatNotePowder insertionDate beeCount mc result
+                                            appendWeatherLine (VarroaMeasurement.formatNotePowder insertionDate beeCount mc result) model.commercialHive.varroaWeatherLine
 
                                         tags =
                                             [ "varroa" ]
@@ -523,7 +552,7 @@ updateVarroa msg model =
                                                 _ ->
                                                     ""
                                     in
-                                    ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate743 -> { sliceCommercialHiveUpdate743 | varroaFormResultPreview = resultText, varroaFormError = Nothing, varroaFormMiteCount = "", varroaFormInsertionDate = "", varroaFormRemovalDate = "" }) (model))
+                                    ( (ModelUpdate.updateCommercialHive (\sliceCommercialHiveUpdate743 -> { sliceCommercialHiveUpdate743 | varroaFormResultPreview = resultText, varroaFormError = Nothing, varroaFormMiteCount = "", varroaFormInsertionDate = "", varroaFormRemovalDate = "", varroaWeatherLine = "", varroaWeatherLoading = False, varroaWeatherError = Nothing }) (model))
                                     , jsSaveVarroaMeasurement
                                         { apiaryId = apiaryId
                                         , hiveId = hive.id

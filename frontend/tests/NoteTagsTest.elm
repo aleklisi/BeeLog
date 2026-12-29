@@ -77,10 +77,10 @@ suite =
                 \_ ->
                     NoteTags.normalize "  WIOSNA   2026 "
                         |> Expect.equal "wiosna 2026"
-            , test "predefinedTags is exactly the seven standard tags" <|
+            , test "predefinedTags includes the weather tag" <|
                 \_ ->
                     NoteTags.predefinedTags
-                        |> Expect.equal [ "warroza", "karmienie", "matka", "przeglad", "leczenie", "pylek", "todo" ]
+                        |> Expect.equal [ "warroza", "karmienie", "matka", "przeglad", "leczenie", "pylek", "todo", "pogoda" ]
             , test "resolveTag maps keys and PL/EN labels to stable keys" <|
                 \_ ->
                     [ ( "warroza", Just "warroza" )
@@ -103,6 +103,8 @@ suite =
                     , ( "todo", Just "todo" )
                     , ( "To do", Just "todo" )
                     , ( "Do zrobienia", Just "todo" )
+                    , ( "Weather", Just "pogoda" )
+                    , ( "Pogoda", Just "pogoda" )
                     , ( "Inne", Nothing )
                     , ( "Other", Nothing )
                     , ( "Wiosna 2026", Nothing )
@@ -123,6 +125,7 @@ suite =
                     , NoteTags.tagColorClass "Pollen"
                     , NoteTags.tagColorClass "todo"
                     , NoteTags.tagColorClass "Do zrobienia"
+                    , NoteTags.tagColorClass "Pogoda"
                     , NoteTags.tagColorClass "Ramka pracy"
                     ]
                         |> Expect.equal
@@ -136,6 +139,7 @@ suite =
                             , "note-tag-pylek"
                             , "note-tag-todo"
                             , "note-tag-todo"
+                            , "note-tag-pogoda"
                             , "note-tag-legacy"
                             ]
             ]
@@ -172,9 +176,9 @@ suite =
                     , NoteTags.addTag "Feeding" [ "karmienie" ]
                     ]
                         |> Expect.equal [ Err "duplicate", Err "duplicate", Err "duplicate", Err "duplicate" ]
-            , test "eighth tag is rejected at the limit" <|
+            , test "ninth tag is rejected at the limit" <|
                 \_ ->
-                    NoteTags.addTag "warroza" [ "a", "b", "c", "d", "e", "f", "g" ]
+                    NoteTags.addTag "warroza" [ "a", "b", "c", "d", "e", "f", "g", "h" ]
                         |> Expect.equal (Err "limit")
             , test "togglePredefinedTag adds and removes" <|
                 \_ ->
@@ -351,17 +355,36 @@ suite =
                                     ]
                                     cancelled
                            )
-            , test "submit save only clears the new note text" <|
+            , test "submit save clears the draft text and tags" <|
                 \_ ->
                     let
                         filled =
                             applyTo baseModel [ UpdateNewNoteText "treść" ]
+                                |> ModelUpdate.updateHiveDetail (\detail -> { detail | draftNoteTags = [ "matka", "pogoda" ] })
 
                         saved =
                             Tuple.first (update (SubmitSaveNote "a1" "h1" "treść" "user-1" "user@example.test") filled)
                     in
-                    saved.hiveDetail.newNoteText
-                        |> Expect.equal ""
+                    Expect.equal ( "", [] ) ( saved.hiveDetail.newNoteText, saved.hiveDetail.draftNoteTags )
+            , test "ending dictation keeps the draft for explicit save" <|
+                \_ ->
+                    let
+                        dictating =
+                            applyTo baseModel
+                                [ UpdateNewNoteText "Szkic notatki"
+                                , StartSpeechDictation "a1" "h1" "user-1" "user@example.test"
+                                , SpeechResultReceived "dopisana fraza"
+                                ]
+
+                        stopped =
+                            applyTo dictating [ SpeechRecognitionEnded ]
+                    in
+                    Expect.all
+                        [ \_ -> Expect.equal False stopped.hiveDetail.isDictating
+                        , \_ -> Expect.equal "Szkic notatki dopisana fraza" stopped.hiveDetail.newNoteText
+                        , \_ -> Expect.equal Nothing stopped.hiveDetail.dictationContext
+                        ]
+                        ()
             , test "tag filter and picker reset when navigating to another hive" <|
                 \_ ->
                     applyTo baseModel

@@ -3,6 +3,7 @@ module Types.Core exposing (..)
 import Browser
 import Browser.Navigation as Nav
 import Dict exposing (Dict)
+import Feeding.Record exposing (FeedingFormInput, WinteringFormInput)
 import Json.Decode as Decode
 import Types.Hive exposing (..)
 import Types.Language exposing (..)
@@ -11,6 +12,7 @@ import Types.QueenRearing as QR
 import Types.Todo exposing (TodoItem)
 import Types.Ulik exposing (..)
 import Types.User exposing (..)
+import Types.Weather exposing (WeatherResponse)
 import Url
 import Varroa.Thresholds as VarroaThresholds
 import Varroa.TreatmentForm as VarroaTreatmentForm
@@ -56,6 +58,7 @@ type alias UserSettings =
     , enablePasieczyskaTowarowe : Bool
     , enableQueenRearing : Bool
     , enableBreedingEvaluation : Bool
+    , enableFeedingWintering : Bool
     , defaultGraftCount : Int
     , starterDurationDays : Int
     , isolationDay : Int
@@ -122,6 +125,8 @@ type CommercialHiveSubView
     | CHSubViewPollen
     | CHSubViewSettings
     | CHSubViewZbor
+    | CHSubViewKarmienie
+    | CHSubViewGroupActions
 
 type MatingSubView
     = MatingSubViewUliki
@@ -135,6 +140,7 @@ type HiveDetailTab
     | VarroaTreatmentTab
     | EvaluationTab
     | PollenTab
+    | FeedingWinteringTab
     | SettingsTab
 
 type UlikDetailTab
@@ -181,6 +187,9 @@ type alias ShellModel =
     , showPrivacyPolicy : Bool
     , consentDecided : Bool
     , consentAnalytics : Bool
+    , isOffline : Bool
+    , hasPendingWrites : Bool
+    , swUpdateAvailable : Bool
     , pendingDeepLink : Maybe PendingDeepLink
     , webNfcSupported : Bool
     , baseUrl : String
@@ -219,6 +228,7 @@ type alias ConfigModel =
     , enablePasieczyskaTowarowe : Bool
     , enableQueenRearing : Bool
     , enableBreedingEvaluation : Bool
+    , enableFeedingWintering : Bool
     , defaultGraftCount : Int
     , starterDurationDays : Int
     , isolationDay : Int
@@ -279,6 +289,9 @@ type alias HiveListModel =
 type alias HiveDetailModel =
     { draggedKorpusId : Maybe String
     , newNoteText : String
+    , draftNoteTags : List String
+    , noteWeatherLoading : Bool
+    , noteWeatherError : Maybe String
     , noteTagFilter : Maybe String
     , noteTagPickerNoteId : Maybe String
     , workFrameCutDate : String
@@ -435,6 +448,9 @@ type alias CommercialHiveModel =
     , varroaFormBeeCount : Int
     , varroaFormResultPreview : String
     , varroaFormError : Maybe String
+    , varroaWeatherLine : String
+    , varroaWeatherLoading : Bool
+    , varroaWeatherError : Maybe String
     , varroaIgnoredCount : Int
     , varroaLoadedApiaryId : Maybe String
     , varroaChartMethod : Maybe String
@@ -458,6 +474,41 @@ type alias CommercialHiveModel =
     , harvestLoading : Bool
     , harvestError : Maybe String
     , harvestLoadedApiaryId : Maybe String
+    , feedingFormDate : String
+    , feedingFormType : String
+    , feedingFormAmount : String
+    , feedingFormUnit : String
+    , feedingFormNote : String
+    , feedingFormError : Maybe String
+    , feedingSaving : Bool
+    , feedingSeason : String
+    , feedingDateFrom : String
+    , feedingDateTo : String
+    , feedingWinteringFormDate : String
+    , feedingWinteringStatus : String
+    , feedingWinteringStrength : String
+    , feedingWinteringCleansingFlightDate : String
+    , feedingWinteringLossReason : String
+    , feedingWinteringNote : String
+    , feedingWinteringFormError : Maybe String
+    , feedingWinteringSaving : Bool
+    , winteringSeason : String
+    , feedingNotesLoadedApiaryId : Maybe String
+    , feedingNotesLoading : Bool
+    , feedingLoadedHiveIds : List String
+    , groupSelectedHiveIds : List String
+    , groupActionType : String
+    , groupDate : String
+    , groupCommonType : String
+    , groupAmount : String
+    , groupUnit : String
+    , groupDateTo : String
+    , groupPerHiveValues : Dict String String
+    , groupResults : Dict String (Result String ())
+    , groupBusy : Bool
+    , groupPendingHiveIds : List String
+    , groupAttemptId : Int
+    , groupError : Maybe String
     }
 
 type alias MatingApiaryModel =
@@ -673,6 +724,11 @@ type Msg
     | HashChanged String
     | CurrentDateReceived String
     | CurrentEpochReceived Int
+    | OnlineStatusChanged Bool
+    | PendingWritesChanged Bool
+    | SwUpdateAvailable
+    | ApplySwUpdate
+    | DismissSwUpdate
     | UserSettingsReceived (Result String UserSettings)
     | LoadApiariesData String
     | LoadApiariesDetails
@@ -790,10 +846,45 @@ type Msg
     | TransitionUlikState String String UlikState
     | NotesDecoded (Result String { apiaryId : String, hiveId : String, notes : List Note })
     | UpdateNewNoteText String
+    | AddWeather String String
+    | UpdateVarroaWeatherLine String
+    | WeatherReceived (Result String WeatherResponse)
     | StartSpeechDictation String String String String
     | SpeechResultReceived String
     | SpeechRecognitionEnded
     | SubmitSaveNote String String String String String
+    | SubmitFeedingEntry String String FeedingFormInput
+    | UpdateGroupActionType String
+    | ToggleGroupHive String
+    | UpdateGroupDate String
+    | UpdateGroupCommonType String
+    | UpdateGroupAmount String
+    | UpdateGroupUnit String
+    | UpdateGroupDateTo String
+    | UpdateGroupPerHiveValue String String
+    | SubmitGroupAction String
+    | RetryGroupAction String
+    | GroupActionResult Decode.Value
+    | SubmitWinteringEntry String String WinteringFormInput
+    | UpdateFeedingFormDate String
+    | UpdateFeedingFormType String
+    | UpdateFeedingFormAmount String
+    | UpdateFeedingFormUnit String
+    | UpdateFeedingFormNote String
+    | UpdateWinteringFormDate String
+    | UpdateWinteringFormStatus String
+    | UpdateWinteringFormStrength String
+    | UpdateWinteringFormCleansingFlightDate String
+    | UpdateWinteringFormLossReason String
+    | UpdateWinteringFormNote String
+    | SetFeedingSeason String
+    | SetFeedingDateFrom String
+    | SetFeedingDateTo String
+    | SetFeedingDateRange String String
+    | SetWinteringSeason String
+    | ExportFeedingWinteringCsv String
+    | FeedingLoadApiaryNotes String
+    | MarkHiveInactive String String
     | StartEditNote Note
     | CancelEditNote
     | UpdateEditNoteText String
@@ -846,6 +937,7 @@ type Msg
     | SetTrutowskActiveTab String
     | ToggleEnableVarroaMonitoring
     | ToggleEnablePollenTrapping
+    | ToggleEnableFeedingWintering
     | ToggleVarroaSubView String CommercialHiveSubView
     | ToggleCommercialSubView String CommercialHiveSubView
     | ToggleMatingSubView MatingSubView

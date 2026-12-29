@@ -11,12 +11,12 @@ todoTag =
 
 predefinedTags : List String
 predefinedTags =
-    [ "warroza", "karmienie", "matka", "przeglad", "leczenie", "pylek", "todo" ]
+    [ "warroza", "karmienie", "matka", "przeglad", "leczenie", "pylek", "todo", "pogoda" ]
 
 
 maxNoteTags : Int
 maxNoteTags =
-    7
+    8
 
 
 tagAliases : List ( String, List String )
@@ -28,6 +28,7 @@ tagAliases =
     , ( "leczenie", [ "leczenie", "treatment" ] )
     , ( "pylek", [ "pylek", "pyłek", "pollen" ] )
     , ( "todo", [ "todo", "to do", "do zrobienia" ] )
+    , ( "pogoda", [ "pogoda", "weather" ] )
     ]
 
 

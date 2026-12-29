@@ -37,6 +37,11 @@ availableHiveDetailTabs model hive =
 
       else
         Nothing
+    , if model.config.enableFeedingWintering then
+        Just FeedingWinteringTab
+
+      else
+        Nothing
     , Just SettingsTab
     ]
         |> List.filterMap identity
@@ -91,6 +96,9 @@ hiveDetailTabKind tab =
         PollenTab ->
             "pollen"
 
+        FeedingWinteringTab ->
+            "feeding-wintering"
+
         _ ->
             ""
 
@@ -112,6 +120,9 @@ hiveDetailTabForKind kind =
 
         "pollen" ->
             Just PollenTab
+
+        "feeding-wintering" ->
+            Just FeedingWinteringTab
 
         _ ->
             Nothing

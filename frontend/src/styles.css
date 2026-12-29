@@ -1101,6 +1101,12 @@ button.note-tag-chip.note-tag-todo {
     color: #ffffff;
 }
 
+button.note-tag-chip.note-tag-pogoda {
+    background-color: #bae6fd;
+    border-color: #0284c7;
+    color: #075985;
+}
+
 button.note-tag-chip.note-tag-legacy {
     background-color: #f1f5f9;
     border-color: #94a3b8;
